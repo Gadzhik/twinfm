@@ -30,7 +30,9 @@ type ConnParams struct {
 	KeyFile  string `json:"key_file,omitempty"`
 	Dir      string `json:"dir,omitempty"`
 	Password string `json:"-"`
-	TLS      bool   `json:"tls,omitempty"` // explicit FTPS
+	TLS      bool   `json:"tls,omitempty"`    // explicit FTPS / https WebDAV
+	Share    string `json:"share,omitempty"`  // SMB share, S3 bucket or WebDAV path
+	Region   string `json:"region,omitempty"` // S3 region
 }
 
 // Addr returns host:port with protocol defaults applied.
@@ -426,6 +428,12 @@ type Homer interface{ Home() string }
 // Dial connects according to params.Proto.
 func Dial(p ConnParams, prompt HostKeyPrompt) (FS, error) {
 	switch strings.ToLower(p.Proto) {
+	case "webdav", "webdavs", "dav", "davs":
+		return DialWebDAV(p)
+	case "smb", "cifs":
+		return DialSMB(p)
+	case "s3", "s3+http":
+		return DialS3(p)
 	case "ftp", "ftps":
 		if strings.ToLower(p.Proto) == "ftps" {
 			p.TLS = true

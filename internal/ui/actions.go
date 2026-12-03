@@ -773,7 +773,7 @@ func (a *App) navigateAddress(p *Panel, s string) {
 		return
 	}
 	defer p.focus()
-	if strings.HasPrefix(s, "sftp://") || strings.HasPrefix(s, "ftp://") || strings.HasPrefix(s, "ftps://") {
+	if i := strings.Index(s, "://"); i > 0 && !strings.HasPrefix(s, "file://") {
 		cp, err := parseConnURL(s)
 		if err != nil {
 			a.showError(err)

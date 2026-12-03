@@ -644,8 +644,13 @@ func parseConnURL(s string) (vfs.ConnParams, error) {
 	if ps := u.Port(); ps != "" {
 		cp.Port, _ = strconv.Atoi(ps)
 	}
-	if cp.Proto == "ftps" {
+	switch cp.Proto {
+	case "ftps":
 		cp.Proto, cp.TLS = "ftp", true
+	case "webdav", "webdavs", "dav", "davs":
+		// the URL path is the server base path (e.g. Nextcloud's remote.php/dav/files/u)
+		cp.Share, cp.Dir = strings.Trim(u.Path, "/"), ""
+		cp.TLS = strings.HasSuffix(cp.Proto, "s")
 	}
 	return cp, nil
 }
@@ -670,7 +675,10 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 		names = append(names, c.Name)
 	}
 	sort.Strings(names)
-	proto := widget.NewSelect([]string{"sftp", "ftp", "ftps"}, nil)
+	proto := widget.NewSelect([]string{"sftp", "ftp", "ftps", "webdav", "webdavs", "smb", "s3"}, nil)
+	share := widget.NewEntry()
+	region := widget.NewEntry()
+	region.SetPlaceHolder("S3 region, e.g. us-east-1 (optional)")
 	host := widget.NewEntry()
 	port := widget.NewEntry()
 	user := widget.NewEntry()
@@ -683,7 +691,7 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 	name.SetPlaceHolder("save as… (optional)")
 	fill := func(c vfs.ConnParams) {
 		p := c.Proto
-		if c.TLS {
+		if c.TLS && p == "ftp" {
 			p = "ftps"
 		}
 		if p == "" {
@@ -699,9 +707,37 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 		user.SetText(c.User)
 		pass.SetText(c.Password)
 		key.SetText(c.KeyFile)
+		share.SetText(c.Share)
+		region.SetText(c.Region)
 		dir.SetText(c.Dir)
 		name.SetText(c.Name)
 	}
+	hints := func(p string) {
+		switch p {
+		case "smb":
+			share.SetPlaceHolder("share name (optional; root lists shares)")
+			user.SetPlaceHolder(`user or DOMAIN\user (empty = guest)`)
+			port.SetPlaceHolder("445")
+		case "s3":
+			share.SetPlaceHolder("bucket (optional; root lists buckets)")
+			host.SetPlaceHolder("s3.amazonaws.com / minio.local:9000 / <account>.r2.cloudflarestorage.com")
+			user.SetPlaceHolder("access key")
+			pass.SetPlaceHolder("secret key")
+			port.SetPlaceHolder("443")
+		case "webdav", "webdavs":
+			share.SetPlaceHolder("server path, e.g. remote.php/dav/files/USER (Nextcloud)")
+			port.SetPlaceHolder(map[bool]string{true: "443", false: "80"}[p == "webdavs"])
+		case "ftp", "ftps":
+			share.SetPlaceHolder("(not used)")
+			user.SetPlaceHolder("empty = anonymous")
+			port.SetPlaceHolder("21")
+		default:
+			share.SetPlaceHolder("(not used)")
+			user.SetPlaceHolder("")
+			port.SetPlaceHolder("22")
+		}
+	}
+	proto.OnChanged = hints
 	saved := widget.NewSelect(names, func(n string) {
 		for _, c := range a.cfg.Connections {
 			if c.Name == n {
@@ -719,6 +755,8 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 		widget.NewFormItem("User", user),
 		widget.NewFormItem("Password", pass),
 		widget.NewFormItem("Key file", key),
+		widget.NewFormItem("Share / bucket / path", share),
+		widget.NewFormItem("Region", region),
 		widget.NewFormItem("Folder", dir),
 		widget.NewFormItem("Save as", name),
 	}
@@ -728,7 +766,11 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 			return
 		}
 		c := vfs.ConnParams{Proto: proto.Selected, Host: strings.TrimSpace(host.Text), User: strings.TrimSpace(user.Text),
-			Password: pass.Text, KeyFile: strings.TrimSpace(key.Text), Dir: strings.TrimSpace(dir.Text), Name: strings.TrimSpace(name.Text)}
+			Password: pass.Text, KeyFile: strings.TrimSpace(key.Text), Dir: strings.TrimSpace(dir.Text), Name: strings.TrimSpace(name.Text),
+			Share: strings.Trim(strings.TrimSpace(share.Text), "/"), Region: strings.TrimSpace(region.Text)}
+		if c.Proto == "webdavs" {
+			c.TLS = true
+		}
 		c.Port, _ = strconv.Atoi(strings.TrimSpace(port.Text))
 		if c.Proto == "ftps" {
 			c.Proto, c.TLS = "ftp", true
