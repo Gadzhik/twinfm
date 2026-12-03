@@ -1,0 +1,239 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"image/color"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
+
+	"twinfm/internal/ops"
+	"twinfm/internal/vfs"
+)
+
+// showSync opens the "Synchronize directories" window for the two panels.
+func (a *App) showSync() {
+	lt, rt := a.panels[0].tab(), a.panels[1].tab()
+	lf, lroot, rf, rroot := lt.fs, lt.path, rt.fs, rt.path
+	w := a.fa.NewWindow("Synchronize directories")
+
+	mode := widget.NewSelect([]string{
+		"Left → Right (copy new and changed)",
+		"Right → Left (copy new and changed)",
+		"Both ways (newer wins)",
+		"Mirror Left → Right (delete extras on the right!)",
+	}, nil)
+	mode.SetSelectedIndex(0)
+	byContent := widget.NewCheck("Compare contents (slow)", nil)
+	subdirs := widget.NewCheck("Subfolders", nil)
+	subdirs.SetChecked(true)
+	showEqual := widget.NewCheck("Show equal", nil)
+	mask := widget.NewEntry()
+	mask.SetText("*")
+	status := widget.NewLabel("Press Compare.")
+	status.Truncation = fyne.TextTruncateEllipsis
+
+	var items []ops.SyncItem
+	list := widget.NewList(func() int { return len(items) },
+		func() fyne.CanvasObject {
+			act := canvas.NewText("", color.White)
+			act.TextStyle.Bold = true
+			act.TextStyle.Monospace = true
+			left := widget.NewLabel("")
+			left.Truncation = fyne.TextTruncateEllipsis
+			right := widget.NewLabel("")
+			right.Truncation = fyne.TextTruncateEllipsis
+			return container.NewGridWithColumns(3, left, container.NewCenter(act), right)
+		},
+		func(i widget.ListItemID, o fyne.CanvasObject) {
+			it := items[i]
+			g := o.(*fyne.Container)
+			left, right := g.Objects[0].(*widget.Label), g.Objects[2].(*widget.Label)
+			act := g.Objects[1].(*fyne.Container).Objects[0].(*canvas.Text)
+			desc := func(e *ops.SyncItem, left bool) string {
+				en := e.Right
+				if left {
+					en = e.Left
+				}
+				if en == nil {
+					return ""
+				}
+				name := e.Rel
+				if e.IsDir {
+					name += "/"
+					return name
+				}
+				return fmt.Sprintf("%s   %s  %s", name, humanSize(en.Size), en.ModTime.Format("01-02 15:04"))
+			}
+			left.SetText(desc(&it, true))
+			right.SetText(desc(&it, false))
+			act.Text = it.Action.Symbol()
+			switch it.Action {
+			case ops.ActCopyRight, ops.ActCopyLeft:
+				act.Color = colNewer
+			case ops.ActDeleteLeft, ops.ActDeleteRight:
+				act.Color = color.NRGBA{R: 0xff, G: 0x55, B: 0x55, A: 0xff}
+			default:
+				act.Color = colOlder
+			}
+			act.Refresh()
+		})
+	// click cycles the action of an item
+	list.OnSelected = func(i widget.ListItemID) {
+		items[i].Action = ops.NextAction(items[i])
+		list.RefreshItem(i)
+		list.Unselect(i)
+	}
+
+	summary := func() string {
+		var cr, cl, del int
+		var bytes int64
+		for _, it := range items {
+			switch it.Action {
+			case ops.ActCopyRight:
+				cr++
+				bytes += sizeOfEntry(it.Left)
+			case ops.ActCopyLeft:
+				cl++
+				bytes += sizeOfEntry(it.Right)
+			case ops.ActDeleteLeft, ops.ActDeleteRight:
+				del++
+			}
+		}
+		return fmt.Sprintf("%d differences:  → %d   ← %d   delete %d   (%s to copy). Click a row to change its action.",
+			len(items), cr, cl, del, humanSize(bytes))
+	}
+
+	var cancel context.CancelFunc
+	compareBtn := widget.NewButton("Compare", nil)
+	compareBtn.Importance = widget.HighImportance
+	syncBtn := widget.NewButton("Synchronize", nil)
+	syncBtn.Disable()
+	compare := func() {
+		if cancel != nil {
+			cancel()
+		}
+		var ctx context.Context
+		ctx, cancel = context.WithCancel(context.Background())
+		opts := ops.SyncOptions{Mode: ops.SyncMode(mode.SelectedIndex()), ByContent: byContent.Checked,
+			Mask: mask.Text, Subdirs: subdirs.Checked, ShowEqual: showEqual.Checked}
+		status.SetText("Comparing…")
+		syncBtn.Disable()
+		pr := &ops.Progress{}
+		done := make(chan struct{})
+		go func() { // live counter
+			t := 0
+			for {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				if t%5 == 0 {
+					n, cur := pr.DoneFiles.Load(), pr.Current()
+					fyne.Do(func() { status.SetText(fmt.Sprintf("Comparing… %d entries   %s", n, cur)) })
+				}
+				t++
+				select {
+				case <-done:
+					return
+				case <-ctx.Done():
+					return
+				case <-time.After(40 * time.Millisecond):
+				}
+			}
+		}()
+		go func() {
+			res, err := ops.SyncCompare(ctx, lf, lroot, rf, rroot, opts, pr)
+			close(done)
+			fyne.Do(func() {
+				if err != nil {
+					status.SetText("Error: " + err.Error())
+					return
+				}
+				items = res
+				list.Refresh()
+				status.SetText(summary())
+				if len(items) > 0 {
+					syncBtn.Enable()
+				}
+			})
+		}()
+	}
+	compareBtn.OnTapped = compare
+	syncBtn.OnTapped = func() {
+		var del int
+		for _, it := range items {
+			if it.Action == ops.ActDeleteLeft || it.Action == ops.ActDeleteRight {
+				del++
+			}
+		}
+		run := func() {
+			chosen := append([]ops.SyncItem(nil), items...)
+			a.runJob("Synchronizing", func(ctx context.Context, pr *ops.Progress) error {
+				return ops.SyncRun(ctx, lf, lroot, rf, rroot, chosen, pr)
+			}, func(err error) {
+				a.refreshBoth()
+				if err == nil {
+					compare() // show what is left (normally nothing)
+				}
+			})
+		}
+		if del > 0 {
+			dialog.ShowConfirm("Synchronize", fmt.Sprintf("%d item(s) will be DELETED. Continue?", del), func(ok bool) {
+				if ok {
+					run()
+				}
+			}, w)
+			return
+		}
+		run()
+	}
+
+	setAll := func(act func(ops.SyncItem) ops.SyncAction) {
+		for i := range items {
+			items[i].Action = act(items[i])
+		}
+		list.Refresh()
+		status.SetText(summary())
+	}
+	noneBtn := widget.NewButton("Skip all", func() { setAll(func(ops.SyncItem) ops.SyncAction { return ops.ActNone }) })
+
+	header := container.NewGridWithColumns(3,
+		widget.NewLabelWithStyle("Left: "+lt.Display(), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		widget.NewLabelWithStyle("action", fyne.TextAlignCenter, fyne.TextStyle{Bold: true}),
+		widget.NewLabelWithStyle("Right: "+rt.Display(), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}))
+	opts := container.NewVBox(
+		container.NewBorder(nil, nil, widget.NewLabel("Mode"), nil, mode),
+		container.NewHBox(subdirs, byContent, showEqual, widget.NewLabel("Files:"), container.NewGridWrap(fyne.NewSize(160, mask.MinSize().Height), mask)),
+		container.NewHBox(compareBtn, syncBtn, noneBtn),
+		header,
+	)
+	w.SetContent(container.NewBorder(opts, status, nil, nil, list))
+	w.SetOnClosed(func() {
+		if cancel != nil {
+			cancel()
+		}
+		a.focusActive()
+	})
+	w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		if ev.Name == fyne.KeyEscape {
+			w.Close()
+		}
+	})
+	w.Resize(fyne.NewSize(1000, 650))
+	w.Show()
+	compare()
+}
+
+func sizeOfEntry(e *vfs.Entry) int64 {
+	if e == nil || e.IsDir {
+		return 0
+	}
+	return e.Size
+}

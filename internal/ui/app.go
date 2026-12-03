@@ -333,6 +333,7 @@ func (a *App) buildMenu() *fyne.MainMenu {
 	cmds := fyne.NewMenu("Commands",
 		item("Search  (Alt+F7 / Ctrl+F)", a.showSearch),
 		item("Compare directories  (Ctrl+F2)", a.compareDirs),
+		item("Synchronize directories…  (Ctrl+Shift+S)", a.showSync),
 		item("Same directory in other panel  (Ctrl+.)", a.sameDirOther),
 		item("Quick view  (Ctrl+Q)", a.toggleQuickView),
 		item("Swap panels  (Ctrl+U)", a.swapPanels),
@@ -430,6 +431,7 @@ func (a *App) registerCanvasShortcuts() {
 	for _, k := range keys {
 		c.AddShortcut(&desktop.CustomShortcut{KeyName: k, Modifier: fyne.KeyModifierControl}, a.handleShortcut)
 	}
+	c.AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyS, Modifier: fyne.KeyModifierControl | fyne.KeyModifierShift}, a.handleShortcut)
 	for _, k := range []fyne.KeyName{fyne.KeyF5, fyne.KeyF7, fyne.KeyF9, fyne.KeyLeft, fyne.KeyRight, fyne.KeyReturn, fyne.KeyF1, fyne.KeyF2} {
 		c.AddShortcut(&desktop.CustomShortcut{KeyName: k, Modifier: fyne.KeyModifierAlt}, a.handleShortcut)
 	}
@@ -486,6 +488,8 @@ func (a *App) handleShortcut(s fyne.Shortcut) {
 		a.toggleQuickView()
 	case "Ctrl+G":
 		a.toggleThumbs()
+	case "Ctrl+Shift+S":
+		a.showSync()
 	case "Ctrl+.":
 		a.sameDirOther()
 	case "Ctrl+F2":
@@ -810,6 +814,7 @@ FILE OPERATIONS
 TOOLS
   Alt+F7 / Ctrl+F        search by name/content
   Ctrl+F2 / Shift+F2     compare directories (Esc clears marks)
+  Ctrl+Shift+S           synchronize directories (left ↔ right, mirror, by content)
   Ctrl+N                 connect SFTP / FTP / FTPS
   F9                     embedded terminal under the panels (F9 again hides it)
   Shift+F9               external terminal window   Ctrl+E  command line

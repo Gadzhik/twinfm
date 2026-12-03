@@ -305,3 +305,19 @@ func (c *Copier) copyFile(ctx context.Context, src string, e vfs.Entry, dst stri
 	}
 	return nil
 }
+
+// runNoMeasure copies items into dstDir keeping the caller's progress totals.
+func (c *Copier) runNoMeasure(ctx context.Context, items []Item, dstDir string) error {
+	if c.Dst.ReadOnly() {
+		return vfs.ErrReadOnly
+	}
+	for _, it := range items {
+		if err := c.copyOne(ctx, it.Path, it.Entry, c.Dst.Join(dstDir, it.Entry.Name)); err != nil {
+			if errors.Is(err, errCancelled) {
+				return context.Canceled
+			}
+			return err
+		}
+	}
+	return nil
+}

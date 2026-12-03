@@ -217,6 +217,17 @@ func TestKeyboardNavigation(t *testing.T) {
 		t.Fatal("quick view not closed")
 	}
 
+	// sync window opens and compares without crashing (both panels on the same dir)
+	fyne.DoAndWait(func() { a.showSync() })
+	time.Sleep(200 * time.Millisecond)
+	fyne.DoAndWait(func() {
+		for _, w := range fa.Driver().AllWindows() {
+			if w.Title() == "Synchronize directories" {
+				w.Close()
+			}
+		}
+	})
+
 	// F9 toggles the embedded terminal under the panels
 	key(a, fyne.KeyF9)
 	if !a.term.shown || a.center.Objects[0] != a.vsplit || a.win.Canvas().Focused() != a.term.term {

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"twinfm/internal/vfs"
 )
@@ -160,5 +161,61 @@ func TestRenameRule(t *testing.T) {
 func TestGlob(t *testing.T) {
 	if !MatchGlob("*.go;*.md", "README.MD") || MatchGlob("*.go", "a.txt") || !MatchGlob("read", "README.md") {
 		t.Fatal("glob")
+	}
+}
+
+func TestSync(t *testing.T) {
+	l := vfs.NewLocal()
+	a, b := t.TempDir(), t.TempDir()
+	w := func(dir, rel, content string, mt time.Time) {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(content), 0o644)
+		os.Chtimes(p, mt, mt)
+	}
+	old, newer := time.Now().Add(-time.Hour), time.Now()
+	w(a, "same.txt", "x", old)
+	w(b, "same.txt", "x", old)
+	w(a, "onlyleft.txt", "L", old)
+	w(b, "onlyright.txt", "R", old)
+	w(a, "sub/changed.txt", "new content", newer)
+	w(b, "sub/changed.txt", "old", old)
+	w(a, "deep/x/y.txt", "deep", old)
+	la, lb := vfs.FromOS(a), vfs.FromOS(b)
+
+	items, err := SyncCompare(context.Background(), l, la, l, lb, SyncOptions{Mode: SyncMirror, Subdirs: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]SyncAction{}
+	for _, it := range items {
+		got[it.Rel] = it.Action
+	}
+	want := map[string]SyncAction{"onlyleft.txt": ActCopyRight, "onlyright.txt": ActDeleteRight,
+		"sub/changed.txt": ActCopyRight, "deep": ActCopyRight}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: action %v want %v (all: %v)", k, got[k], v, got)
+		}
+	}
+	if _, ok := got["same.txt"]; ok {
+		t.Error("equal file listed")
+	}
+	if err := SyncRun(context.Background(), l, la, l, lb, items, nil); err != nil {
+		t.Fatal(err)
+	}
+	again, _ := SyncCompare(context.Background(), l, la, l, lb, SyncOptions{Mode: SyncMirror, Subdirs: true}, nil)
+	if len(again) != 0 {
+		t.Fatalf("trees differ after mirror: %+v", again)
+	}
+	if b, _ := os.ReadFile(filepath.Join(b, "deep", "x", "y.txt")); string(b) != "deep" {
+		t.Fatal("deep dir not copied")
+	}
+	// content comparison detects same-size same-time different content
+	w(a, "c.txt", "aaaa", old)
+	w(b, "c.txt", "bbbb", old)
+	items, _ = SyncCompare(context.Background(), l, la, l, lb, SyncOptions{Mode: SyncToRight, ByContent: true, Subdirs: true}, nil)
+	if len(items) != 1 || items[0].State != SyncDiffers {
+		t.Fatalf("content compare: %+v", items)
 	}
 }
