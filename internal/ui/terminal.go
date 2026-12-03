@@ -2,8 +2,8 @@ package ui
 
 import (
 	"bytes"
+	"fmt"
 	"io"
-	"runtime"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -13,22 +13,37 @@ import (
 	"github.com/fyne-io/terminal"
 
 	"twinfm/internal/platform"
+	"twinfm/internal/vfs"
 )
 
 // f9Seq is what the terminal widget writes to the shell when F9 is pressed.
 var f9Seq = []byte{0x1b, '[', '2', '0', '~'}
 
-// termPane is the embedded terminal docked under the panels (toggled by F9).
-type termPane struct {
-	app     *App
+// termSession is one shell in a terminal tab.
+type termSession struct {
+	tp      *termPane
 	term    *terminal.Terminal
-	box     fyne.CanvasObject
-	title   *widget.Label
-	shown   bool
+	pty     *platform.Pty
+	shell   platform.Shell
+	item    *container.TabItem
 	running bool
 	lastDir string // last directory we cd'ed the shell into
-	pwd     string // shell's working dir as reported by OSC 7, if supported
-	holder  *fyne.Container
+	pwd     string // shell's working dir (OSC 7 or /proc)
+	title   string
+	cols    int
+	rows    int
+}
+
+// termPane is the embedded terminal docked under the panels (toggled by F9).
+// It holds several shell sessions in tabs.
+type termPane struct {
+	app      *App
+	box      fyne.CanvasObject
+	title    *widget.Label
+	tabs     *container.DocTabs
+	sessions []*termSession
+	shown    bool
+	shellSel *widget.Select
 }
 
 // keyFilter intercepts F9 so it toggles the pane instead of reaching the shell.
@@ -51,100 +66,240 @@ func (a *App) newTermPane() *termPane {
 	tp := &termPane{app: a, title: widget.NewLabel("Terminal")}
 	tp.title.TextStyle.Bold = true
 	tp.title.Truncation = fyne.TextTruncateEllipsis
-	syncBtn := widget.NewButtonWithIcon("Go to panel folder", theme.MailForwardIcon(), func() { tp.cdToPanel(true) })
+	var names []string
+	for _, sh := range platform.Shells() {
+		names = append(names, sh.Name)
+	}
+	tp.shellSel = widget.NewSelect(names, func(n string) {
+		if a.cfg.TermShell != n {
+			a.cfg.TermShell = n
+		}
+	})
+	tp.shellSel.SetSelected(platform.FindShell(a.cfg.TermShell).Name)
+	newBtn := widget.NewButtonWithIcon("", theme.ContentAddIcon(), func() { tp.newSession(tp.shellSel.Selected) })
+	syncBtn := widget.NewButtonWithIcon("Go to panel folder", theme.MailForwardIcon(), func() {
+		if s := tp.current(); s != nil {
+			s.cdToPanel(true)
+		}
+	})
 	toPanelBtn := widget.NewButtonWithIcon("Open in panel", theme.FolderOpenIcon(), func() {
-		if tp.pwd != "" {
-			a.navigateAddress(a.activePanel(), tp.pwd)
+		if s := tp.current(); s != nil {
+			if d := s.dir(); d != "" {
+				a.navigateAddress(a.activePanel(), d)
+			}
 		}
 	})
 	extBtn := widget.NewButtonWithIcon("", theme.ComputerIcon(), func() { a.openExternalTerminal() })
 	closeBtn := widget.NewButtonWithIcon("", theme.CancelIcon(), func() { tp.hide() })
-	for _, b := range []*widget.Button{syncBtn, toPanelBtn, extBtn, closeBtn} {
+	for _, b := range []*widget.Button{newBtn, syncBtn, toPanelBtn, extBtn, closeBtn} {
 		b.Importance = widget.LowImportance
 	}
 	header := container.NewBorder(nil, nil, widget.NewIcon(theme.ComputerIcon()),
-		container.NewHBox(syncBtn, toPanelBtn, extBtn, closeBtn), tp.title)
-	holder := container.New(&smallLayout{})
+		container.NewHBox(tp.shellSel, newBtn, syncBtn, toPanelBtn, extBtn, closeBtn), tp.title)
+	tp.tabs = container.NewDocTabs()
+	tp.tabs.CreateTab = func() *container.TabItem {
+		s := tp.makeSession(tp.shellSel.Selected)
+		return s.item
+	}
+	tp.tabs.OnSelected = func(it *container.TabItem) {
+		if s := tp.byItem(it); s != nil {
+			tp.updateTitle()
+			a.win.Canvas().Focus(s.term)
+		}
+	}
+	tp.tabs.OnClosed = func(it *container.TabItem) {
+		if s := tp.byItem(it); s != nil {
+			tp.removeSession(s, false)
+		}
+	}
+	holder := container.New(&smallLayout{}, tp.tabs)
 	tp.box = container.NewBorder(container.NewVBox(widget.NewSeparator(), header), nil, nil, nil, holder)
-	tp.holder = holder
 	return tp
 }
 
-// start launches a new shell in the active panel's local folder.
-func (tp *termPane) start() {
+func (tp *termPane) byItem(it *container.TabItem) *termSession {
+	for _, s := range tp.sessions {
+		if s.item == it {
+			return s
+		}
+	}
+	return nil
+}
+
+// current returns the session in the selected tab.
+func (tp *termPane) current() *termSession {
+	return tp.byItem(tp.tabs.Selected())
+}
+
+func (tp *termPane) updateTitle() {
+	s := tp.current()
+	if s == nil {
+		tp.title.SetText("Terminal")
+		return
+	}
+	t := s.title
+	if t == "" {
+		t = s.dir()
+	}
+	tp.title.SetText(s.shell.Name + " — " + t)
+}
+
+// newSession opens a tab with a new shell and focuses it.
+func (tp *termPane) newSession(shell string) *termSession {
+	s := tp.makeSession(shell)
+	tp.tabs.Append(s.item)
+	tp.tabs.Select(s.item)
+	if !tp.shown {
+		tp.show()
+	}
+	tp.app.win.Canvas().Focus(s.term)
+	return s
+}
+
+// makeSession creates a session and starts its shell in the active panel's folder.
+func (tp *termPane) makeSession(shellName string) *termSession {
+	a := tp.app
+	s := &termSession{tp: tp, shell: platform.FindShell(shellName), cols: 80, rows: 24}
 	t := terminal.New()
-	tp.term = t
-	tp.holder.Objects = []fyne.CanvasObject{t}
-	tp.holder.Refresh()
-	dir, ok := tp.app.activePanel().currentDirLocal()
+	s.term = t
+	s.item = container.NewTabItem(s.shell.Name, t)
+	tp.sessions = append(tp.sessions, s)
+	dir, ok := a.activePanel().currentDirLocal()
 	if !ok {
-		dir = ""
+		dir = vfs.HomeDir()
 	}
-	if dir != "" {
-		t.SetStartDir(dir)
-		tp.lastDir = dir
-	}
+	s.lastDir = dir
+	t.SetStartDir(dir)
 	t.SetReadWriter(terminal.ReadWriterConfiguratorFunc(func(r io.Reader, w io.WriteCloser) (io.Reader, io.WriteCloser) {
 		return r, &keyFilter{w: w, toggle: tp.toggle}
 	}))
-	cfg := make(chan terminal.Config, 4)
+	cfg := make(chan terminal.Config, 8)
 	t.AddListener(cfg)
 	go func() {
 		for c := range cfg {
 			c := c
 			fyne.Do(func() {
 				if c.PWD != "" {
-					tp.pwd = c.PWD
+					s.pwd = c.PWD
 				}
-				if c.Title != "" {
-					tp.title.SetText("Terminal — " + c.Title)
-				} else if c.PWD != "" {
-					tp.title.SetText("Terminal — " + c.PWD)
+				s.title = c.Title
+				if c.Columns > 0 && c.Rows > 0 && (int(c.Columns) != s.cols || int(c.Rows) != s.rows) {
+					s.cols, s.rows = int(c.Columns), int(c.Rows)
+					if s.pty != nil {
+						s.pty.Resize(s.cols, s.rows)
+					}
+				}
+				label := s.shell.Name
+				if d := s.dir(); d != "" {
+					label += " · " + vfs.Base(strings.ReplaceAll(d, `\`, "/"))
+				}
+				if s.item.Text != label {
+					s.item.Text = label
+					tp.tabs.Refresh()
+				}
+				if tp.current() == s {
+					tp.updateTitle()
 				}
 			})
 		}
 	}()
-	tp.running = true
-	tp.title.SetText("Terminal — " + dir)
-	go func() {
-		err := t.RunLocalShell()
-		fyne.Do(func() {
-			t.RemoveListener(cfg)
-			if tp.term != t {
-				return
-			}
-			tp.running = false
-			if err != nil {
-				tp.app.showError(err)
-			}
-			// shell exited (e.g. "exit"): close the pane, a new shell starts next time
-			tp.hide()
-		})
-	}()
+	s.running = true
+	go s.run(dir, cfg)
+	return s
 }
 
-func shellQuote(dir string) string {
-	if runtime.GOOS == "windows" {
-		return "Set-Location -LiteralPath '" + strings.ReplaceAll(dir, "'", "''") + "'"
+func (s *termSession) run(dir string, cfg chan terminal.Config) {
+	// wait until the widget is laid out so the shell starts with the right size
+	for i := 0; i < 100; i++ {
+		var ok bool
+		fyne.DoAndWait(func() { ok = s.term.Size().Width > 0 })
+		if ok {
+			break
+		}
+		timeSleep(30)
 	}
-	return " cd -- '" + strings.ReplaceAll(dir, "'", `'\''`) + "'"
+	var cols, rows int
+	fyne.DoAndWait(func() { cols, rows = s.cols, s.rows })
+	p, err := platform.StartShell(s.shell, dir, cols, rows)
+	if err == nil {
+		fyne.DoAndWait(func() { s.pty = p })
+		err = s.term.RunWithConnection(p, p)
+		p.Close()
+	}
+	fyne.Do(func() {
+		s.term.RemoveListener(cfg)
+		s.running = false
+		if err != nil {
+			s.tp.app.showError(fmt.Errorf("%s: %w", s.shell.Name, err))
+		}
+		// the shell exited (e.g. "exit"): close its tab
+		s.tp.removeSession(s, true)
+	})
+}
+
+// removeSession forgets a session; fromShell means its tab is still shown.
+func (tp *termPane) removeSession(s *termSession, fromShell bool) {
+	for i, o := range tp.sessions {
+		if o == s {
+			tp.sessions = append(tp.sessions[:i], tp.sessions[i+1:]...)
+			break
+		}
+	}
+	if s.running {
+		s.running = false
+		s.term.Close()
+		if s.pty != nil {
+			s.pty.Close()
+		}
+	}
+	if fromShell {
+		for _, it := range tp.tabs.Items {
+			if it == s.item {
+				tp.tabs.Remove(it)
+				break
+			}
+		}
+	}
+	if len(tp.sessions) == 0 {
+		tp.hide()
+		return
+	}
+	tp.updateTitle()
+	if tp.shown {
+		if c := tp.current(); c != nil {
+			tp.app.win.Canvas().Focus(c.term)
+		}
+	}
+}
+
+// dir returns the shell's working directory as best known.
+func (s *termSession) dir() string {
+	if s.pty != nil {
+		if d := s.pty.Dir(); d != "" {
+			return d
+		}
+	}
+	if s.pwd != "" {
+		return s.pwd
+	}
+	return s.lastDir
+}
+
+// send types a command line into the shell.
+func (s *termSession) send(line string) {
+	if s.running && s.pty != nil {
+		_, _ = s.pty.Write([]byte(s.shell.ClearLine() + line + "\r"))
+	}
 }
 
 // cdToPanel makes the shell follow the active panel's folder.
-func (tp *termPane) cdToPanel(force bool) {
-	if !tp.running || tp.term == nil {
+func (s *termSession) cdToPanel(force bool) {
+	dir, ok := s.tp.app.activePanel().currentDirLocal()
+	if !ok || (!force && (dir == s.lastDir || dir == s.dir())) {
 		return
 	}
-	dir, ok := tp.app.activePanel().currentDirLocal()
-	if !ok || (!force && dir == tp.lastDir) {
-		return
-	}
-	tp.lastDir = dir
-	prefix := "\x15" // Ctrl+U: clear whatever is typed on the line
-	if runtime.GOOS == "windows" {
-		prefix = "\x1b" // Esc clears the line in PowerShell
-	}
-	_, _ = tp.term.Write([]byte(prefix + shellQuote(dir) + "\r"))
+	s.lastDir = dir
+	s.send(s.shell.CdCommand(dir))
 }
 
 func (tp *termPane) show() {
@@ -160,12 +315,16 @@ func (tp *termPane) show() {
 		a.center.Objects = []fyne.CanvasObject{a.vsplit}
 		a.center.Refresh()
 	}
-	if !tp.running {
-		tp.start()
+	s := tp.current()
+	if s == nil {
+		s = tp.makeSession(tp.shellSel.Selected)
+		tp.tabs.Append(s.item)
+		tp.tabs.Select(s.item)
 	} else {
-		tp.cdToPanel(false)
+		s.cdToPanel(false)
 	}
-	a.win.Canvas().Focus(tp.term)
+	tp.updateTitle()
+	a.win.Canvas().Focus(s.term)
 }
 
 func (tp *termPane) hide() {
@@ -181,8 +340,19 @@ func (tp *termPane) hide() {
 	a.focusActive()
 }
 
+// termFocused reports whether a terminal of this pane has keyboard focus.
+func (tp *termPane) termFocused() bool {
+	f := tp.app.win.Canvas().Focused()
+	for _, s := range tp.sessions {
+		if f == s.term {
+			return true
+		}
+	}
+	return false
+}
+
 func (tp *termPane) toggle() {
-	if tp.shown && (tp.app.win.Canvas().Focused() == tp.term || !tp.running) {
+	if tp.shown && (tp.termFocused() || len(tp.sessions) == 0) {
 		tp.hide()
 		return
 	}
@@ -199,10 +369,43 @@ func (tp *termPane) toggleVisible() {
 	tp.show()
 }
 
+// close stops all shells (on quit).
 func (tp *termPane) close() {
-	if tp.term != nil && tp.running {
-		tp.term.Close()
+	for _, s := range append([]*termSession(nil), tp.sessions...) {
+		if s.running {
+			s.running = false
+			s.term.Close()
+			if s.pty != nil {
+				s.pty.Close()
+			}
+		}
 	}
+}
+
+// runCommand types a command into the current shell, opening one if needed.
+func (tp *termPane) runCommand(cmd string) {
+	tp.show()
+	s := tp.current()
+	if s == nil {
+		return
+	}
+	if s.pty != nil {
+		s.cdToPanel(false)
+		s.send(cmd)
+		return
+	}
+	go func() { // the shell is starting
+		for i := 0; i < 200; i++ {
+			var ready bool
+			fyne.DoAndWait(func() { ready = s.pty != nil })
+			if ready {
+				timeSleep(300)
+				fyne.Do(func() { s.send(cmd) })
+				return
+			}
+			timeSleep(50)
+		}
+	}()
 }
 
 // openExternalTerminal opens the system terminal emulator in the active folder.

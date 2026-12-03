@@ -289,25 +289,7 @@ func (a *App) runUserCommand(uc config.UserCommand) {
 	}
 	switch uc.Mode {
 	case "terminal":
-		a.term.show()
-		if a.term.running && a.term.term != nil {
-			a.term.cdToPanel(false)
-			_, _ = a.term.term.Write([]byte(cmd + "\r"))
-		} else {
-			// the shell is starting; send the command once it is up
-			go func() {
-				for i := 0; i < 100; i++ {
-					ready := false
-					fyne.DoAndWait(func() { ready = a.term.running && a.term.term != nil })
-					if ready {
-						timeSleep(400)
-						fyne.Do(func() { _, _ = a.term.term.Write([]byte(cmd + "\r")) })
-						return
-					}
-					timeSleep(50)
-				}
-			}()
-		}
+		a.term.runCommand(cmd)
 	case "background":
 		go func() {
 			out, err := platform.RunShell(dir, cmd)

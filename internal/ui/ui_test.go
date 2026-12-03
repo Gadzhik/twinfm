@@ -16,6 +16,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/config"
+	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
 )
 
@@ -269,7 +270,7 @@ func TestKeyboardNavigation(t *testing.T) {
 
 	// F9 toggles the embedded terminal under the panels
 	key(a, fyne.KeyF9)
-	if !a.term.shown || a.center.Objects[0] != a.vsplit || a.win.Canvas().Focused() != a.term.term {
+	if !a.term.shown || a.center.Objects[0] != a.vsplit || a.win.Canvas().Focused() != a.term.current().term {
 		t.Fatal("F9 did not show and focus the terminal")
 	}
 	fyne.DoAndWait(func() { a.term.toggle() }) // F9 pressed inside the terminal
@@ -285,5 +286,32 @@ func TestKeyboardNavigation(t *testing.T) {
 	if a.term.shown {
 		t.Fatal("second F9 button click did not hide the terminal")
 	}
+	// tabs: a second shell opens in its own tab; closing a tab keeps the pane
+	fyne.DoAndWait(func() { a.term.newSession(platform.Shells()[0].Name) })
+	if len(a.term.sessions) != 2 || len(a.term.tabs.Items) != 2 || a.term.current() != a.term.sessions[1] {
+		t.Fatalf("new terminal tab: %d sessions, %d tabs", len(a.term.sessions), len(a.term.tabs.Items))
+	}
+	fyne.DoAndWait(func() {
+		s := a.term.sessions[1]
+		a.term.tabs.Remove(s.item)
+		a.term.removeSession(s, false)
+	})
+	if len(a.term.sessions) != 1 || !a.term.shown {
+		t.Fatal("closing one tab should keep the other")
+	}
 	fyne.DoAndWait(func() { a.term.close() })
+}
+
+func TestShellCd(t *testing.T) {
+	cases := []struct{ path, dir, want string }{
+		{"/bin/bash", "/a b/it's", ` cd -- '/a b/it'\''s'`},
+		{"/usr/bin/fish", "/x/it's", ` cd -- '/x/it\'s'`},
+		{`C:\Windows\System32\cmd.exe`, `C:\Users`, `cd /d "C:\Users"`},
+		{"pwsh.exe", `C:\It's`, `Set-Location -LiteralPath 'C:\It''s'`},
+	}
+	for _, c := range cases {
+		if got := (platform.Shell{Path: c.path}).CdCommand(c.dir); got != c.want {
+			t.Errorf("%s: %q want %q", c.path, got, c.want)
+		}
+	}
 }

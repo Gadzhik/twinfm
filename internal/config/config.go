@@ -55,6 +55,7 @@ type Config struct {
 	WindowW       float32           `json:"window_w"`
 	WindowH       float32           `json:"window_h"`
 	Split         float64           `json:"split"`
+	TermShell     string            `json:"term_shell,omitempty"`
 	TermSplit     float64           `json:"term_split"`
 	ClassicIcons  bool              `json:"classic_icons"` // built-in icons instead of the system theme
 
