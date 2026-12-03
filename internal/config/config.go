@@ -1,0 +1,100 @@
+// Package config stores user settings in the OS config directory.
+package config
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sync"
+
+	"twinfm/internal/vfs"
+)
+
+// Bookmark is a saved location. Remote bookmarks reference a connection by name.
+type Bookmark struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+	Conn string `json:"conn,omitempty"`
+}
+
+// TabState is persisted for restoring tabs on start (local tabs only).
+type TabState struct {
+	Path string `json:"path"`
+}
+
+// PanelState is persisted per panel.
+type PanelState struct {
+	Tabs     []TabState `json:"tabs"`
+	Active   int        `json:"active"`
+	SortMode int        `json:"sort_mode"`
+	SortDesc bool       `json:"sort_desc"`
+}
+
+// Config is the full settings file.
+type Config struct {
+	Bookmarks    []Bookmark       `json:"bookmarks"`
+	Connections  []vfs.ConnParams `json:"connections"`
+	Left         PanelState       `json:"left"`
+	Right        PanelState       `json:"right"`
+	ShowHidden   bool             `json:"show_hidden"`
+	Theme        string           `json:"theme"` // "dark", "light", "" = system
+	UseTrash     bool             `json:"use_trash"`
+	ConfirmDelete bool            `json:"confirm_delete"`
+	WindowW      float32          `json:"window_w"`
+	WindowH      float32          `json:"window_h"`
+	Split        float64          `json:"split"`
+	TermSplit    float64          `json:"term_split"`
+
+	mu   sync.Mutex
+	path string
+}
+
+// Dir returns the config directory.
+func Dir() string {
+	d, err := os.UserConfigDir()
+	if err != nil {
+		d = "."
+	}
+	return filepath.Join(d, "twinfm")
+}
+
+// Load reads the config or returns defaults.
+func Load() *Config { return LoadFrom(filepath.Join(Dir(), "config.json")) }
+
+// LoadFrom reads the config from a specific file.
+func LoadFrom(path string) *Config {
+	c := &Config{UseTrash: true, ConfirmDelete: true, WindowW: 1280, WindowH: 800, Split: 0.5}
+	c.path = path
+	if data, err := os.ReadFile(c.path); err == nil {
+		_ = json.Unmarshal(data, c)
+	}
+	if len(c.Bookmarks) == 0 {
+		home := vfs.HomeDir()
+		c.Bookmarks = []Bookmark{{Name: "Home", Path: home}}
+		for _, d := range []string{"Desktop", "Documents", "Downloads", "Pictures"} {
+			p := vfs.FromOS(filepath.Join(filepath.FromSlash(home), d))
+			if fi, err := os.Stat(filepath.FromSlash(p)); err == nil && fi.IsDir() {
+				c.Bookmarks = append(c.Bookmarks, Bookmark{Name: d, Path: p})
+			}
+		}
+	}
+	return c
+}
+
+// Save writes the config atomically.
+func (c *Config) Save() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(c.path), 0o700); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := c.path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, c.path)
+}

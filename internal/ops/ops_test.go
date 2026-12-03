@@ -1,0 +1,164 @@
+package ops
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"twinfm/internal/vfs"
+)
+
+func mkTree(t *testing.T) (string, *vfs.Local) {
+	t.Helper()
+	root := t.TempDir()
+	must := func(err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.MkdirAll(filepath.Join(root, "src", "sub"), 0o755))
+	must(os.WriteFile(filepath.Join(root, "src", "a.txt"), []byte("hello world\nsecond line"), 0o644))
+	must(os.WriteFile(filepath.Join(root, "src", "sub", "b.go"), []byte("package b"), 0o644))
+	must(os.MkdirAll(filepath.Join(root, "dst"), 0o755))
+	return vfs.FromOS(root), vfs.NewLocal()
+}
+
+func item(t *testing.T, f vfs.FS, p string) Item {
+	e, err := f.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Item{Path: p, Entry: e}
+}
+
+func TestCopyMoveRecursive(t *testing.T) {
+	root, l := mkTree(t)
+	c := &Copier{Src: l, Dst: l}
+	if err := c.Run(context.Background(), []Item{item(t, l, root+"/src")}, root+"/dst", ""); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.FromSlash(root + "/dst/src/sub/b.go"))
+	if err != nil || string(b) != "package b" {
+		t.Fatalf("copy failed: %v %q", err, b)
+	}
+	if c.Progress.DoneFiles.Load() != 2 {
+		t.Fatalf("files done = %d", c.Progress.DoneFiles.Load())
+	}
+	// copying into itself must fail
+	c2 := &Copier{Src: l, Dst: l}
+	if err := c2.Run(context.Background(), []Item{item(t, l, root+"/src")}, root+"/src/sub", ""); err == nil {
+		t.Fatal("expected error copying into itself")
+	}
+	// move with rename
+	m := &Copier{Src: l, Dst: l, Move: true}
+	if err := m.Run(context.Background(), []Item{item(t, l, root+"/dst/src/a.txt")}, root+"/dst", "moved.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.FromSlash(root + "/dst/moved.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.FromSlash(root + "/dst/src/a.txt")); !os.IsNotExist(err) {
+		t.Fatal("source still exists after move")
+	}
+}
+
+func TestConflictSkipAndKeepBoth(t *testing.T) {
+	root, l := mkTree(t)
+	os.WriteFile(filepath.FromSlash(root+"/dst/a.txt"), []byte("old"), 0o644)
+	c := &Copier{Src: l, Dst: l, OnConflict: func(string, vfs.Entry, vfs.Entry) Resolution { return Skip }}
+	if err := c.Run(context.Background(), []Item{item(t, l, root+"/src/a.txt")}, root+"/dst", ""); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.FromSlash(root + "/dst/a.txt"))
+	if string(b) != "old" {
+		t.Fatal("skip overwrote file")
+	}
+	c = &Copier{Src: l, Dst: l, OnConflict: func(string, vfs.Entry, vfs.Entry) Resolution { return RenameNew }}
+	if err := c.Run(context.Background(), []Item{item(t, l, root+"/src/a.txt")}, root+"/dst", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.FromSlash(root + "/dst/a (2).txt")); err != nil {
+		t.Fatal("keep-both did not create a (2).txt")
+	}
+}
+
+func TestPackAndReadArchives(t *testing.T) {
+	for _, ext := range []string{".zip", ".tar.gz"} {
+		root, l := mkTree(t)
+		arch := root + "/dst/out" + ext
+		if err := Pack(context.Background(), l, []Item{item(t, l, root+"/src")}, l, arch, nil); err != nil {
+			t.Fatal(err)
+		}
+		a, err := vfs.OpenArchive(l, arch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		es, err := a.List("/src/sub")
+		if err != nil || len(es) != 1 || es[0].Name != "b.go" {
+			t.Fatalf("%s list: %v %+v", ext, err, es)
+		}
+		// extract via Copier
+		c := &Copier{Src: a, Dst: l}
+		top, _ := a.List("/")
+		var items []Item
+		for _, e := range top {
+			items = append(items, Item{Path: "/" + e.Name, Entry: e})
+		}
+		os.MkdirAll(filepath.FromSlash(root+"/x"), 0o755)
+		if err := c.Run(context.Background(), items, root+"/x", ""); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(filepath.FromSlash(root + "/x/src/a.txt"))
+		if !strings.HasPrefix(string(b), "hello") {
+			t.Fatalf("%s extract content %q", ext, b)
+		}
+		a.Close()
+	}
+}
+
+func TestSearch(t *testing.T) {
+	root, l := mkTree(t)
+	out := make(chan SearchResult, 10)
+	go Search(context.Background(), l, root, SearchQuery{Pattern: "*.txt", Contains: "SECOND", IgnoreCase: true}, out)
+	var got []SearchResult
+	for r := range out {
+		got = append(got, r)
+	}
+	if len(got) != 1 || got[0].Line != "second line" {
+		t.Fatalf("search: %+v", got)
+	}
+}
+
+func TestDeleteAndSize(t *testing.T) {
+	root, l := mkTree(t)
+	s, nf, nd, err := DirSize(context.Background(), l, root+"/src")
+	if err != nil || nf != 2 || nd != 1 || s != int64(len("hello world\nsecond line")+len("package b")) {
+		t.Fatalf("dirsize %d %d %d %v", s, nf, nd, err)
+	}
+	if err := Delete(context.Background(), l, []Item{item(t, l, root+"/src")}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.FromSlash(root + "/src")); !os.IsNotExist(err) {
+		t.Fatal("not deleted")
+	}
+}
+
+func TestRenameRule(t *testing.T) {
+	es := []vfs.Entry{{Name: "IMG_1.JPG"}, {Name: "IMG_2.JPG"}}
+	got, err := ApplyRename(RenameRule{Mask: "photo_[C].[E]", Case: 1, CounterStart: 1, CounterWidth: 3}, es)
+	if err != nil || got[0] != "photo_001.jpg" || got[1] != "photo_002.jpg" {
+		t.Fatalf("%v %v", got, err)
+	}
+	got, _ = ApplyRename(RenameRule{Find: `IMG_(\d)`, Replace: "pic$1", Regex: true}, es)
+	if got[0] != "pic1.JPG" {
+		t.Fatal(got)
+	}
+}
+
+func TestGlob(t *testing.T) {
+	if !MatchGlob("*.go;*.md", "README.MD") || MatchGlob("*.go", "a.txt") || !MatchGlob("read", "README.md") {
+		t.Fatal("glob")
+	}
+}

@@ -1,0 +1,836 @@
+package ui
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
+	"io"
+	"io/fs"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	_ "golang.org/x/image/bmp"
+	_ "golang.org/x/image/webp"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/widget"
+
+	"twinfm/internal/config"
+	"twinfm/internal/ops"
+	"twinfm/internal/vfs"
+)
+
+func bookmarkOf(name, path, conn string) config.Bookmark {
+	return config.Bookmark{Name: name, Path: path, Conn: conn}
+}
+
+// ---------------------------------------------------------------- viewer
+
+const viewerLimit = 8 << 20
+
+func isBinary(b []byte) bool {
+	n := len(b)
+	if n > 8192 {
+		n = 8192
+	}
+	if bytes.IndexByte(b[:n], 0) >= 0 {
+		return true
+	}
+	return !utf8.Valid(b[:n]) && n > 0 && !utf8.Valid(b[:n-3])
+}
+
+func hexDump(b []byte) string {
+	var sb strings.Builder
+	for off := 0; off < len(b); off += 16 {
+		end := off + 16
+		if end > len(b) {
+			end = len(b)
+		}
+		fmt.Fprintf(&sb, "%08x  ", off)
+		for i := off; i < off+16; i++ {
+			if i < end {
+				fmt.Fprintf(&sb, "%02x ", b[i])
+			} else {
+				sb.WriteString("   ")
+			}
+			if i == off+7 {
+				sb.WriteByte(' ')
+			}
+		}
+		sb.WriteString(" |")
+		for _, c := range b[off:end] {
+			if c >= 32 && c < 127 {
+				sb.WriteByte(c)
+			} else {
+				sb.WriteByte('.')
+			}
+		}
+		sb.WriteString("|\n")
+	}
+	return sb.String()
+}
+
+func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
+	a.runQuick("Loading…", func() (func(), error) {
+		r, err := f.Open(p)
+		if err != nil {
+			return nil, err
+		}
+		defer r.Close()
+		data, err := io.ReadAll(io.LimitReader(r, viewerLimit))
+		if err != nil {
+			return nil, err
+		}
+		truncated := e.Size > int64(len(data))
+		return func() { a.showViewer(p, data, truncated) }, nil
+	})
+}
+
+func (a *App) showViewer(p string, data []byte, truncated bool) {
+	w := a.fa.NewWindow("View — " + vfs.Base(p))
+	title := vfs.Base(p)
+	if truncated {
+		title += fmt.Sprintf("  (first %s shown)", humanSize(int64(len(data))))
+	}
+	var body fyne.CanvasObject
+	mode := widget.NewRadioGroup([]string{"Text", "Hex"}, nil)
+	mode.Horizontal = true
+	if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+		ci := canvas.NewImageFromImage(img)
+		ci.FillMode = canvas.ImageFillContain
+		b := img.Bounds()
+		title += fmt.Sprintf("  %d×%d", b.Dx(), b.Dy())
+		body = ci
+		mode.Hide()
+	} else {
+		grid := widget.NewTextGrid()
+		grid.ShowLineNumbers = true
+		setText := func(hex bool) {
+			if hex {
+				grid.ShowLineNumbers = false
+				grid.SetText(hexDump(data))
+			} else {
+				grid.ShowLineNumbers = true
+				grid.SetText(strings.ReplaceAll(strings.ToValidUTF8(string(data), "�"), "\t", "    "))
+			}
+		}
+		bin := isBinary(data)
+		if bin {
+			mode.SetSelected("Hex")
+		} else {
+			mode.SetSelected("Text")
+		}
+		setText(bin)
+		mode.OnChanged = func(s string) { setText(s == "Hex") }
+		body = grid
+	}
+	closeBtn := widget.NewButton("Close (Esc)", func() { w.Close() })
+	top := container.NewBorder(nil, nil, widget.NewLabel(title), container.NewHBox(mode, closeBtn))
+	w.SetContent(container.NewBorder(top, nil, nil, nil, body))
+	w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		switch ev.Name {
+		case fyne.KeyEscape, fyne.KeyF3, fyne.KeyF10:
+			w.Close()
+		}
+	})
+	w.SetOnClosed(a.focusActive)
+	w.Resize(fyne.NewSize(1000, 700))
+	w.Show()
+}
+
+// ---------------------------------------------------------------- editor
+
+func (a *App) openEditor(f vfs.FS, p string) {
+	if f.ReadOnly() {
+		a.showError(vfs.ErrReadOnly)
+		return
+	}
+	a.runQuick("Loading…", func() (func(), error) {
+		e, err := f.Stat(p)
+		if err != nil {
+			return nil, err
+		}
+		if e.Size > viewerLimit {
+			if _, ok := f.(vfs.LocalPather); ok {
+				return func() { a.openExternal(f, p) }, nil
+			}
+			return nil, fmt.Errorf("file is too large for the built-in editor (%s)", humanSize(e.Size))
+		}
+		r, err := f.Open(p)
+		if err != nil {
+			return nil, err
+		}
+		data, err := io.ReadAll(r)
+		r.Close()
+		if err != nil {
+			return nil, err
+		}
+		if isBinary(data) {
+			return nil, fmt.Errorf("%s looks like a binary file", vfs.Base(p))
+		}
+		return func() { a.showEditor(f, p, string(data)) }, nil
+	})
+}
+
+func (a *App) showEditor(f vfs.FS, p string, text string) {
+	w := a.fa.NewWindow("Edit — " + vfs.Base(p))
+	ed := widget.NewMultiLineEntry()
+	ed.SetText(text)
+	ed.TextStyle.Monospace = true
+	ed.Wrapping = fyne.TextWrapOff
+	saved := text
+	status := widget.NewLabel(locDisplay(f, p))
+	save := func() {
+		wr, err := f.Create(p)
+		if err == nil {
+			_, err = io.WriteString(wr, ed.Text)
+			if cerr := wr.Close(); err == nil {
+				err = cerr
+			}
+		}
+		if err != nil {
+			dialog.ShowError(err, w)
+			return
+		}
+		saved = ed.Text
+		status.SetText("Saved: " + locDisplay(f, p))
+		w.SetTitle("Edit — " + vfs.Base(p))
+		a.refreshBoth()
+	}
+	ed.OnChanged = func(s string) {
+		if s != saved {
+			w.SetTitle("Edit — " + vfs.Base(p) + " *")
+		}
+	}
+	saveBtn := widget.NewButton("Save (Ctrl+S)", save)
+	w.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyS, Modifier: fyne.KeyModifierControl}, func(fyne.Shortcut) { save() })
+	w.SetContent(container.NewBorder(container.NewBorder(nil, nil, nil, saveBtn, status), nil, nil, nil, ed))
+	w.SetCloseIntercept(func() {
+		if ed.Text == saved {
+			w.Close()
+			return
+		}
+		dialog.ShowConfirm("Unsaved changes", "Discard changes?", func(ok bool) {
+			if ok {
+				w.Close()
+			}
+		}, w)
+	})
+	w.SetOnClosed(a.focusActive)
+	w.Resize(fyne.NewSize(1000, 700))
+	w.Show()
+	w.Canvas().Focus(ed)
+}
+
+// ---------------------------------------------------------------- checksums & properties
+
+func (a *App) checksums() {
+	p := a.activePanel()
+	t := p.tab()
+	var files []ops.Item
+	for _, it := range p.selectedItems() {
+		if !it.Entry.IsDir {
+			files = append(files, it)
+		}
+	}
+	if len(files) == 0 {
+		return
+	}
+	var sb strings.Builder
+	a.runJob("Calculating checksums", func(ctx context.Context, pr *ops.Progress) error {
+		pr.TotalFiles = int64(len(files))
+		for _, it := range files {
+			pr.SetCurrent(it.Path)
+			h, err := ops.Hashes(ctx, t.fs, it.Path)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(&sb, "%s\n  MD5     %s\n  SHA-1   %s\n  SHA-256 %s\n\n", it.Entry.Name, h["MD5"], h["SHA-1"], h["SHA-256"])
+			pr.DoneFiles.Add(1)
+		}
+		return nil
+	}, func(err error) {
+		if err != nil {
+			return
+		}
+		ent := widget.NewMultiLineEntry()
+		ent.SetText(sb.String())
+		ent.TextStyle.Monospace = true
+		d := dialog.NewCustom("Checksums", "Close", ent, a.win)
+		d.Resize(fyne.NewSize(820, 400))
+		d.SetOnClosed(a.focusActive)
+		d.Show()
+	})
+}
+
+func (a *App) properties() {
+	p := a.activePanel()
+	t := p.tab()
+	e, ok := t.current()
+	if !ok || e.Name == ".." {
+		e = vfs.Entry{Name: vfs.Base(t.path), IsDir: true}
+		if st, err := t.fs.Stat(t.path); err == nil {
+			e = st
+		}
+	}
+	full := t.fs.Join(t.path, e.Name)
+	if e.Name == vfs.Base(t.path) && (!ok || t.items[t.cursor].Name == "..") {
+		full = t.path
+	}
+	sizeLbl := widget.NewLabel(humanSize(e.Size))
+	if e.IsDir {
+		sizeLbl.SetText("calculating…")
+		go func() {
+			s, nf, nd, err := ops.DirSize(context.Background(), t.fs, full)
+			fyne.Do(func() {
+				if err != nil {
+					sizeLbl.SetText(err.Error())
+				} else {
+					sizeLbl.SetText(fmt.Sprintf("%s (%d bytes), %d files, %d folders", humanSize(s), s, nf, nd))
+				}
+			})
+		}()
+	} else {
+		sizeLbl.SetText(fmt.Sprintf("%s (%d bytes)", humanSize(e.Size), e.Size))
+	}
+	typ := "File"
+	switch {
+	case e.IsLink:
+		typ = "Symbolic link"
+	case e.IsDir:
+		typ = "Folder"
+	}
+	form := widget.NewForm(
+		widget.NewFormItem("Name", widget.NewLabel(e.Name)),
+		widget.NewFormItem("Location", widget.NewLabel(locDisplay(t.fs, t.fs.Parent(full)))),
+		widget.NewFormItem("Type", widget.NewLabel(typ)),
+		widget.NewFormItem("Size", sizeLbl),
+		widget.NewFormItem("Modified", widget.NewLabel(e.ModTime.Format("2006-01-02 15:04:05"))),
+		widget.NewFormItem("Mode", widget.NewLabel(e.Mode.String())),
+	)
+	content := container.NewVBox(form)
+	chm, canChmod := t.fs.(vfs.Chmoder)
+	var checks []*widget.Check
+	if canChmod && !t.fs.ReadOnly() {
+		grid := container.NewGridWithColumns(4, widget.NewLabel(""), widget.NewLabel("Read"), widget.NewLabel("Write"), widget.NewLabel("Exec"))
+		who := []string{"Owner", "Group", "Others"}
+		for i := 0; i < 3; i++ {
+			grid.Add(widget.NewLabel(who[i]))
+			for j := 0; j < 3; j++ {
+				bit := fs.FileMode(1) << uint(8-(i*3+j))
+				c := widget.NewCheck("", nil)
+				c.SetChecked(e.Mode&bit != 0)
+				checks = append(checks, c)
+				grid.Add(c)
+			}
+		}
+		content.Add(widget.NewSeparator())
+		content.Add(widget.NewLabel("Permissions"))
+		content.Add(grid)
+	}
+	d := dialog.NewCustomConfirm("Properties", "Apply", "Close", content, func(ok bool) {
+		defer a.focusActive()
+		if !ok || len(checks) == 0 {
+			return
+		}
+		var mode fs.FileMode
+		for k, c := range checks {
+			if c.Checked {
+				mode |= 1 << uint(8-k)
+			}
+		}
+		mode |= e.Mode & (fs.ModeSetuid | fs.ModeSetgid | fs.ModeSticky)
+		if mode == e.Mode.Perm()|(e.Mode&(fs.ModeSetuid|fs.ModeSetgid|fs.ModeSticky)) {
+			return
+		}
+		if err := chm.Chmod(full, mode); err != nil {
+			a.showError(err)
+			return
+		}
+		p.reload()
+	}, a.win)
+	d.Resize(fyne.NewSize(560, 420))
+	d.Show()
+}
+
+// ---------------------------------------------------------------- compare
+
+func (a *App) compareDirs() {
+	l, r := a.panels[0].tab(), a.panels[1].tab()
+	strip := func(es []vfs.Entry) []vfs.Entry {
+		out := make([]vfs.Entry, 0, len(es))
+		for _, e := range es {
+			if e.Name != ".." {
+				out = append(out, e)
+			}
+		}
+		return out
+	}
+	l.cmp, r.cmp = ops.CompareDirs(strip(l.items), strip(r.items))
+	// select files that differ so they can be copied with F5 right away
+	for _, t := range []*Tab{l, r} {
+		t.sel = map[string]bool{}
+		for n, st := range t.cmp {
+			if st == ops.CmpOnlyHere || st == ops.CmpNewer {
+				t.sel[n] = true
+			}
+		}
+	}
+	for _, p := range a.panels {
+		p.list.list.Refresh()
+		p.updateStatus()
+	}
+	a.activePanel().status.SetText("Compared: green = only here, blue = newer, grey = older, purple = size differs. Unique/newer are selected. Esc clears.")
+}
+
+// ---------------------------------------------------------------- batch rename
+
+func (a *App) batchRename() {
+	p := a.activePanel()
+	t := p.tab()
+	items := p.selectedItems()
+	if len(items) == 0 {
+		return
+	}
+	if t.fs.ReadOnly() {
+		a.showError(vfs.ErrReadOnly)
+		return
+	}
+	entries := make([]vfs.Entry, len(items))
+	for i, it := range items {
+		entries[i] = it.Entry
+	}
+	mask := widget.NewEntry()
+	mask.SetText("[N].[E]")
+	find := widget.NewEntry()
+	repl := widget.NewEntry()
+	regex := widget.NewCheck("Regular expression", nil)
+	caseSel := widget.NewSelect([]string{"Unchanged", "lower", "UPPER", "Title Case"}, nil)
+	caseSel.SetSelectedIndex(0)
+	start := widget.NewEntry()
+	start.SetText("1")
+	width := widget.NewEntry()
+	width.SetText("1")
+
+	newNames := make([]string, len(entries))
+	var previewErr string
+	preview := widget.NewList(func() int { return len(entries) },
+		func() fyne.CanvasObject { return widget.NewLabel("") },
+		func(i widget.ListItemID, o fyne.CanvasObject) {
+			o.(*widget.Label).SetText(entries[i].Name + "  →  " + newNames[i])
+		})
+	errLbl := widget.NewLabel("")
+	update := func() {
+		st, _ := strconv.Atoi(start.Text)
+		wd, _ := strconv.Atoi(width.Text)
+		names, err := ops.ApplyRename(ops.RenameRule{Mask: mask.Text, Find: find.Text, Replace: repl.Text,
+			Regex: regex.Checked, Case: caseSel.SelectedIndex(), CounterStart: st, CounterStep: 1, CounterWidth: wd}, entries)
+		previewErr = ""
+		if err != nil {
+			previewErr = err.Error()
+		} else {
+			copy(newNames, names)
+		}
+		errLbl.SetText(previewErr)
+		preview.Refresh()
+	}
+	for _, e := range []*widget.Entry{mask, find, repl, start, width} {
+		e.OnChanged = func(string) { update() }
+	}
+	regex.OnChanged = func(bool) { update() }
+	caseSel.OnChanged = func(string) { update() }
+	update()
+
+	help := widget.NewLabel("[N] name  [E] extension  [C] counter  [D] date (YYYYMMDD)")
+	form := widget.NewForm(
+		widget.NewFormItem("Mask", mask),
+		widget.NewFormItem("Find", find),
+		widget.NewFormItem("Replace with", repl),
+		widget.NewFormItem("", regex),
+		widget.NewFormItem("Case", caseSel),
+		widget.NewFormItem("Counter start / width", container.NewGridWithColumns(2, start, width)),
+	)
+	content := container.NewBorder(container.NewVBox(help, form, errLbl), nil, nil, nil, preview)
+	d := dialog.NewCustomConfirm(fmt.Sprintf("Batch rename %d items", len(entries)), "Rename", "Cancel", content, func(ok bool) {
+		if !ok || previewErr != "" {
+			a.focusActive()
+			return
+		}
+		// detect duplicates
+		seen := map[string]bool{}
+		for _, n := range newNames {
+			if n == "" || seen[n] || strings.ContainsAny(n, "/\\") {
+				a.showError(fmt.Errorf("invalid or duplicate target name: %q", n))
+				return
+			}
+			seen[n] = true
+		}
+		var errs []string
+		// two-phase rename to allow swaps
+		tmp := make([]string, len(entries))
+		for i, e := range entries {
+			if newNames[i] == e.Name {
+				continue
+			}
+			tmp[i] = t.fs.Join(t.path, fmt.Sprintf(".twinfm-ren-%d-%s", i, e.Name))
+			if err := t.fs.Rename(t.fs.Join(t.path, e.Name), tmp[i]); err != nil {
+				errs = append(errs, err.Error())
+				tmp[i] = ""
+			}
+		}
+		for i := range entries {
+			if tmp[i] == "" {
+				continue
+			}
+			if err := t.fs.Rename(tmp[i], t.fs.Join(t.path, newNames[i])); err != nil {
+				errs = append(errs, err.Error())
+				_ = t.fs.Rename(tmp[i], t.fs.Join(t.path, entries[i].Name))
+			}
+		}
+		if len(errs) > 0 {
+			a.showError(fmt.Errorf("%s", strings.Join(errs, "\n")))
+		}
+		t.sel = map[string]bool{}
+		p.reload()
+		a.focusActive()
+	}, a.win)
+	d.Resize(fyne.NewSize(760, 620))
+	d.Show()
+}
+
+// ---------------------------------------------------------------- search
+
+func (a *App) showSearch() {
+	p := a.activePanel()
+	t := p.tab()
+	f, root, stack := t.fs, t.path, t.stack
+	w := a.fa.NewWindow("Search in " + t.Display())
+	pattern := widget.NewEntry()
+	pattern.SetPlaceHolder("*.go;*.md  or part of a name")
+	pattern.SetText("*")
+	contains := widget.NewEntry()
+	contains.SetPlaceHolder("text inside files (optional)")
+	icase := widget.NewCheck("Ignore case", nil)
+	icase.SetChecked(true)
+	status := widget.NewLabel("")
+	var results []ops.SearchResult
+	list := widget.NewList(func() int { return len(results) },
+		func() fyne.CanvasObject {
+			return container.NewVBox(widget.NewLabel(""), widget.NewLabel(""))
+		},
+		func(i widget.ListItemID, o fyne.CanvasObject) {
+			r := results[i]
+			box := o.(*fyne.Container)
+			l1, l2 := box.Objects[0].(*widget.Label), box.Objects[1].(*widget.Label)
+			name := r.Path
+			if r.Entry.IsDir {
+				name += "/"
+			}
+			l1.SetText(name)
+			l1.TextStyle.Bold = true
+			if r.Line != "" {
+				l2.SetText("    " + r.Line)
+				l2.Show()
+			} else {
+				l2.SetText(fmt.Sprintf("    %s   %s", humanSize(r.Entry.Size), r.Entry.ModTime.Format("2006-01-02 15:04")))
+			}
+		})
+	list.OnSelected = func(i widget.ListItemID) {
+		r := results[i]
+		p.navigate(f, f.Parent(r.Path), stack, r.Entry.Name)
+		a.win.RequestFocus()
+		p.focus()
+	}
+	var cancel context.CancelFunc
+	startBtn := widget.NewButton("Search", nil)
+	stopBtn := widget.NewButton("Stop", func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	startBtn.Importance = widget.HighImportance
+	run := func() {
+		if cancel != nil {
+			cancel()
+		}
+		var ctx context.Context
+		ctx, cancel = context.WithCancel(context.Background())
+		results = nil
+		list.UnselectAll()
+		list.Refresh()
+		status.SetText("Searching…")
+		out := make(chan ops.SearchResult, 256)
+		q := ops.SearchQuery{Pattern: pattern.Text, Contains: contains.Text, IgnoreCase: icase.Checked}
+		go func() { _ = ops.Search(ctx, f, root, q, out) }()
+		go func() {
+			batch := []ops.SearchResult{}
+			flush := func(final bool) {
+				b := batch
+				batch = nil
+				fyne.Do(func() {
+					results = append(results, b...)
+					list.Refresh()
+					if final {
+						if ctx.Err() != nil {
+							status.SetText(fmt.Sprintf("Stopped. %d found", len(results)))
+						} else {
+							status.SetText(fmt.Sprintf("Done. %d found", len(results)))
+						}
+					} else {
+						status.SetText(fmt.Sprintf("Searching… %d found", len(results)))
+					}
+				})
+			}
+			n := 0
+			for r := range out {
+				batch = append(batch, r)
+				n++
+				if len(batch) >= 50 {
+					flush(false)
+				}
+			}
+			flush(true)
+		}()
+	}
+	startBtn.OnTapped = run
+	pattern.OnSubmitted = func(string) { run() }
+	contains.OnSubmitted = func(string) { run() }
+	form := widget.NewForm(
+		widget.NewFormItem("Search in", widget.NewLabel(t.Display())),
+		widget.NewFormItem("File name", pattern),
+		widget.NewFormItem("Containing", contains),
+		widget.NewFormItem("", icase),
+	)
+	top := container.NewVBox(form, container.NewHBox(startBtn, stopBtn, status))
+	w.SetContent(container.NewBorder(top, widget.NewLabel("Click a result to jump to it in the panel."), nil, nil, list))
+	w.SetOnClosed(func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		if ev.Name == fyne.KeyEscape {
+			w.Close()
+		}
+	})
+	w.Resize(fyne.NewSize(800, 600))
+	w.Show()
+	w.Canvas().Focus(pattern)
+}
+
+// ---------------------------------------------------------------- network
+
+func parseConnURL(s string) (vfs.ConnParams, error) {
+	u, err := url.Parse(s)
+	if err != nil {
+		return vfs.ConnParams{}, err
+	}
+	cp := vfs.ConnParams{Proto: u.Scheme, Host: u.Hostname(), Dir: u.Path}
+	if u.User != nil {
+		cp.User = u.User.Username()
+		cp.Password, _ = u.User.Password()
+	}
+	if ps := u.Port(); ps != "" {
+		cp.Port, _ = strconv.Atoi(ps)
+	}
+	if cp.Proto == "ftps" {
+		cp.Proto, cp.TLS = "ftp", true
+	}
+	return cp, nil
+}
+
+// hostKeyPrompt runs on a worker goroutine and asks the user in the UI.
+func (a *App) hostKeyPrompt(host, fp string, changed bool) bool {
+	ch := make(chan bool, 1)
+	fyne.Do(func() {
+		msg := fmt.Sprintf("The authenticity of host %s can't be established.\nKey fingerprint: %s\n\nTrust this host and remember it?", host, fp)
+		if changed {
+			msg = fmt.Sprintf("WARNING: the host key for %s HAS CHANGED!\nThis could be a man-in-the-middle attack.\nNew fingerprint: %s\n\nConnect anyway (key will NOT be saved)?", host, fp)
+		}
+		d := dialog.NewConfirm("Host key", msg, func(ok bool) { ch <- ok }, a.win)
+		d.Show()
+	})
+	return <-ch
+}
+
+func (a *App) showConnect(cp vfs.ConnParams) {
+	names := []string{}
+	for _, c := range a.cfg.Connections {
+		names = append(names, c.Name)
+	}
+	sort.Strings(names)
+	proto := widget.NewSelect([]string{"sftp", "ftp", "ftps"}, nil)
+	host := widget.NewEntry()
+	port := widget.NewEntry()
+	user := widget.NewEntry()
+	pass := widget.NewPasswordEntry()
+	key := widget.NewEntry()
+	key.SetPlaceHolder("~/.ssh/id_ed25519 (optional; agent and default keys are tried)")
+	dir := widget.NewEntry()
+	dir.SetPlaceHolder("start folder (optional)")
+	name := widget.NewEntry()
+	name.SetPlaceHolder("save as… (optional)")
+	fill := func(c vfs.ConnParams) {
+		p := c.Proto
+		if c.TLS {
+			p = "ftps"
+		}
+		if p == "" {
+			p = "sftp"
+		}
+		proto.SetSelected(p)
+		host.SetText(c.Host)
+		if c.Port != 0 {
+			port.SetText(strconv.Itoa(c.Port))
+		} else {
+			port.SetText("")
+		}
+		user.SetText(c.User)
+		pass.SetText(c.Password)
+		key.SetText(c.KeyFile)
+		dir.SetText(c.Dir)
+		name.SetText(c.Name)
+	}
+	saved := widget.NewSelect(names, func(n string) {
+		for _, c := range a.cfg.Connections {
+			if c.Name == n {
+				fill(c)
+			}
+		}
+	})
+	saved.PlaceHolder = "(saved connections)"
+	fill(cp)
+	items := []*widget.FormItem{
+		widget.NewFormItem("Saved", saved),
+		widget.NewFormItem("Protocol", proto),
+		widget.NewFormItem("Host", host),
+		widget.NewFormItem("Port", port),
+		widget.NewFormItem("User", user),
+		widget.NewFormItem("Password", pass),
+		widget.NewFormItem("Key file", key),
+		widget.NewFormItem("Folder", dir),
+		widget.NewFormItem("Save as", name),
+	}
+	d := dialog.NewForm("Connect to server", "Connect", "Cancel", items, func(ok bool) {
+		if !ok {
+			a.focusActive()
+			return
+		}
+		c := vfs.ConnParams{Proto: proto.Selected, Host: strings.TrimSpace(host.Text), User: strings.TrimSpace(user.Text),
+			Password: pass.Text, KeyFile: strings.TrimSpace(key.Text), Dir: strings.TrimSpace(dir.Text), Name: strings.TrimSpace(name.Text)}
+		c.Port, _ = strconv.Atoi(strings.TrimSpace(port.Text))
+		if c.Proto == "ftps" {
+			c.Proto, c.TLS = "ftp", true
+		}
+		if strings.HasPrefix(c.KeyFile, "~") {
+			c.KeyFile = vfs.HomeDir() + c.KeyFile[1:]
+		}
+		if c.Host == "" {
+			a.showError(fmt.Errorf("host is required"))
+			return
+		}
+		if c.Name != "" {
+			found := false
+			for i, o := range a.cfg.Connections {
+				if o.Name == c.Name {
+					a.cfg.Connections[i] = c
+					found = true
+				}
+			}
+			if !found {
+				a.cfg.Connections = append(a.cfg.Connections, c)
+			}
+			_ = a.cfg.Save()
+		}
+		a.connect(c)
+	}, a.win)
+	d.Resize(fyne.NewSize(560, 560))
+	d.Show()
+	if cp.Host != "" && cp.User != "" {
+		a.win.Canvas().Focus(pass)
+	} else {
+		a.win.Canvas().Focus(host)
+	}
+}
+
+func (a *App) connect(c vfs.ConnParams) {
+	p := a.activePanel()
+	a.runQuick("Connecting to "+c.Host+"…", func() (func(), error) {
+		f, err := vfs.Dial(c, a.hostKeyPrompt)
+		if err != nil {
+			return nil, err
+		}
+		return func() {
+			if old, ok := a.conns[f.ID()]; ok {
+				f.Close()
+				f = old
+			} else {
+				a.conns[f.ID()] = f
+			}
+			start := c.Dir
+			if start == "" {
+				start = "/"
+				if h, ok := f.(vfs.Homer); ok {
+					start = h.Home()
+				}
+			}
+			p.navigate(f, start, nil, "")
+			p.focus()
+		}, nil
+	})
+}
+
+// ---------------------------------------------------------------- bookmarks management
+
+func (a *App) manageBookmarks() {
+	var list *widget.List
+	sel := -1
+	list = widget.NewList(func() int { return len(a.cfg.Bookmarks) },
+		func() fyne.CanvasObject { return widget.NewLabel("") },
+		func(i widget.ListItemID, o fyne.CanvasObject) {
+			b := a.cfg.Bookmarks[i]
+			loc := b.Path
+			if b.Conn != "" {
+				loc = b.Conn + ":" + b.Path
+			}
+			o.(*widget.Label).SetText(b.Name + "   —   " + loc)
+		})
+	list.OnSelected = func(i widget.ListItemID) { sel = i }
+	move := func(d int) {
+		if sel < 0 || sel+d < 0 || sel+d >= len(a.cfg.Bookmarks) {
+			return
+		}
+		bs := a.cfg.Bookmarks
+		bs[sel], bs[sel+d] = bs[sel+d], bs[sel]
+		sel += d
+		list.Select(sel)
+		list.Refresh()
+	}
+	del := widget.NewButton("Delete", func() {
+		if sel < 0 || sel >= len(a.cfg.Bookmarks) {
+			return
+		}
+		a.cfg.Bookmarks = append(a.cfg.Bookmarks[:sel], a.cfg.Bookmarks[sel+1:]...)
+		sel = -1
+		list.UnselectAll()
+		list.Refresh()
+	})
+	up := widget.NewButton("Up", func() { move(-1) })
+	down := widget.NewButton("Down", func() { move(1) })
+	content := container.NewBorder(nil, container.NewHBox(up, down, del), nil, nil, list)
+	d := dialog.NewCustom("Bookmarks", "Close", content, a.win)
+	d.SetOnClosed(func() { _ = a.cfg.Save(); a.focusActive() })
+	d.Resize(fyne.NewSize(600, 450))
+	d.Show()
+}

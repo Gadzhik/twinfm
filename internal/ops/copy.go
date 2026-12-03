@@ -1,0 +1,307 @@
+// Package ops implements file operations that work across any vfs.FS.
+package ops
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"twinfm/internal/vfs"
+)
+
+// Conflict resolution choices.
+type Resolution int
+
+const (
+	Overwrite Resolution = iota
+	Skip
+	OverwriteAll
+	SkipAll
+	Cancel
+	RenameNew // keep both: write under a new name
+)
+
+// ConflictFunc is asked what to do when the destination exists.
+type ConflictFunc func(dst string, src, existing vfs.Entry) Resolution
+
+// Progress tracks a running operation. Fields are updated atomically.
+type Progress struct {
+	TotalBytes int64
+	DoneBytes  atomic.Int64
+	TotalFiles int64
+	DoneFiles  atomic.Int64
+	current    atomic.Value // string
+	Started    time.Time
+}
+
+func (p *Progress) SetCurrent(s string) { p.current.Store(s) }
+func (p *Progress) Current() string {
+	if v, ok := p.current.Load().(string); ok {
+		return v
+	}
+	return ""
+}
+
+// Fraction returns progress in [0,1].
+func (p *Progress) Fraction() float64 {
+	if p.TotalBytes > 0 {
+		return float64(p.DoneBytes.Load()) / float64(p.TotalBytes)
+	}
+	if p.TotalFiles > 0 {
+		return float64(p.DoneFiles.Load()) / float64(p.TotalFiles)
+	}
+	return 0
+}
+
+// Speed returns bytes/second.
+func (p *Progress) Speed() float64 {
+	el := time.Since(p.Started).Seconds()
+	if el <= 0 {
+		return 0
+	}
+	return float64(p.DoneBytes.Load()) / el
+}
+
+// Item is a source entry to copy.
+type Item struct {
+	Path  string
+	Entry vfs.Entry
+}
+
+// Measure computes total size and file count for the items.
+func Measure(ctx context.Context, f vfs.FS, items []Item) (bytes, files int64) {
+	for _, it := range items {
+		if ctx.Err() != nil {
+			return
+		}
+		if it.Entry.IsDir && !it.Entry.IsLink {
+			_ = vfs.Walk(f, it.Path, func(_ string, e vfs.Entry) error {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				if !e.IsDir {
+					bytes += e.Size
+					files++
+				}
+				return nil
+			})
+		} else {
+			bytes += it.Entry.Size
+			files++
+		}
+	}
+	return
+}
+
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+	p   *Progress
+}
+
+func (c ctxReader) Read(b []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := c.r.Read(b)
+	c.p.DoneBytes.Add(int64(n))
+	return n, err
+}
+
+// Copier copies or moves items between file systems.
+type Copier struct {
+	Src, Dst   vfs.FS
+	Move       bool
+	OnConflict ConflictFunc
+	Progress   *Progress
+	sticky     Resolution
+	hasSticky  bool
+}
+
+// Run copies items into dstDir. If len(items)==1 and newName != "", the item
+// is written under that name (copy-as / rename on move).
+func (c *Copier) Run(ctx context.Context, items []Item, dstDir, newName string) error {
+	if c.Dst.ReadOnly() {
+		return vfs.ErrReadOnly
+	}
+	if c.Progress == nil {
+		c.Progress = &Progress{}
+	}
+	c.Progress.Started = time.Now()
+	// Fast path: move within the same FS by rename.
+	if c.Move && c.Src.ID() == c.Dst.ID() {
+		var rest []Item
+		for _, it := range items {
+			name := it.Entry.Name
+			if newName != "" && len(items) == 1 {
+				name = newName
+			}
+			dst := c.Dst.Join(dstDir, name)
+			if dst == it.Path {
+				continue
+			}
+			if _, err := c.Dst.Stat(dst); err == nil {
+				rest = append(rest, it)
+				continue
+			}
+			if err := c.Src.Rename(it.Path, dst); err != nil {
+				rest = append(rest, it)
+				continue
+			}
+			c.Progress.DoneFiles.Add(1)
+		}
+		items = rest
+		if len(items) == 0 {
+			return nil
+		}
+	}
+	c.Progress.TotalBytes, c.Progress.TotalFiles = Measure(ctx, c.Src, items)
+	for _, it := range items {
+		name := it.Entry.Name
+		if newName != "" && len(items) == 1 {
+			name = newName
+		}
+		dst := c.Dst.Join(dstDir, name)
+		if c.Src.ID() == c.Dst.ID() && (dst == it.Path || strings.HasPrefix(dst, it.Path+"/")) {
+			return fmt.Errorf("cannot copy %s into itself", it.Path)
+		}
+		if err := c.copyOne(ctx, it.Path, it.Entry, dst); err != nil {
+			if errors.Is(err, errCancelled) {
+				return context.Canceled
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+var errCancelled = errors.New("cancelled")
+var errSkipped = errors.New("skipped")
+
+func (c *Copier) resolve(dst string, src vfs.Entry) (Resolution, error) {
+	existing, err := c.Dst.Stat(dst)
+	if err != nil {
+		return Overwrite, nil // no conflict
+	}
+	if existing.IsDir && src.IsDir {
+		return Overwrite, nil // merge directories
+	}
+	if c.hasSticky {
+		return c.sticky, nil
+	}
+	if c.OnConflict == nil {
+		return Overwrite, nil
+	}
+	r := c.OnConflict(dst, src, existing)
+	switch r {
+	case OverwriteAll:
+		c.sticky, c.hasSticky = Overwrite, true
+		r = Overwrite
+	case SkipAll:
+		c.sticky, c.hasSticky = Skip, true
+		r = Skip
+	case Cancel:
+		return r, errCancelled
+	}
+	return r, nil
+}
+
+// UniqueName returns a non-existing name like "file (2).txt".
+func UniqueName(f vfs.FS, dir, name string) string {
+	ext := ""
+	base := name
+	if i := strings.LastIndex(name, "."); i > 0 {
+		base, ext = name[:i], name[i:]
+	}
+	for n := 2; ; n++ {
+		cand := fmt.Sprintf("%s (%d)%s", base, n, ext)
+		if _, err := f.Stat(f.Join(dir, cand)); err != nil {
+			return cand
+		}
+	}
+}
+
+func (c *Copier) copyOne(ctx context.Context, src string, e vfs.Entry, dst string) error {
+	if ctx.Err() != nil {
+		return errCancelled
+	}
+	r, err := c.resolve(dst, e)
+	if err != nil {
+		return err
+	}
+	switch r {
+	case Skip:
+		if !e.IsDir {
+			c.Progress.DoneBytes.Add(e.Size)
+			c.Progress.DoneFiles.Add(1)
+		}
+		return nil
+	case RenameNew:
+		dst = c.Dst.Join(c.Dst.Parent(dst), UniqueName(c.Dst, c.Dst.Parent(dst), vfs.Base(dst)))
+	}
+	if e.IsDir && !e.IsLink {
+		if err := vfs.MkdirAll(c.Dst, dst); err != nil {
+			return err
+		}
+		children, err := c.Src.List(src)
+		if err != nil {
+			return err
+		}
+		for _, ch := range children {
+			if err := c.copyOne(ctx, c.Src.Join(src, ch.Name), ch, c.Dst.Join(dst, ch.Name)); err != nil {
+				return err
+			}
+		}
+		if c.Move {
+			return c.Src.Remove(src)
+		}
+		return nil
+	}
+	c.Progress.SetCurrent(src)
+	if err := c.copyFile(ctx, src, e, dst); err != nil {
+		return err
+	}
+	c.Progress.DoneFiles.Add(1)
+	if c.Move {
+		return c.Src.Remove(src)
+	}
+	return nil
+}
+
+func (c *Copier) copyFile(ctx context.Context, src string, e vfs.Entry, dst string) error {
+	in, err := c.Src.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := c.Dst.Create(dst)
+	if err != nil {
+		return err
+	}
+	buf := make([]byte, 1<<20)
+	_, err = io.CopyBuffer(out, ctxReader{ctx, in, c.Progress}, buf)
+	cerr := out.Close()
+	if err != nil {
+		_ = c.Dst.Remove(dst) // don't leave partial files
+		if ctx.Err() != nil {
+			return errCancelled
+		}
+		return err
+	}
+	if cerr != nil {
+		return cerr
+	}
+	// preserve modification time and permissions on local destinations
+	if lp, ok := c.Dst.(vfs.LocalPather); ok && !e.ModTime.IsZero() {
+		_ = os.Chtimes(lp.LocalPath(dst), e.ModTime, e.ModTime)
+		if e.Mode.Perm() != 0 {
+			_ = os.Chmod(lp.LocalPath(dst), e.Mode.Perm())
+		}
+	}
+	return nil
+}
