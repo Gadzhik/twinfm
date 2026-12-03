@@ -1,0 +1,302 @@
+package ui
+
+import (
+	"sort"
+	"strings"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
+
+	"twinfm/internal/vfs"
+)
+
+// Action is a command that can be bound to keys and shown in menus.
+type Action struct {
+	ID       string
+	Title    string
+	Group    string
+	Defaults []string
+	Run      func(a *App)
+}
+
+// actions is the registry of all rebindable commands, in menu/help order.
+// It is filled in init() because several actions refer back to it.
+var actions []Action
+
+func init() { actions = defaultActions() }
+
+func defaultActions() []Action {
+	return []Action{
+		// files
+		{"view", "View", "Files", []string{"F3"}, (*App).view},
+		{"edit", "Edit", "Files", []string{"F4"}, (*App).edit},
+		{"new_file", "New file", "Files", []string{"Shift+F4"}, (*App).newFile},
+		{"copy", "Copy to other panel", "Files", []string{"F5"}, func(a *App) { a.copyOrMove(false) }},
+		{"move", "Move to other panel", "Files", []string{"F6"}, func(a *App) { a.copyOrMove(true) }},
+		{"rename", "Rename", "Files", []string{"F2", "Shift+F6"}, (*App).rename},
+		{"batch_rename", "Batch rename", "Files", []string{"Ctrl+M"}, (*App).batchRename},
+		{"mkdir", "New folder", "Files", []string{"F7"}, (*App).mkdir},
+		{"delete", "Delete to trash", "Files", []string{"F8", "Delete"}, func(a *App) { a.deleteSel(false) }},
+		{"delete_perm", "Delete permanently", "Files", []string{"Shift+Delete", "Shift+F8"}, func(a *App) { a.deleteSel(true) }},
+		{"open_default", "Open with default app", "Files", nil, (*App).openDefaultCurrent},
+		{"pack", "Pack into archive", "Files", []string{"Alt+F5"}, (*App).pack},
+		{"extract", "Extract archive to other panel", "Files", []string{"Alt+F9"}, (*App).extract},
+		{"checksums", "Checksums MD5/SHA", "Files", []string{"Ctrl+K"}, (*App).checksums},
+		{"properties", "Properties / permissions", "Files", []string{"Alt+Return", "Alt+Enter"}, (*App).properties},
+		{"copy_paths", "Copy full path(s)", "Files", []string{"Ctrl+Shift+C"}, (*App).copyPaths},
+		{"clip_copy", "Copy files to clipboard", "Files", []string{"Ctrl+C", "Ctrl+Insert"}, func(a *App) { a.clipSet(false) }},
+		{"clip_cut", "Cut files to clipboard", "Files", []string{"Ctrl+X"}, func(a *App) { a.clipSet(true) }},
+		{"clip_paste", "Paste files", "Files", []string{"Ctrl+V", "Shift+Insert"}, (*App).clipPaste},
+		{"quit", "Quit", "Files", []string{"F10"}, (*App).quit},
+		// selection
+		{"select_all", "Select all", "Select", []string{"Ctrl+A"}, func(a *App) { a.activePanel().selectAll(true) }},
+		{"select_none", "Deselect all", "Select", []string{"Ctrl+Shift+A"}, func(a *App) { a.activePanel().selectAll(false) }},
+		{"select_invert", "Invert selection", "Select", nil, func(a *App) { a.activePanel().invertSel() }},
+		{"select_mask", "Select by mask", "Select", nil, func(a *App) { a.askMask("Select files", true) }},
+		{"deselect_mask", "Deselect by mask", "Select", nil, func(a *App) { a.askMask("Deselect files", false) }},
+		{"all_sizes", "Calculate folder sizes", "Select", []string{"Alt+Shift+Return"}, (*App).calcAllSizes},
+		// commands
+		{"search", "Search", "Commands", []string{"Ctrl+F", "Alt+F7"}, (*App).showSearch},
+		{"quick_view", "Quick view", "Commands", []string{"Ctrl+Q"}, (*App).toggleQuickView},
+		{"compare", "Compare directories", "Commands", []string{"Ctrl+F2", "Shift+F2"}, (*App).compareDirs},
+		{"sync", "Synchronize directories", "Commands", []string{"Ctrl+Shift+S"}, (*App).showSync},
+		{"same_dir", "Same folder in other panel", "Commands", []string{"Ctrl+."}, (*App).sameDirOther},
+		{"open_other", "Open folder in other panel", "Commands", []string{"Ctrl+Left", "Ctrl+Right"}, (*App).openInOther},
+		{"swap", "Swap panels", "Commands", []string{"Ctrl+U"}, (*App).swapPanels},
+		{"terminal", "Embedded terminal show / hide", "Commands", []string{"F9"}, (*App).openTerminal},
+		{"terminal_ext", "External terminal here", "Commands", []string{"Shift+F9"}, (*App).openExternalTerminal},
+		{"focus_cmd", "Focus command line", "Commands", []string{"Ctrl+E"}, func(a *App) { a.win.Canvas().Focus(a.cmdLine) }},
+		{"focus_addr", "Edit address", "Commands", []string{"Ctrl+L"}, func(a *App) { a.win.Canvas().Focus(a.activePanel().addr) }},
+		{"refresh", "Refresh", "Commands", []string{"Ctrl+R"}, (*App).refreshBoth},
+		{"hotkeys", "Configure hotkeys…", "Commands", nil, (*App).showHotkeys},
+		{"user_commands", "Edit user commands…", "Commands", nil, (*App).showUserCommands},
+		// navigation & tabs
+		{"back", "History back", "Tabs", []string{"Alt+Left"}, func(a *App) { a.activePanel().back() }},
+		{"forward", "History forward", "Tabs", []string{"Alt+Right"}, func(a *App) { a.activePanel().forward() }},
+		{"new_tab", "New tab", "Tabs", []string{"Ctrl+T"}, (*App).newTab},
+		{"close_tab", "Close tab", "Tabs", []string{"Ctrl+W"}, func(a *App) { p := a.activePanel(); p.closeTab(p.active) }},
+		{"next_tab", "Next tab", "Tabs", []string{"Ctrl+Tab"}, func(a *App) { a.activePanel().nextTab(1) }},
+		{"prev_tab", "Previous tab", "Tabs", []string{"Ctrl+Shift+Tab"}, func(a *App) { a.activePanel().nextTab(-1) }},
+		{"open_new_tab", "Open folder in new tab", "Tabs", []string{"Ctrl+Up"}, (*App).openInNewTab},
+		// network
+		{"connect", "Connect…", "Network", []string{"Ctrl+N"}, func(a *App) { a.showConnect(vfs.ConnParams{Proto: "sftp"}) }},
+		{"disconnect", "Disconnect current", "Network", nil, (*App).disconnectCurrent},
+		// view
+		{"hidden", "Show hidden files", "View", []string{"Ctrl+H"}, (*App).toggleHidden},
+		{"thumbs", "Thumbnails / list", "View", []string{"Ctrl+G"}, (*App).toggleThumbs},
+		{"theme", "Toggle dark / light theme", "View", nil, (*App).toggleTheme},
+		{"icons", "Toggle system / built-in icons", "View", nil, (*App).toggleIcons},
+		{"sort_name", "Sort by name", "View", []string{"Ctrl+F3"}, func(a *App) { a.activePanel().setSort(vfs.SortName) }},
+		{"sort_ext", "Sort by extension", "View", []string{"Ctrl+F4"}, func(a *App) { a.activePanel().setSort(vfs.SortExt) }},
+		{"sort_time", "Sort by date", "View", []string{"Ctrl+F5"}, func(a *App) { a.activePanel().setSort(vfs.SortTime) }},
+		{"sort_size", "Sort by size", "View", []string{"Ctrl+F6"}, func(a *App) { a.activePanel().setSort(vfs.SortSize) }},
+		// bookmarks
+		{"bookmarks", "Bookmarks / drives…", "Bookmarks", []string{"Ctrl+D"}, func(a *App) { a.showLocationMenu(a.activePanel(), nil) }},
+		{"loc_left", "Drives / bookmarks (left)", "Bookmarks", []string{"Alt+F1"}, func(a *App) { a.showLocationMenu(a.panels[0], nil) }},
+		{"loc_right", "Drives / bookmarks (right)", "Bookmarks", []string{"Alt+F2"}, func(a *App) { a.showLocationMenu(a.panels[1], nil) }},
+		{"add_bookmark", "Bookmark current folder", "Bookmarks", []string{"Ctrl+B"}, (*App).addBookmark},
+		{"manage_bookmarks", "Manage bookmarks…", "Bookmarks", nil, (*App).manageBookmarks},
+		{"help", "Keyboard shortcuts", "Help", []string{"F1"}, (*App).showHelp},
+	}
+}
+
+func actionByID(id string) *Action {
+	for i := range actions {
+		if actions[i].ID == id {
+			return &actions[i]
+		}
+	}
+	return nil
+}
+
+// keysFor returns the effective keys of an action (user override or defaults).
+func (a *App) keysFor(id string) []string {
+	if v, ok := a.cfg.Hotkeys[id]; ok {
+		return splitKeys(v)
+	}
+	if act := actionByID(id); act != nil {
+		return act.Defaults
+	}
+	for _, uc := range a.cfg.UserCommands {
+		if "user:"+uc.Name == id {
+			return splitKeys(uc.Keys)
+		}
+	}
+	return nil
+}
+
+func splitKeys(s string) []string {
+	var out []string
+	for _, k := range strings.Split(s, ",") {
+		if k = normalizeKey(strings.TrimSpace(k)); k != "" {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// normalizeKey orders modifiers canonically: Ctrl+Alt+Shift+Super+Key.
+func normalizeKey(k string) string {
+	if k == "" {
+		return ""
+	}
+	parts := strings.Split(k, "+")
+	key := parts[len(parts)-1]
+	if key == "" && len(parts) >= 2 { // "Ctrl++"
+		key = "+"
+		parts = parts[:len(parts)-1]
+	}
+	var m fyne.KeyModifier
+	for _, p := range parts[:len(parts)-1] {
+		switch strings.ToLower(p) {
+		case "ctrl", "control":
+			m |= fyne.KeyModifierControl
+		case "alt":
+			m |= fyne.KeyModifierAlt
+		case "shift":
+			m |= fyne.KeyModifierShift
+		case "super", "win", "cmd":
+			m |= fyne.KeyModifierSuper
+		}
+	}
+	if len(key) == 1 {
+		key = strings.ToUpper(key)
+	}
+	return modString(m) + key
+}
+
+// rebuildBindings computes key -> action id, including user commands.
+func (a *App) rebuildBindings() {
+	a.bindings = map[string]string{}
+	for _, act := range actions {
+		for _, k := range a.keysFor(act.ID) {
+			a.bindings[k] = act.ID
+		}
+	}
+	for _, uc := range a.cfg.UserCommands {
+		for _, k := range splitKeys(uc.Keys) {
+			a.bindings[k] = "user:" + uc.Name
+		}
+	}
+	a.registerCanvasShortcuts()
+}
+
+// runAction executes an action or user command by id.
+func (a *App) runAction(id string) bool {
+	if strings.HasPrefix(id, "user:") {
+		for _, uc := range a.cfg.UserCommands {
+			if "user:"+uc.Name == id {
+				a.runUserCommand(uc)
+				return true
+			}
+		}
+		return false
+	}
+	if act := actionByID(id); act != nil && act.Run != nil {
+		act.Run(a)
+		return true
+	}
+	return false
+}
+
+// dispatchKey runs the action bound to a key string like "Ctrl+T".
+func (a *App) dispatchKey(k string) bool {
+	if id, ok := a.bindings[normalizeKey(k)]; ok {
+		return a.runAction(id)
+	}
+	return false
+}
+
+// parseKey converts "Ctrl+Shift+T" to a key name and modifiers.
+func parseKey(k string) (fyne.KeyName, fyne.KeyModifier) {
+	k = normalizeKey(k)
+	parts := strings.Split(k, "+")
+	key := parts[len(parts)-1]
+	var m fyne.KeyModifier
+	for _, p := range parts[:len(parts)-1] {
+		switch p {
+		case "Ctrl":
+			m |= fyne.KeyModifierControl
+		case "Alt":
+			m |= fyne.KeyModifierAlt
+		case "Shift":
+			m |= fyne.KeyModifierShift
+		case "Super":
+			m |= fyne.KeyModifierSuper
+		}
+	}
+	return fyne.KeyName(key), m
+}
+
+// registerCanvasShortcuts makes bound shortcuts work when no widget is focused.
+func (a *App) registerCanvasShortcuts() {
+	if a.win == nil {
+		return
+	}
+	c := a.win.Canvas()
+	for _, s := range []fyne.Shortcut{&fyne.ShortcutSelectAll{}, &fyne.ShortcutCopy{}, &fyne.ShortcutPaste{}, &fyne.ShortcutCut{}} {
+		c.AddShortcut(s, a.handleShortcut)
+	}
+	for k := range a.bindings {
+		name, m := parseKey(k)
+		if m&(fyne.KeyModifierControl|fyne.KeyModifierAlt|fyne.KeyModifierSuper) != 0 {
+			c.AddShortcut(&desktop.CustomShortcut{KeyName: name, Modifier: m}, a.handleShortcut)
+		}
+	}
+}
+
+// menuItem creates a menu entry for an action, showing its current keys.
+func (a *App) menuItem(id string) *fyne.MenuItem {
+	act := actionByID(id)
+	label := act.Title
+	if ks := a.keysFor(id); len(ks) > 0 {
+		label += "  (" + strings.Join(ks, " / ") + ")"
+	}
+	return fyne.NewMenuItem(label, func() { a.runAction(id) })
+}
+
+func (a *App) groupMenu(group, title string, extra ...*fyne.MenuItem) *fyne.Menu {
+	var items []*fyne.MenuItem
+	for _, act := range actions {
+		if act.Group == group {
+			items = append(items, a.menuItem(act.ID))
+		}
+	}
+	items = append(items, extra...)
+	return fyne.NewMenu(title, items...)
+}
+
+func (a *App) buildMenu() *fyne.MainMenu {
+	cmds := a.groupMenu("Commands", "Commands")
+	if len(a.cfg.UserCommands) > 0 {
+		var ucItems []*fyne.MenuItem
+		names := make([]string, 0, len(a.cfg.UserCommands))
+		for _, uc := range a.cfg.UserCommands {
+			names = append(names, uc.Name)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			n := n
+			label := n
+			for _, uc := range a.cfg.UserCommands {
+				if uc.Name == n && uc.Keys != "" {
+					label += "  (" + uc.Keys + ")"
+				}
+			}
+			ucItems = append(ucItems, fyne.NewMenuItem(label, func() { a.runAction("user:" + n) }))
+		}
+		sub := fyne.NewMenuItem("User commands", nil)
+		sub.ChildMenu = fyne.NewMenu("", ucItems...)
+		cmds.Items = append(cmds.Items, fyne.NewMenuItemSeparator(), sub)
+	}
+	return fyne.NewMainMenu(
+		a.groupMenu("Files", "Files"),
+		a.groupMenu("Select", "Select"),
+		cmds,
+		a.groupMenu("Tabs", "Tabs"),
+		a.groupMenu("Network", "Network"),
+		a.groupMenu("View", "View"),
+		a.groupMenu("Bookmarks", "Bookmarks"),
+		a.groupMenu("Help", "Help"),
+	)
+}

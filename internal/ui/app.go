@@ -2,6 +2,7 @@
 package ui
 
 import (
+	"fmt"
 	"image/color"
 	"strings"
 
@@ -33,7 +34,8 @@ type App struct {
 	term     *termPane
 	vsplit   *container.Split
 	center   *fyne.Container
-	qvTarget *Panel // panel showing the quick view, nil when off
+	bindings map[string]string // normalized key -> action id
+	qvTarget *Panel            // panel showing the quick view, nil when off
 }
 
 type clipboard struct {
@@ -100,8 +102,8 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	a.center = container.NewStack(a.split)
 	content := container.NewBorder(a.buildToolbar(), container.NewVBox(a.cmdLine, a.buildFKeyBar()), nil, nil, a.center)
 	a.win.SetContent(content)
+	a.rebuildBindings()
 	a.win.SetMainMenu(a.buildMenu())
-	a.registerCanvasShortcuts()
 	a.win.SetCloseIntercept(func() { a.quit() })
 	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
 		a.handleKey(a.activePanel(), ev.Name, currentModifiers())
@@ -297,81 +299,6 @@ func (a *App) buildFKeyBar() fyne.CanvasObject {
 	)
 }
 
-func (a *App) buildMenu() *fyne.MainMenu {
-	item := fyne.NewMenuItem
-	file := fyne.NewMenu("Files",
-		item("Open / Enter", func() { p := a.activePanel(); p.rowActivated(p.tab().cursor) }),
-		item("Open with default app", func() { a.openDefaultCurrent() }),
-		item("View  (F3)", a.view),
-		item("Edit  (F4)", a.edit),
-		item("New file  (Shift+F4)", a.newFile),
-		fyne.NewMenuItemSeparator(),
-		item("Copy  (F5)", func() { a.copyOrMove(false) }),
-		item("Move  (F6)", func() { a.copyOrMove(true) }),
-		item("Rename  (F2)", a.rename),
-		item("Batch rename  (Ctrl+M)", a.batchRename),
-		item("New folder  (F7)", a.mkdir),
-		item("Delete to trash  (F8 / Del)", func() { a.deleteSel(false) }),
-		item("Delete permanently  (Shift+Del)", func() { a.deleteSel(true) }),
-		fyne.NewMenuItemSeparator(),
-		item("Pack into archive  (Alt+F5)", a.pack),
-		item("Extract archive to other panel  (Alt+F9)", a.extract),
-		item("Checksums MD5/SHA  (Ctrl+K)", a.checksums),
-		item("Properties / permissions  (Alt+Enter)", a.properties),
-		item("Copy full path(s) to clipboard  (Ctrl+Shift+C)", a.copyPaths),
-		fyne.NewMenuItemSeparator(),
-		item("Quit  (F10)", a.quit),
-	)
-	sel := fyne.NewMenu("Select",
-		item("Select all  (Ctrl+A)", func() { a.activePanel().selectAll(true) }),
-		item("Deselect all  (Ctrl+Shift+A)", func() { a.activePanel().selectAll(false) }),
-		item("Invert selection  (*)", func() { a.activePanel().invertSel() }),
-		item("Select by mask  (+)", func() { a.askMask("Select files", true) }),
-		item("Deselect by mask  (-)", func() { a.askMask("Deselect files", false) }),
-		item("Calculate folder sizes  (Alt+Shift+Enter)", a.calcAllSizes),
-	)
-	cmds := fyne.NewMenu("Commands",
-		item("Search  (Alt+F7 / Ctrl+F)", a.showSearch),
-		item("Compare directories  (Ctrl+F2)", a.compareDirs),
-		item("Synchronize directories…  (Ctrl+Shift+S)", a.showSync),
-		item("Same directory in other panel  (Ctrl+.)", a.sameDirOther),
-		item("Quick view  (Ctrl+Q)", a.toggleQuickView),
-		item("Swap panels  (Ctrl+U)", a.swapPanels),
-		item("Embedded terminal show / hide  (F9)", func() { a.term.toggleVisible() }),
-		item("External terminal here  (Shift+F9)", a.openExternalTerminal),
-		item("Focus command line  (Ctrl+E)", func() { a.win.Canvas().Focus(a.cmdLine) }),
-		item("Refresh  (Ctrl+R)", a.refreshBoth),
-	)
-	tabs := fyne.NewMenu("Tabs",
-		item("New tab  (Ctrl+T)", a.newTab),
-		item("Close tab  (Ctrl+W)", func() { p := a.activePanel(); p.closeTab(p.active) }),
-		item("Next tab  (Ctrl+Tab)", func() { a.activePanel().nextTab(1) }),
-		item("Previous tab  (Ctrl+Shift+Tab)", func() { a.activePanel().nextTab(-1) }),
-		item("Open folder in new tab  (Ctrl+Up)", a.openInNewTab),
-	)
-	net := fyne.NewMenu("Network",
-		item("Connect…  (Ctrl+N)", func() { a.showConnect(vfs.ConnParams{Proto: "sftp"}) }),
-		item("Disconnect current", a.disconnectCurrent),
-	)
-	view := fyne.NewMenu("View",
-		item("Show hidden files  (Ctrl+H)", a.toggleHidden),
-		item("Toggle dark / light theme", a.toggleTheme),
-		item("Thumbnails / list  (Ctrl+G)", a.toggleThumbs),
-		item("Toggle system / built-in icons", a.toggleIcons),
-		item("Sort by name  (Ctrl+F3)", func() { a.activePanel().setSort(vfs.SortName) }),
-		item("Sort by extension  (Ctrl+F4)", func() { a.activePanel().setSort(vfs.SortExt) }),
-		item("Sort by date  (Ctrl+F5)", func() { a.activePanel().setSort(vfs.SortTime) }),
-		item("Sort by size  (Ctrl+F6)", func() { a.activePanel().setSort(vfs.SortSize) }),
-	)
-	bm := fyne.NewMenu("Bookmarks",
-		item("Bookmarks / drives…  (Ctrl+D)", func() { a.showLocationMenu(a.activePanel(), nil) }),
-		item("Bookmark current folder  (Ctrl+B)", a.addBookmark),
-		item("Manage bookmarks…", a.manageBookmarks),
-	)
-	help := fyne.NewMenu("Help", item("Keyboard shortcuts  (F1)", a.showHelp))
-	return fyne.NewMainMenu(file, sel, cmds, tabs, net, view, bm, help)
-}
-
 // ---------------------------------------------------------------- keyboard
 
 func shortcutKey(s fyne.Shortcut) string {
@@ -420,109 +347,8 @@ func modString(m fyne.KeyModifier) string {
 	return s
 }
 
-// registerCanvasShortcuts makes shortcuts work when no widget is focused.
-func (a *App) registerCanvasShortcuts() {
-	c := a.win.Canvas()
-	for _, s := range []fyne.Shortcut{&fyne.ShortcutSelectAll{}, &fyne.ShortcutCopy{}, &fyne.ShortcutPaste{}, &fyne.ShortcutCut{}} {
-		c.AddShortcut(s, a.handleShortcut)
-	}
-	keys := []fyne.KeyName{fyne.KeyT, fyne.KeyW, fyne.KeyR, fyne.KeyH, fyne.KeyU, fyne.KeyD, fyne.KeyB,
-		fyne.KeyN, fyne.KeyM, fyne.KeyK, fyne.KeyL, fyne.KeyF, fyne.KeyE, fyne.KeyQ, fyne.KeyG, fyne.KeyTab, fyne.KeyPeriod}
-	for _, k := range keys {
-		c.AddShortcut(&desktop.CustomShortcut{KeyName: k, Modifier: fyne.KeyModifierControl}, a.handleShortcut)
-	}
-	c.AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyS, Modifier: fyne.KeyModifierControl | fyne.KeyModifierShift}, a.handleShortcut)
-	for _, k := range []fyne.KeyName{fyne.KeyF5, fyne.KeyF7, fyne.KeyF9, fyne.KeyLeft, fyne.KeyRight, fyne.KeyReturn, fyne.KeyF1, fyne.KeyF2} {
-		c.AddShortcut(&desktop.CustomShortcut{KeyName: k, Modifier: fyne.KeyModifierAlt}, a.handleShortcut)
-	}
-}
-
 func (a *App) handleShortcut(s fyne.Shortcut) {
-	p := a.activePanel()
-	switch shortcutKey(s) {
-	case "Ctrl+A":
-		p.selectAll(true)
-	case "Ctrl+Shift+A":
-		p.selectAll(false)
-	case "Ctrl+C", "Ctrl+Insert":
-		a.clipSet(false)
-	case "Ctrl+X":
-		a.clipSet(true)
-	case "Ctrl+V", "Shift+Insert":
-		a.clipPaste()
-	case "Shift+Delete":
-		a.deleteSel(true)
-	case "Ctrl+Shift+C":
-		a.copyPaths()
-	case "Ctrl+T":
-		a.newTab()
-	case "Ctrl+W":
-		p.closeTab(p.active)
-	case "Ctrl+Tab":
-		p.nextTab(1)
-	case "Ctrl+Shift+Tab":
-		p.nextTab(-1)
-	case "Ctrl+R":
-		a.refreshBoth()
-	case "Ctrl+H":
-		a.toggleHidden()
-	case "Ctrl+U":
-		a.swapPanels()
-	case "Ctrl+D":
-		a.showLocationMenu(p, nil)
-	case "Ctrl+B":
-		a.addBookmark()
-	case "Ctrl+N":
-		a.showConnect(vfs.ConnParams{Proto: "sftp"})
-	case "Ctrl+M":
-		a.batchRename()
-	case "Ctrl+K":
-		a.checksums()
-	case "Ctrl+L":
-		a.win.Canvas().Focus(p.addr)
-	case "Ctrl+E":
-		a.win.Canvas().Focus(a.cmdLine)
-	case "Ctrl+F", "Alt+F7":
-		a.showSearch()
-	case "Ctrl+Q":
-		a.toggleQuickView()
-	case "Ctrl+G":
-		a.toggleThumbs()
-	case "Ctrl+Shift+S":
-		a.showSync()
-	case "Ctrl+.":
-		a.sameDirOther()
-	case "Ctrl+F2":
-		a.compareDirs()
-	case "Ctrl+F3":
-		p.setSort(vfs.SortName)
-	case "Ctrl+F4":
-		p.setSort(vfs.SortExt)
-	case "Ctrl+F5":
-		p.setSort(vfs.SortTime)
-	case "Ctrl+F6":
-		p.setSort(vfs.SortSize)
-	case "Ctrl+Up":
-		a.openInNewTab()
-	case "Ctrl+Left", "Ctrl+Right":
-		a.openInOther()
-	case "Alt+Left":
-		p.back()
-	case "Alt+Right":
-		p.forward()
-	case "Alt+Return", "Alt+Enter":
-		a.properties()
-	case "Alt+Shift+Return", "Alt+Shift+Enter":
-		a.calcAllSizes()
-	case "Alt+F5":
-		a.pack()
-	case "Alt+F9":
-		a.extract()
-	case "Alt+F1":
-		a.showLocationMenu(a.panels[0], nil)
-	case "Alt+F2":
-		a.showLocationMenu(a.panels[1], nil)
-	}
+	a.dispatchKey(shortcutKey(s))
 }
 
 func (a *App) handleKey(p *Panel, k fyne.KeyName, mods fyne.KeyModifier) {
@@ -606,11 +432,7 @@ func (a *App) handleKey(p *Panel, k fyne.KeyName, mods fyne.KeyModifier) {
 		}
 	case fyne.KeyTab:
 		if mods&fyne.KeyModifierControl != 0 {
-			if shift {
-				p.nextTab(-1)
-			} else {
-				p.nextTab(1)
-			}
+			a.dispatchKey(modString(mods) + "Tab")
 			return
 		}
 		p.other().focus()
@@ -622,42 +444,8 @@ func (a *App) handleKey(p *Panel, k fyne.KeyName, mods fyne.KeyModifier) {
 		if e, ok := t.current(); ok && e.IsDir && e.Name != ".." {
 			a.calcSize(p, e.Name)
 		}
-	case fyne.KeyF1:
-		a.showHelp()
-	case fyne.KeyF2:
-		if shift {
-			a.compareDirs()
-		} else {
-			a.rename()
-		}
-	case fyne.KeyF3:
-		a.view()
-	case fyne.KeyF4:
-		if shift {
-			a.newFile()
-		} else {
-			a.edit()
-		}
-	case fyne.KeyF5:
-		a.copyOrMove(false)
-	case fyne.KeyF6:
-		if shift {
-			a.rename()
-		} else {
-			a.copyOrMove(true)
-		}
-	case fyne.KeyF7:
-		a.mkdir()
-	case fyne.KeyF8, fyne.KeyDelete:
-		a.deleteSel(shift)
-	case fyne.KeyF9:
-		if shift {
-			a.openExternalTerminal()
-		} else {
-			a.openTerminal()
-		}
-	case fyne.KeyF10:
-		a.quit()
+	default:
+		a.dispatchKey(modString(mods) + string(k))
 	}
 }
 
@@ -772,62 +560,45 @@ func (a *App) showText(title, text string) {
 }
 
 func (a *App) showHelp() {
-	help := `NAVIGATION
+	var sb strings.Builder
+	sb.WriteString(`NAVIGATION (fixed keys)
   Enter / double-click   open folder, archive or file
   Backspace / Left       parent folder (clears quick filter first)
   Tab                    switch panel
-  Alt+Left / Alt+Right   history back / forward
-  Ctrl+L                 edit address (paths, sftp://user@host, ftp://host)
-  Ctrl+D, Alt+F1/F2      bookmarks, drives, connections
-  Ctrl+B                 bookmark current folder
-  Ctrl+.                 same folder in other panel
-  Ctrl+Left/Right        open folder under cursor in other panel
-  Ctrl+U                 swap panels
-  type letters           quick filter (Esc clears)
-
-TABS
-  Ctrl+T / Ctrl+W        new / close tab
-  Ctrl+Tab               next tab
-  Ctrl+Up                open folder under cursor in a new tab
-
-SELECTION
   Insert                 select + move down
   Space                  select (and calculate folder size)
-  Shift+arrows, Ctrl/Shift+click
+  Shift+arrows, Ctrl/Shift+click   select ranges
   + / - / *              select by mask / deselect / invert
-  Ctrl+A, Ctrl+Shift+A   select all / none
-
-FILE OPERATIONS
-  F2 / Shift+F6          rename          Ctrl+M  batch rename
-  F3                     view (text/hex/image)
-  F4 / Shift+F4          edit / new file
-  F5 / F6                copy / move to other panel (works across disks, archives, SFTP, FTP)
-  F7                     new folder
-  F8 / Del               delete to trash     Shift+Del  delete permanently
-  Ctrl+C / Ctrl+X / Ctrl+V   copy / cut / paste files
-  Ctrl+Shift+C           copy full paths
-  Alt+F5 / Alt+F9        pack to zip/tar.gz / extract archive
-  Ctrl+K                 checksums (MD5, SHA-1, SHA-256)
-  Alt+Enter              properties and permissions
-  Alt+Shift+Enter        calculate all folder sizes
-
-TOOLS
-  Alt+F7 / Ctrl+F        search by name/content
-  Ctrl+F2 / Shift+F2     compare directories (Esc clears marks)
-  Ctrl+Shift+S           synchronize directories (left ↔ right, mirror, by content)
-  Ctrl+N                 connect SFTP / FTP / FTPS
-  F9                     embedded terminal under the panels (F9 again hides it)
-  Shift+F9               external terminal window   Ctrl+E  command line
-  Ctrl+G                 thumbnails / detailed list
-  Ctrl+H                 show hidden files   Ctrl+R  refresh
-  Ctrl+F3..F6            sort by name / ext / date / size
-  Ctrl+Q                 quick view: preview of the file under the cursor
-                         (image, text, hex, archive contents, folder sizes)
-  F10                    quit`
-	lbl := widget.NewLabel(help)
+  type letters           quick filter (Esc clears)
+  Esc                    clear filter / compare marks
+`)
+	group := ""
+	for _, act := range actions {
+		if act.Group != group {
+			group = act.Group
+			sb.WriteString("\n" + strings.ToUpper(group) + "\n")
+		}
+		keys := strings.Join(a.keysFor(act.ID), " / ")
+		if keys == "" {
+			keys = "—"
+		}
+		fmt.Fprintf(&sb, "  %-24s %s\n", keys, act.Title)
+	}
+	if len(a.cfg.UserCommands) > 0 {
+		sb.WriteString("\nUSER COMMANDS\n")
+		for _, uc := range a.cfg.UserCommands {
+			k := uc.Keys
+			if k == "" {
+				k = "—"
+			}
+			fmt.Fprintf(&sb, "  %-24s %s\n", k, uc.Name)
+		}
+	}
+	sb.WriteString("\nAll keys can be changed: Commands › Configure hotkeys…")
+	lbl := widget.NewLabel(sb.String())
 	lbl.TextStyle.Monospace = true
 	d := dialog.NewCustom("Keyboard shortcuts", "Close", container.NewVScroll(lbl), a.win)
-	d.Resize(fyne.NewSize(700, 600))
+	d.Resize(fyne.NewSize(760, 640))
 	d.SetOnClosed(a.focusActive)
 	d.Show()
 }

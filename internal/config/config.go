@@ -17,6 +17,16 @@ type Bookmark struct {
 	Conn string `json:"conn,omitempty"`
 }
 
+// UserCommand is a custom shell command bound to keys / shown in the menu.
+// Placeholders: %p current folder, %n name under cursor, %f its full path,
+// %s selected full paths (quoted), %o other panel folder, %O other panel cursor path.
+type UserCommand struct {
+	Name    string `json:"name"`
+	Keys    string `json:"keys,omitempty"`
+	Command string `json:"command"`
+	Mode    string `json:"mode"` // "terminal" (embedded), "output" (show output), "background"
+}
+
 // TabState is persisted for restoring tabs on start (local tabs only).
 type TabState struct {
 	Path string `json:"path"`
@@ -32,19 +42,21 @@ type PanelState struct {
 
 // Config is the full settings file.
 type Config struct {
-	Bookmarks     []Bookmark       `json:"bookmarks"`
-	Connections   []vfs.ConnParams `json:"connections"`
-	Left          PanelState       `json:"left"`
-	Right         PanelState       `json:"right"`
-	ShowHidden    bool             `json:"show_hidden"`
-	Theme         string           `json:"theme"` // "dark", "light", "" = system
-	UseTrash      bool             `json:"use_trash"`
-	ConfirmDelete bool             `json:"confirm_delete"`
-	WindowW       float32          `json:"window_w"`
-	WindowH       float32          `json:"window_h"`
-	Split         float64          `json:"split"`
-	TermSplit     float64          `json:"term_split"`
-	ClassicIcons  bool             `json:"classic_icons"` // built-in icons instead of the system theme
+	Bookmarks     []Bookmark        `json:"bookmarks"`
+	Hotkeys       map[string]string `json:"hotkeys,omitempty"` // action id -> "Ctrl+T, F5" (overrides)
+	UserCommands  []UserCommand     `json:"user_commands,omitempty"`
+	Connections   []vfs.ConnParams  `json:"connections"`
+	Left          PanelState        `json:"left"`
+	Right         PanelState        `json:"right"`
+	ShowHidden    bool              `json:"show_hidden"`
+	Theme         string            `json:"theme"` // "dark", "light", "" = system
+	UseTrash      bool              `json:"use_trash"`
+	ConfirmDelete bool              `json:"confirm_delete"`
+	WindowW       float32           `json:"window_w"`
+	WindowH       float32           `json:"window_h"`
+	Split         float64           `json:"split"`
+	TermSplit     float64           `json:"term_split"`
+	ClassicIcons  bool              `json:"classic_icons"` // built-in icons instead of the system theme
 
 	mu   sync.Mutex
 	path string
