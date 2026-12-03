@@ -233,9 +233,9 @@ func (s *SFTP) Rename(from, to string) error {
 	return nil
 }
 func (s *SFTP) Chmod(p string, mode fs.FileMode) error { return s.c.Chmod(p, mode) }
-func (s *SFTP) Join(elem ...string) string               { return SlashJoin(elem...) }
-func (s *SFTP) Parent(p string) string                   { return SlashParent(p) }
-func (s *SFTP) Root(string) string                       { return "/" }
+func (s *SFTP) Join(elem ...string) string             { return SlashJoin(elem...) }
+func (s *SFTP) Parent(p string) string                 { return SlashParent(p) }
+func (s *SFTP) Root(string) string                     { return "/" }
 
 // ---------------------------------------------------------------- FTP
 
@@ -435,4 +435,3 @@ func Dial(p ConnParams, prompt HostKeyPrompt) (FS, error) {
 		return DialSFTP(p, prompt)
 	}
 }
-

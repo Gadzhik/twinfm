@@ -2,12 +2,14 @@ package ui
 
 import (
 	"os"
+	"strings"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/config"
 	"twinfm/internal/vfs"
@@ -124,6 +126,35 @@ func TestKeyboardNavigation(t *testing.T) {
 	fyne.DoAndWait(func() { l.closeTab(1) })
 	if len(l.tabs) != 1 {
 		t.Fatal("close tab")
+	}
+
+	// Ctrl+Q quick view: right panel previews the left cursor item
+	fyne.DoAndWait(func() { l.focus(); l.setCursor(3) }) // file.txt
+	fyne.DoAndWait(func() { a.toggleQuickView() })
+	if a.qvTarget != r || r.normal.Visible() || !r.qv.box.Visible() {
+		t.Fatal("quick view not shown in right panel")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		var txt string
+		fyne.DoAndWait(func() {
+			if len(r.qv.body.Objects) == 1 {
+				if g, ok := r.qv.body.Objects[0].(*widget.TextGrid); ok {
+					txt = g.Text()
+				}
+			}
+		})
+		if strings.Contains(txt, "hello") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("quick view did not show file content, got %q", txt)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	fyne.DoAndWait(func() { a.toggleQuickView() })
+	if a.qvTarget != nil || !r.normal.Visible() {
+		t.Fatal("quick view not closed")
 	}
 
 	// F9 toggles the embedded terminal under the panels

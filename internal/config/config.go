@@ -32,18 +32,18 @@ type PanelState struct {
 
 // Config is the full settings file.
 type Config struct {
-	Bookmarks    []Bookmark       `json:"bookmarks"`
-	Connections  []vfs.ConnParams `json:"connections"`
-	Left         PanelState       `json:"left"`
-	Right        PanelState       `json:"right"`
-	ShowHidden   bool             `json:"show_hidden"`
-	Theme        string           `json:"theme"` // "dark", "light", "" = system
-	UseTrash     bool             `json:"use_trash"`
-	ConfirmDelete bool            `json:"confirm_delete"`
-	WindowW      float32          `json:"window_w"`
-	WindowH      float32          `json:"window_h"`
-	Split        float64          `json:"split"`
-	TermSplit    float64          `json:"term_split"`
+	Bookmarks     []Bookmark       `json:"bookmarks"`
+	Connections   []vfs.ConnParams `json:"connections"`
+	Left          PanelState       `json:"left"`
+	Right         PanelState       `json:"right"`
+	ShowHidden    bool             `json:"show_hidden"`
+	Theme         string           `json:"theme"` // "dark", "light", "" = system
+	UseTrash      bool             `json:"use_trash"`
+	ConfirmDelete bool             `json:"confirm_delete"`
+	WindowW       float32          `json:"window_w"`
+	WindowH       float32          `json:"window_h"`
+	Split         float64          `json:"split"`
+	TermSplit     float64          `json:"term_split"`
 
 	mu   sync.Mutex
 	path string

@@ -20,19 +20,20 @@ import (
 
 // App is the main application.
 type App struct {
-	fa      fyne.App
-	win     fyne.Window
-	cfg     *config.Config
-	local   *vfs.Local
-	panels  [2]*Panel
-	active  int
-	split   *container.Split
-	conns   map[string]vfs.FS // open remote connections by ID
-	clip    clipboard
-	cmdLine *widget.Entry
-	term    *termPane
-	vsplit  *container.Split
-	center  *fyne.Container
+	fa       fyne.App
+	win      fyne.Window
+	cfg      *config.Config
+	local    *vfs.Local
+	panels   [2]*Panel
+	active   int
+	split    *container.Split
+	conns    map[string]vfs.FS // open remote connections by ID
+	clip     clipboard
+	cmdLine  *widget.Entry
+	term     *termPane
+	vsplit   *container.Split
+	center   *fyne.Container
+	qvTarget *Panel // panel showing the quick view, nil when off
 }
 
 type clipboard struct {
@@ -198,6 +199,9 @@ func (a *App) setActive(p *Panel) {
 	if p == nil {
 		return
 	}
+	if p == a.qvTarget { // focusing the preview side turns quick view off
+		a.closeQuickView()
+	}
 	prev := a.active
 	a.active = p.side
 	for _, q := range a.panels {
@@ -312,6 +316,7 @@ func (a *App) buildMenu() *fyne.MainMenu {
 		item("Search  (Alt+F7 / Ctrl+F)", a.showSearch),
 		item("Compare directories  (Ctrl+F2)", a.compareDirs),
 		item("Same directory in other panel  (Ctrl+.)", a.sameDirOther),
+		item("Quick view  (Ctrl+Q)", a.toggleQuickView),
 		item("Swap panels  (Ctrl+U)", a.swapPanels),
 		item("Embedded terminal show / hide  (F9)", func() { a.term.toggleVisible() }),
 		item("External terminal here  (Shift+F9)", a.openExternalTerminal),
@@ -458,7 +463,7 @@ func (a *App) handleShortcut(s fyne.Shortcut) {
 	case "Ctrl+F", "Alt+F7":
 		a.showSearch()
 	case "Ctrl+Q":
-		a.quit()
+		a.toggleQuickView()
 	case "Ctrl+.":
 		a.sameDirOther()
 	case "Ctrl+F2":
@@ -669,6 +674,7 @@ func (a *App) sameDirOther() {
 }
 
 func (a *App) swapPanels() {
+	a.closeQuickView()
 	l, r := a.panels[0], a.panels[1]
 	l.tabs, r.tabs = r.tabs, l.tabs
 	l.active, r.active = r.active, l.active
@@ -775,7 +781,9 @@ TOOLS
   Shift+F9               external terminal window   Ctrl+E  command line
   Ctrl+H                 show hidden files   Ctrl+R  refresh
   Ctrl+F3..F6            sort by name / ext / date / size
-  F10 / Ctrl+Q           quit`
+  Ctrl+Q                 quick view: preview of the file under the cursor
+                         (image, text, hex, archive contents, folder sizes)
+  F10                    quit`
 	lbl := widget.NewLabel(help)
 	lbl.TextStyle.Monospace = true
 	d := dialog.NewCustom("Keyboard shortcuts", "Close", container.NewVScroll(lbl), a.win)
@@ -830,4 +838,3 @@ func (a *App) releaseFS(t *Tab) {
 		t.fs.Close()
 	}
 }
-

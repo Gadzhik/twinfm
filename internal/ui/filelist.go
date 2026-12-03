@@ -181,7 +181,6 @@ func currentModifiers() fyne.KeyModifier {
 
 // ---------------------------------------------------------------- header
 
-
 // ---------------------------------------------------------------- FileList
 
 // FileList renders the entries of a panel's active tab and receives keyboard focus.
@@ -399,9 +398,9 @@ func (fl *FileList) FocusGained() {
 	fl.focused = true
 	fl.panel.app.setActive(fl.panel)
 }
-func (fl *FileList) FocusLost()        { fl.focused = false }
-func (fl *FileList) AcceptsTab() bool  { return true }
-func (fl *FileList) TypedRune(r rune)  { fl.panel.typedRune(r) }
+func (fl *FileList) FocusLost()       { fl.focused = false }
+func (fl *FileList) AcceptsTab() bool { return true }
+func (fl *FileList) TypedRune(r rune) { fl.panel.typedRune(r) }
 func (fl *FileList) TypedKey(ev *fyne.KeyEvent) {
 	fl.panel.app.handleKey(fl.panel, ev.Name, currentModifiers())
 }
@@ -414,4 +413,3 @@ func (fl *FileList) refreshAll() {
 	fl.updateHeader()
 	fl.list.Refresh()
 }
-

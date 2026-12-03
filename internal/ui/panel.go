@@ -91,18 +91,20 @@ func (t *Tab) title() string {
 
 // Panel is one side of the commander.
 type Panel struct {
-	app     *App
-	side    int
-	tabs    []*Tab
-	active  int
-	docTabs *container.DocTabs
-	list    *FileList
-	addr    *addrEntry
-	status  *widget.Label
-	free    *widget.Label
-	root    fyne.CanvasObject
+	app       *App
+	side      int
+	tabs      []*Tab
+	active    int
+	docTabs   *container.DocTabs
+	list      *FileList
+	addr      *addrEntry
+	status    *widget.Label
+	free      *widget.Label
+	root      fyne.CanvasObject
 	activeBar *canvas.Rectangle
 	switching bool
+	normal    *fyne.Container // header + list + status
+	qv        *quickView      // preview shown instead of the list (Ctrl+Q)
 }
 
 type addrEntry struct {
@@ -169,7 +171,10 @@ func newPanel(a *App, side int) *Panel {
 	p.activeBar.SetMinSize(fyne.NewSize(0, 3))
 	header := container.NewVBox(p.activeBar, top, p.docTabs)
 	bottom := container.NewBorder(nil, nil, nil, p.free, p.status)
-	p.root = container.NewBorder(header, bottom, nil, nil, p.list)
+	p.normal = container.NewBorder(header, bottom, nil, nil, p.list)
+	p.qv = newQuickView(a)
+	p.qv.box.Hide()
+	p.root = container.NewStack(p.normal, p.qv.box)
 	return p
 }
 
@@ -328,6 +333,7 @@ func (p *Panel) rebuild(t *Tab, focusName string) {
 	if t == p.tab() {
 		p.refreshView()
 		p.list.list.ScrollTo(t.cursor)
+		p.app.cursorMoved(p)
 	}
 	t.item.Text = t.title()
 	p.docTabs.Refresh()
@@ -515,6 +521,7 @@ func (p *Panel) setCursor(i int) {
 	p.list.list.RefreshItem(old)
 	p.list.list.RefreshItem(i)
 	p.list.list.ScrollTo(i)
+	p.app.cursorMoved(p)
 }
 
 func (p *Panel) toggleSel(i int) {
@@ -668,4 +675,3 @@ func (p *Panel) currentDirLocal() (string, bool) {
 	}
 	return "", false
 }
-

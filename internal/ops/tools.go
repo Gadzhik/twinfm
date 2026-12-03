@@ -209,8 +209,8 @@ func Pack(ctx context.Context, src vfs.FS, items []Item, dst vfs.FS, archivePath
 
 // SearchQuery defines a recursive search.
 type SearchQuery struct {
-	Pattern  string // glob(s) separated by ';', e.g. "*.go;*.md"
-	Contains string // text to look for in file contents
+	Pattern    string // glob(s) separated by ';', e.g. "*.go;*.md"
+	Contains   string // text to look for in file contents
 	IgnoreCase bool
 	MaxDepth   int // 0 = unlimited
 }
@@ -362,11 +362,11 @@ func CompareDirs(a, b []vfs.Entry) (ma, mb map[string]CompareState) {
 
 // RenameRule describes a batch rename.
 type RenameRule struct {
-	Mask      string // e.g. "[N]_[C].[E]"; [N]=name, [E]=ext, [C]=counter, [D]=date YYYYMMDD
-	Find      string
-	Replace   string
-	Regex     bool
-	Case      int // 0 keep, 1 lower, 2 upper, 3 title
+	Mask         string // e.g. "[N]_[C].[E]"; [N]=name, [E]=ext, [C]=counter, [D]=date YYYYMMDD
+	Find         string
+	Replace      string
+	Regex        bool
+	Case         int // 0 keep, 1 lower, 2 upper, 3 title
 	CounterStart int
 	CounterStep  int
 	CounterWidth int

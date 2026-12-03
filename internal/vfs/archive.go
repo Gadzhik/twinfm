@@ -276,4 +276,3 @@ func (a *Archive) Rename(string, string) error           { return ErrReadOnly }
 func (a *Archive) Join(elem ...string) string            { return SlashJoin(elem...) }
 func (a *Archive) Parent(p string) string                { return SlashParent(p) }
 func (a *Archive) Root(string) string                    { return "/" }
-
