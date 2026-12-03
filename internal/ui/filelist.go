@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/ops"
+	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
 )
 
@@ -22,7 +23,7 @@ const (
 	colSize = 84
 	colDate = 140
 	colPerm = 100
-	iconW   = 18
+	iconW   = 20
 )
 
 // ---------------------------------------------------------------- row layout
@@ -188,6 +189,8 @@ type FileList struct {
 	widget.BaseWidget
 	panel   *Panel
 	list    *widget.List
+	grid    *widget.GridWrap
+	listBox *fyne.Container
 	header  *fyne.Container
 	hdrBtns []*widget.Button
 	border  *canvas.Rectangle
@@ -207,6 +210,17 @@ func newFileList(p *Panel) *FileList {
 		func(id widget.ListItemID, o fyne.CanvasObject) { fl.updateRow(id, o.(*fileRow)) },
 	)
 	fl.list.HideSeparators = true
+	fl.grid = widget.NewGridWrap(
+		func() int {
+			if t := p.tab(); t != nil {
+				return len(t.items)
+			}
+			return 0
+		},
+		func() fyne.CanvasObject { return newThumbTile(fl) },
+		func(id widget.GridWrapItemID, o fyne.CanvasObject) { fl.updateTile(id, o.(*thumbTile)) },
+	)
+	fl.grid.Hide()
 
 	mk := func(label string, mode vfs.SortMode) *widget.Button {
 		b := widget.NewButton(label, func() { p.setSort(mode) })
@@ -222,6 +236,7 @@ func newFileList(p *Panel) *FileList {
 	icon.SetMinSize(fyne.NewSize(16, 16))
 	fl.header = container.New(&rowLayout{cols: []float32{colExt, colSize, colDate, colPerm}},
 		bg, icon, fl.hdrBtns[0], fl.hdrBtns[1], fl.hdrBtns[2], fl.hdrBtns[3], permLbl)
+	fl.listBox = container.NewBorder(fl.header, nil, nil, nil, fl.list)
 	fl.border = canvas.NewRectangle(color.Transparent)
 	fl.border.StrokeWidth = 2
 	fl.ExtendBaseWidget(fl)
@@ -229,8 +244,8 @@ func newFileList(p *Panel) *FileList {
 }
 
 func (fl *FileList) CreateRenderer() fyne.WidgetRenderer {
-	content := container.NewBorder(fl.header, nil, nil, nil, fl.list)
-	return widget.NewSimpleRenderer(container.NewStack(content, fl.border))
+	fl.applyMode()
+	return widget.NewSimpleRenderer(container.NewStack(fl.listBox, fl.grid, fl.border))
 }
 
 func (fl *FileList) updateHeader() {
@@ -366,9 +381,37 @@ func humanSize(n int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
+// system icons (freedesktop theme / Windows shell), cached by icon key
+var (
+	useSystemIcons = true
+	sysIconCache   = map[string]fyne.Resource{}
+)
+
+func systemIcon(e vfs.Entry) fyne.Resource {
+	data, key, ok := platform.IconFor(e.Name, e.IsDir)
+	if !ok {
+		return nil
+	}
+	if r, found := sysIconCache[key]; found {
+		return r
+	}
+	name := key
+	if !strings.HasSuffix(name, ".svg") && !strings.HasSuffix(name, ".png") {
+		name += ".png"
+	}
+	r := fyne.NewStaticResource(name, data)
+	sysIconCache[key] = r
+	return r
+}
+
 func iconFor(e vfs.Entry) fyne.Resource {
 	if e.Name == ".." {
 		return theme.NavigateBackIcon()
+	}
+	if useSystemIcons {
+		if r := systemIcon(e); r != nil {
+			return r
+		}
 	}
 	if e.IsDir {
 		return theme.FolderIcon()
@@ -411,5 +454,5 @@ func (fl *FileList) Tapped(*fyne.PointEvent) { fl.panel.focus() }
 
 func (fl *FileList) refreshAll() {
 	fl.updateHeader()
-	fl.list.Refresh()
+	fl.refreshItems()
 }

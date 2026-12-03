@@ -43,6 +43,7 @@ type Tab struct {
 	filter   string
 	sortMode vfs.SortMode
 	sortDesc bool
+	thumbs   bool // thumbnail grid instead of the detailed list
 	back     []location
 	fwd      []location
 	loadGen  int
@@ -200,7 +201,7 @@ func (p *Panel) newTabAt(f vfs.FS, dir string, stack []archFrame) *Tab {
 	t := &Tab{fs: f, path: dir, stack: append([]archFrame(nil), stack...),
 		sel: map[string]bool{}, sizes: map[string]int64{}}
 	if cur := p.tab(); cur != nil {
-		t.sortMode, t.sortDesc = cur.sortMode, cur.sortDesc
+		t.sortMode, t.sortDesc, t.thumbs = cur.sortMode, cur.sortDesc, cur.thumbs
 	}
 	t.item = container.NewTabItem(t.title(), canvas.NewRectangle(nil))
 	p.tabs = append(p.tabs, t)
@@ -332,7 +333,7 @@ func (p *Panel) rebuild(t *Tab, focusName string) {
 	}
 	if t == p.tab() {
 		p.refreshView()
-		p.list.list.ScrollTo(t.cursor)
+		p.list.scrollTo(t.cursor)
 		p.app.cursorMoved(p)
 	}
 	t.item.Text = t.title()
@@ -518,9 +519,9 @@ func (p *Panel) setCursor(i int) {
 	}
 	old := t.cursor
 	t.cursor = i
-	p.list.list.RefreshItem(old)
-	p.list.list.RefreshItem(i)
-	p.list.list.ScrollTo(i)
+	p.list.refreshItem(old)
+	p.list.refreshItem(i)
+	p.list.scrollTo(i)
 	p.app.cursorMoved(p)
 }
 
@@ -535,7 +536,7 @@ func (p *Panel) toggleSel(i int) {
 	} else {
 		t.sel[n] = true
 	}
-	p.list.list.RefreshItem(i)
+	p.list.refreshItem(i)
 	p.updateStatus()
 }
 
@@ -555,7 +556,7 @@ func (p *Panel) rowTapped(i int, mods fyne.KeyModifier) {
 				t.sel[t.items[k].Name] = true
 			}
 		}
-		p.list.list.Refresh()
+		p.list.refreshItems()
 		p.updateStatus()
 	}
 	p.setCursor(i)
@@ -571,7 +572,7 @@ func (p *Panel) selectAll(on bool) {
 			}
 		}
 	}
-	p.list.list.Refresh()
+	p.list.refreshItems()
 	p.updateStatus()
 }
 
@@ -587,7 +588,7 @@ func (p *Panel) invertSel() {
 			t.sel[e.Name] = true
 		}
 	}
-	p.list.list.Refresh()
+	p.list.refreshItems()
 	p.updateStatus()
 }
 
@@ -603,7 +604,7 @@ func (p *Panel) selectMask(mask string, on bool) {
 			delete(t.sel, e.Name)
 		}
 	}
-	p.list.list.Refresh()
+	p.list.refreshItems()
 	p.updateStatus()
 }
 

@@ -1,9 +1,12 @@
 package ui
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"os"
-	"strings"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -128,8 +131,65 @@ func TestKeyboardNavigation(t *testing.T) {
 		t.Fatal("close tab")
 	}
 
+	// Ctrl+G thumbnails: a real PNG gets a generated thumbnail, arrows move in the grid
+	{
+		img := image.NewNRGBA(image.Rect(0, 0, 400, 200))
+		var buf bytes.Buffer
+		png.Encode(&buf, img)
+		os.WriteFile(filepath.Join(dir, "pic.png"), buf.Bytes(), 0o644)
+		fyne.DoAndWait(func() { l.reload() })
+		waitLoaded(t, l)
+		fyne.DoAndWait(func() { a.win.Resize(fyne.NewSize(1400, 800)); l.focus(); a.toggleThumbs() })
+		if !l.tab().thumbs || l.list.grid.Hidden || !l.list.listBox.Hidden {
+			t.Fatal("thumbnail mode not active")
+		}
+		var e vfs.Entry
+		var full string
+		fyne.DoAndWait(func() {
+			for _, it := range l.tab().items {
+				if it.Name == "pic.png" {
+					e, full = it, l.tab().fs.Join(l.tab().path, it.Name)
+				}
+			}
+		})
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			got, ok := thumbs.get(l.tab().fs, full, e, func() {})
+			if ok && got != nil {
+				if got.Bounds().Dx() != thumbPx || got.Bounds().Dy() != thumbPx/2 {
+					t.Fatalf("thumb size %v", got.Bounds())
+				}
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("thumbnail not generated")
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		fyne.DoAndWait(func() { l.setCursor(0) })
+		key(a, fyne.KeyRight)
+		if l.tab().cursor != 1 {
+			t.Fatalf("right in grid: cursor %d", l.tab().cursor)
+		}
+		key(a, fyne.KeyLeft)
+		if l.tab().cursor != 0 || l.tab().path != root {
+			t.Fatal("left in grid should move, not go up")
+		}
+		fyne.DoAndWait(func() { a.toggleThumbs() })
+		if l.tab().thumbs || l.list.listBox.Hidden {
+			t.Fatal("back to list failed")
+		}
+	}
+
 	// Ctrl+Q quick view: right panel previews the left cursor item
-	fyne.DoAndWait(func() { l.focus(); l.setCursor(3) }) // file.txt
+	fyne.DoAndWait(func() {
+		l.focus()
+		for i, it := range l.tab().items {
+			if it.Name == "file.txt" {
+				l.setCursor(i)
+			}
+		}
+	})
 	fyne.DoAndWait(func() { a.toggleQuickView() })
 	if a.qvTarget != r || r.normal.Visible() || !r.qv.box.Visible() {
 		t.Fatal("quick view not shown in right panel")

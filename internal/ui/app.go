@@ -69,6 +69,16 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 		conns: map[string]vfs.FS{},
 	}
 	a.applyTheme()
+	useSystemIcons = !a.cfg.ClassicIcons
+	platform.WarmIcons(func() {
+		fyne.Do(func() {
+			for _, p := range a.panels {
+				if p != nil {
+					p.list.refreshItems()
+				}
+			}
+		})
+	})
 	a.win = a.fa.NewWindow("TwinFM")
 	a.win.Resize(fyne.NewSize(a.cfg.WindowW, a.cfg.WindowH))
 	a.panels[0] = newPanel(a, 0)
@@ -193,6 +203,14 @@ func (a *App) toggleTheme() {
 	}
 }
 
+func (a *App) toggleIcons() {
+	a.cfg.ClassicIcons = !a.cfg.ClassicIcons
+	useSystemIcons = !a.cfg.ClassicIcons
+	for _, p := range a.panels {
+		p.list.refreshItems()
+	}
+}
+
 func (a *App) activePanel() *Panel { return a.panels[a.active] }
 
 func (a *App) setActive(p *Panel) {
@@ -216,8 +234,8 @@ func (a *App) setActive(p *Panel) {
 		q.activeBar.Refresh()
 	}
 	if prev != a.active && a.panels[prev] != nil {
-		a.panels[prev].list.list.Refresh()
-		p.list.list.Refresh()
+		a.panels[prev].list.refreshItems()
+		p.list.refreshItems()
 	}
 }
 
@@ -337,6 +355,8 @@ func (a *App) buildMenu() *fyne.MainMenu {
 	view := fyne.NewMenu("View",
 		item("Show hidden files  (Ctrl+H)", a.toggleHidden),
 		item("Toggle dark / light theme", a.toggleTheme),
+		item("Thumbnails / list  (Ctrl+G)", a.toggleThumbs),
+		item("Toggle system / built-in icons", a.toggleIcons),
 		item("Sort by name  (Ctrl+F3)", func() { a.activePanel().setSort(vfs.SortName) }),
 		item("Sort by extension  (Ctrl+F4)", func() { a.activePanel().setSort(vfs.SortExt) }),
 		item("Sort by date  (Ctrl+F5)", func() { a.activePanel().setSort(vfs.SortTime) }),
@@ -406,7 +426,7 @@ func (a *App) registerCanvasShortcuts() {
 		c.AddShortcut(s, a.handleShortcut)
 	}
 	keys := []fyne.KeyName{fyne.KeyT, fyne.KeyW, fyne.KeyR, fyne.KeyH, fyne.KeyU, fyne.KeyD, fyne.KeyB,
-		fyne.KeyN, fyne.KeyM, fyne.KeyK, fyne.KeyL, fyne.KeyF, fyne.KeyE, fyne.KeyQ, fyne.KeyTab, fyne.KeyPeriod}
+		fyne.KeyN, fyne.KeyM, fyne.KeyK, fyne.KeyL, fyne.KeyF, fyne.KeyE, fyne.KeyQ, fyne.KeyG, fyne.KeyTab, fyne.KeyPeriod}
 	for _, k := range keys {
 		c.AddShortcut(&desktop.CustomShortcut{KeyName: k, Modifier: fyne.KeyModifierControl}, a.handleShortcut)
 	}
@@ -464,6 +484,8 @@ func (a *App) handleShortcut(s fyne.Shortcut) {
 		a.showSearch()
 	case "Ctrl+Q":
 		a.toggleQuickView()
+	case "Ctrl+G":
+		a.toggleThumbs()
 	case "Ctrl+.":
 		a.sameDirOther()
 	case "Ctrl+F2":
@@ -505,7 +527,11 @@ func (a *App) handleKey(p *Panel, k fyne.KeyName, mods fyne.KeyModifier) {
 	}
 	t := p.tab()
 	shift := mods&fyne.KeyModifierShift != 0
+	cols := p.list.columns()
 	pageRows := int(p.list.list.Size().Height/28) - 1
+	if cols > 1 {
+		pageRows = int(p.list.grid.Size().Height/tileH) * cols
+	}
 	if pageRows < 1 {
 		pageRows = 10
 	}
@@ -520,16 +546,16 @@ func (a *App) handleKey(p *Panel, k fyne.KeyName, mods fyne.KeyModifier) {
 					t.sel[t.items[i].Name] = true
 				}
 			}
-			p.list.list.Refresh()
+			p.list.refreshItems()
 			p.updateStatus()
 		}
 		p.setCursor(to)
 	}
 	switch k {
 	case fyne.KeyUp:
-		move(t.cursor - 1)
+		move(t.cursor - cols)
 	case fyne.KeyDown:
-		move(t.cursor + 1)
+		move(t.cursor + cols)
 	case fyne.KeyPageUp:
 		move(t.cursor - pageRows)
 	case fyne.KeyPageDown:
@@ -539,11 +565,19 @@ func (a *App) handleKey(p *Panel, k fyne.KeyName, mods fyne.KeyModifier) {
 	case fyne.KeyEnd:
 		move(len(t.items) - 1)
 	case fyne.KeyLeft:
+		if cols > 1 {
+			move(t.cursor - 1)
+			return
+		}
 		if shift {
 			return
 		}
 		p.goUp()
 	case fyne.KeyRight:
+		if cols > 1 {
+			move(t.cursor + 1)
+			return
+		}
 		if e, ok := t.current(); ok && (e.IsDir || vfs.IsArchive(e.Name)) {
 			p.rowActivated(t.cursor)
 		}
@@ -563,8 +597,8 @@ func (a *App) handleKey(p *Panel, k fyne.KeyName, mods fyne.KeyModifier) {
 			p.rebuild(t, "")
 		} else if t.cmp != nil || p.other().tab().cmp != nil {
 			t.cmp, p.other().tab().cmp = nil, nil
-			p.list.list.Refresh()
-			p.other().list.list.Refresh()
+			p.list.refreshItems()
+			p.other().list.refreshItems()
 		}
 	case fyne.KeyTab:
 		if mods&fyne.KeyModifierControl != 0 {
@@ -779,6 +813,7 @@ TOOLS
   Ctrl+N                 connect SFTP / FTP / FTPS
   F9                     embedded terminal under the panels (F9 again hides it)
   Shift+F9               external terminal window   Ctrl+E  command line
+  Ctrl+G                 thumbnails / detailed list
   Ctrl+H                 show hidden files   Ctrl+R  refresh
   Ctrl+F3..F6            sort by name / ext / date / size
   Ctrl+Q                 quick view: preview of the file under the cursor

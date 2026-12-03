@@ -44,6 +44,7 @@ type Config struct {
 	WindowH       float32          `json:"window_h"`
 	Split         float64          `json:"split"`
 	TermSplit     float64          `json:"term_split"`
+	ClassicIcons  bool             `json:"classic_icons"` // built-in icons instead of the system theme
 
 	mu   sync.Mutex
 	path string

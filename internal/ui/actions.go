@@ -599,7 +599,7 @@ func (a *App) calcSize(p *Panel, name string) {
 		fyne.Do(func() {
 			t.sizes[name] = size
 			if p.tab() == t {
-				p.list.list.Refresh()
+				p.list.refreshItems()
 				p.updateStatus()
 			}
 		})

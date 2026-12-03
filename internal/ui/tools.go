@@ -388,7 +388,7 @@ func (a *App) compareDirs() {
 		}
 	}
 	for _, p := range a.panels {
-		p.list.list.Refresh()
+		p.list.refreshItems()
 		p.updateStatus()
 	}
 	a.activePanel().status.SetText("Compared: green = only here, blue = newer, grey = older, purple = size differs. Unique/newer are selected. Esc clears.")
