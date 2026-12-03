@@ -3,6 +3,7 @@ package vfs
 import (
 	"archive/tar"
 	"archive/zip"
+	"bufio"
 	"compress/bzip2"
 	"compress/gzip"
 	"errors"
@@ -13,6 +14,10 @@ import (
 	"path"
 	"sort"
 	"strings"
+
+	"github.com/bodgit/sevenzip"
+	"github.com/nwaples/rardecode/v2"
+	"github.com/ulikunitz/xz"
 )
 
 // IsArchive reports whether the file name looks like a supported archive.
@@ -31,6 +36,12 @@ func archiveKind(name string) string {
 		return "tgz"
 	case strings.HasSuffix(n, ".tar.bz2"), strings.HasSuffix(n, ".tbz2"), strings.HasSuffix(n, ".tbz"):
 		return "tbz"
+	case strings.HasSuffix(n, ".tar.xz"), strings.HasSuffix(n, ".txz"):
+		return "txz"
+	case strings.HasSuffix(n, ".7z"):
+		return "7z"
+	case strings.HasSuffix(n, ".rar"):
+		return "rar"
 	}
 	return ""
 }
@@ -39,7 +50,9 @@ type archNode struct {
 	entry    Entry
 	children map[string]*archNode
 	zipFile  *zip.File
-	tarName  string // original name inside the tar stream
+	szFile   *sevenzip.File
+	rarFile  *rardecode.File
+	tarName  string // original name inside the tar/rar stream
 }
 
 // Archive is a read-only FS over a zip or tar archive.
@@ -50,6 +63,7 @@ type Archive struct {
 	local    string // local file with archive data
 	tmp      bool   // local is a temporary copy
 	zr       *zip.ReadCloser
+	sz       *sevenzip.ReadCloser
 	root     *archNode
 }
 
@@ -84,9 +98,14 @@ func OpenArchive(parent FS, p string) (*Archive, error) {
 	}
 	a.root = &archNode{entry: Entry{Name: "/", IsDir: true, Mode: fs.ModeDir | 0o755}, children: map[string]*archNode{}}
 	var err error
-	if kind == "zip" {
+	switch kind {
+	case "zip":
 		err = a.indexZip()
-	} else {
+	case "7z":
+		err = a.index7z()
+	case "rar":
+		err = a.indexRar()
+	default:
 		err = a.indexTar()
 	}
 	if err != nil {
@@ -151,6 +170,61 @@ func (a *Archive) indexZip() error {
 	return nil
 }
 
+func (a *Archive) index7z() error {
+	rc, err := sevenzip.OpenReader(a.local)
+	if err != nil {
+		return err
+	}
+	a.sz = rc
+	for _, f := range rc.File {
+		mode := f.Mode()
+		isDir := mode.IsDir() || strings.HasSuffix(f.Name, "/")
+		e := Entry{Size: int64(f.UncompressedSize), Mode: mode, ModTime: f.Modified, IsDir: isDir}
+		n := a.add(f.Name, e)
+		if !isDir {
+			n.szFile = f
+		}
+	}
+	return nil
+}
+
+func (a *Archive) indexRar() error {
+	files, err := rardecode.List(a.local)
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		e := Entry{Size: f.UnPackedSize, Mode: f.Mode(), ModTime: f.ModificationTime, IsDir: f.IsDir}
+		n := a.add(f.Name, e)
+		n.tarName = f.Name
+		if !f.IsDir {
+			n.rarFile = f
+		}
+	}
+	return nil
+}
+
+// openRarSequential reads a solid archive from the start up to the wanted file.
+func (a *Archive) openRarSequential(name string) (io.ReadCloser, error) {
+	rc, err := rardecode.OpenReader(a.local)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		h, err := rc.Next()
+		if err != nil {
+			rc.Close()
+			if err == io.EOF {
+				return nil, fs.ErrNotExist
+			}
+			return nil, err
+		}
+		if h.Name == name {
+			return multiCloser{rc, rc}, nil
+		}
+	}
+}
+
 func (a *Archive) tarReader() (*tar.Reader, io.Closer, error) {
 	f, err := os.Open(a.local)
 	if err != nil {
@@ -167,6 +241,13 @@ func (a *Archive) tarReader() (*tar.Reader, io.Closer, error) {
 		r = gz
 	case "tbz":
 		r = bzip2.NewReader(f)
+	case "txz":
+		xr, err := xz.NewReader(bufio.NewReaderSize(f, 1<<16))
+		if err != nil {
+			f.Close()
+			return nil, nil, err
+		}
+		r = xr
 	}
 	return tar.NewReader(r), f, nil
 }
@@ -204,6 +285,9 @@ func (a *Archive) Source() (string, string) { return a.parentID, a.srcPath }
 func (a *Archive) Close() error {
 	if a.zr != nil {
 		a.zr.Close()
+	}
+	if a.sz != nil {
+		a.sz.Close()
 	}
 	if a.tmp {
 		os.Remove(a.local)
@@ -247,8 +331,16 @@ func (a *Archive) Open(p string) (io.ReadCloser, error) {
 	if n.entry.IsDir {
 		return nil, fmt.Errorf("%s is a directory", p)
 	}
-	if a.kind == "zip" {
+	switch a.kind {
+	case "zip":
 		return n.zipFile.Open()
+	case "7z":
+		return n.szFile.Open()
+	case "rar":
+		if n.rarFile != nil && !n.rarFile.Solid {
+			return n.rarFile.Open()
+		}
+		return a.openRarSequential(n.tarName)
 	}
 	tr, c, err := a.tarReader()
 	if err != nil {

@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	thumbPx     = 160 // thumbnail resolution
+	thumbPx     = 256 // thumbnail resolution (HiDPI-friendly)
 	tileW       = 132
 	tileH       = 132
 	thumbMaxSrc = 40 << 20

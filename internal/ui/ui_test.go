@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
@@ -211,6 +212,44 @@ func TestKeyboardNavigation(t *testing.T) {
 			t.Fatalf("quick view did not show file content, got %q", txt)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	// folder preview: a picture two levels down shows up as a thumbnail grid
+	{
+		os.MkdirAll(filepath.Join(dir, "alpha", "shots"), 0o755)
+		var buf bytes.Buffer
+		png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 50, 50)))
+		os.WriteFile(filepath.Join(dir, "alpha", "shots", "s.png"), buf.Bytes(), 0o644)
+		fyne.DoAndWait(func() {
+			for i, it := range l.tab().items {
+				if it.Name == "alpha" {
+					l.setCursor(i)
+				}
+			}
+		})
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			found := false
+			fyne.DoAndWait(func() {
+				if len(r.qv.body.Objects) == 1 {
+					if b, ok := r.qv.body.Objects[0].(*fyne.Container); ok {
+						for _, o := range b.Objects {
+							if sc, ok := o.(*container.Scroll); ok {
+								if g, ok := sc.Content.(*fyne.Container); ok && len(g.Objects) == 1 {
+									found = true
+								}
+							}
+						}
+					}
+				}
+			})
+			if found {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("folder preview did not show the picture thumbnail")
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
 	}
 	fyne.DoAndWait(func() { a.toggleQuickView() })
 	if a.qvTarget != nil || !r.normal.Visible() {

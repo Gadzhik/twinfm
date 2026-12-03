@@ -65,7 +65,7 @@ func locDisplay(f vfs.FS, p string) string {
 	switch f.Scheme() {
 	case "local":
 		return p
-	case "zip", "tar", "tgz", "tbz":
+	case "zip", "tar", "tgz", "tbz", "txz", "7z", "rar":
 		id := strings.TrimPrefix(f.ID(), "local!")
 		if p == "/" {
 			return id + "!/"

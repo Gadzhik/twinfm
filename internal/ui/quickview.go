@@ -174,60 +174,159 @@ func isImageName(n string) bool {
 	return false
 }
 
+// buildDir shows a visual preview of a folder: thumbnails of the pictures
+// inside (searching a few levels deep), or its contents with icons; size
+// statistics are computed in the background and filled in when ready.
 func (q *quickView) buildDir(ctx context.Context, f vfs.FS, full string, e vfs.Entry) (fyne.CanvasObject, string) {
 	entries, err := f.List(full)
 	if err != nil {
 		return centered(err.Error()), ""
 	}
-	var size, files, dirs int64
-	// largest items first: useful to see what takes the space
-	type kv struct {
-		name string
-		size int64
-		dir  bool
+	vfs.SortEntries(entries, vfs.SortName, false)
+
+	stats := widget.NewLabel(fmt.Sprintf("%d items — calculating size…", len(entries)))
+	stats.TextStyle.Monospace = true
+	stats.Wrapping = fyne.TextWrapWord
+
+	// pictures: breadth-first, max depth 3, max 30
+	const maxPics = 30
+	type pic struct {
+		rel string
+		img image.Image
 	}
-	var items []kv
-	for _, c := range entries {
-		s := c.Size
-		if c.IsDir && !c.IsLink {
-			var nf, nd int64
-			s, nf, nd, _ = ops.DirSize(ctx, f, f.Join(full, c.Name))
-			files += nf
-			dirs += nd + 1
-		} else {
-			files++
+	var pics []pic
+	queue := []string{""}
+	for depth := 0; depth < 3 && len(queue) > 0 && len(pics) < maxPics; depth++ {
+		var next []string
+		for _, rel := range queue {
+			dir := full
+			es := entries
+			if rel != "" {
+				dir = f.Join(full, rel)
+				if es, err = f.List(dir); err != nil {
+					continue
+				}
+				vfs.SortEntries(es, vfs.SortName, false)
+			}
+			for _, c := range es {
+				if ctx.Err() != nil {
+					return centered(""), ""
+				}
+				childRel := c.Name
+				if rel != "" {
+					childRel = rel + "/" + c.Name
+				}
+				if c.IsDir && !c.IsLink {
+					if !strings.HasPrefix(c.Name, ".") {
+						next = append(next, childRel)
+					}
+					continue
+				}
+				if len(pics) < maxPics && isImageName(c.Name) {
+					p := f.Join(dir, c.Name)
+					img, ok := thumbs.get(f, p, c, func() {})
+					if !ok {
+						img = makeThumb(f, p, c)
+					}
+					if img != nil {
+						pics = append(pics, pic{childRel, img})
+					}
+				}
+			}
 		}
-		size += s
-		if ctx.Err() != nil {
-			return centered(""), ""
-		}
-		items = append(items, kv{c.Name, s, c.IsDir})
+		queue = next
 	}
-	sort.Slice(items, func(i, j int) bool { return items[i].size > items[j].size })
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "Folder:   %s\nSize:     %s (%d bytes)\nContents: %d files, %d folders\nModified: %s\n",
-		e.Name, humanSize(size), size, files, dirs, e.ModTime.Format("2006-01-02 15:04"))
-	if len(items) > 0 {
-		sb.WriteString("\nLargest items:\n")
-		for i, it := range items {
-			if i == 40 {
-				fmt.Fprintf(&sb, "  … and %d more\n", len(items)-40)
+
+	var body fyne.CanvasObject
+	if len(pics) > 0 {
+		tiles := make([]fyne.CanvasObject, 0, len(pics))
+		for _, p := range pics {
+			ci := canvas.NewImageFromImage(p.img)
+			ci.FillMode = canvas.ImageFillContain
+			ci.ScaleMode = canvas.ImageScaleSmooth
+			lbl := widget.NewLabel(p.rel)
+			lbl.Truncation = fyne.TextTruncateEllipsis
+			lbl.Alignment = fyne.TextAlignCenter
+			tiles = append(tiles, container.NewBorder(nil, lbl, nil, nil, ci))
+		}
+		body = container.NewVScroll(container.NewGridWrap(fyne.NewSize(150, 150), tiles...))
+	} else if len(entries) == 0 {
+		body = centered("(empty folder)")
+	} else {
+		rows := make([]fyne.CanvasObject, 0, len(entries))
+		for i, c := range entries {
+			if i == 300 {
+				rows = append(rows, widget.NewLabel(fmt.Sprintf("… and %d more", len(entries)-300)))
 				break
 			}
-			name := it.name
-			if it.dir {
+			ic := widget.NewIcon(iconFor(c))
+			name := widget.NewLabel(c.Name)
+			name.Truncation = fyne.TextTruncateEllipsis
+			sz := ""
+			if !c.IsDir {
+				sz = humanSize(c.Size)
+			}
+			rows = append(rows, container.NewBorder(nil, nil, ic, widget.NewLabel(sz), name))
+		}
+		body = container.NewVScroll(container.NewVBox(rows...))
+	}
+
+	// sizes in the background: total + largest items
+	go func() {
+		var size, files, dirs int64
+		type kv struct {
+			name string
+			size int64
+		}
+		var items []kv
+		for _, c := range entries {
+			s := c.Size
+			if c.IsDir && !c.IsLink {
+				var nf, nd int64
+				s, nf, nd, _ = ops.DirSize(ctx, f, f.Join(full, c.Name))
+				files += nf
+				dirs += nd + 1
+			} else {
+				files++
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			size += s
+			name := c.Name
+			if c.IsDir {
 				name += "/"
 			}
-			share := 0.0
-			if size > 0 {
-				share = float64(it.size) * 100 / float64(size)
-			}
-			bar := strings.Repeat("█", int(share/5))
-			fmt.Fprintf(&sb, "  %10s %5.1f%% %-20s %s\n", humanSize(it.size), share, bar, name)
+			items = append(items, kv{name, s})
 		}
+		sort.Slice(items, func(i, j int) bool { return items[i].size > items[j].size })
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "%s in %d files, %d folders   modified %s", humanSize(size), files, dirs, e.ModTime.Format("2006-01-02 15:04"))
+		if len(items) > 1 && size > 0 {
+			sb.WriteString("\nLargest: ")
+			for i, it := range items {
+				if i == 4 {
+					break
+				}
+				if i > 0 {
+					sb.WriteString(",  ")
+				}
+				fmt.Fprintf(&sb, "%s %s (%.0f%%)", it.name, humanSize(it.size), float64(it.size)*100/float64(size))
+			}
+		}
+		txt := sb.String()
+		fyne.Do(func() {
+			if ctx.Err() == nil {
+				stats.SetText(txt)
+			}
+		})
+	}()
+
+	info := fmt.Sprintf("Folder, %d items", len(entries))
+	if len(pics) > 0 {
+		info += fmt.Sprintf(", %d pictures shown", len(pics))
 	}
-	grid := widget.NewTextGridFromString(sb.String())
-	return grid, fmt.Sprintf("%s in %d files", humanSize(size), files)
+	return container.NewBorder(stats, nil, nil, nil, body), info
 }
 
 func (q *quickView) buildArchive(f vfs.FS, full string, e vfs.Entry) (fyne.CanvasObject, string) {
