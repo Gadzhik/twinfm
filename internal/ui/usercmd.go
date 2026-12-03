@@ -140,7 +140,8 @@ func (a *App) applyKeyChanges() {
 
 func (a *App) showHotkeys() {
 	w := a.fa.NewWindow("Hotkeys")
-	filter := widget.NewEntry()
+	filter := newDlgEntry()
+	filter.onEsc = w.Close
 	filter.SetPlaceHolder("filter…")
 	var shown []Action
 	refilter := func() {
@@ -218,13 +219,13 @@ func (a *App) showHotkeys() {
 		}
 	})
 	resetAll := widget.NewButton("Reset all", func() {
-		dialog.ShowConfirm("Hotkeys", "Reset all hotkeys to defaults?", func(ok bool) {
+		confirm(w, "Hotkeys", "Reset all hotkeys to defaults?", "Reset", func(ok bool) {
 			if ok {
 				a.cfg.Hotkeys = nil
 				a.applyKeyChanges()
 				list.Refresh()
 			}
-		}, w)
+		})
 	})
 	note := widget.NewLabel("Navigation keys (arrows, Enter, Backspace, Tab, Insert, Space, Esc) are fixed. * = changed.")
 	note.Wrapping = fyne.TextWrapWord
@@ -358,7 +359,7 @@ func (a *App) showUserCommands() {
 	save := widget.NewButton("Save", func() {
 		n := strings.TrimSpace(name.Text)
 		if n == "" || strings.TrimSpace(command.Text) == "" {
-			dialog.ShowError(fmt.Errorf("name and command are required"), w)
+			showErrorIn(w, fmt.Errorf("name and command are required"), nil)
 			return
 		}
 		uc := config.UserCommand{Name: n, Command: command.Text, Keys: strings.Join(splitKeys(keys.Text), ", "), Mode: mode.Selected}
@@ -376,7 +377,7 @@ func (a *App) showUserCommands() {
 		} else {
 			for _, c := range cmds {
 				if c.Name == n {
-					dialog.ShowError(fmt.Errorf("a command named %q exists", n), w)
+					showErrorIn(w, fmt.Errorf("a command named %q exists", n), nil)
 					return
 				}
 			}

@@ -34,7 +34,8 @@ func (a *App) runJob(title string, fn func(ctx context.Context, pr *ops.Progress
 	cancelBtn := widget.NewButton("Cancel", func() { cancel() })
 	bgBtn := widget.NewButton("Background", func() { d.Hide() })
 	content := container.NewVBox(cur, bar, stats, container.NewHBox(bgBtn, cancelBtn))
-	d = dialog.NewCustomWithoutButtons(title, container.NewGridWrap(fyne.NewSize(520, content.MinSize().Height), content), a.win)
+	keyed, kc := withKeys(container.NewGridWrap(fyne.NewSize(520, content.MinSize().Height), content), func() { d.Hide(); a.focusActive() }, cancel)
+	d = dialog.NewCustomWithoutButtons(title, keyed, a.win)
 	finished := make(chan struct{})
 	// show dialog only if the job takes a while
 	go func() {
@@ -43,7 +44,7 @@ func (a *App) runJob(title string, fn func(ctx context.Context, pr *ops.Progress
 			return
 		case <-time.After(300 * time.Millisecond):
 		}
-		fyne.Do(d.Show)
+		fyne.Do(func() { d.Show(); a.win.Canvas().Focus(kc) })
 		tick := time.NewTicker(200 * time.Millisecond)
 		defer tick.Stop()
 		for {
@@ -117,15 +118,21 @@ func (a *App) askConflict(dst string, src, existing vfs.Entry) ops.Resolution {
 			return func() { d.Hide(); ch <- r }
 		}
 		btns := container.NewGridWithColumns(3,
-			widget.NewButton("Overwrite", answer(ops.Overwrite)),
-			widget.NewButton("Overwrite all", answer(ops.OverwriteAll)),
-			widget.NewButton("Keep both", answer(ops.RenameNew)),
-			widget.NewButton("Skip", answer(ops.Skip)),
-			widget.NewButton("Skip all", answer(ops.SkipAll)),
-			widget.NewButton("Cancel", answer(ops.Cancel)),
+			widget.NewButton("Overwrite (O)", answer(ops.Overwrite)),
+			widget.NewButton("Overwrite all (A)", answer(ops.OverwriteAll)),
+			widget.NewButton("Keep both (K)", answer(ops.RenameNew)),
+			widget.NewButton("Skip (S / Enter)", answer(ops.Skip)),
+			widget.NewButton("Skip all (L)", answer(ops.SkipAll)),
+			widget.NewButton("Cancel (Esc)", answer(ops.Cancel)),
 		)
-		d = dialog.NewCustomWithoutButtons("File exists", container.NewVBox(widget.NewLabel(msg), btns), a.win)
+		keyed, kc := withKeys(container.NewVBox(widget.NewLabel(msg), btns), answer(ops.Skip), answer(ops.Cancel))
+		kc.runes = map[rune]func(){
+			'o': answer(ops.Overwrite), 'a': answer(ops.OverwriteAll), 'k': answer(ops.RenameNew),
+			's': answer(ops.Skip), 'l': answer(ops.SkipAll),
+		}
+		d = dialog.NewCustomWithoutButtons("File exists", keyed, a.win)
 		d.Show()
+		a.win.Canvas().Focus(kc)
 	})
 	return <-ch
 }
@@ -148,7 +155,7 @@ func (a *App) copyOrMove(move bool) {
 	if len(items) == 1 {
 		what = items[0].Entry.Name
 	}
-	target := widget.NewEntry()
+	target := newDlgEntry()
 	target.SetText(dt.Display())
 	if len(items) == 1 {
 		target.SetText(strings.TrimSuffix(dt.Display(), "/") + "/" + items[0].Entry.Name)
@@ -187,8 +194,7 @@ func (a *App) copyOrMove(move bool) {
 		})
 	}, a.win)
 	d.Resize(fyne.NewSize(600, 160))
-	d.Show()
-	a.win.Canvas().Focus(target)
+	armForm(a.win, d, target, target)
 }
 
 func (a *App) doCopy(srcFS vfs.FS, items []ops.Item, dstFS vfs.FS, dstDir, newName string, move bool, after func()) {
@@ -334,15 +340,13 @@ func (a *App) deleteSel(permanent bool) {
 		run()
 		return
 	}
-	d := dialog.NewConfirm("Delete", msg, func(ok bool) {
+	confirm(a.win, "Delete", msg, "Delete", func(ok bool) {
 		if ok {
 			run()
 		} else {
 			a.focusActive()
 		}
-	}, a.win)
-	d.SetConfirmText("Delete")
-	d.Show()
+	})
 }
 
 func (a *App) rename() {
@@ -356,7 +360,7 @@ func (a *App) rename() {
 		a.showError(vfs.ErrReadOnly)
 		return
 	}
-	entry := widget.NewEntry()
+	entry := newDlgEntry()
 	entry.SetText(e.Name)
 	d := dialog.NewForm("Rename", "Rename", "Cancel", []*widget.FormItem{widget.NewFormItem("New name", entry)}, func(ok bool) {
 		defer a.focusActive()
@@ -376,12 +380,13 @@ func (a *App) rename() {
 		p.load(t, name)
 	}, a.win)
 	d.Resize(fyne.NewSize(480, 150))
-	d.Show()
-	a.win.Canvas().Focus(entry)
-	// select name without extension
+	armForm(a.win, d, entry, entry)
+	// select the name without its extension, ready to be overtyped
+	end := len([]rune(e.Name))
 	if i := strings.LastIndex(e.Name, "."); i > 0 && !e.IsDir {
-		entry.CursorColumn = i
+		end = len([]rune(e.Name[:i]))
 	}
+	entry.selectRange(0, end)
 }
 
 func (a *App) mkdir() {
@@ -391,7 +396,7 @@ func (a *App) mkdir() {
 		a.showError(vfs.ErrReadOnly)
 		return
 	}
-	entry := widget.NewEntry()
+	entry := newDlgEntry()
 	entry.SetPlaceHolder("name or nested/path")
 	d := dialog.NewForm("New folder", "Create", "Cancel", []*widget.FormItem{widget.NewFormItem("Name", entry)}, func(ok bool) {
 		defer a.focusActive()
@@ -407,8 +412,7 @@ func (a *App) mkdir() {
 		p.load(t, first)
 	}, a.win)
 	d.Resize(fyne.NewSize(420, 150))
-	d.Show()
-	a.win.Canvas().Focus(entry)
+	armForm(a.win, d, entry, entry)
 }
 
 func (a *App) newFile() {
@@ -418,7 +422,7 @@ func (a *App) newFile() {
 		a.showError(vfs.ErrReadOnly)
 		return
 	}
-	entry := widget.NewEntry()
+	entry := newDlgEntry()
 	d := dialog.NewForm("New file", "Create", "Cancel", []*widget.FormItem{widget.NewFormItem("Name", entry)}, func(ok bool) {
 		name := strings.TrimSpace(entry.Text)
 		if !ok || name == "" {
@@ -438,8 +442,7 @@ func (a *App) newFile() {
 		a.openEditor(t.fs, full)
 	}, a.win)
 	d.Resize(fyne.NewSize(420, 150))
-	d.Show()
-	a.win.Canvas().Focus(entry)
+	armForm(a.win, d, entry, entry)
 }
 
 // ---------------------------------------------------------------- archives
@@ -465,7 +468,7 @@ func (a *App) pack() {
 			name = "archive"
 		}
 	}
-	nameEntry := widget.NewEntry()
+	nameEntry := newDlgEntry()
 	nameEntry.SetText(name)
 	format := widget.NewSelect([]string{".zip", ".tar.gz"}, nil)
 	format.SetSelected(".zip")
@@ -483,7 +486,8 @@ func (a *App) pack() {
 			}, func(error) { a.refreshBoth() })
 		}, a.win)
 	d.Resize(fyne.NewSize(520, 200))
-	d.Show()
+	armForm(a.win, d, nameEntry, nameEntry)
+	nameEntry.selectRange(0, len([]rune(name)))
 }
 
 func (a *App) extract() {
@@ -618,7 +622,7 @@ func (a *App) calcAllSizes() {
 // ---------------------------------------------------------------- selection by mask
 
 func (a *App) askMask(title string, on bool) {
-	entry := widget.NewEntry()
+	entry := newDlgEntry()
 	entry.SetText("*.*")
 	d := dialog.NewForm(title, "OK", "Cancel", []*widget.FormItem{widget.NewFormItem("Mask (a;b)", entry)}, func(ok bool) {
 		if ok {
@@ -627,8 +631,7 @@ func (a *App) askMask(title string, on bool) {
 		a.focusActive()
 	}, a.win)
 	d.Resize(fyne.NewSize(380, 150))
-	d.Show()
-	a.win.Canvas().Focus(entry)
+	armForm(a.win, d, entry, entry)
 }
 
 // ---------------------------------------------------------------- context menu
@@ -744,9 +747,9 @@ func (a *App) addBookmark() {
 		a.info("Bookmarks", "Folders inside archives cannot be bookmarked.")
 		return
 	}
-	entry := widget.NewEntry()
+	entry := newDlgEntry()
 	entry.SetText(t.title())
-	dialog.ShowForm("Add bookmark", "Add", "Cancel", []*widget.FormItem{
+	d := dialog.NewForm("Add bookmark", "Add", "Cancel", []*widget.FormItem{
 		widget.NewFormItem("Name", entry), widget.NewFormItem("Location", widget.NewLabel(t.Display())),
 	}, func(ok bool) {
 		defer a.focusActive()
@@ -765,6 +768,8 @@ func (a *App) addBookmark() {
 		a.cfg.Bookmarks = append(a.cfg.Bookmarks, bookmarkOf(b.Name, b.Path, b.Conn))
 		_ = a.cfg.Save()
 	}, a.win)
+	armForm(a.win, d, entry, entry)
+	entry.selectRange(0, len([]rune(entry.Text)))
 }
 
 func (a *App) navigateAddress(p *Panel, s string) {

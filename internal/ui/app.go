@@ -9,7 +9,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -247,15 +246,11 @@ func (a *App) showError(err error) {
 	if err == nil {
 		return
 	}
-	d := dialog.NewError(err, a.win)
-	d.SetOnClosed(a.focusActive)
-	d.Show()
+	showErrorIn(a.win, err, a.focusActive)
 }
 
 func (a *App) info(title, msg string) {
-	d := dialog.NewInformation(title, msg, a.win)
-	d.SetOnClosed(a.focusActive)
-	d.Show()
+	message(a.win, title, msg, a.focusActive)
 }
 
 // ---------------------------------------------------------------- toolbar & menus
@@ -597,10 +592,7 @@ func (a *App) showHelp() {
 	sb.WriteString("\nAll keys can be changed: Commands › Configure hotkeys…")
 	lbl := widget.NewLabel(sb.String())
 	lbl.TextStyle.Monospace = true
-	d := dialog.NewCustom("Keyboard shortcuts", "Close", container.NewVScroll(lbl), a.win)
-	d.Resize(fyne.NewSize(760, 640))
-	d.SetOnClosed(a.focusActive)
-	d.Show()
+	showCustom(a.win, "Keyboard shortcuts", "Close", container.NewVScroll(lbl), fyne.NewSize(760, 640), a.focusActive)
 }
 
 func (a *App) disconnectCurrent() {

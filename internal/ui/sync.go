@@ -9,7 +9,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/ops"
@@ -33,7 +32,8 @@ func (a *App) showSync() {
 	subdirs := widget.NewCheck("Subfolders", nil)
 	subdirs.SetChecked(true)
 	showEqual := widget.NewCheck("Show equal", nil)
-	mask := widget.NewEntry()
+	mask := newDlgEntry()
+	mask.onEsc = w.Close
 	mask.SetText("*")
 	status := widget.NewLabel("Press Compare.")
 	status.Truncation = fyne.TextTruncateEllipsis
@@ -185,11 +185,11 @@ func (a *App) showSync() {
 			})
 		}
 		if del > 0 {
-			dialog.ShowConfirm("Synchronize", fmt.Sprintf("%d item(s) will be DELETED. Continue?", del), func(ok bool) {
+			confirm(w, "Synchronize", fmt.Sprintf("%d item(s) will be DELETED. Continue?", del), "Delete and sync", func(ok bool) {
 				if ok {
 					run()
 				}
-			}, w)
+			})
 			return
 		}
 		run()

@@ -1,0 +1,196 @@
+package ui
+
+import (
+	"strings"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/widget"
+)
+
+// Dialogs in Fyne do not react to Enter / Escape on their own and the plain
+// Entry swallows both keys. The helpers here make every dialog usable from
+// the keyboard: it receives focus when shown, Enter confirms, Escape cancels.
+
+// dlgEntry is an Entry that reports Enter and Escape to its dialog.
+type dlgEntry struct {
+	widget.Entry
+	onEnter func()
+	onEsc   func()
+}
+
+func newDlgEntry() *dlgEntry {
+	e := &dlgEntry{}
+	e.ExtendBaseWidget(e)
+	return e
+}
+
+func newDlgPassword() *dlgEntry {
+	e := newDlgEntry()
+	e.Password = true
+	return e
+}
+
+func (e *dlgEntry) TypedKey(ev *fyne.KeyEvent) {
+	switch ev.Name {
+	case fyne.KeyEscape:
+		if e.onEsc != nil {
+			e.onEsc()
+			return
+		}
+	case fyne.KeyReturn, fyne.KeyEnter:
+		if !e.MultiLine && e.onEnter != nil {
+			e.onEnter()
+			return
+		}
+	}
+	e.Entry.TypedKey(ev)
+}
+
+// selectRange selects runes [from, to) as if the user had used Shift+arrows.
+func (e *dlgEntry) selectRange(from, to int) {
+	n := len([]rune(e.Text))
+	from, to = max(0, min(from, n)), max(0, min(to, n))
+	e.CursorRow, e.CursorColumn = 0, from
+	e.Refresh()
+	if to == from {
+		return
+	}
+	e.KeyDown(&fyne.KeyEvent{Name: desktop.KeyShiftLeft})
+	for i := from; i < to; i++ {
+		e.Entry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyRight})
+	}
+	e.KeyUp(&fyne.KeyEvent{Name: desktop.KeyShiftLeft})
+}
+
+// keyCatcher is an invisible focusable widget for dialogs without text
+// fields, so that Enter and Escape still work.
+type keyCatcher struct {
+	widget.BaseWidget
+	onEnter func()
+	onEsc   func()
+	runes   map[rune]func() // extra single-letter answers (lower case)
+}
+
+func newKeyCatcher() *keyCatcher {
+	k := &keyCatcher{}
+	k.ExtendBaseWidget(k)
+	return k
+}
+
+func (k *keyCatcher) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(container.NewWithoutLayout())
+}
+func (k *keyCatcher) MinSize() fyne.Size { return fyne.NewSize(0, 0) }
+func (k *keyCatcher) FocusGained()       {}
+func (k *keyCatcher) FocusLost()         {}
+func (k *keyCatcher) TypedRune(r rune) {
+	if k.runes != nil {
+		if f, ok := k.runes[[]rune(strings.ToLower(string(r)))[0]]; ok {
+			f()
+			return
+		}
+	}
+	switch r {
+	case 'y', 'Y', 'д', 'Д':
+		if k.onEnter != nil {
+			k.onEnter()
+		}
+	case 'n', 'N', 'н', 'Н':
+		if k.onEsc != nil {
+			k.onEsc()
+		}
+	}
+}
+func (k *keyCatcher) TypedKey(ev *fyne.KeyEvent) {
+	switch ev.Name {
+	case fyne.KeyReturn, fyne.KeyEnter, fyne.KeySpace:
+		if k.onEnter != nil {
+			k.onEnter()
+		}
+	case fyne.KeyEscape:
+		if k.onEsc != nil {
+			k.onEsc()
+		}
+	}
+}
+
+// armForm wires all dlgEntries of a form dialog (Enter submits, Escape
+// cancels), shows it and focuses the first field.
+func armForm(win fyne.Window, d *dialog.FormDialog, first fyne.Focusable, entries ...*dlgEntry) {
+	for _, e := range entries {
+		e.onEnter = d.Submit
+		e.onEsc = d.Dismiss
+	}
+	d.Show()
+	if first != nil {
+		win.Canvas().Focus(first)
+	}
+}
+
+// withKeys adds a key catcher to custom dialog content. Call focus() after Show.
+func withKeys(content fyne.CanvasObject, onEnter, onEsc func()) (fyne.CanvasObject, *keyCatcher) {
+	k := newKeyCatcher()
+	k.onEnter, k.onEsc = onEnter, onEsc
+	return container.NewStack(k, content), k
+}
+
+// confirm shows a Yes/No dialog that answers to Enter / Escape / Y / N.
+func confirm(win fyne.Window, title, msg, okText string, cb func(bool)) *dialog.ConfirmDialog {
+	lbl := widget.NewLabel(msg)
+	lbl.Wrapping = fyne.TextWrapWord
+	var d *dialog.ConfirmDialog
+	content, k := withKeys(lbl, func() { d.Confirm() }, func() { d.Dismiss() })
+	if okText == "" {
+		okText = "Yes"
+	}
+	d = dialog.NewCustomConfirm(title, okText, "No", content, cb, win)
+	if w := lbl.MinSize().Width; w > 420 || strings.Count(msg, "\n") > 0 {
+		d.Resize(fyne.NewSize(480, 0))
+	}
+	d.Show()
+	win.Canvas().Focus(k)
+	return d
+}
+
+// message shows an information/error dialog closed by Enter or Escape.
+func message(win fyne.Window, title, msg string, onClosed func()) {
+	lbl := widget.NewLabel(msg)
+	lbl.Wrapping = fyne.TextWrapWord
+	var d *dialog.CustomDialog
+	content, k := withKeys(lbl, func() { d.Hide() }, func() { d.Hide() })
+	d = dialog.NewCustom(title, "OK", content, win)
+	if lbl.MinSize().Width > 420 {
+		d.Resize(fyne.NewSize(520, 0))
+	}
+	if onClosed != nil {
+		d.SetOnClosed(onClosed)
+	}
+	d.Show()
+	win.Canvas().Focus(k)
+}
+
+func showErrorIn(win fyne.Window, err error, onClosed func()) {
+	if err == nil {
+		return
+	}
+	message(win, "Error", err.Error(), onClosed)
+}
+
+// showCustom shows a dialog with a single close button that Escape closes.
+func showCustom(win fyne.Window, title, dismiss string, content fyne.CanvasObject, size fyne.Size, onClosed func()) *dialog.CustomDialog {
+	var d *dialog.CustomDialog
+	c, k := withKeys(content, func() { d.Hide() }, func() { d.Hide() })
+	d = dialog.NewCustom(title, dismiss, c, win)
+	if size.Width > 0 {
+		d.Resize(size)
+	}
+	if onClosed != nil {
+		d.SetOnClosed(onClosed)
+	}
+	d.Show()
+	win.Canvas().Focus(k)
+	return d
+}

@@ -200,7 +200,7 @@ func (a *App) showEditor(f vfs.FS, p string, text string) {
 			}
 		}
 		if err != nil {
-			dialog.ShowError(err, w)
+			showErrorIn(w, err, func() { w.Canvas().Focus(ed) })
 			return
 		}
 		saved = ed.Text
@@ -221,11 +221,13 @@ func (a *App) showEditor(f vfs.FS, p string, text string) {
 			w.Close()
 			return
 		}
-		dialog.ShowConfirm("Unsaved changes", "Discard changes?", func(ok bool) {
+		confirm(w, "Unsaved changes", "Discard changes?", "Discard", func(ok bool) {
 			if ok {
 				w.Close()
+			} else {
+				w.Canvas().Focus(ed)
 			}
-		}, w)
+		})
 	})
 	w.SetOnClosed(a.focusActive)
 	w.Resize(fyne.NewSize(1000, 700))
@@ -267,10 +269,7 @@ func (a *App) checksums() {
 		ent := widget.NewMultiLineEntry()
 		ent.SetText(sb.String())
 		ent.TextStyle.Monospace = true
-		d := dialog.NewCustom("Checksums", "Close", ent, a.win)
-		d.Resize(fyne.NewSize(820, 400))
-		d.SetOnClosed(a.focusActive)
-		d.Show()
+		showCustom(a.win, "Checksums", "Close", ent, fyne.NewSize(820, 400), a.focusActive)
 	})
 }
 
@@ -339,7 +338,9 @@ func (a *App) properties() {
 		content.Add(widget.NewLabel("Permissions"))
 		content.Add(grid)
 	}
-	d := dialog.NewCustomConfirm("Properties", "Apply", "Close", content, func(ok bool) {
+	var d *dialog.ConfirmDialog
+	keyed, kc := withKeys(content, func() { d.Confirm() }, func() { d.Dismiss() })
+	d = dialog.NewCustomConfirm("Properties", "Apply", "Close", keyed, func(ok bool) {
 		defer a.focusActive()
 		if !ok || len(checks) == 0 {
 			return
@@ -362,6 +363,7 @@ func (a *App) properties() {
 	}, a.win)
 	d.Resize(fyne.NewSize(560, 420))
 	d.Show()
+	a.win.Canvas().Focus(kc)
 }
 
 // ---------------------------------------------------------------- compare
@@ -411,16 +413,16 @@ func (a *App) batchRename() {
 	for i, it := range items {
 		entries[i] = it.Entry
 	}
-	mask := widget.NewEntry()
+	mask := newDlgEntry()
 	mask.SetText("[N].[E]")
-	find := widget.NewEntry()
-	repl := widget.NewEntry()
+	find := newDlgEntry()
+	repl := newDlgEntry()
 	regex := widget.NewCheck("Regular expression", nil)
 	caseSel := widget.NewSelect([]string{"Unchanged", "lower", "UPPER", "Title Case"}, nil)
 	caseSel.SetSelectedIndex(0)
-	start := widget.NewEntry()
+	start := newDlgEntry()
 	start.SetText("1")
-	width := widget.NewEntry()
+	width := newDlgEntry()
 	width.SetText("1")
 
 	newNames := make([]string, len(entries))
@@ -445,7 +447,7 @@ func (a *App) batchRename() {
 		errLbl.SetText(previewErr)
 		preview.Refresh()
 	}
-	for _, e := range []*widget.Entry{mask, find, repl, start, width} {
+	for _, e := range []*dlgEntry{mask, find, repl, start, width} {
 		e.OnChanged = func(string) { update() }
 	}
 	regex.OnChanged = func(bool) { update() }
@@ -462,7 +464,8 @@ func (a *App) batchRename() {
 		widget.NewFormItem("Counter start / width", container.NewGridWithColumns(2, start, width)),
 	)
 	content := container.NewBorder(container.NewVBox(help, form, errLbl), nil, nil, nil, preview)
-	d := dialog.NewCustomConfirm(fmt.Sprintf("Batch rename %d items", len(entries)), "Rename", "Cancel", content, func(ok bool) {
+	var d *dialog.ConfirmDialog
+	d = dialog.NewCustomConfirm(fmt.Sprintf("Batch rename %d items", len(entries)), "Rename", "Cancel", content, func(ok bool) {
 		if !ok || previewErr != "" {
 			a.focusActive()
 			return
@@ -506,7 +509,12 @@ func (a *App) batchRename() {
 		a.focusActive()
 	}, a.win)
 	d.Resize(fyne.NewSize(760, 620))
+	for _, e := range []*dlgEntry{mask, find, repl, start, width} {
+		e.onEnter, e.onEsc = d.Confirm, d.Dismiss
+	}
 	d.Show()
+	a.win.Canvas().Focus(mask)
+	mask.selectRange(0, len([]rune(mask.Text)))
 }
 
 // ---------------------------------------------------------------- search
@@ -516,10 +524,12 @@ func (a *App) showSearch() {
 	t := p.tab()
 	f, root, stack := t.fs, t.path, t.stack
 	w := a.fa.NewWindow("Search in " + t.Display())
-	pattern := widget.NewEntry()
+	pattern := newDlgEntry()
+	pattern.onEsc = w.Close
 	pattern.SetPlaceHolder("*.go;*.md  or part of a name")
 	pattern.SetText("*")
-	contains := widget.NewEntry()
+	contains := newDlgEntry()
+	contains.onEsc = w.Close
 	contains.SetPlaceHolder("text inside files (optional)")
 	icase := widget.NewCheck("Ignore case", nil)
 	icase.SetChecked(true)
@@ -627,6 +637,7 @@ func (a *App) showSearch() {
 	w.Resize(fyne.NewSize(800, 600))
 	w.Show()
 	w.Canvas().Focus(pattern)
+	pattern.selectRange(0, len([]rune(pattern.Text)))
 }
 
 // ---------------------------------------------------------------- network
@@ -663,8 +674,7 @@ func (a *App) hostKeyPrompt(host, fp string, changed bool) bool {
 		if changed {
 			msg = fmt.Sprintf("WARNING: the host key for %s HAS CHANGED!\nThis could be a man-in-the-middle attack.\nNew fingerprint: %s\n\nConnect anyway (key will NOT be saved)?", host, fp)
 		}
-		d := dialog.NewConfirm("Host key", msg, func(ok bool) { ch <- ok }, a.win)
-		d.Show()
+		confirm(a.win, "Host key", msg, "Trust", func(ok bool) { ch <- ok })
 	})
 	return <-ch
 }
@@ -676,18 +686,18 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 	}
 	sort.Strings(names)
 	proto := widget.NewSelect([]string{"sftp", "ftp", "ftps", "webdav", "webdavs", "smb", "s3"}, nil)
-	share := widget.NewEntry()
-	region := widget.NewEntry()
+	share := newDlgEntry()
+	region := newDlgEntry()
 	region.SetPlaceHolder("S3 region, e.g. us-east-1 (optional)")
-	host := widget.NewEntry()
-	port := widget.NewEntry()
-	user := widget.NewEntry()
-	pass := widget.NewPasswordEntry()
-	key := widget.NewEntry()
+	host := newDlgEntry()
+	port := newDlgEntry()
+	user := newDlgEntry()
+	pass := newDlgPassword()
+	key := newDlgEntry()
 	key.SetPlaceHolder("~/.ssh/id_ed25519 (optional; agent and default keys are tried)")
-	dir := widget.NewEntry()
+	dir := newDlgEntry()
 	dir.SetPlaceHolder("start folder (optional)")
-	name := widget.NewEntry()
+	name := newDlgEntry()
 	name.SetPlaceHolder("save as… (optional)")
 	fill := func(c vfs.ConnParams) {
 		p := c.Proto
@@ -798,12 +808,11 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 		a.connect(c)
 	}, a.win)
 	d.Resize(fyne.NewSize(560, 560))
-	d.Show()
+	var first fyne.Focusable = host
 	if cp.Host != "" && cp.User != "" {
-		a.win.Canvas().Focus(pass)
-	} else {
-		a.win.Canvas().Focus(host)
+		first = pass
 	}
+	armForm(a.win, d, first, share, region, host, port, user, pass, key, dir, name)
 }
 
 func (a *App) connect(c vfs.ConnParams) {
@@ -871,8 +880,5 @@ func (a *App) manageBookmarks() {
 	up := widget.NewButton("Up", func() { move(-1) })
 	down := widget.NewButton("Down", func() { move(1) })
 	content := container.NewBorder(nil, container.NewHBox(up, down, del), nil, nil, list)
-	d := dialog.NewCustom("Bookmarks", "Close", content, a.win)
-	d.SetOnClosed(func() { _ = a.cfg.Save(); a.focusActive() })
-	d.Resize(fyne.NewSize(600, 450))
-	d.Show()
+	showCustom(a.win, "Bookmarks", "Close", content, fyne.NewSize(600, 450), func() { _ = a.cfg.Save(); a.focusActive() })
 }
