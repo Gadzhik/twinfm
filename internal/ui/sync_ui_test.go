@@ -77,3 +77,48 @@ func TestShortcutsBlockedUnderDialog(t *testing.T) {
 		t.Fatal("Ctrl+T did nothing without a dialog")
 	}
 }
+
+// The hotkeys window opens with the filter focused; Esc closes tool windows.
+func TestToolWindowsKeyboard(t *testing.T) {
+	fa := test.NewTempApp(t)
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(t.TempDir())}}}
+	cfg.Right = cfg.Left
+	var a *App
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show() })
+	waitLoaded(t, a.panels[0])
+	find := func(title string) (w fyne.Window) {
+		uiDoWait(func() {
+			for _, x := range fa.Driver().AllWindows() {
+				if x.Title() == title {
+					w = x
+				}
+			}
+		})
+		return
+	}
+	for _, c := range []struct {
+		title string
+		open  func()
+	}{{"Hotkeys", a.showHotkeys}, {"User commands", a.showUserCommands}} {
+		uiDoWait(c.open)
+		w := find(c.title)
+		if w == nil {
+			t.Fatalf("%s window not shown", c.title)
+		}
+		if c.title == "Hotkeys" {
+			var ok bool
+			uiDoWait(func() { _, ok = w.Canvas().Focused().(*dlgEntry) })
+			if !ok {
+				t.Fatal("hotkeys filter not focused")
+			}
+		}
+		uiDoWait(func() {
+			w.Canvas().Focus(nil)
+			w.Canvas().OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+		})
+		if find(c.title) != nil {
+			t.Fatalf("Esc did not close %s", c.title)
+		}
+	}
+}
