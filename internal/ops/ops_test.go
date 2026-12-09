@@ -219,3 +219,43 @@ func TestSync(t *testing.T) {
 		t.Fatalf("content compare: %+v", items)
 	}
 }
+
+func TestPauseResume(t *testing.T) {
+	src := t.TempDir()
+	dst := t.TempDir()
+	big := make([]byte, 4<<20)
+	os.WriteFile(filepath.Join(src, "big.bin"), big, 0o644)
+	l := vfs.NewLocal()
+	pr := &Progress{Started: time.Now()}
+	pr.Pause()
+	done := make(chan error, 1)
+	go func() {
+		e, _ := l.Stat(vfs.FromOS(filepath.Join(src, "big.bin")))
+		c := &Copier{Src: l, Dst: l, Progress: pr}
+		done <- c.Run(context.Background(), []Item{{Path: vfs.FromOS(filepath.Join(src, "big.bin")), Entry: e}}, vfs.FromOS(dst), "")
+	}()
+	time.Sleep(300 * time.Millisecond)
+	if pr.DoneBytes.Load() != 0 {
+		t.Fatal("copied while paused")
+	}
+	select {
+	case <-done:
+		t.Fatal("finished while paused")
+	default:
+	}
+	pr.Resume()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if pr.DoneBytes.Load() != int64(len(big)) {
+		t.Fatalf("%d bytes", pr.DoneBytes.Load())
+	}
+	// cancelling a paused job ends it
+	pr2 := &Progress{}
+	pr2.Pause()
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { time.Sleep(50 * time.Millisecond); cancel() }()
+	if err := pr2.Wait(ctx); err == nil {
+		t.Fatal("wait ignored cancel")
+	}
+}

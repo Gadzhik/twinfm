@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -211,7 +212,7 @@ func (p *Panel) newTabAt(f vfs.FS, dir string, stack []archFrame) *Tab {
 	if cur := p.tab(); cur != nil {
 		t.sortMode, t.sortDesc, t.thumbs = cur.sortMode, cur.sortDesc, cur.thumbs
 	}
-	t.item = container.NewTabItem(t.title(), canvas.NewRectangle(nil))
+	t.item = container.NewTabItem(t.title(), canvas.NewRectangle(color.Transparent))
 	p.tabs = append(p.tabs, t)
 	return t
 }

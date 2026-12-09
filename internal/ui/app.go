@@ -29,6 +29,7 @@ type App struct {
 	split    *container.Split
 	conns    map[string]vfs.FS // open remote connections by ID
 	archs    archiveSet        // open archives
+	jobs     jobManager        // operations and their queue
 	clip     clipboard
 	cmdLine  *widget.Entry
 	term     *termPane
@@ -71,6 +72,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 		local: vfs.NewLocal(),
 		conns: map[string]vfs.FS{},
 	}
+	a.jobs = jobManager{a: a}
 	a.applyTheme()
 	useSystemIcons = !a.cfg.ClassicIcons
 	platform.WarmIcons(func() {
@@ -174,6 +176,20 @@ func (a *App) saveState() {
 }
 
 func (a *App) quit() {
+	if r, q := a.jobs.activeCount(); r+q > 0 {
+		confirm(a.win, "Operations in progress", fmt.Sprintf("%d running and %d queued operations will be stopped. Quit?", r, q), "Quit", func(ok bool) {
+			if ok {
+				for _, j := range a.jobs.list {
+					a.jobs.cancelJob(j)
+				}
+				a.jobs.list = nil
+				a.quit()
+			} else {
+				a.focusActive()
+			}
+		})
+		return
+	}
 	if err := a.flushArchives(); err != nil {
 		confirm(a.win, "Archives not saved", err.Error()+"\n\nQuit anyway?", "Quit", func(ok bool) {
 			if ok {
@@ -279,12 +295,16 @@ func (a *App) buildToolbar() fyne.CanvasObject {
 		widget.NewToolbarAction(theme.ListIcon(), func() { a.compareDirs() }),
 		widget.NewToolbarAction(theme.DocumentCreateIcon(), func() { a.batchRename() }),
 		widget.NewToolbarAction(theme.MediaPlayIcon(), func() { a.term.toggleVisible() }),
-		widget.NewToolbarSpacer(),
+	)
+	// the operations indicator sits left of the right-hand tool icons
+	right := widget.NewToolbar(
 		widget.NewToolbarAction(theme.VisibilityIcon(), func() { a.toggleHidden() }),
 		widget.NewToolbarAction(theme.ColorPaletteIcon(), func() { a.toggleTheme() }),
 		widget.NewToolbarAction(theme.HelpIcon(), func() { a.showHelp() }),
 	)
-	return tb
+	row := container.NewBorder(nil, nil, nil, container.NewHBox(a.jobsIndicator(), right), tb)
+	a.jobs.indBox = row // refreshed when the indicator changes width
+	return row
 }
 
 func (a *App) buildFKeyBar() fyne.CanvasObject {

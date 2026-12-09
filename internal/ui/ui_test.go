@@ -34,7 +34,7 @@ func waitLoaded(t *testing.T, p *Panel) {
 }
 
 func key(a *App, k fyne.KeyName) {
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		f := a.win.Canvas().Focused()
 		if f == nil {
 			panic("nothing focused")

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -37,6 +38,60 @@ type Progress struct {
 	DoneFiles  atomic.Int64
 	current    atomic.Value // string
 	Started    time.Time
+
+	pauseMu     sync.Mutex
+	paused      bool
+	pausedAt    time.Time
+	pausedTotal time.Duration
+}
+
+// Pause makes the operation wait at the next block of data.
+func (p *Progress) Pause() {
+	p.pauseMu.Lock()
+	defer p.pauseMu.Unlock()
+	if !p.paused {
+		p.paused, p.pausedAt = true, time.Now()
+	}
+}
+
+// Resume continues a paused operation.
+func (p *Progress) Resume() {
+	p.pauseMu.Lock()
+	defer p.pauseMu.Unlock()
+	if p.paused {
+		p.paused = false
+		p.pausedTotal += time.Since(p.pausedAt)
+	}
+}
+
+func (p *Progress) Paused() bool {
+	p.pauseMu.Lock()
+	defer p.pauseMu.Unlock()
+	return p.paused
+}
+
+// Wait blocks while the operation is paused; it returns the context error
+// if it is cancelled meanwhile.
+func (p *Progress) Wait(ctx context.Context) error {
+	for p != nil && p.Paused() {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	return ctx.Err()
+}
+
+// elapsed is the running time without pauses.
+func (p *Progress) elapsed() time.Duration {
+	p.pauseMu.Lock()
+	defer p.pauseMu.Unlock()
+	d := time.Since(p.Started) - p.pausedTotal
+	if p.paused {
+		d -= time.Since(p.pausedAt)
+	}
+	return d
 }
 
 func (p *Progress) SetCurrent(s string) { p.current.Store(s) }
@@ -60,7 +115,7 @@ func (p *Progress) Fraction() float64 {
 
 // Speed returns bytes/second.
 func (p *Progress) Speed() float64 {
-	el := time.Since(p.Started).Seconds()
+	el := p.elapsed().Seconds()
 	if el <= 0 {
 		return 0
 	}
@@ -105,7 +160,7 @@ type ctxReader struct {
 }
 
 func (c ctxReader) Read(b []byte) (int, error) {
-	if err := c.ctx.Err(); err != nil {
+	if err := c.p.Wait(c.ctx); err != nil {
 		return 0, err
 	}
 	n, err := c.r.Read(b)

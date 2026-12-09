@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,6 +12,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/ops"
@@ -21,66 +22,6 @@ import (
 )
 
 // ---------------------------------------------------------------- jobs
-
-// runJob runs fn in the background showing a progress dialog with cancel.
-func (a *App) runJob(title string, fn func(ctx context.Context, pr *ops.Progress) error, done func(err error)) {
-	ctx, cancel := context.WithCancel(context.Background())
-	pr := &ops.Progress{Started: time.Now()}
-	bar := widget.NewProgressBar()
-	cur := widget.NewLabel("")
-	cur.Truncation = fyne.TextTruncateEllipsis
-	stats := widget.NewLabel("")
-	var d dialog.Dialog
-	cancelBtn := widget.NewButton("Cancel", func() { cancel() })
-	bgBtn := widget.NewButton("Background", func() { d.Hide() })
-	content := container.NewVBox(cur, bar, stats, container.NewHBox(bgBtn, cancelBtn))
-	keyed, kc := withKeys(container.NewGridWrap(fyne.NewSize(520, content.MinSize().Height), content), func() { d.Hide(); a.focusActive() }, cancel)
-	d = dialog.NewCustomWithoutButtons(title, keyed, a.win)
-	finished := make(chan struct{})
-	// show dialog only if the job takes a while
-	go func() {
-		select {
-		case <-finished:
-			return
-		case <-time.After(300 * time.Millisecond):
-		}
-		fyne.Do(func() { d.Show(); a.win.Canvas().Focus(kc) })
-		tick := time.NewTicker(200 * time.Millisecond)
-		defer tick.Stop()
-		for {
-			select {
-			case <-finished:
-				return
-			case <-tick.C:
-				fyne.Do(func() {
-					bar.SetValue(pr.Fraction())
-					cur.SetText(pr.Current())
-					stats.SetText(fmt.Sprintf("%d / %d files   %s / %s   %s/s",
-						pr.DoneFiles.Load(), pr.TotalFiles,
-						humanSize(pr.DoneBytes.Load()), humanSize(pr.TotalBytes), humanSize(int64(pr.Speed()))))
-				})
-			}
-		}
-	}()
-	go func() {
-		err := fn(ctx, pr)
-		if ferr := a.flushArchives(); err == nil { // write changed archives
-			err = ferr
-		}
-		close(finished)
-		cancel()
-		fyne.Do(func() {
-			d.Hide()
-			if err != nil && !errors.Is(err, context.Canceled) {
-				a.showError(err)
-			}
-			if done != nil {
-				done(err)
-			}
-			a.focusActive()
-		})
-	}()
-}
 
 // runQuick runs fn in background with a small busy indicator; fn returns a UI continuation.
 func (a *App) runQuick(msg string, fn func() (func(), error)) {
@@ -166,12 +107,9 @@ func (a *App) copyOrMove(move bool) {
 			target.SetText("/" + items[0].Entry.Name)
 		}
 	}
-	form := []*widget.FormItem{widget.NewFormItem("To", target)}
-	d := dialog.NewForm(fmt.Sprintf("%s %s", verb, what), verb, "Cancel", form, func(ok bool) {
-		if !ok {
-			a.focusActive()
-			return
-		}
+	var d *dialog.CustomDialog
+	run := func(queue bool) {
+		d.Hide()
 		dstFS, dstDir, newName := dt.fs, dt.path, ""
 		txt := strings.TrimSpace(target.Text)
 		if txt != dt.Display() {
@@ -191,21 +129,44 @@ func (a *App) copyOrMove(move bool) {
 				newName = ""
 			}
 		}
-		a.doCopy(st.fs, items, dstFS, dstDir, newName, move, func() {
+		a.doCopy(st.fs, items, dstFS, dstDir, newName, move, queue, func() {
 			src.reload()
 			dst.reload()
 		})
-	}, a.win)
-	d.Resize(fyne.NewSize(600, 160))
-	armForm(a.win, d, target, target)
+	}
+	okBtn := widget.NewButton(verb, func() { run(false) })
+	okBtn.Importance = widget.HighImportance
+	queueBtn := widget.NewButtonWithIcon("Queue (F2)", theme.HistoryIcon(), func() { run(true) })
+	cancelBtn := widget.NewButton("Cancel", func() { d.Hide(); a.focusActive() })
+	note := widget.NewLabel("Enter: " + strings.ToLower(verb) + " now   F2: add to the queue (runs after the queued operations)")
+	note.Importance = widget.LowImportance
+	if r, q := a.jobs.activeCount(); r+q > 0 {
+		note.SetText(fmt.Sprintf("%d operation(s) in progress — F2 puts this one in the queue so they do not compete", r+q))
+		note.Importance = widget.WarningImportance
+	}
+	note.Wrapping = fyne.TextWrapWord
+	content := container.NewVBox(widget.NewForm(widget.NewFormItem("To", target)), note,
+		container.NewHBox(layout.NewSpacer(), cancelBtn, queueBtn, okBtn))
+	d = dialog.NewCustomWithoutButtons(fmt.Sprintf("%s %s", verb, what), content, a.win)
+	target.onEnter = func() { run(false) }
+	target.onEsc = cancelBtn.OnTapped
+	target.keys = map[fyne.KeyName]func(){fyne.KeyF2: func() { run(true) }}
+	d.Resize(fyne.NewSize(640, 0))
+	d.Show()
+	a.win.Canvas().Focus(target)
 }
 
-func (a *App) doCopy(srcFS vfs.FS, items []ops.Item, dstFS vfs.FS, dstDir, newName string, move bool, after func()) {
+func (a *App) doCopy(srcFS vfs.FS, items []ops.Item, dstFS vfs.FS, dstDir, newName string, move, queue bool, after func()) {
 	title := "Copying"
 	if move {
 		title = "Moving"
 	}
-	a.runJob(title, func(ctx context.Context, pr *ops.Progress) error {
+	start := a.runJob
+	if queue {
+		start = a.queueJob
+		title += " " + fmt.Sprint(len(items)) + " item(s) to " + vfs.Base(dstDir)
+	}
+	start(title, func(ctx context.Context, pr *ops.Progress) error {
 		c := &ops.Copier{Src: srcFS, Dst: dstFS, Move: move, OnConflict: a.askConflict, Progress: pr}
 		return c.Run(ctx, items, dstDir, newName)
 	}, func(error) { after() })
@@ -258,7 +219,7 @@ func (a *App) clipPaste() {
 			}
 		}
 		if len(items) > 0 {
-			a.doCopy(a.local, items, t.fs, t.path, "", false, p.reload)
+			a.doCopy(a.local, items, t.fs, t.path, "", false, false, p.reload)
 		}
 		return
 	}
@@ -274,7 +235,7 @@ func (a *App) clipPaste() {
 	if move {
 		a.clip = clipboard{}
 	}
-	a.doCopy(a.clipFS(), items, t.fs, t.path, "", move, func() { a.refreshBoth() })
+	a.doCopy(a.clipFS(), items, t.fs, t.path, "", move, false, func() { a.refreshBoth() })
 }
 
 func (a *App) clipFS() vfs.FS {

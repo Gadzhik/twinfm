@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"image/color"
 	"io"
 	"sort"
 	"strings"
@@ -55,7 +56,7 @@ type lazyObj struct {
 }
 
 func lazy(f func() fyne.CanvasObject) *lazyObj {
-	return &lazyObj{Rectangle: canvas.NewRectangle(nil), make: f}
+	return &lazyObj{Rectangle: canvas.NewRectangle(color.Transparent), make: f}
 }
 
 func newQuickView(a *App) *quickView {

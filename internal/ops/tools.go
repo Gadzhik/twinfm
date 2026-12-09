@@ -43,8 +43,8 @@ func Delete(ctx context.Context, f vfs.FS, items []Item, p *Progress) error {
 }
 
 func removeTree(ctx context.Context, f vfs.FS, p string, e vfs.Entry, pr *Progress) error {
-	if ctx.Err() != nil {
-		return ctx.Err()
+	if err := pr.Wait(ctx); err != nil {
+		return err
 	}
 	if e.IsDir && !e.IsLink {
 		children, err := f.List(p)

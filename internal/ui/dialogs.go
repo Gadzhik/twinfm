@@ -6,8 +6,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -20,6 +20,7 @@ type dlgEntry struct {
 	widget.Entry
 	onEnter func()
 	onEsc   func()
+	keys    map[fyne.KeyName]func() // extra keys (e.g. F2 in the copy dialog)
 }
 
 func newDlgEntry() *dlgEntry {
@@ -35,6 +36,10 @@ func newDlgPassword() *dlgEntry {
 }
 
 func (e *dlgEntry) TypedKey(ev *fyne.KeyEvent) {
+	if f, ok := e.keys[ev.Name]; ok {
+		f()
+		return
+	}
 	switch ev.Name {
 	case fyne.KeyEscape:
 		if e.onEsc != nil {

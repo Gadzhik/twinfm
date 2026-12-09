@@ -66,6 +66,7 @@ func defaultActions() []Action {
 		{"swap", "Swap panels", "Commands", []string{"Ctrl+U"}, (*App).swapPanels},
 		{"terminal", "Embedded terminal show / hide", "Commands", []string{"F9"}, (*App).openTerminal},
 		{"terminal_new", "New terminal tab", "Commands", []string{"Ctrl+Shift+T"}, func(a *App) { a.term.newSession(a.term.shellSel.Selected) }},
+		{"jobs", "Operations and queue", "Commands", []string{"Ctrl+J"}, (*App).toggleJobs},
 		{"terminal_ext", "External terminal here", "Commands", []string{"Shift+F9"}, (*App).openExternalTerminal},
 		{"focus_cmd", "Focus command line", "Commands", []string{"Ctrl+E"}, func(a *App) { a.win.Canvas().Focus(a.cmdLine) }},
 		{"focus_addr", "Edit address", "Commands", []string{"Ctrl+L"}, func(a *App) { a.win.Canvas().Focus(a.activePanel().addr) }},
