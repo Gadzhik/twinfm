@@ -3,6 +3,7 @@
 package platform
 
 import (
+	"os"
 	"os/exec"
 	"syscall"
 
@@ -11,6 +12,23 @@ import (
 
 func hideWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+}
+
+// shellCommand runs cmdline with cmd.exe. The line is handed over verbatim:
+// Go's argument escaping (\" for quotes) is not understood by cmd.exe and
+// broke every command with a quoted path. /s /c "..." makes cmd strip just
+// the outer quotes. The console window is hidden (TwinFM is a GUI program).
+func shellCommand(cmdline string) *exec.Cmd {
+	comspec := os.Getenv("ComSpec")
+	if comspec == "" {
+		comspec = "cmd.exe"
+	}
+	cmd := exec.Command(comspec)
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow: true,
+		CmdLine:    `cmd.exe /s /c "` + cmdline + `"`,
+	}
+	return cmd
 }
 
 // Drives returns available drive roots like "C:/".

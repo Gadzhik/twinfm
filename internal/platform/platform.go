@@ -58,16 +58,7 @@ func OpenEditor(path string) error {
 
 // RunShell runs a command line in dir, detached, in the system shell.
 func RunShell(dir, cmdline string) (string, error) {
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.Command("cmd", "/c", cmdline)
-	} else {
-		sh := os.Getenv("SHELL")
-		if sh == "" {
-			sh = "/bin/sh"
-		}
-		cmd = exec.Command(sh, "-c", cmdline)
-	}
+	cmd := shellCommand(cmdline)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	return string(out), err
