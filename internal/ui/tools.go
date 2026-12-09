@@ -255,9 +255,14 @@ func (a *App) properties() {
 	case e.IsDir:
 		typ = "Folder"
 	}
+	wrapped := func(s string) *widget.Label { // long names/paths wrap instead of widening the dialog
+		l := widget.NewLabel(s)
+		l.Wrapping = fyne.TextWrapBreak
+		return l
+	}
 	form := widget.NewForm(
-		widget.NewFormItem("Name", widget.NewLabel(e.Name)),
-		widget.NewFormItem("Location", widget.NewLabel(locDisplay(t.fs, t.fs.Parent(full)))),
+		widget.NewFormItem("Name", wrapped(e.Name)),
+		widget.NewFormItem("Location", wrapped(locDisplay(t.fs, t.fs.Parent(full)))),
 		widget.NewFormItem("Type", widget.NewLabel(typ)),
 		widget.NewFormItem("Size", sizeLbl),
 		widget.NewFormItem("Modified", widget.NewLabel(e.ModTime.Format("2006-01-02 15:04:05"))),
