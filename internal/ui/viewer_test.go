@@ -110,6 +110,17 @@ func TestEditEntryFormatting(t *testing.T) {
 	if !saved {
 		t.Fatal("Ctrl+S swallowed by the entry")
 	}
+	// Ctrl+End / Ctrl+Home go to the end / start of the document
+	e.SetText("first line\nsecond line\nthird")
+	e.setOffset(3)
+	e.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyEnd, Modifier: fyne.KeyModifierControl})
+	if got, want := e.offset(), len([]rune(e.Text)); got != want {
+		t.Fatalf("Ctrl+End: offset %d, want %d", got, want)
+	}
+	e.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyHome, Modifier: fyne.KeyModifierControl})
+	if got := e.offset(); got != 0 {
+		t.Fatalf("Ctrl+Home: offset %d", got)
+	}
 }
 
 func TestViewerModes(t *testing.T) {

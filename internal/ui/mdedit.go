@@ -32,8 +32,20 @@ func newEditEntry() *editEntry {
 }
 
 func (e *editEntry) TypedShortcut(s fyne.Shortcut) {
-	if f, ok := e.shortcuts[shortcutKey(s)]; ok {
+	key := shortcutKey(s)
+	if f, ok := e.shortcuts[key]; ok {
 		f()
+		return
+	}
+	// The plain Entry has no document start/end keys.
+	switch key {
+	case "Ctrl+Home", "Ctrl+End":
+		e.Entry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyLeft}) // drop the selection
+		if key == "Ctrl+Home" {
+			e.setOffset(0)
+		} else {
+			e.setOffset(len([]rune(e.Text)))
+		}
 		return
 	}
 	e.Entry.TypedShortcut(s)
