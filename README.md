@@ -1,38 +1,111 @@
 # TwinFM
 
-Кроссплатформенный (Linux / Windows) двухпанельный файловый менеджер на Go + [Fyne](https://fyne.io).
+A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, written in Go with [Fyne](https://fyne.io). It ships as a single binary.
 
-## Возможности
-- Две панели, у каждой свои **вкладки**, **история** (Alt+←/→) и **закладки** (Ctrl+D / Ctrl+B)
-- Копирование, перемещение и удаление между **любыми** источниками: локальный диск, архивы, SFTP, FTP/FTPS. Есть прогресс, скорость, отмена и диалог конфликтов («перезаписать», «пропустить», «оставить оба», варианты «для всех»)
-- **Корзина** при удалении (freedesktop Trash / Windows Recycle Bin); Shift+Del удаляет навсегда
-- **Архивы** zip / jar / docx / epub, tar, tar.gz, tar.bz2, tar.xz, **7z**, **rar** открываются как папки. Распаковка через F5 или Alt+F9, упаковка в zip / tar.gz через Alt+F5
-- **Сеть:** **SFTP** (ключи, ssh-agent, пароль, known_hosts с подтверждением), **FTP/FTPS**, **WebDAV** (Nextcloud, NAS), **SMB** (общие папки Windows и Samba), **S3** (AWS, MinIO, R2, Backblaze, Wasabi). Подключения можно сохранять; адреса вида `sftp://user@host/path`, `smb://host/share`, `s3://endpoint/bucket` вводятся прямо в адресной строке
-- **Предпросмотр** (Ctrl+Q) во второй панели: картинки, текст, hex, содержимое архивов, миниатюры картинок внутри папок
-- **Миниатюры** (Ctrl+G) и **системные иконки** (тема freedesktop на Linux, иконки Shell на Windows)
-- **Синхронизация каталогов** (Ctrl+Shift+S): в одну сторону, в обе стороны, зеркало, сравнение по содержимому
-- **Встроенный терминал** под панелями (F9) с вкладками (Ctrl+Shift+T или «+») и выбором оболочки: bash / zsh / fish / nu на Linux, PowerShell 7 / Windows PowerShell / cmd / Git Bash / WSL на Windows. Внешний терминал (Shift+F9), командная строка внизу окна
-- **Настраиваемые горячие клавиши** (Commands › Configure hotkeys) и **пользовательские команды** с подстановками `%p %n %f %s %o %O`: запуск во встроенном терминале, с выводом в окно или в фоне
-- **Просмотр** (F3): текст, hex, изображения. **Редактор** (F4)
-- **Поиск** (Alt+F7): по маске имени и по содержимому файлов
-- **Быстрый фильтр**: просто начни печатать в панели
-- **Групповое переименование** (Ctrl+M) по маске `[N] [E] [C] [D]`, с regex и сменой регистра
-- **Сравнение каталогов** (Ctrl+F2), **контрольные суммы** MD5/SHA-1/SHA-256 (Ctrl+K)
-- **Свойства и права** chmod (Alt+Enter), размеры папок (Space)
-- Буфер обмена файлами Ctrl+C / Ctrl+X / Ctrl+V; вставка путей, скопированных из других программ
-- Тёмная и светлая тема, скрытые файлы (Ctrl+H), сортировка кликом по заголовку
-- **Перетаскивание** файлов мышью между панелями, на папки и из других программ; меню «копировать / переместить / в очередь»
-- **Очередь операций** (F2 в окне копирования, список по Ctrl+J): пауза, отмена, порядок
-- **Плагины на JavaScript** (Ctrl+Shift+P): файлы `*.js` в папке `plugins` рядом с настройками (`~/.config/twinfm/plugins`, на Windows `%AppData%\twinfm\plugins`). Плагин добавляет команды (меню Plugins, горячие клавиши) и предпросмотр своих типов файлов в Ctrl+Q и F3. Ничего ставить не нужно: движок встроен. Кнопка «Examples» добавляет примеры (таблицы CSV, форматирование JSON, подсчёт строк, git status), «API» показывает справку
-- Полный список клавиш открывается по F1
+![TwinFM: two panels with tabs](docs/screenshots/main.png)
 
-## Сборка
+## Highlights
+
+- **Two panels** with **tabs**, **history** (Alt+←/→) and **bookmarks** (Ctrl+D / Ctrl+B)
+- **Copy, move and delete between any two places**: local disks, archives, SFTP, FTP/FTPS, WebDAV, SMB and S3. Operations show progress and speed, can be paused and cancelled, and ask how to resolve conflicts (overwrite, skip, keep both, or the same for all)
+- **Operations queue**: press F2 in the copy/move dialog to queue an operation. Queued operations run one after another, and Ctrl+J lists them so you can pause, cancel or reorder
+- **Drag and drop** between panels, onto folders and from other programs, with a copy / move / queue menu (hold Shift to move, Ctrl to copy)
+- **Archives as folders**: zip / jar / docx / epub, tar, tar.gz, tar.bz2, tar.xz, 7z and rar. You can also **write into** zip and tar archives (copy in, delete, rename, edit files inside). Alt+F5 packs files and Alt+F9 extracts them
+- **Network**: **SFTP** (keys, ssh-agent, password, known_hosts check), **FTP/FTPS**, **WebDAV** (Nextcloud, NAS), **SMB** (Windows and Samba shares) and **S3** (AWS, MinIO, R2, Backblaze, Wasabi). You can save connections, or type addresses such as `sftp://user@host/path`, `smb://host/share` or `s3://endpoint/bucket` into the address bar
+- **Quick view** (Ctrl+Q) in the other panel shows:
+  - text with syntax colours and rendered Markdown;
+  - images, PDF pages, and video frames with media info;
+  - audio with tags, cover art and playback;
+  - archive contents, and thumbnails of the pictures inside folders
+- **Viewer** (F3) with text, hex, Markdown, images, PDF and media modes, and search. A **built-in editor** (F4) includes a Markdown editor with live preview, or F4 can open an **external editor** (nvim, Helix and nano run inside the panel; VS Code and other GUI editors open in their own window)
+- **Plugins in JavaScript**: add commands with hotkeys, and previews for your own file types. No runtime to install
+- **Embedded terminal** (F9) below the panels, with tabs and a choice of shell: bash, zsh, fish or nu on Linux; PowerShell 7, Windows PowerShell, cmd, Git Bash or WSL on Windows
+- **Search** (Alt+F7) by name mask and content, and a **quick filter** that works as you type
+- **Directory sync** (Ctrl+Shift+S) and **compare** (Ctrl+F2)
+- **Batch rename** (Ctrl+M) with `[N] [E] [C] [D]` masks, regex and case changes
+- **Checksums** (Ctrl+K), **properties and permissions** (Alt+Enter), and folder sizes (Space)
+- **Trash / Recycle Bin** on delete; Shift+Del deletes permanently
+- **Thumbnails mode** (Ctrl+G), **system icons**, dark and light themes
+- **Configurable hotkeys** and **user commands** with `%p %n %f %s %o %O` placeholders
+- Viewers and editors open **inside the panels**, not in separate windows. F11 stretches one over both panels
+
+F1 shows every keyboard shortcut.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Markdown in quick view](docs/screenshots/quickview.png) | ![Viewer with syntax colours](docs/screenshots/viewer.png) |
+| **Quick view**: rendered Markdown next to the file list | **Viewer** (F3): syntax colours, search, hex |
+| ![Thumbnails](docs/screenshots/thumbnails.png) | ![PDF preview](docs/screenshots/pdf.png) |
+| **Thumbnails** and image preview | **PDF pages** in quick view |
+| ![Operations queue](docs/screenshots/queue.png) | ![CSV preview from a plugin](docs/screenshots/plugin-preview.png) |
+| **Operations queue** (Ctrl+J): pause, cancel, reorder | A **plugin** previews CSV files as a table |
+
+## Plugins
+
+Plugins are JavaScript files in the `plugins` folder next to the settings:
+
+- Linux: `~/.config/twinfm/plugins`
+- Windows: `%AppData%\twinfm\plugins`
+
+TwinFM includes the JavaScript engine ([goja](https://github.com/dop251/goja)), so there is nothing to install. A plugin can:
+
+- add commands to the **Plugins** menu, with hotkeys;
+- preview its own file types in quick view and F3;
+- use the panels (folder, files, selection), dialogs, local files and external programs.
+
+```js
+twinfm.plugin({ name: "Hello", version: "1.0" });
+
+twinfm.command({
+  id: "count", title: "Count selected", keys: "Ctrl+Alt+H",
+  run: function (ctx) {
+    twinfm.message(ctx.panel.selected.length + " item(s) selected");
+  }
+});
+
+twinfm.previewer({
+  extensions: ["log"],
+  preview: function (file) {
+    var lines = twinfm.fs.readText(file.path).split("\n");
+    return { text: lines.filter(function (l) { return /ERROR/.test(l); }).join("\n") };
+  }
+});
+```
+
+**Plugins → Manage plugins** (Ctrl+Shift+P) opens the plugin manager, where you can:
+
+- turn plugins on and off;
+- reload them after editing;
+- see a plugin's errors and log;
+- install examples: a CSV table preview, a JSON formatter and file tools;
+- open the full **API reference**.
+
+![Plugin manager](docs/screenshots/plugins.png)
+
+## Download
+
+Builds for Linux and Windows are attached to [Releases](../../releases). Every push to `main` also builds both, and you can download the binaries from the run's artifacts in the [Actions](../../actions) tab.
+
+Optional tools:
+
+- `ffmpeg` / `ffprobe` show video frames and media information;
+- `ffplay` plays audio.
+
+## Building
+
 ```sh
 make linux        # bin/twinfm
-make windows      # bin/twinfm.exe (нужен mingw-w64-gcc)
+make windows      # bin/twinfm.exe, cross-compiled with MinGW (mingw-w64-gcc / gcc-mingw-w64)
 make test
 ```
-Для сборки на Linux нужны gcc и dev-пакеты OpenGL/X11 (на Arch они уже есть в системе).
-На Windows можно собирать нативно: `go build -ldflags -H=windowsgui ./cmd/twinfm` (нужен MSYS2/MinGW gcc).
 
-Настройки хранятся в `~/.config/twinfm/config.json` (на Windows — `%AppData%\twinfm`). Пароли не сохраняются.
+Building needs Go (see `go.mod`) and a C compiler, because Fyne and the PDF renderer use cgo.
+
+- **Linux**: you also need the OpenGL, X11 and Wayland development packages. On Debian/Ubuntu: `libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols`.
+- **Windows**: you can also build natively with MSYS2/MinGW gcc: `go build -ldflags -H=windowsgui ./cmd/twinfm`.
+
+## Settings
+
+TwinFM keeps its settings in `~/.config/twinfm/config.json` (on Windows: `%AppData%\twinfm`). It never saves passwords.
