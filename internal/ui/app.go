@@ -122,6 +122,9 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	// drop the focus). Keys go to the viewer/editor shown in the active
 	// panel, if any, else to its file list.
 	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		if a.win.Canvas().Overlays().Top() != nil {
+			return // a dialog or menu is open: not for the panels behind it
+		}
 		if f := a.activeDoc(); f != nil {
 			f.focus() // the frame or its main widget (an editor's text)
 			if o := a.win.Canvas().Focused(); o != nil {
@@ -132,6 +135,9 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 		a.handleKey(a.activePanel(), ev.Name, currentModifiers())
 	})
 	a.win.Canvas().SetOnTypedRune(func(r rune) {
+		if a.win.Canvas().Overlays().Top() != nil {
+			return
+		}
 		if f := a.activeDoc(); f != nil {
 			f.focus()
 			if o := a.win.Canvas().Focused(); o != nil {
