@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"twinfm/internal/media"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -41,6 +42,8 @@ type quickView struct {
 	lastPath string
 	md       *mdView
 	cv       *codeView
+	media    *mediaPane // shown PDF/audio/video (closed when replaced)
+	next     *mediaPane // the one about to be shown
 }
 
 // lazyObj carries data prepared off the UI thread; make builds the widget
@@ -48,6 +51,7 @@ type quickView struct {
 type lazyObj struct {
 	*canvas.Rectangle
 	make func() fyne.CanvasObject
+	drop func() // releases resources when the result is discarded
 }
 
 func lazy(f func() fyne.CanvasObject) *lazyObj {
@@ -70,6 +74,10 @@ func newQuickView(a *App) *quickView {
 }
 
 func (q *quickView) setBody(o fyne.CanvasObject) {
+	if q.media != nil && q.media != q.next {
+		q.media.close()
+	}
+	q.media, q.next = q.next, nil
 	q.body.Objects = []fyne.CanvasObject{o}
 	q.body.Refresh()
 }
@@ -117,6 +125,9 @@ func (q *quickView) show(f vfs.FS, dir string, e vfs.Entry) {
 		obj, info := q.build(ctx, f, full, e)
 		fyne.Do(func() {
 			if gen != q.gen {
+				if l, ok := obj.(*lazyObj); ok && l.drop != nil {
+					l.drop()
+				}
 				return
 			}
 			if l, ok := obj.(*lazyObj); ok {
@@ -169,6 +180,21 @@ func (q *quickView) build(ctx context.Context, f vfs.FS, full string, e vfs.Entr
 	}
 	if vfs.IsArchive(e.Name) {
 		return q.buildArchive(f, full, e)
+	}
+	if media.Kind(e.Name) != "" {
+		m, err := prepareMedia(ctx, q.app, f, full, e)
+		if err != nil {
+			if ctx.Err() != nil {
+				return centered(""), ""
+			}
+			return centered(err.Error()), ""
+		}
+		l := lazy(func() fyne.CanvasObject {
+			q.next = m
+			return m.make()
+		})
+		l.drop = m.close
+		return l, m.info
 	}
 	r, err := f.Open(full)
 	if err != nil {
@@ -477,6 +503,10 @@ func (a *App) closeQuickView() {
 		t.qv.cancel()
 	}
 	t.qv.gen++
+	if t.qv.media != nil {
+		t.qv.media.close()
+		t.qv.media = nil
+	}
 	t.qv.body.Objects = nil
 	t.qv.box.Hide()
 	t.normal.Show()

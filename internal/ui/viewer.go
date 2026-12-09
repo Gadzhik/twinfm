@@ -2,11 +2,13 @@ package ui
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"io"
 	"net/url"
 	"strings"
+	"twinfm/internal/media"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -51,6 +53,10 @@ type viewer struct {
 	images []vfs.Entry
 	imgIdx int
 	lang   string
+
+	// PDF / audio / video
+	med     *mediaPane
+	medText string // extracted PDF text for the Text mode
 }
 
 func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
@@ -59,7 +65,13 @@ func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
 		if err != nil {
 			return nil, err
 		}
-		return func() { a.showViewer(f, p, e, data, trunc) }, nil
+		var m *mediaPane
+		if media.Kind(e.Name) != "" {
+			if m, err = prepareMedia(context.Background(), a, f, p, e); err != nil {
+				m = nil // fall back to text/hex
+			}
+		}
+		return func() { a.showViewer(f, p, e, data, trunc, m) }, nil
 	})
 }
 
@@ -76,9 +88,10 @@ func readHead(f vfs.FS, p string, e vfs.Entry) ([]byte, bool, error) {
 	return data, e.Size > int64(len(data)), nil
 }
 
-func (a *App) showViewer(f vfs.FS, p string, e vfs.Entry, data []byte, truncated bool) *viewer {
+func (a *App) showViewer(f vfs.FS, p string, e vfs.Entry, data []byte, truncated bool, m ...*mediaPane) *viewer {
 	v := &viewer{a: a, fs: f, fit: true}
 	v.w = newDocFrame(a)
+	v.w.owner = v
 	v.title = widget.NewLabel("")
 	v.title.TextStyle.Bold = true
 	v.title.Truncation = fyne.TextTruncateEllipsis
@@ -133,6 +146,14 @@ func (a *App) showViewer(f vfs.FS, p string, e vfs.Entry, data []byte, truncated
 	v.w.shortcuts["Ctrl+F"] = v.showFind
 	v.w.shortcuts["Ctrl+C"] = v.copyText
 	v.cv.onTap = v.w.Unfocus
+	v.w.onClosed = func() {
+		if v.med != nil {
+			v.med.close()
+		}
+	}
+	if len(m) > 0 {
+		v.med = m[0]
+	}
 	v.load(p, e, data, truncated)
 	// shown next to the file list: in the other panel
 	a.activePanel().other().openDoc(v.w)
@@ -148,6 +169,8 @@ func modeKey(label string) string {
 		return "hex"
 	case strings.HasPrefix(label, "Image"):
 		return "image"
+	case strings.HasPrefix(label, "Pages"), strings.HasPrefix(label, "Media"):
+		return "media"
 	}
 	return "text"
 }
@@ -158,6 +181,23 @@ func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 	v.w.SetTitle("View — " + vfs.Base(p))
 	v.md.fs, v.md.dir = v.fs, v.fs.Parent(p)
 	v.lang = ""
+	v.medText = ""
+	if v.med != nil && v.med.entry.Name != e.Name {
+		v.med.close()
+		v.med = nil
+	}
+	if v.med != nil {
+		opts := []string{"Media", "Hex"}
+		if v.med.kind == "pdf" {
+			opts = []string{"Pages", "Text", "Hex"}
+		}
+		v.modeSel.Options = opts
+		v.modeSel.Show()
+		v.modeSel.Refresh()
+		v.mode = ""
+		v.setMode("media")
+		return
+	}
 	if im, _, err := image.Decode(bytes.NewReader(data)); err == nil {
 		v.showImage(im)
 		return
@@ -197,6 +237,10 @@ func (v *viewer) setMode(mode string) {
 	v.mode = mode
 	v.modeSel.SetSelected(v.labelFor(mode))
 	switch mode {
+	case "media":
+		v.hideFind()
+		v.body.Objects = []fyne.CanvasObject{v.med.make()}
+		v.wrapChk.Hide()
 	case "md":
 		v.hideFind()
 		v.md.SetText(string(v.data), false)
@@ -209,7 +253,14 @@ func (v *viewer) setMode(mode string) {
 		v.wrapChk.Hide()
 	default:
 		v.cv.SetWrap(v.wrapChk.Checked)
-		v.lang = v.cv.SetText(v.entry.Name, string(v.data), true)
+		if v.med != nil && v.med.kind == "pdf" {
+			if v.medText == "" {
+				v.medText = v.med.pdfText(2000)
+			}
+			v.cv.SetText("", v.medText, false)
+		} else {
+			v.lang = v.cv.SetText(v.entry.Name, string(v.data), true)
+		}
 		v.body.Objects = []fyne.CanvasObject{v.cv}
 		v.wrapChk.Show()
 	}
@@ -239,6 +290,10 @@ func (v *viewer) updateTitle() {
 		return
 	}
 	v.title.SetText(title)
+	if v.mode == "media" {
+		v.status.SetText(v.med.info + "   " + v.med.help() + "   Esc: close")
+		return
+	}
 	info := fmt.Sprintf("%s   %d lines", humanSize(v.entry.Size), len(v.cv.lines))
 	if v.lang != "" && v.mode == "text" {
 		info += "   " + v.lang
@@ -325,6 +380,16 @@ func (v *viewer) typedKey(ev *fyne.KeyEvent) {
 		}
 		return
 	}
+	if v.mode == "media" {
+		if v.med.key(ev) {
+			return
+		}
+		switch ev.Name {
+		case fyne.KeyEscape, fyne.KeyF3, fyne.KeyF10:
+			v.w.Close()
+		}
+		return
+	}
 	md := v.mode == "md"
 	switch ev.Name {
 	case fyne.KeyEscape, fyne.KeyF3, fyne.KeyF10:
@@ -396,6 +461,20 @@ func (v *viewer) typedRune(r rune) {
 		}
 		return
 	}
+	if v.mode == "media" {
+		if v.med.rune(r) {
+			return
+		}
+		switch r {
+		case 't', 'T', 'е', 'Е':
+			v.setMode("text")
+		case 'h', 'H', 'р', 'Р':
+			v.setMode("hex")
+		case 'p', 'P', 'з', 'З':
+			v.setMode("media")
+		}
+		return
+	}
 	switch r {
 	case '/':
 		v.showFind()
@@ -415,6 +494,8 @@ func (v *viewer) typedRune(r rune) {
 		v.setMode("hex")
 	case 'm', 'M', 'ь', 'Ь':
 		v.setMode("md")
+	case 'p', 'P', 'з', 'З':
+		v.setMode("media")
 	}
 }
 

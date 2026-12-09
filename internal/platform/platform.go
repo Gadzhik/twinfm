@@ -146,3 +146,6 @@ func urlEscapePath(p string) string {
 	}
 	return b.String()
 }
+
+// HideWindow keeps a console program from flashing a window on Windows.
+func HideWindow(cmd *exec.Cmd) { hideWindow(cmd) }

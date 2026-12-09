@@ -316,3 +316,7 @@ func TestShellCd(t *testing.T) {
 		}
 	}
 }
+
+func typeRune(a *App, r rune) {
+	fyne.DoAndWait(func() { a.win.Canvas().Focused().TypedRune(r) })
+}

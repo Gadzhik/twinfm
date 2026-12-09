@@ -29,6 +29,7 @@ type docFrame struct {
 	closed         bool
 	maximized      bool
 	title          string
+	owner          any // the viewer/editor shown (for tests)
 }
 
 func newDocFrame(a *App) *docFrame {

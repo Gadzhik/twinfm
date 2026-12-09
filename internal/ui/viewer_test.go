@@ -7,8 +7,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
+	"twinfm/internal/media"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/driver/desktop"
@@ -203,7 +205,11 @@ func TestDocsInPanels(t *testing.T) {
 	// F3: the viewer opens in the other panel and takes the keyboard
 	cursorTo("a.txt")
 	key(a, fyne.KeyF3)
-	waitFor(t, func() bool { return r.doc != nil })
+	waitFor(t, func() bool {
+		var ok bool
+		fyne.DoAndWait(func() { ok = r.doc != nil && a.win.Canvas().Focused() == r.doc })
+		return ok
+	})
 	if r.normal.Visible() || a.win.Canvas().Focused() != r.doc {
 		t.Fatal("viewer not shown in the right panel with focus")
 	}
@@ -306,4 +312,78 @@ func TestPanelTerminalEditor(t *testing.T) {
 		return string(b) == "new\n"
 	})
 	waitFor(t, func() bool { return l.doc == nil }) // the frame closes when the editor exits
+}
+
+func TestMediaPreview(t *testing.T) {
+	fa := test.NewTempApp(t)
+	dir := t.TempDir()
+	if err := media.WriteTestPDF(filepath.Join(dir, "doc.pdf"), []string{"First page", "Needle on two", "Three"}); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(dir, "z.txt"), []byte("text"), 0o644)
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
+	cfg.Right = cfg.Left
+	var a *App
+	fyne.DoAndWait(func() { a = newApp(fa, cfg); a.win.Resize(fyne.NewSize(1200, 800)); a.win.Show(); a.panels[0].focus() })
+	l, r := a.panels[0], a.panels[1]
+	waitLoaded(t, l)
+	cursorTo := func(name string) {
+		fyne.DoAndWait(func() {
+			for i, it := range l.tab().items {
+				if it.Name == name {
+					l.setCursor(i)
+				}
+			}
+		})
+	}
+
+	// quick view shows the PDF pages; moving on closes the document
+	cursorTo("doc.pdf")
+	fyne.DoAndWait(a.toggleQuickView)
+	waitFor(t, func() bool { return r.qv.media != nil && r.qv.media.pv != nil })
+	m := r.qv.media
+	if m.pv.pages != 3 || !strings.Contains(r.qv.info.Text, "3 pages") {
+		t.Fatalf("pages %d, info %q", m.pv.pages, r.qv.info.Text)
+	}
+	cursorTo("z.txt")
+	waitFor(t, func() bool { return r.qv.media == nil })
+	if m.pdf.Pages() != 0 {
+		t.Fatal("PDF left open")
+	}
+	fyne.DoAndWait(a.closeQuickView)
+
+	// F3: pages, keys turn them, T shows searchable text
+	cursorTo("doc.pdf")
+	key(a, fyne.KeyF3)
+	waitFor(t, func() bool {
+		var ok bool
+		fyne.DoAndWait(func() { ok = r.doc != nil && a.win.Canvas().Focused() == r.doc })
+		return ok
+	})
+	v := r.doc.owner.(*viewer)
+	if v.mode != "media" || v.med.pv == nil {
+		t.Fatalf("mode %q", v.mode)
+	}
+	key(a, fyne.KeyPageDown)
+	if v.med.pv.page != 1 {
+		t.Fatalf("PgDn did not turn the page: focused %T same=%v, pages %d mode %s page %d", a.win.Canvas().Focused(), a.win.Canvas().Focused() == r.doc, v.med.pv.pages, v.mode, v.med.pv.page)
+	}
+	key(a, fyne.KeyEnd)
+	if v.med.pv.page != 2 {
+		t.Fatal("End")
+	}
+	typeRune(a, 't')
+	if v.mode != "text" || !strings.Contains(v.medText, "Needle on two") {
+		t.Fatalf("text mode %q: %q", v.mode, v.medText)
+	}
+	typeRune(a, 'p')
+	if v.mode != "media" {
+		t.Fatal("P did not return to pages")
+	}
+	pdf := v.med
+	key(a, fyne.KeyEscape)
+	if r.doc != nil || pdf.pdf.Pages() != 0 {
+		t.Fatal("viewer not closed or PDF left open")
+	}
 }
