@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 func TestSHFileOpStructLayout(t *testing.T) {
@@ -57,5 +59,24 @@ func TestHideWindowKeepsOutput(t *testing.T) {
 	out, err := RunShell(t.TempDir(), "echo hidden")
 	if err != nil || out == "" {
 		t.Fatalf("%q %v", out, err)
+	}
+}
+
+func TestSetHidden(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "h.txt")
+	os.WriteFile(p, []byte("x"), 0o644)
+	attrs := func() uint32 {
+		u, _ := windows.UTF16PtrFromString(p)
+		a, err := windows.GetFileAttributes(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	if err := SetHidden(p, true); err != nil || attrs()&windows.FILE_ATTRIBUTE_HIDDEN == 0 {
+		t.Fatalf("not hidden: %v", err)
+	}
+	if err := SetHidden(p, false); err != nil || attrs()&windows.FILE_ATTRIBUTE_HIDDEN != 0 {
+		t.Fatalf("still hidden: %v", err)
 	}
 }

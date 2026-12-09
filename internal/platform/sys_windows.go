@@ -16,6 +16,26 @@ import (
 
 // hideWindow starts a console program without a console window. Unlike
 // HideWindow (SW_HIDE) it leaves the windows of GUI programs alone.
+func setHidden(path string, hidden bool) error {
+	p, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	attrs, err := windows.GetFileAttributes(p)
+	if err != nil {
+		return &os.PathError{Op: "GetFileAttributes", Path: path, Err: err}
+	}
+	if hidden {
+		attrs |= windows.FILE_ATTRIBUTE_HIDDEN
+	} else {
+		attrs &^= windows.FILE_ATTRIBUTE_HIDDEN
+	}
+	if err := windows.SetFileAttributes(p, attrs); err != nil {
+		return &os.PathError{Op: "SetFileAttributes", Path: path, Err: err}
+	}
+	return nil
+}
+
 func hideWindow(cmd *exec.Cmd) {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}

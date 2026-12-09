@@ -68,6 +68,10 @@ func RunShell(dir, cmdline string) (string, error) {
 // (the Recycle Bin on Windows, the freedesktop.org trash elsewhere).
 func Trash(path string) error { return trash(path) }
 
+// SetHidden sets or clears the Windows "hidden" attribute of a file
+// (errors.ErrUnsupported elsewhere: there a dot in front of the name hides).
+func SetHidden(path string, hidden bool) error { return setHidden(path, hidden) }
+
 func trashFreedesktop(path string) error {
 	data := os.Getenv("XDG_DATA_HOME")
 	if data == "" {

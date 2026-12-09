@@ -27,6 +27,7 @@ import (
 
 	"twinfm/internal/config"
 	"twinfm/internal/ops"
+	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
 )
 
@@ -275,13 +276,16 @@ func (a *App) properties() {
 	content := container.NewVBox(form)
 	chm, canChmod := t.fs.(vfs.Chmoder)
 	var checks []*widget.Check
-	var readOnly *widget.Check // Windows disks: the only bit os.Chmod changes there
-	_, isLocal := t.fs.(*vfs.Local)
+	var readOnly, hidden *widget.Check // Windows disks: attributes instead of permissions
+	wasHidden := len(e.Attrs) > 1 && e.Attrs[1] == 'H'
+	local, isLocal := t.fs.(*vfs.Local)
 	if canChmod && !t.fs.ReadOnly() && isLocal && runtime.GOOS == "windows" {
 		readOnly = widget.NewCheck("Read-only", nil)
 		readOnly.SetChecked(e.Mode&0o200 == 0)
+		hidden = widget.NewCheck("Hidden", nil)
+		hidden.SetChecked(wasHidden)
 		content.Add(widget.NewSeparator())
-		content.Add(readOnly)
+		content.Add(container.NewHBox(readOnly, hidden))
 	} else if canChmod && !t.fs.ReadOnly() {
 		grid := container.NewGridWithColumns(4, widget.NewLabel(""), widget.NewLabel("Read"), widget.NewLabel("Write"), widget.NewLabel("Exec"))
 		who := []string{"Owner", "Group", "Others"}
@@ -304,18 +308,28 @@ func (a *App) properties() {
 	d = dialog.NewCustomConfirm("Properties", "Apply", "Close", keyed, func(ok bool) {
 		defer a.focusActive()
 		if ok && readOnly != nil {
-			if readOnly.Checked == (e.Mode&0o200 == 0) {
-				return
+			changed := false
+			if hidden.Checked != wasHidden {
+				if err := platform.SetHidden(local.LocalPath(full), hidden.Checked); err != nil {
+					a.showError(err)
+					return
+				}
+				changed = true
 			}
-			mode := e.Mode.Perm() | 0o200
-			if readOnly.Checked {
-				mode &^= 0o222
+			if readOnly.Checked != (e.Mode&0o200 == 0) {
+				mode := e.Mode.Perm() | 0o200
+				if readOnly.Checked {
+					mode &^= 0o222
+				}
+				if err := chm.Chmod(full, mode); err != nil {
+					a.showError(err)
+					return
+				}
+				changed = true
 			}
-			if err := chm.Chmod(full, mode); err != nil {
-				a.showError(err)
-				return
+			if changed {
+				p.reload()
 			}
-			p.reload()
 			return
 		}
 		if !ok || len(checks) == 0 {

@@ -3,12 +3,15 @@
 package platform
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"syscall"
 )
 
 func hideWindow(*exec.Cmd) {}
+
+func setHidden(string, bool) error { return errors.ErrUnsupported }
 
 func trash(path string) error { return trashFreedesktop(path) }
 
