@@ -36,6 +36,22 @@ type quickView struct {
 	gen    int
 	cancel context.CancelFunc
 	shown  string // key of what is displayed, to skip redundant reloads
+
+	// reused between reloads of the same file so the scroll position survives
+	lastPath string
+	md       *mdView
+	cv       *codeView
+}
+
+// lazyObj carries data prepared off the UI thread; make builds the widget
+// on the UI thread.
+type lazyObj struct {
+	*canvas.Rectangle
+	make func() fyne.CanvasObject
+}
+
+func lazy(f func() fyne.CanvasObject) *lazyObj {
+	return &lazyObj{Rectangle: canvas.NewRectangle(nil), make: f}
 }
 
 func newQuickView(a *App) *quickView {
@@ -103,12 +119,47 @@ func (q *quickView) show(f vfs.FS, dir string, e vfs.Entry) {
 			if gen != q.gen {
 				return
 			}
+			if l, ok := obj.(*lazyObj); ok {
+				obj = l.make()
+			}
 			q.setBody(obj)
+			q.lastPath = full
 			if info != "" {
 				q.info.SetText(info)
 			}
 		})
 	}()
+	if !e.IsDir {
+		go q.watch(ctx, gen, f, dir, full, e)
+	}
+}
+
+// watch reloads the preview when the file changes on disk (e.g. it is being
+// edited in another window), keeping the scroll position.
+func (q *quickView) watch(ctx context.Context, gen int, f vfs.FS, dir, full string, e vfs.Entry) {
+	if f.Scheme() != "local" {
+		return // polling remote servers would be too costly
+	}
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		ne, err := f.Stat(full)
+		if err != nil || (ne.ModTime.Equal(e.ModTime) && ne.Size == e.Size) {
+			continue
+		}
+		ne.Name = e.Name
+		fyne.Do(func() {
+			if gen == q.gen {
+				q.show(f, dir, ne)
+			}
+		})
+		return
+	}
 }
 
 // build runs off the UI thread and returns the preview widget and a status line.
@@ -149,21 +200,55 @@ func (q *quickView) build(ctx context.Context, f vfs.FS, full string, e vfs.Entr
 	if len(data) == 0 {
 		return centered("(empty file)"), meta
 	}
-	grid := widget.NewTextGrid()
 	if isBinary(data) {
 		if len(data) > 64<<10 {
 			data = data[:64<<10]
 		}
-		grid.SetText(hexDump(data))
-		return grid, "binary   " + meta
+		lines := plainLines(hexDump(data))
+		return lazy(func() fyne.CanvasObject { return q.codeView(full, lines, false) }), "binary   " + meta
 	}
-	grid.ShowLineNumbers = true
-	txt := strings.ReplaceAll(strings.ToValidUTF8(string(data), "�"), "\t", "    ")
+	txt := string(data)
 	if e.Size > int64(len(data)) {
-		txt += fmt.Sprintf("\n\n… (first %s of %s)", humanSize(int64(len(data))), humanSize(e.Size))
+		meta += fmt.Sprintf("   (first %s shown)", humanSize(int64(len(data))))
 	}
-	grid.SetText(txt)
-	return grid, meta
+	if isMarkdownName(e.Name) {
+		return lazy(func() fyne.CanvasObject {
+			keep := q.md != nil && q.lastPath == full
+			if q.md == nil {
+				q.md = newMDView(f, f.Parent(full))
+				q.md.onLink = func(target string) {
+					lp := q.md.resolveLink(target)
+					if le, err := q.md.fs.Stat(lp); err == nil && !le.IsDir {
+						q.app.openViewer(q.md.fs, lp, le)
+					}
+				}
+			}
+			q.md.fs, q.md.dir = f, f.Parent(full)
+			q.md.SetText(txt, keep)
+			return q.md.scroll
+		}), "Markdown   " + meta + "   (updates when the file is saved)"
+	}
+	lines, lang := highlight(e.Name, txt)
+	if lang != "" {
+		meta = lang + "   " + meta
+	}
+	return lazy(func() fyne.CanvasObject { return q.codeView(full, lines, true) }), meta
+}
+
+// codeView returns the shared text view filled with lines, keeping the
+// scroll position when the same file is reloaded.
+func (q *quickView) codeView(full string, lines []codeLine, wrap bool) fyne.CanvasObject {
+	if q.cv == nil {
+		q.cv = newCodeView()
+	}
+	keep := q.lastPath == full
+	off := q.cv.list.GetScrollOffset()
+	q.cv.wrap = wrap
+	q.cv.SetLines(lines)
+	if keep {
+		q.cv.list.ScrollToOffset(off)
+	}
+	return q.cv
 }
 
 func isImageName(n string) bool {
@@ -367,6 +452,12 @@ func (a *App) toggleQuickView() {
 	if a.qvTarget != nil {
 		a.closeQuickView()
 		return
+	}
+	if target.doc != nil {
+		target.doc.Close() // asks about unsaved changes
+		if target.doc != nil {
+			return
+		}
 	}
 	a.qvTarget = target
 	target.normal.Hide()

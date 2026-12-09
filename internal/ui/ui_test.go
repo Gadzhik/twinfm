@@ -13,7 +13,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
-	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/config"
 	"twinfm/internal/platform"
@@ -201,8 +200,10 @@ func TestKeyboardNavigation(t *testing.T) {
 		var txt string
 		fyne.DoAndWait(func() {
 			if len(r.qv.body.Objects) == 1 {
-				if g, ok := r.qv.body.Objects[0].(*widget.TextGrid); ok {
-					txt = g.Text()
+				if cv, ok := r.qv.body.Objects[0].(*codeView); ok {
+					for _, l := range cv.lines {
+						txt += string(l.text) + "\n"
+					}
 				}
 			}
 		})

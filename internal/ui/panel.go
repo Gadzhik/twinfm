@@ -106,6 +106,8 @@ type Panel struct {
 	switching bool
 	normal    *fyne.Container // header + list + status
 	qv        *quickView      // preview shown instead of the list (Ctrl+Q)
+	doc       *docFrame       // viewer / editor shown instead of the list
+	docBox    *fyne.Container
 }
 
 type addrEntry struct {
@@ -175,7 +177,9 @@ func newPanel(a *App, side int) *Panel {
 	p.normal = container.NewBorder(header, bottom, nil, nil, p.list)
 	p.qv = newQuickView(a)
 	p.qv.box.Hide()
-	p.root = container.NewStack(p.normal, p.qv.box)
+	p.docBox = container.NewStack()
+	p.docBox.Hide()
+	p.root = container.NewStack(p.normal, p.qv.box, p.docBox)
 	return p
 }
 
@@ -191,6 +195,10 @@ func (p *Panel) other() *Panel { return p.app.panels[1-p.side] }
 func (p *Panel) isActive() bool { return p.app.activePanel() == p }
 
 func (p *Panel) focus() {
+	if p.doc != nil {
+		p.doc.focus()
+		return
+	}
 	p.app.setActive(p)
 	p.app.win.Canvas().Focus(p.list)
 }

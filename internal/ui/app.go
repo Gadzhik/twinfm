@@ -33,8 +33,9 @@ type App struct {
 	term     *termPane
 	vsplit   *container.Split
 	center   *fyne.Container
-	bindings map[string]string // normalized key -> action id
-	qvTarget *Panel            // panel showing the quick view, nil when off
+	bindings map[string]string   // normalized key -> action id
+	maxSaved []fyne.CanvasObject // center content while a document is maximized
+	qvTarget *Panel              // panel showing the quick view, nil when off
 }
 
 type clipboard struct {

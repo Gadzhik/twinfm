@@ -304,6 +304,7 @@ func (s *termSession) cdToPanel(force bool) {
 
 func (tp *termPane) show() {
 	a := tp.app
+	a.unmaximizeDocs()
 	if !tp.shown {
 		tp.shown = true
 		offset := a.cfg.TermSplit
@@ -329,6 +330,7 @@ func (tp *termPane) show() {
 
 func (tp *termPane) hide() {
 	a := tp.app
+	a.unmaximizeDocs()
 	if tp.shown {
 		if a.vsplit != nil {
 			a.cfg.TermSplit = a.vsplit.Offset

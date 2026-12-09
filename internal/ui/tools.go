@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"image"
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
@@ -20,10 +19,9 @@ import (
 	_ "golang.org/x/image/webp"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/config"
@@ -81,74 +79,6 @@ func hexDump(b []byte) string {
 	return sb.String()
 }
 
-func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
-	a.runQuick("Loading…", func() (func(), error) {
-		r, err := f.Open(p)
-		if err != nil {
-			return nil, err
-		}
-		defer r.Close()
-		data, err := io.ReadAll(io.LimitReader(r, viewerLimit))
-		if err != nil {
-			return nil, err
-		}
-		truncated := e.Size > int64(len(data))
-		return func() { a.showViewer(p, data, truncated) }, nil
-	})
-}
-
-func (a *App) showViewer(p string, data []byte, truncated bool) {
-	w := a.fa.NewWindow("View — " + vfs.Base(p))
-	title := vfs.Base(p)
-	if truncated {
-		title += fmt.Sprintf("  (first %s shown)", humanSize(int64(len(data))))
-	}
-	var body fyne.CanvasObject
-	mode := widget.NewRadioGroup([]string{"Text", "Hex"}, nil)
-	mode.Horizontal = true
-	if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
-		ci := canvas.NewImageFromImage(img)
-		ci.FillMode = canvas.ImageFillContain
-		b := img.Bounds()
-		title += fmt.Sprintf("  %d×%d", b.Dx(), b.Dy())
-		body = ci
-		mode.Hide()
-	} else {
-		grid := widget.NewTextGrid()
-		grid.ShowLineNumbers = true
-		setText := func(hex bool) {
-			if hex {
-				grid.ShowLineNumbers = false
-				grid.SetText(hexDump(data))
-			} else {
-				grid.ShowLineNumbers = true
-				grid.SetText(strings.ReplaceAll(strings.ToValidUTF8(string(data), "�"), "\t", "    "))
-			}
-		}
-		bin := isBinary(data)
-		if bin {
-			mode.SetSelected("Hex")
-		} else {
-			mode.SetSelected("Text")
-		}
-		setText(bin)
-		mode.OnChanged = func(s string) { setText(s == "Hex") }
-		body = grid
-	}
-	closeBtn := widget.NewButton("Close (Esc)", func() { w.Close() })
-	top := container.NewBorder(nil, nil, widget.NewLabel(title), container.NewHBox(mode, closeBtn))
-	w.SetContent(container.NewBorder(top, nil, nil, nil, body))
-	w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
-		switch ev.Name {
-		case fyne.KeyEscape, fyne.KeyF3, fyne.KeyF10:
-			w.Close()
-		}
-	})
-	w.SetOnClosed(a.focusActive)
-	w.Resize(fyne.NewSize(1000, 700))
-	w.Show()
-}
-
 // ---------------------------------------------------------------- editor
 
 func (a *App) openEditor(f vfs.FS, p string) {
@@ -184,13 +114,18 @@ func (a *App) openEditor(f vfs.FS, p string) {
 }
 
 func (a *App) showEditor(f vfs.FS, p string, text string) {
-	w := a.fa.NewWindow("Edit — " + vfs.Base(p))
-	ed := widget.NewMultiLineEntry()
+	if isMarkdownName(p) {
+		a.showMDEditor(f, p, text)
+		return
+	}
+	w := newDocFrame(a)
+	ed := newEditEntry()
 	ed.SetText(text)
 	ed.TextStyle.Monospace = true
 	ed.Wrapping = fyne.TextWrapOff
 	saved := text
 	status := widget.NewLabel(locDisplay(f, p))
+	status.Truncation = fyne.TextTruncateEllipsis
 	save := func() {
 		wr, err := f.Create(p)
 		if err == nil {
@@ -200,39 +135,48 @@ func (a *App) showEditor(f vfs.FS, p string, text string) {
 			}
 		}
 		if err != nil {
-			showErrorIn(w, err, func() { w.Canvas().Focus(ed) })
+			showErrorIn(a.win, err, func() { w.focus() })
 			return
 		}
 		saved = ed.Text
 		status.SetText("Saved: " + locDisplay(f, p))
-		w.SetTitle("Edit — " + vfs.Base(p))
 		a.refreshBoth()
 	}
+	closeBtn := widget.NewButtonWithIcon("", theme.CancelIcon(), w.Close)
+	maxBtn := widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), w.toggleMaximize)
+	saveBtn := widget.NewButtonWithIcon("Save", theme.DocumentSaveIcon(), save)
+	for _, b := range []*widget.Button{closeBtn, maxBtn, saveBtn} {
+		b.Importance = widget.LowImportance
+	}
+	header, title := docHeader("Edit — "+vfs.Base(p), saveBtn, maxBtn, closeBtn)
 	ed.OnChanged = func(s string) {
 		if s != saved {
-			w.SetTitle("Edit — " + vfs.Base(p) + " *")
+			title.SetText("Edit — " + vfs.Base(p) + " *")
+		} else {
+			title.SetText("Edit — " + vfs.Base(p))
 		}
 	}
-	saveBtn := widget.NewButton("Save (Ctrl+S)", save)
-	w.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyS, Modifier: fyne.KeyModifierControl}, func(fyne.Shortcut) { save() })
-	w.SetContent(container.NewBorder(container.NewBorder(nil, nil, nil, saveBtn, status), nil, nil, nil, ed))
-	w.SetCloseIntercept(func() {
+	ed.on(w, "Ctrl+S", save)
+	ed.onEsc = w.Close
+	ed.onF11 = w.toggleMaximize
+	hint := widget.NewLabel("Ctrl+S save · Esc close · F11 maximize")
+	w.SetContent(container.NewBorder(header, container.NewBorder(nil, nil, nil, hint, status), nil, nil, ed))
+	w.focusObj = ed
+	w.closeIntercept = func() {
 		if ed.Text == saved {
-			w.Close()
+			w.forceClose()
 			return
 		}
-		confirm(w, "Unsaved changes", "Discard changes?", "Discard", func(ok bool) {
+		confirm(a.win, "Unsaved changes", "Discard changes to "+vfs.Base(p)+"?", "Discard", func(ok bool) {
 			if ok {
-				w.Close()
+				w.forceClose()
 			} else {
-				w.Canvas().Focus(ed)
+				w.focus()
 			}
 		})
-	})
-	w.SetOnClosed(a.focusActive)
-	w.Resize(fyne.NewSize(1000, 700))
-	w.Show()
-	w.Canvas().Focus(ed)
+	}
+	a.activePanel().openDoc(w)
+	w.focus()
 }
 
 // ---------------------------------------------------------------- checksums & properties

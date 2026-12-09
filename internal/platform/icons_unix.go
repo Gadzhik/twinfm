@@ -218,6 +218,13 @@ var specialDirs = map[string]string{
 
 // IconFor returns icon file data for a file name, plus a cache key.
 // ok is false while the index is not ready or nothing suitable exists.
+// knownNames are files whose extension would give the wrong icon
+// (go.mod is not a tracker module).
+var knownNames = map[string]string{
+	"go.mod": "text-x-script", "go.sum": "text-x-generic", "go.work": "text-x-script",
+	"makefile": "text-x-makefile", "dockerfile": "text-x-script", "license": "text-x-copying",
+}
+
 func IconFor(name string, isDir bool) (data []byte, key string, ok bool) {
 	iconsMu.RLock()
 	db := icons
@@ -236,7 +243,9 @@ func IconFor(name string, isDir bool) (data []byte, key string, ok bool) {
 		if strings.HasSuffix(strings.ToLower(name), ".tar.gz") {
 			ext = "gz"
 		}
-		if m := db.extMime[ext]; m != "" {
+		if m := knownNames[strings.ToLower(name)]; m != "" {
+			cands = append(cands, m)
+		} else if m := db.extMime[ext]; m != "" {
 			cands = append(cands, strings.ReplaceAll(m, "/", "-"))
 			if g := db.generic[m]; g != "" {
 				cands = append(cands, g)

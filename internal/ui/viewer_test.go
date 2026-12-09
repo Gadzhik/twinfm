@@ -1,0 +1,251 @@
+package ui
+
+import (
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/test"
+
+	"twinfm/internal/config"
+	"twinfm/internal/vfs"
+)
+
+func TestHighlight(t *testing.T) {
+	test.NewTempApp(t)
+	lines, lang := highlight("main.go", "package main\n\nfunc main() {\n\tprintln(\"hi\")\n}\n")
+	if lang != "Go" || len(lines) != 5 {
+		t.Fatalf("lang %q, %d lines", lang, len(lines))
+	}
+	if len(lines[0].spans) == 0 {
+		t.Fatal("keyword not coloured")
+	}
+	if string(lines[3].text) != "    println(\"hi\")" {
+		t.Fatalf("tab not expanded: %q", string(lines[3].text))
+	}
+	if _, lang := highlight("notes.txt", "just text"); lang != "" {
+		t.Fatalf("plain text got lexer %q", lang)
+	}
+}
+
+func TestCodeViewFind(t *testing.T) {
+	test.NewTempApp(t)
+	cv := newCodeView()
+	w := test.NewWindow(cv)
+	defer w.Close()
+	w.Resize(fyne.NewSize(400, 300))
+	cv.SetText("a.txt", "Alpha beta\nalpha ALPHA\nnothing\n", false)
+	if n := cv.Find("alpha", true); n != 3 {
+		t.Fatalf("icase matches %d", n)
+	}
+	if n := cv.Find("alpha", false); n != 1 {
+		t.Fatalf("case-sensitive matches %d", n)
+	}
+	cv.Find("alpha", true)
+	cv.Next(1)
+	cv.Next(1)
+	if c, tot := cv.MatchInfo(); c != 2 || tot != 3 {
+		t.Fatalf("match %d/%d", c, tot)
+	}
+	cv.Next(-1)
+	cv.Next(-1)
+	if c, _ := cv.MatchInfo(); c != 3 {
+		t.Fatalf("wrap-around backwards gave %d", c)
+	}
+	// soft wrap splits long lines into visual rows
+	long := ""
+	for i := 0; i < 300; i++ {
+		long += "x"
+	}
+	cv.SetText("a.txt", long, false)
+	if len(cv.rows) < 2 {
+		t.Fatalf("no wrap: %d rows", len(cv.rows))
+	}
+	cv.SetWrap(false)
+	if len(cv.rows) != 1 || !cv.hbar.Visible() {
+		t.Fatalf("no-wrap: %d rows, hbar %v", len(cv.rows), cv.hbar.Visible())
+	}
+}
+
+func TestEditEntryFormatting(t *testing.T) {
+	test.NewTempApp(t)
+	e := newEditEntry()
+	w := test.NewWindow(e)
+	defer w.Close()
+	e.SetText("hello world")
+	e.setOffset(5)
+	e.wrapSel("**", "**", "bold")
+	if e.Text != "hello**bold** world" {
+		t.Fatalf("insert: %q", e.Text)
+	}
+	e.SetText("one\ntwo")
+	e.setOffset(5)
+	e.linePrefix("- ", nil)
+	if e.Text != "one\n- two" {
+		t.Fatalf("prefix: %q", e.Text)
+	}
+	e.linePrefix("- ", nil)
+	if e.Text != "one\ntwo" {
+		t.Fatalf("toggle off: %q", e.Text)
+	}
+	e.linePrefix("- [ ] ", []string{"- "})
+	if e.Text != "one\n- [ ] two" {
+		t.Fatalf("task: %q", e.Text)
+	}
+	// Ctrl+S reaches the window even while the entry has focus
+	saved := false
+	e.on(&docFrame{shortcuts: map[string]func(){}}, "Ctrl+S", func() { saved = true })
+	w.Canvas().Focus(e)
+	e.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyS, Modifier: fyne.KeyModifierControl})
+	if !saved {
+		t.Fatal("Ctrl+S swallowed by the entry")
+	}
+}
+
+func TestViewerModes(t *testing.T) {
+	fa := test.NewTempApp(t)
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "readme.md"), []byte("# Title\n\nSome **bold** text and [other](other.md).\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "other.md"), []byte("# Other\n"), 0o644)
+	for _, n := range []string{"a.png", "b.png", "c.png"} {
+		f, _ := os.Create(filepath.Join(dir, n))
+		png.Encode(f, image.NewRGBA(image.Rect(0, 0, 4, 3)))
+		f.Close()
+	}
+	local := vfs.NewLocal()
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
+	cfg.Right = cfg.Left
+	var cfgApp *App
+	fyne.DoAndWait(func() { cfgApp = newApp(fa, cfg) })
+	root := vfs.FromOS(dir)
+
+	open := func(name string) *viewer {
+		p := local.Join(root, name)
+		e, _ := local.Stat(p)
+		data, trunc, err := readHead(local, p, e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var v *viewer
+		fyne.DoAndWait(func() { v = cfgApp.showViewer(local, p, e, data, trunc) })
+		return v
+	}
+
+	v := open("readme.md")
+	if v.mode != "md" {
+		t.Fatalf("markdown opens in %q mode", v.mode)
+	}
+	fyne.DoAndWait(func() { v.typedRune('t') })
+	if v.mode != "text" || len(v.cv.lines) != 3 {
+		t.Fatalf("source mode: %s, %d lines", v.mode, len(v.cv.lines))
+	}
+	// relative link opens the other document in the same window
+	fyne.DoAndWait(func() { v.setMode("md"); v.followLink("other.md") })
+	waitFor(t, func() bool { return vfs.Base(v.path) == "other.md" })
+	fyne.DoAndWait(func() { v.w.Close() })
+
+	v = open("b.png")
+	waitFor(t, func() bool { return len(v.images) == 3 })
+	if v.imgIdx != 1 {
+		t.Fatalf("b.png index %d", v.imgIdx)
+	}
+	fyne.DoAndWait(func() { v.typedKey(&fyne.KeyEvent{Name: fyne.KeyRight}) })
+	waitFor(t, func() bool { return vfs.Base(v.path) == "c.png" })
+	fyne.DoAndWait(func() { v.typedKey(&fyne.KeyEvent{Name: fyne.KeyRight}) })
+	waitFor(t, func() bool { return vfs.Base(v.path) == "a.png" }) // wraps around
+	fyne.DoAndWait(func() { v.w.Close() })
+}
+
+func waitFor(t *testing.T, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		ok := false
+		fyne.DoAndWait(func() { ok = cond() })
+		if ok {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("condition not met in time")
+}
+
+func TestDocsInPanels(t *testing.T) {
+	fa := test.NewTempApp(t)
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("hello"), 0o644)
+	os.WriteFile(filepath.Join(dir, "b.md"), []byte("# Doc\n\ntext\n"), 0o644)
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
+	cfg.Right = cfg.Left
+	var a *App
+	fyne.DoAndWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	l, r := a.panels[0], a.panels[1]
+	waitLoaded(t, l)
+	cursorTo := func(name string) {
+		fyne.DoAndWait(func() {
+			for i, it := range l.tab().items {
+				if it.Name == name {
+					l.setCursor(i)
+				}
+			}
+		})
+	}
+
+	// F3: the viewer opens in the other panel and takes the keyboard
+	cursorTo("a.txt")
+	key(a, fyne.KeyF3)
+	waitFor(t, func() bool { return r.doc != nil })
+	if r.normal.Visible() || a.win.Canvas().Focused() != r.doc {
+		t.Fatal("viewer not shown in the right panel with focus")
+	}
+	if a.win.Canvas().Focused() == nil {
+		t.Fatal("nothing focused")
+	}
+	key(a, fyne.KeyTab) // back to the list, viewer stays
+	if a.win.Canvas().Focused() != l.list || r.doc == nil {
+		t.Fatal("Tab did not switch to the file list")
+	}
+	key(a, fyne.KeyTab)
+	key(a, fyne.KeyF11) // maximize over both panels
+	if a.center.Objects[0] != r.doc {
+		t.Fatal("F11 did not maximize")
+	}
+	key(a, fyne.KeyEscape)
+	if r.doc != nil || !r.normal.Visible() || a.center.Objects[0] != a.split || a.win.Canvas().Focused() != l.list {
+		t.Fatal("Esc did not close the viewer and return to the list")
+	}
+
+	// F4 on Markdown: editor here, live preview in the other panel
+	cursorTo("b.md")
+	key(a, fyne.KeyF4)
+	waitFor(t, func() bool { return l.doc != nil && r.doc != nil })
+	ed, ok := a.win.Canvas().Focused().(*editEntry)
+	if !ok {
+		t.Fatal("editor not focused")
+	}
+	fyne.DoAndWait(func() { ed.SetText("# Changed\n") })
+	// Ctrl+1: edit only, the right panel returns to the list
+	fyne.DoAndWait(func() { ed.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.Key1, Modifier: fyne.KeyModifierControl}) })
+	if r.doc != nil || !r.normal.Visible() {
+		t.Fatal("edit mode kept the preview")
+	}
+	// Esc with unsaved changes asks; Enter on the dialog discards
+	key(a, fyne.KeyEscape)
+	if _, ok := a.win.Canvas().Focused().(*keyCatcher); !ok {
+		t.Fatal("no unsaved-changes question")
+	}
+	key(a, fyne.KeyReturn)
+	if l.doc != nil || a.win.Canvas().Focused() != l.list {
+		t.Fatal("editor not closed")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "b.md")); string(b) != "# Doc\n\ntext\n" {
+		t.Fatalf("file changed: %q", b)
+	}
+}

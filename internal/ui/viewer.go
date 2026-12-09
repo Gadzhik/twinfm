@@ -1,0 +1,579 @@
+package ui
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"io"
+	"net/url"
+	"strings"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+
+	"twinfm/internal/vfs"
+)
+
+// viewer is the F3 window: text with syntax colours, hex, rendered
+// Markdown and images (with next/previous in the same folder).
+type viewer struct {
+	a         *App
+	w         *docFrame
+	fs        vfs.FS
+	path      string
+	entry     vfs.Entry
+	data      []byte
+	truncated bool
+	mode      string // text, hex, md, image
+
+	title   *widget.Label
+	status  *widget.Label
+	modeSel *widget.RadioGroup
+	wrapChk *widget.Check
+	body    *fyne.Container
+
+	cv *codeView
+	md *mdView
+
+	// find bar
+	findBar *fyne.Container
+	find    *dlgEntry
+	icase   *widget.Check
+	findLbl *widget.Label
+
+	// images
+	img    *canvas.Image
+	imgBox *container.Scroll
+	fit    bool
+	images []vfs.Entry
+	imgIdx int
+	lang   string
+}
+
+func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
+	a.runQuick("Loading…", func() (func(), error) {
+		data, trunc, err := readHead(f, p, e)
+		if err != nil {
+			return nil, err
+		}
+		return func() { a.showViewer(f, p, e, data, trunc) }, nil
+	})
+}
+
+func readHead(f vfs.FS, p string, e vfs.Entry) ([]byte, bool, error) {
+	r, err := f.Open(p)
+	if err != nil {
+		return nil, false, err
+	}
+	defer r.Close()
+	data, err := io.ReadAll(io.LimitReader(r, viewerLimit))
+	if err != nil {
+		return nil, false, err
+	}
+	return data, e.Size > int64(len(data)), nil
+}
+
+func (a *App) showViewer(f vfs.FS, p string, e vfs.Entry, data []byte, truncated bool) *viewer {
+	v := &viewer{a: a, fs: f, fit: true}
+	v.w = newDocFrame(a)
+	v.title = widget.NewLabel("")
+	v.title.TextStyle.Bold = true
+	v.title.Truncation = fyne.TextTruncateEllipsis
+	v.status = widget.NewLabel("")
+	v.status.Truncation = fyne.TextTruncateEllipsis
+	v.cv = newCodeView()
+	v.md = newMDView(f, f.Parent(p))
+	v.md.onLink = v.followLink
+	v.modeSel = widget.NewRadioGroup(nil, func(s string) { v.setMode(modeKey(s)) })
+	v.modeSel.Horizontal = true
+	v.wrapChk = widget.NewCheck("Wrap", func(on bool) { v.cv.SetWrap(on); v.w.Unfocus() })
+	v.wrapChk.SetChecked(true)
+
+	v.find = newDlgEntry()
+	v.find.SetPlaceHolder("find… (Enter = next, Shift+Enter = previous)")
+	v.find.onEnter = func() {
+		dir := 1
+		if currentModifiers()&fyne.KeyModifierShift != 0 {
+			dir = -1
+		}
+		v.cv.Next(dir)
+		v.updateFind()
+	}
+	v.find.onEsc = v.hideFind
+	v.findLbl = widget.NewLabel("")
+	v.icase = widget.NewCheck("Ignore case", nil)
+	v.icase.SetChecked(true)
+	v.icase.OnChanged = func(bool) { v.runFind() }
+	v.find.OnChanged = func(string) { v.runFind() }
+	closeFind := widget.NewButtonWithIcon("", theme.CancelIcon(), v.hideFind)
+	closeFind.Importance = widget.LowImportance
+	v.findBar = container.NewBorder(nil, nil, widget.NewIcon(theme.SearchIcon()),
+		container.NewHBox(v.icase, v.findLbl, closeFind), v.find)
+	v.findBar.Hide()
+
+	editBtn := widget.NewButtonWithIcon("Edit", theme.DocumentCreateIcon(), v.edit)
+	findBtn := widget.NewButtonWithIcon("", theme.SearchIcon(), v.showFind)
+	closeBtn := widget.NewButtonWithIcon("", theme.CancelIcon(), v.w.Close)
+	maxBtn := widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), func() { v.w.toggleMaximize() })
+	maxBtn.Importance = widget.LowImportance
+	for _, b := range []*widget.Button{editBtn, findBtn, closeBtn} {
+		b.Importance = widget.LowImportance
+	}
+	v.body = container.NewStack()
+	// two rows, so the header fits a half-screen tiled window
+	titleRow := container.NewBorder(nil, nil, nil, container.NewHBox(findBtn, editBtn, maxBtn, closeBtn), v.title)
+	modeRow := container.NewHBox(v.modeSel, v.wrapChk)
+	v.w.SetContent(container.NewBorder(container.NewVBox(titleRow, modeRow, v.findBar), v.status, nil, nil, v.body))
+
+	v.w.onKey = v.typedKey
+	v.w.onRune = v.typedRune
+	v.w.shortcuts["Ctrl+F"] = v.showFind
+	v.w.shortcuts["Ctrl+C"] = v.copyText
+	v.cv.onTap = v.w.Unfocus
+	v.load(p, e, data, truncated)
+	// shown next to the file list: in the other panel
+	a.activePanel().other().openDoc(v.w)
+	v.w.focus()
+	return v
+}
+
+func modeKey(label string) string {
+	switch {
+	case strings.HasPrefix(label, "Reading"):
+		return "md"
+	case strings.HasPrefix(label, "Hex"):
+		return "hex"
+	case strings.HasPrefix(label, "Image"):
+		return "image"
+	}
+	return "text"
+}
+
+// load shows a (new) file in the window.
+func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
+	v.path, v.entry, v.data, v.truncated = p, e, data, truncated
+	v.w.SetTitle("View — " + vfs.Base(p))
+	v.md.fs, v.md.dir = v.fs, v.fs.Parent(p)
+	v.lang = ""
+	if im, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+		v.showImage(im)
+		return
+	}
+	opts := []string{"Text", "Hex"}
+	mode := "text"
+	if isBinary(data) {
+		mode = "hex"
+	}
+	if isMarkdownName(e.Name) && mode == "text" {
+		opts = append([]string{"Reading"}, opts...)
+		mode = "md"
+	}
+	v.modeSel.Options = opts
+	v.modeSel.Show()
+	v.modeSel.Refresh()
+	v.mode = ""
+	v.setMode(mode)
+}
+
+func (v *viewer) labelFor(mode string) string {
+	for _, o := range v.modeSel.Options {
+		if modeKey(o) == mode {
+			return o
+		}
+	}
+	return ""
+}
+
+func (v *viewer) setMode(mode string) {
+	if mode == v.mode || mode == "" || mode == "image" {
+		return
+	}
+	if v.labelFor(mode) == "" {
+		return // not available for this file (e.g. Reading for non-Markdown)
+	}
+	v.mode = mode
+	v.modeSel.SetSelected(v.labelFor(mode))
+	switch mode {
+	case "md":
+		v.hideFind()
+		v.md.SetText(string(v.data), false)
+		v.body.Objects = []fyne.CanvasObject{v.md.scroll}
+		v.wrapChk.Hide()
+	case "hex":
+		v.cv.SetWrap(false)
+		v.cv.SetText("", hexDump(v.data), false)
+		v.body.Objects = []fyne.CanvasObject{v.cv}
+		v.wrapChk.Hide()
+	default:
+		v.cv.SetWrap(v.wrapChk.Checked)
+		v.lang = v.cv.SetText(v.entry.Name, string(v.data), true)
+		v.body.Objects = []fyne.CanvasObject{v.cv}
+		v.wrapChk.Show()
+	}
+	v.body.Refresh()
+	if !v.findBar.Hidden {
+		v.runFind()
+	}
+	v.updateTitle()
+	v.w.Unfocus()
+}
+
+func (v *viewer) updateTitle() {
+	title := locDisplay(v.fs, v.path)
+	if v.mode == "image" {
+		b := v.img.Image.Bounds()
+		title = fmt.Sprintf("%s   %d×%d", vfs.Base(v.path), b.Dx(), b.Dy())
+		if len(v.images) > 1 {
+			title += fmt.Sprintf("   %d / %d", v.imgIdx+1, len(v.images))
+		}
+		v.title.SetText(title)
+		zoom := "fit to window"
+		if !v.fit {
+			zoom = "100%"
+		}
+		v.status.SetText(fmt.Sprintf("%s   %s   ←/→ Space Backspace: previous/next   Z: zoom (%s)   F: full screen   Esc: close",
+			humanSize(v.entry.Size), v.entry.ModTime.Format("2006-01-02 15:04"), zoom))
+		return
+	}
+	v.title.SetText(title)
+	info := fmt.Sprintf("%s   %d lines", humanSize(v.entry.Size), len(v.cv.lines))
+	if v.lang != "" && v.mode == "text" {
+		info += "   " + v.lang
+	}
+	if v.truncated {
+		info += fmt.Sprintf("   (first %s shown)", humanSize(int64(len(v.data))))
+	}
+	switch v.mode {
+	case "md":
+		info = humanSize(v.entry.Size) + "   T: source  H: hex   Ctrl+F: find in source   F4: edit   Esc: close"
+	default:
+		info += "   Ctrl+F or /: find   N / Shift+N: next / previous   W: wrap   F4: edit   Esc: close"
+	}
+	v.status.SetText(info)
+}
+
+// ---------------------------------------------------------------- find
+
+func (v *viewer) showFind() {
+	if v.mode == "image" {
+		return
+	}
+	if v.mode == "md" {
+		v.setMode("text")
+	}
+	v.findBar.Show()
+	v.w.Canvas().Focus(v.find)
+	v.find.selectRange(0, len([]rune(v.find.Text)))
+	v.runFind()
+}
+
+func (v *viewer) hideFind() {
+	if v.findBar.Hidden {
+		return
+	}
+	v.findBar.Hide()
+	v.w.Unfocus()
+}
+
+func (v *viewer) runFind() {
+	v.cv.Find(v.find.Text, v.icase.Checked)
+	if v.find.Text != "" {
+		v.cv.Next(1)
+	}
+	v.updateFind()
+}
+
+func (v *viewer) updateFind() {
+	cur, total := v.cv.MatchInfo()
+	switch {
+	case v.find.Text == "":
+		v.findLbl.SetText("")
+	case total == 0:
+		v.findLbl.SetText("not found")
+	default:
+		v.findLbl.SetText(fmt.Sprintf("%d of %d", cur, total))
+	}
+}
+
+// ---------------------------------------------------------------- keys
+
+func (v *viewer) typedKey(ev *fyne.KeyEvent) {
+	shift := currentModifiers()&fyne.KeyModifierShift != 0
+	if v.mode == "image" {
+		switch ev.Name {
+		case fyne.KeyRight, fyne.KeySpace, fyne.KeyPageDown, fyne.KeyDown:
+			v.stepImage(1)
+		case fyne.KeyLeft, fyne.KeyBackspace, fyne.KeyPageUp, fyne.KeyUp:
+			v.stepImage(-1)
+		case fyne.KeyHome:
+			v.gotoImage(0)
+		case fyne.KeyEnd:
+			v.gotoImage(len(v.images) - 1)
+		case fyne.KeyEscape:
+			if v.w.FullScreen() {
+				v.w.SetFullScreen(false)
+				return
+			}
+			v.w.Close()
+		case fyne.KeyF3, fyne.KeyF10:
+			v.w.Close()
+		case fyne.KeyF4:
+			v.edit()
+		}
+		return
+	}
+	md := v.mode == "md"
+	switch ev.Name {
+	case fyne.KeyEscape, fyne.KeyF3, fyne.KeyF10:
+		v.w.Close()
+	case fyne.KeyF4:
+		v.edit()
+	case fyne.KeyF7:
+		v.showFind()
+	case fyne.KeyUp:
+		if md {
+			v.md.Scroll(-40)
+		} else {
+			v.cv.Scroll(-1)
+		}
+	case fyne.KeyDown:
+		if md {
+			v.md.Scroll(40)
+		} else {
+			v.cv.Scroll(1)
+		}
+	case fyne.KeyPageUp:
+		if md {
+			v.md.Page(-1)
+		} else {
+			v.cv.Page(-1)
+		}
+	case fyne.KeyPageDown, fyne.KeySpace:
+		dir := 1
+		if shift && ev.Name == fyne.KeySpace {
+			dir = -1
+		}
+		if md {
+			v.md.Page(dir)
+		} else {
+			v.cv.Page(dir)
+		}
+	case fyne.KeyHome:
+		if md {
+			v.md.ScrollToRatio(0)
+		} else {
+			v.cv.Home()
+		}
+	case fyne.KeyEnd:
+		if md {
+			v.md.ScrollToRatio(1)
+		} else {
+			v.cv.End()
+		}
+	case fyne.KeyLeft:
+		v.cv.ScrollH(-8)
+	case fyne.KeyRight:
+		v.cv.ScrollH(8)
+	case fyne.KeyReturn, fyne.KeyEnter:
+		if v.find.Text != "" {
+			v.cv.Next(1)
+			v.updateFind()
+		}
+	}
+}
+
+func (v *viewer) typedRune(r rune) {
+	if v.mode == "image" {
+		switch r {
+		case 'z', 'Z', 'я', 'Я', '1':
+			v.fit = !v.fit
+			v.applyZoom()
+		case 'f', 'F', 'а', 'А':
+			v.w.SetFullScreen(!v.w.FullScreen())
+		}
+		return
+	}
+	switch r {
+	case '/':
+		v.showFind()
+	case 'n', 'т':
+		v.cv.Next(1)
+		v.updateFind()
+	case 'N', 'Т':
+		v.cv.Next(-1)
+		v.updateFind()
+	case 'w', 'W', 'ц', 'Ц':
+		if v.mode == "text" {
+			v.wrapChk.SetChecked(!v.wrapChk.Checked)
+		}
+	case 't', 'T', 'е', 'Е':
+		v.setMode("text")
+	case 'h', 'H', 'р', 'Р':
+		v.setMode("hex")
+	case 'm', 'M', 'ь', 'Ь':
+		v.setMode("md")
+	}
+}
+
+func (v *viewer) copyText() {
+	if v.mode == "text" || v.mode == "md" {
+		v.w.Clipboard().SetContent(string(v.data))
+		v.status.SetText("Copied the whole text to the clipboard")
+	}
+}
+
+func (v *viewer) edit() {
+	f, p := v.fs, v.path
+	v.w.Close()
+	v.a.openEditor(f, p)
+}
+
+// followLink opens a relative link from a Markdown document.
+func (v *viewer) followLink(target string) {
+	p := v.md.resolveLink(target)
+	e, err := v.fs.Stat(p)
+	if err != nil {
+		showErrorIn(v.a.win, err, nil)
+		return
+	}
+	if e.IsDir {
+		if lp, ok := v.fs.(vfs.LocalPather); ok {
+			v.a.navigateAddress(v.a.activePanel(), lp.LocalPath(p))
+		}
+		return
+	}
+	if !isMarkdownName(e.Name) && !isImageName(e.Name) {
+		if lp, ok := v.fs.(vfs.LocalPather); ok {
+			u := &url.URL{Scheme: "file", Path: lp.LocalPath(p)}
+			_ = fyne.CurrentApp().OpenURL(u)
+			return
+		}
+	}
+	go func() {
+		data, trunc, err := readHead(v.fs, p, e)
+		fyne.Do(func() {
+			if err != nil {
+				showErrorIn(v.a.win, err, nil)
+				return
+			}
+			v.images = nil
+			v.load(p, e, data, trunc)
+		})
+	}()
+}
+
+// ---------------------------------------------------------------- images
+
+func (v *viewer) showImage(im image.Image) {
+	v.mode = "image"
+	v.hideFind()
+	v.modeSel.Hide()
+	v.wrapChk.Hide()
+	if v.img == nil {
+		v.img = canvas.NewImageFromImage(im)
+		v.img.ScaleMode = canvas.ImageScaleSmooth
+		v.imgBox = container.NewScroll(v.img)
+	} else {
+		v.img.Image = im
+	}
+	v.applyZoom()
+	if v.images == nil {
+		v.listImages()
+	}
+	v.updateTitle()
+}
+
+func (v *viewer) applyZoom() {
+	if v.img == nil {
+		return
+	}
+	if v.fit {
+		v.img.FillMode = canvas.ImageFillContain
+		v.img.SetMinSize(fyne.NewSize(1, 1))
+		v.body.Objects = []fyne.CanvasObject{v.img}
+	} else {
+		v.img.FillMode = canvas.ImageFillOriginal
+		b := v.img.Image.Bounds()
+		scale := float32(1)
+		if c := fyne.CurrentApp().Driver().CanvasForObject(v.body); c != nil && c.Scale() > 0 {
+			scale = c.Scale()
+		}
+		v.img.SetMinSize(fyne.NewSize(float32(b.Dx())/scale, float32(b.Dy())/scale))
+		v.imgBox.Content = v.img
+		v.body.Objects = []fyne.CanvasObject{v.imgBox}
+	}
+	v.img.Refresh()
+	v.body.Refresh()
+	v.updateTitle()
+}
+
+// listImages finds the pictures in the same folder for next/previous.
+func (v *viewer) listImages() {
+	f, dir, name := v.fs, v.fs.Parent(v.path), v.entry.Name
+	v.images = []vfs.Entry{v.entry}
+	v.imgIdx = 0
+	go func() {
+		es, err := f.List(dir)
+		if err != nil {
+			return
+		}
+		var imgs []vfs.Entry
+		for _, e := range es {
+			if !e.IsDir && isImageName(e.Name) {
+				imgs = append(imgs, e)
+			}
+		}
+		vfs.SortEntries(imgs, vfs.SortName, false)
+		fyne.Do(func() {
+			if v.mode != "image" || v.fs.Parent(v.path) != dir {
+				return
+			}
+			for i, e := range imgs {
+				if e.Name == name {
+					v.images, v.imgIdx = imgs, i
+				}
+			}
+			v.updateTitle()
+		})
+	}()
+}
+
+func (v *viewer) stepImage(d int) {
+	if len(v.images) < 2 {
+		return
+	}
+	v.gotoImage((v.imgIdx + d + len(v.images)) % len(v.images))
+}
+
+func (v *viewer) gotoImage(i int) {
+	if i < 0 || i >= len(v.images) || i == v.imgIdx {
+		return
+	}
+	v.imgIdx = i
+	e := v.images[i]
+	p := v.fs.Join(v.fs.Parent(v.path), e.Name)
+	f := v.fs
+	go func() {
+		data, trunc, err := readHead(f, p, e)
+		var im image.Image
+		if err == nil {
+			im, _, err = image.Decode(bytes.NewReader(data))
+		}
+		fyne.Do(func() {
+			if v.imgIdx != i {
+				return // the user moved on
+			}
+			if err != nil {
+				v.status.SetText(e.Name + ": " + err.Error())
+				return
+			}
+			v.path, v.entry, v.data, v.truncated = p, e, data, trunc
+			v.w.SetTitle("View — " + e.Name)
+			v.img.Image = im
+			v.applyZoom()
+		})
+	}()
+}
