@@ -269,7 +269,7 @@ func (a *App) showEditorSettings() {
 			mode.SetSelectedIndex(i)
 		}
 	}
-	note := widget.NewLabel("F4 uses this editor for local files; Shift+F4 always opens the built-in one " +
+	note := widget.NewLabel("F4 uses this editor for local files; Ctrl+Shift+F4 always opens the built-in one " +
 		"(Markdown preview included). Console editors (nvim, hx, nano…) run inside the panel, " +
 		"GUI editors (VS Code…) in their own window. %f in the command is the file path.")
 	note.Wrapping = fyne.TextWrapWord

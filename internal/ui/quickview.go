@@ -182,6 +182,16 @@ func (q *quickView) build(ctx context.Context, f vfs.FS, full string, e vfs.Entr
 	if vfs.IsArchive(e.Name) {
 		return q.buildArchive(f, full, e)
 	}
+	if res, ok, err := q.app.pluginPreview(ctx, f, full, e); ok {
+		if err != nil {
+			if ctx.Err() != nil {
+				return centered(""), ""
+			}
+			return centered(err.Error()), "plugin error"
+		}
+		meta := fmt.Sprintf("%s   %s   %s", res.Plugin, humanSize(e.Size), e.ModTime.Format("2006-01-02 15:04"))
+		return lazy(func() fyne.CanvasObject { return pluginObject(res, f, f.Parent(full)) }), meta
+	}
 	if media.Kind(e.Name) != "" {
 		m, err := prepareMedia(ctx, q.app, f, full, e)
 		if err != nil {

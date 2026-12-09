@@ -15,32 +15,35 @@ import (
 
 	"twinfm/internal/config"
 	"twinfm/internal/platform"
+	"twinfm/internal/plugins"
 	"twinfm/internal/vfs"
 )
 
 // App is the main application.
 type App struct {
-	fa        fyne.App
-	win       fyne.Window
-	cfg       *config.Config
-	local     *vfs.Local
-	panels    [2]*Panel
-	active    int
-	split     *container.Split
-	conns     map[string]vfs.FS // open remote connections by ID
-	archs     archiveSet        // open archives
-	jobs      jobManager        // operations and their queue
-	drag      *dragState        // files being dragged between panels
-	dropMenu  *fyne.Menu        // last copy/move menu shown after a drop
-	dragLayer *fyne.Container   // holds the drag "ghost" above everything
-	clip      clipboard
-	cmdLine   *widget.Entry
-	term      *termPane
-	vsplit    *container.Split
-	center    *fyne.Container
-	bindings  map[string]string   // normalized key -> action id
-	maxSaved  []fyne.CanvasObject // center content while a document is maximized
-	qvTarget  *Panel              // panel showing the quick view, nil when off
+	fa          fyne.App
+	win         fyne.Window
+	cfg         *config.Config
+	local       *vfs.Local
+	panels      [2]*Panel
+	active      int
+	split       *container.Split
+	conns       map[string]vfs.FS // open remote connections by ID
+	archs       archiveSet        // open archives
+	jobs        jobManager        // operations and their queue
+	drag        *dragState        // files being dragged between panels
+	plugins     *plugins.Manager  // JavaScript plugins
+	pluginsView *pluginsView      // the plugin manager, when open
+	dropMenu    *fyne.Menu        // last copy/move menu shown after a drop
+	dragLayer   *fyne.Container   // holds the drag "ghost" above everything
+	clip        clipboard
+	cmdLine     *widget.Entry
+	term        *termPane
+	vsplit      *container.Split
+	center      *fyne.Container
+	bindings    map[string]string   // normalized key -> action id
+	maxSaved    []fyne.CanvasObject // center content while a document is maximized
+	qvTarget    *Panel              // panel showing the quick view, nil when off
 }
 
 type clipboard struct {
@@ -76,6 +79,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 		conns: map[string]vfs.FS{},
 	}
 	a.jobs = jobManager{a: a}
+	a.loadPlugins()
 	a.applyTheme()
 	useSystemIcons = !a.cfg.ClassicIcons
 	platform.WarmIcons(func() {
@@ -582,13 +586,8 @@ func (a *App) runCommandLine(cmd string) {
 	}()
 }
 
-func (a *App) showText(title, text string) {
-	grid := widget.NewTextGridFromString(text)
-	w := a.fa.NewWindow(title)
-	w.SetContent(grid)
-	w.Resize(fyne.NewSize(800, 500))
-	w.Show()
-}
+// showText shows text (command output…) in the other panel.
+func (a *App) showText(title, text string) { a.showTextDoc(title, text, false) }
 
 func (a *App) showHelp() {
 	var sb strings.Builder

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"twinfm/internal/media"
+	"twinfm/internal/plugins"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -57,6 +58,10 @@ type viewer struct {
 	// PDF / audio / video
 	med     *mediaPane
 	medText string // extracted PDF text for the Text mode
+
+	// a plugin's preview of the file
+	plug     *plugins.Preview
+	plugPath string
 }
 
 func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
@@ -65,13 +70,17 @@ func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
 		if err != nil {
 			return nil, err
 		}
+		plug, ok, perr := a.pluginPreview(context.Background(), f, p, e)
+		if !ok || perr != nil {
+			plug = nil // plugin errors: the normal viewer, error in the log
+		}
 		var m *mediaPane
 		if media.Kind(e.Name) != "" {
 			if m, err = prepareMedia(context.Background(), a, f, p, e); err != nil {
 				m = nil // fall back to text/hex
 			}
 		}
-		return func() { a.showViewer(f, p, e, data, trunc, m) }, nil
+		return func() { a.showViewerFull(f, p, e, data, trunc, m, plug) }, nil
 	})
 }
 
@@ -89,7 +98,16 @@ func readHead(f vfs.FS, p string, e vfs.Entry) ([]byte, bool, error) {
 }
 
 func (a *App) showViewer(f vfs.FS, p string, e vfs.Entry, data []byte, truncated bool, m ...*mediaPane) *viewer {
-	v := &viewer{a: a, fs: f, fit: true}
+	var mp *mediaPane
+	if len(m) > 0 {
+		mp = m[0]
+	}
+	return a.showViewerFull(f, p, e, data, truncated, mp, nil)
+}
+
+// showViewerFull opens the viewer with an optional media pane and plugin preview.
+func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, truncated bool, m *mediaPane, plug *plugins.Preview) *viewer {
+	v := &viewer{a: a, fs: f, fit: true, plug: plug, plugPath: p}
 	v.w = newDocFrame(a)
 	v.w.owner = v
 	v.title = widget.NewLabel("")
@@ -151,9 +169,7 @@ func (a *App) showViewer(f vfs.FS, p string, e vfs.Entry, data []byte, truncated
 			v.med.close()
 		}
 	}
-	if len(m) > 0 {
-		v.med = m[0]
-	}
+	v.med = m
 	v.load(p, e, data, truncated)
 	// shown next to the file list: in the other panel
 	a.activePanel().other().openDoc(v.w)
@@ -171,6 +187,8 @@ func modeKey(label string) string {
 		return "image"
 	case strings.HasPrefix(label, "Pages"), strings.HasPrefix(label, "Media"):
 		return "media"
+	case strings.HasPrefix(label, "Plugin"):
+		return "plugin"
 	}
 	return "text"
 }
@@ -185,6 +203,17 @@ func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 	if v.med != nil && v.med.entry.Name != e.Name {
 		v.med.close()
 		v.med = nil
+	}
+	if v.plug != nil && v.plugPath != p {
+		v.plug = nil
+	}
+	if v.plug != nil && v.med == nil {
+		v.modeSel.Options = []string{"Plugin: " + v.plug.Plugin, "Text", "Hex"}
+		v.modeSel.Show()
+		v.modeSel.Refresh()
+		v.mode = ""
+		v.setMode("plugin")
+		return
 	}
 	if v.med != nil {
 		opts := []string{"Media", "Hex"}
@@ -241,6 +270,10 @@ func (v *viewer) setMode(mode string) {
 		v.hideFind()
 		v.body.Objects = []fyne.CanvasObject{v.med.make()}
 		v.wrapChk.Hide()
+	case "plugin":
+		v.hideFind()
+		v.body.Objects = []fyne.CanvasObject{pluginObject(v.plug, v.fs, v.fs.Parent(v.path))}
+		v.wrapChk.Hide()
 	case "md":
 		v.hideFind()
 		v.md.SetText(string(v.data), false)
@@ -292,6 +325,14 @@ func (v *viewer) updateTitle() {
 	v.title.SetText(title)
 	if v.mode == "media" {
 		v.status.SetText(v.med.info + "   " + v.med.help() + "   Esc: close")
+		return
+	}
+	if v.mode == "plugin" {
+		if v.plug.Title != "" {
+			v.title.SetText(title + " — " + v.plug.Title)
+		}
+		v.status.SetText(fmt.Sprintf("%s   preview by the %q plugin   T: text   H: hex   F4: edit   Esc: close",
+			humanSize(v.entry.Size), v.plug.Plugin))
 		return
 	}
 	info := fmt.Sprintf("%s   %d lines", humanSize(v.entry.Size), len(v.cv.lines))
@@ -496,6 +537,7 @@ func (v *viewer) typedRune(r rune) {
 		v.setMode("md")
 	case 'p', 'P', 'з', 'З':
 		v.setMode("media")
+		v.setMode("plugin")
 	}
 }
 

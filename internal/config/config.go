@@ -55,9 +55,10 @@ type Config struct {
 	WindowW       float32           `json:"window_w"`
 	WindowH       float32           `json:"window_h"`
 	Split         float64           `json:"split"`
-	MDMode        string            `json:"md_mode,omitempty"`     // edit, split, read
-	Editor        string            `json:"editor,omitempty"`      // external editor command; "" = built-in
-	EditorMode    string            `json:"editor_mode,omitempty"` // auto, panel (embedded terminal), window
+	MDMode        string            `json:"md_mode,omitempty"`          // edit, split, read
+	Editor        string            `json:"editor,omitempty"`           // external editor command; "" = built-in
+	EditorMode    string            `json:"editor_mode,omitempty"`      // auto, panel (embedded terminal), window
+	PluginsOff    []string          `json:"plugins_disabled,omitempty"` // plugin file names (without .js) that are not run
 	TermShell     string            `json:"term_shell,omitempty"`
 	TermSplit     float64           `json:"term_split"`
 	ClassicIcons  bool              `json:"classic_icons"` // built-in icons instead of the system theme
@@ -73,6 +74,14 @@ func Dir() string {
 		d = "."
 	}
 	return filepath.Join(d, "twinfm")
+}
+
+// PluginDir is where plugins (*.js) live: next to the config file.
+func (c *Config) PluginDir() string {
+	if c.path == "" {
+		return filepath.Join(Dir(), "plugins")
+	}
+	return filepath.Join(filepath.Dir(c.path), "plugins")
 }
 
 // Load reads the config or returns defaults.

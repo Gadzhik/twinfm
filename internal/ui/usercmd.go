@@ -147,7 +147,7 @@ func (a *App) showHotkeys() {
 	refilter := func() {
 		shown = nil
 		q := strings.ToLower(filter.Text)
-		for _, act := range actions {
+		for _, act := range a.hotkeyActions() {
 			keys := strings.ToLower(strings.Join(a.keysFor(act.ID), " "))
 			if q == "" || strings.Contains(strings.ToLower(act.Title), q) || strings.Contains(keys, q) || strings.Contains(strings.ToLower(act.Group), q) {
 				shown = append(shown, act)

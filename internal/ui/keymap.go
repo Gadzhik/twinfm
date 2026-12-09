@@ -30,7 +30,7 @@ func defaultActions() []Action {
 		// files
 		{"view", "View", "Files", []string{"F3"}, (*App).view},
 		{"edit", "Edit", "Files", []string{"F4"}, (*App).edit},
-		{"edit_builtin", "Edit in built-in editor", "Files", []string{"Shift+F4"}, (*App).editBuiltin},
+		{"edit_builtin", "Edit in built-in editor", "Files", []string{"Ctrl+Shift+F4"}, (*App).editBuiltin},
 		{"new_file", "New file", "Files", []string{"Shift+F4"}, (*App).newFile},
 		{"copy", "Copy to other panel", "Files", []string{"F5"}, func(a *App) { a.copyOrMove(false) }},
 		{"move", "Move to other panel", "Files", []string{"F6"}, func(a *App) { a.copyOrMove(true) }},
@@ -74,6 +74,10 @@ func defaultActions() []Action {
 		{"hotkeys", "Configure hotkeys…", "Commands", nil, (*App).showHotkeys},
 		{"user_commands", "Edit user commands…", "Commands", nil, (*App).showUserCommands},
 		{"editor_settings", "Editor…", "Commands", nil, (*App).showEditorSettings},
+		// plugins
+		{"plugins", "Manage plugins…", "Plugins", []string{"Ctrl+Shift+P"}, (*App).showPlugins},
+		{"plugins_reload", "Reload plugins", "Plugins", nil, (*App).reloadPlugins},
+		{"plugins_api", "Plugin API reference", "Plugins", nil, (*App).showPluginAPI},
 		// navigation & tabs
 		{"back", "History back", "Tabs", []string{"Alt+Left"}, func(a *App) { a.activePanel().back() }},
 		{"forward", "History forward", "Tabs", []string{"Alt+Right"}, func(a *App) { a.activePanel().forward() }},
@@ -125,6 +129,9 @@ func (a *App) keysFor(id string) []string {
 		if "user:"+uc.Name == id {
 			return splitKeys(uc.Keys)
 		}
+	}
+	if c := a.pluginCommand(id); c != nil {
+		return splitKeys(c.Keys)
 	}
 	return nil
 }
@@ -182,11 +189,27 @@ func (a *App) rebuildBindings() {
 			a.bindings[k] = "user:" + uc.Name
 		}
 	}
+	if a.plugins != nil {
+		for _, c := range a.plugins.Commands() {
+			for _, k := range a.keysFor(pluginPrefix + c.ID) {
+				if _, taken := a.bindings[k]; !taken { // built-in keys win
+					a.bindings[k] = pluginPrefix + c.ID
+				}
+			}
+		}
+	}
 	a.registerCanvasShortcuts()
 }
 
 // runAction executes an action or user command by id.
 func (a *App) runAction(id string) bool {
+	if strings.HasPrefix(id, pluginPrefix) {
+		if c := a.pluginCommand(id); c != nil {
+			a.runPlugin(c)
+			return true
+		}
+		return false
+	}
 	if strings.HasPrefix(id, "user:") {
 		for _, uc := range a.cfg.UserCommands {
 			if "user:"+uc.Name == id {
@@ -301,6 +324,7 @@ func (a *App) buildMenu() *fyne.MainMenu {
 		a.groupMenu("Network", "Network"),
 		a.groupMenu("View", "View"),
 		a.groupMenu("Bookmarks", "Bookmarks"),
+		a.pluginMenu(),
 		a.groupMenu("Help", "Help"),
 	)
 }
