@@ -118,8 +118,26 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	a.rebuildBindings()
 	a.win.SetMainMenu(a.buildMenu())
 	a.win.SetCloseIntercept(func() { a.quit() })
+	// Nothing has the keyboard, e.g. after a click on a button (Fyne buttons
+	// drop the focus). Keys go to the viewer/editor shown in the active
+	// panel, if any, else to its file list.
 	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		if f := a.activeDoc(); f != nil {
+			f.focus() // the frame or its main widget (an editor's text)
+			if o := a.win.Canvas().Focused(); o != nil {
+				o.TypedKey(ev)
+			}
+			return
+		}
 		a.handleKey(a.activePanel(), ev.Name, currentModifiers())
+	})
+	a.win.Canvas().SetOnTypedRune(func(r rune) {
+		if f := a.activeDoc(); f != nil {
+			f.focus()
+			if o := a.win.Canvas().Focused(); o != nil {
+				o.TypedRune(r)
+			}
+		}
 	})
 	a.setActive(a.panels[0])
 	return a
@@ -250,6 +268,14 @@ func (a *App) toggleIcons() {
 }
 
 func (a *App) activePanel() *Panel { return a.panels[a.active] }
+
+// activeDoc is the viewer/editor frame shown in the active panel, if any.
+func (a *App) activeDoc() *docFrame {
+	if p := a.activePanel(); p != nil && p.doc != nil && !p.doc.closed {
+		return p.doc
+	}
+	return nil
+}
 
 func (a *App) setActive(p *Panel) {
 	if p == nil {

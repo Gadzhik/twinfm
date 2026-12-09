@@ -425,3 +425,44 @@ func TestCodeViewFindScrollsToMatch(t *testing.T) {
 		}
 	}
 }
+
+// After a click on a button nothing has the keyboard (Fyne buttons drop the
+// focus); keys must still reach the viewer shown in the active panel.
+func TestDocKeysAfterFocusLost(t *testing.T) {
+	fa := test.NewTempApp(t)
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("hello\nhello\n"), 0o644)
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
+	cfg.Right = cfg.Left
+	var a *App
+	fyne.DoAndWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	l, r := a.panels[0], a.panels[1]
+	waitLoaded(t, l)
+	fyne.DoAndWait(func() {
+		for i, it := range l.tab().items {
+			if it.Name == "a.txt" {
+				l.setCursor(i)
+			}
+		}
+	})
+	key(a, fyne.KeyF3)
+	waitFor(t, func() bool {
+		var ok bool
+		fyne.DoAndWait(func() { ok = r.doc != nil && a.win.Canvas().Focused() == r.doc })
+		return ok
+	})
+	// what a button click does, then Escape at window level
+	fyne.DoAndWait(func() {
+		a.win.Canvas().Focus(nil)
+		a.win.Canvas().OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	})
+	var open bool
+	fyne.DoAndWait(func() { open = r.doc != nil })
+	if open {
+		t.Fatal("Escape did not reach the viewer after it lost the focus")
+	}
+	if a.win.Canvas().Focused() != l.list {
+		t.Fatal("focus did not go back to the file list")
+	}
+}
