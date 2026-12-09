@@ -248,7 +248,7 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 			timer.Stop()
 		}
 		timer = time.AfterFunc(250*time.Millisecond, func() {
-			fyne.Do(func() {
+			uiDo(func() {
 				preview.SetText(ed.Text, true)
 				syncScroll()
 				status.SetText(locDisplay(f, p) + "   " + words())

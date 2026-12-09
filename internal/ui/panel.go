@@ -275,7 +275,7 @@ func (p *Panel) load(t *Tab, focusName string) {
 	p.updateStatus()
 	go func() {
 		entries, err := f.List(dir)
-		fyne.Do(func() {
+		uiDo(func() {
 			if gen != t.loadGen {
 				return
 			}

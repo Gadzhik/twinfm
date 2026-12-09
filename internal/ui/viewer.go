@@ -587,7 +587,7 @@ func (v *viewer) followLink(target string) {
 	}
 	go func() {
 		data, trunc, err := readHead(v.fs, p, e)
-		fyne.Do(func() {
+		uiDo(func() {
 			if err != nil {
 				showErrorIn(v.a.win, err, nil)
 				return
@@ -660,7 +660,7 @@ func (v *viewer) listImages() {
 			}
 		}
 		vfs.SortEntries(imgs, vfs.SortName, false)
-		fyne.Do(func() {
+		uiDo(func() {
 			if v.mode != "image" || v.fs.Parent(v.path) != dir {
 				return
 			}
@@ -695,7 +695,7 @@ func (v *viewer) gotoImage(i int) {
 		if err == nil {
 			im, _, err = image.Decode(bytes.NewReader(data))
 		}
-		fyne.Do(func() {
+		uiDo(func() {
 			if v.imgIdx != i {
 				return // the user moved on
 			}

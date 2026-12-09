@@ -31,13 +31,13 @@ func (a *App) runQuick(msg string, fn func() (func(), error)) {
 		select {
 		case <-finished:
 		case <-time.After(250 * time.Millisecond):
-			fyne.Do(d.Show)
+			uiDo(d.Show)
 		}
 	}()
 	go func() {
 		cont, err := fn()
 		close(finished)
-		fyne.Do(func() {
+		uiDo(func() {
 			d.Hide()
 			if err != nil {
 				a.showError(err)
@@ -63,7 +63,7 @@ func (a *App) conflictAsker(ctx context.Context) ops.ConflictFunc {
 func (a *App) askConflict(ctx context.Context, dst string, src, existing vfs.Entry) ops.Resolution {
 	ch := make(chan ops.Resolution, 1)
 	var dismiss func() // UI thread only
-	fyne.Do(func() {
+	uiDo(func() {
 		msg := fmt.Sprintf("%s already exists.\n\nNew:      %s, %s\nExisting: %s, %s", dst,
 			humanSize(src.Size), src.ModTime.Format("2006-01-02 15:04:05"),
 			humanSize(existing.Size), existing.ModTime.Format("2006-01-02 15:04:05"))
@@ -103,7 +103,7 @@ func (a *App) askConflict(ctx context.Context, dst string, src, existing vfs.Ent
 	case r := <-ch:
 		return r
 	case <-ctx.Done(): // cancelled from the progress dialog or Ctrl+J
-		fyne.Do(func() {
+		uiDo(func() {
 			if dismiss != nil {
 				dismiss()
 			}
@@ -312,7 +312,7 @@ func (a *App) deleteSel(permanent bool) {
 		if useTrash {
 			lp := t.fs.(vfs.LocalPather)
 			a.runJob("Moving to trash", func(ctx context.Context, pr *ops.Progress) error {
-				pr.TotalFiles = int64(len(items))
+				pr.TotalFiles.Store(int64(len(items)))
 				for _, it := range items {
 					if ctx.Err() != nil {
 						return ctx.Err()
@@ -612,7 +612,7 @@ func (a *App) calcSize(p *Panel, name string) {
 		if err != nil {
 			return
 		}
-		fyne.Do(func() {
+		uiDo(func() {
 			t.sizes[name] = size
 			if p.tab() == t {
 				p.list.refreshItems()

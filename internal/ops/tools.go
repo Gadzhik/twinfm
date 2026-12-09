@@ -25,8 +25,9 @@ import (
 // Delete removes items recursively, reporting progress.
 func Delete(ctx context.Context, f vfs.FS, items []Item, p *Progress) error {
 	if p != nil {
-		p.Started = time.Now()
-		_, p.TotalFiles = Measure(ctx, f, items)
+		p.Start()
+		_, tf := Measure(ctx, f, items)
+		p.TotalFiles.Store(tf)
 	}
 	for _, it := range items {
 		if ctx.Err() != nil {
@@ -103,8 +104,10 @@ func Pack(ctx context.Context, src vfs.FS, items []Item, dst vfs.FS, archivePath
 	if p == nil {
 		p = &Progress{}
 	}
-	p.Started = time.Now()
-	p.TotalBytes, p.TotalFiles = Measure(ctx, src, items)
+	p.Start()
+	tb, tf := Measure(ctx, src, items)
+	p.TotalBytes.Store(tb)
+	p.TotalFiles.Store(tf)
 	out, err := dst.Create(archivePath)
 	if err != nil {
 		return err

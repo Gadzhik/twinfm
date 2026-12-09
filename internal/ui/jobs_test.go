@@ -4,7 +4,11 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,10 +20,35 @@ import (
 	"twinfm/internal/vfs"
 )
 
-var testUIMu sync.Mutex
+// The Fyne test driver runs "UI thread" code at once on the calling
+// goroutine, so the app's background loaders would touch widgets in
+// parallel. Serialize them with a lock that the goroutine holding it may
+// take again (code run on the UI thread may itself call uiDo).
+var (
+	testUIMu    sync.Mutex
+	testUIOwner atomic.Int64
+)
+
+func goroutineID() int64 {
+	var buf [64]byte
+	s := string(buf[:runtime.Stack(buf[:], false)]) // "goroutine 123 [..."
+	s = strings.TrimPrefix(s, "goroutine ")
+	id, _ := strconv.ParseInt(s[:strings.IndexByte(s, ' ')], 10, 64)
+	return id
+}
 
 func init() {
-	uiDo = func(f func()) { testUIMu.Lock(); defer testUIMu.Unlock(); f() }
+	uiDo = func(f func()) {
+		id := goroutineID()
+		if testUIOwner.Load() == id {
+			f()
+			return
+		}
+		testUIMu.Lock()
+		testUIOwner.Store(id)
+		defer func() { testUIOwner.Store(0); testUIMu.Unlock() }()
+		f()
+	}
 	uiDoWait = uiDo
 }
 

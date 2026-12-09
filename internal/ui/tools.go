@@ -196,7 +196,7 @@ func (a *App) checksums() {
 	}
 	var sb strings.Builder
 	a.runJob("Calculating checksums", func(ctx context.Context, pr *ops.Progress) error {
-		pr.TotalFiles = int64(len(files))
+		pr.TotalFiles.Store(int64(len(files)))
 		for _, it := range files {
 			pr.SetCurrent(it.Path)
 			h, err := ops.Hashes(ctx, t.fs, it.Path)
@@ -237,7 +237,7 @@ func (a *App) properties() {
 		sizeLbl.SetText("calculating…")
 		go func() {
 			s, nf, nd, err := ops.DirSize(context.Background(), t.fs, full)
-			fyne.Do(func() {
+			uiDo(func() {
 				if err != nil {
 					sizeLbl.SetText(err.Error())
 				} else {
@@ -560,7 +560,7 @@ func (a *App) showSearch() {
 			flush := func(final bool) {
 				b := batch
 				batch = nil
-				fyne.Do(func() {
+				uiDo(func() {
 					results = append(results, b...)
 					list.Refresh()
 					if final {
@@ -641,7 +641,7 @@ func parseConnURL(s string) (vfs.ConnParams, error) {
 // hostKeyPrompt runs on a worker goroutine and asks the user in the UI.
 func (a *App) hostKeyPrompt(host, fp string, changed bool) bool {
 	ch := make(chan bool, 1)
-	fyne.Do(func() {
+	uiDo(func() {
 		msg := fmt.Sprintf("The authenticity of host %s can't be established.\nKey fingerprint: %s\n\nTrust this host and remember it?", host, fp)
 		if changed {
 			msg = fmt.Sprintf("WARNING: the host key for %s HAS CHANGED!\nThis could be a man-in-the-middle attack.\nNew fingerprint: %s\n\nConnect anyway (key will NOT be saved)?", host, fp)

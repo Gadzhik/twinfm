@@ -123,7 +123,7 @@ func (m *jobManager) pump() {
 func (m *jobManager) start(j *job) {
 	a := m.a
 	j.state = jobRunning
-	j.pr.Started = time.Now()
+	j.pr.Start()
 	if !j.queued {
 		m.makeDialog(j)
 		// Show the dialog only if the job takes a while, and not over a
@@ -330,8 +330,8 @@ func (m *jobManager) tick() {
 
 func jobStats(j *job) string {
 	pr := j.pr
-	s := fmt.Sprintf("%d / %d files   %s / %s", pr.DoneFiles.Load(), pr.TotalFiles,
-		humanSize(pr.DoneBytes.Load()), humanSize(pr.TotalBytes))
+	s := fmt.Sprintf("%d / %d files   %s / %s", pr.DoneFiles.Load(), pr.TotalFiles.Load(),
+		humanSize(pr.DoneBytes.Load()), humanSize(pr.TotalBytes.Load()))
 	if j.state == jobRunning {
 		if pr.Paused() {
 			s += "   paused"

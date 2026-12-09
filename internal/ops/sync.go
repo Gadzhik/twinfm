@@ -262,17 +262,17 @@ func SyncRun(ctx context.Context, lf vfs.FS, lroot string, rf vfs.FS, rroot stri
 	if pr == nil {
 		pr = &Progress{}
 	}
-	pr.Started = time.Now()
+	pr.Start()
 	for _, it := range items {
 		switch it.Action {
 		case ActCopyRight:
-			pr.TotalBytes += sizeOf(it.Left)
-			pr.TotalFiles++
+			pr.TotalBytes.Add(sizeOf(it.Left))
+			pr.TotalFiles.Add(1)
 		case ActCopyLeft:
-			pr.TotalBytes += sizeOf(it.Right)
-			pr.TotalFiles++
+			pr.TotalBytes.Add(sizeOf(it.Right))
+			pr.TotalFiles.Add(1)
 		case ActDeleteLeft, ActDeleteRight:
-			pr.TotalFiles++
+			pr.TotalFiles.Add(1)
 		}
 	}
 	for _, it := range items {

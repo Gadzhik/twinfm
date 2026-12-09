@@ -23,10 +23,10 @@ func TestDialogKeyboard(t *testing.T) {
 	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: root}}}
 	cfg.Right = config.PanelState{Tabs: []config.TabState{{Path: root}}}
 	var a *App
-	fyne.DoAndWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
 	p := a.panels[0]
 	waitLoaded(t, p)
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		for i, it := range p.tab().items {
 			if it.Name == "photo.jpeg" {
 				p.setCursor(i)
@@ -37,7 +37,7 @@ func TestDialogKeyboard(t *testing.T) {
 	// F2: the name field is focused with the base name selected
 	key(a, fyne.KeyF2)
 	var ent *dlgEntry
-	fyne.DoAndWait(func() { ent, _ = a.win.Canvas().Focused().(*dlgEntry) })
+	uiDoWait(func() { ent, _ = a.win.Canvas().Focused().(*dlgEntry) })
 	if ent == nil {
 		t.Fatal("rename field is not focused")
 	}
@@ -45,7 +45,7 @@ func TestDialogKeyboard(t *testing.T) {
 		t.Fatalf("selected %q, want the name without extension", got)
 	}
 	// typing replaces the selection, Enter renames
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		for _, r := range "pic" {
 			ent.TypedRune(r)
 		}
@@ -55,14 +55,14 @@ func TestDialogKeyboard(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "pic.jpeg")); err != nil {
 		t.Fatalf("Enter did not rename: %v", err)
 	}
-	fyne.DoAndWait(func() {})
+	uiDoWait(func() {})
 	if a.win.Canvas().Focused() != p.list {
 		t.Fatal("focus did not return to the panel")
 	}
 
 	// F7 + Escape cancels without creating anything
 	key(a, fyne.KeyF7)
-	fyne.DoAndWait(func() { a.win.Canvas().Focused().(*dlgEntry).SetText("newdir") })
+	uiDoWait(func() { a.win.Canvas().Focused().(*dlgEntry).SetText("newdir") })
 	key(a, fyne.KeyEscape)
 	if _, err := os.Stat(filepath.Join(dir, "newdir")); err == nil {
 		t.Fatal("Escape created the folder")
@@ -72,7 +72,7 @@ func TestDialogKeyboard(t *testing.T) {
 	}
 
 	// F8: confirmation answers to the keyboard; Escape keeps the file, Enter deletes
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		for i, it := range p.tab().items {
 			if it.Name == "pic.jpeg" {
 				p.setCursor(i)

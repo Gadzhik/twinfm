@@ -307,14 +307,14 @@ func (a *App) runUserCommand(uc config.UserCommand) {
 		go func() {
 			out, err := platform.RunShell(dir, cmd)
 			if err != nil {
-				fyne.Do(func() { a.showError(fmt.Errorf("%s: %v\n%s", uc.Name, err, out)) })
+				uiDo(func() { a.showError(fmt.Errorf("%s: %v\n%s", uc.Name, err, out)) })
 			}
-			fyne.Do(a.refreshBoth)
+			uiDo(a.refreshBoth)
 		}()
 	default: // output
 		go func() {
 			out, err := platform.RunShell(dir, cmd)
-			fyne.Do(func() {
+			uiDo(func() {
 				if err != nil {
 					out += "\n" + err.Error()
 				}

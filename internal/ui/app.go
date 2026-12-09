@@ -84,7 +84,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	a.applyTheme()
 	useSystemIcons = !a.cfg.ClassicIcons
 	platform.WarmIcons(func() {
-		fyne.Do(func() {
+		uiDo(func() {
 			for _, p := range a.panels {
 				if p != nil {
 					p.list.refreshItems()
@@ -607,7 +607,7 @@ func (a *App) runCommandLine(cmd string) {
 	a.cmdLine.SetText("")
 	go func() {
 		out, err := platform.RunShell(dir, cmd)
-		fyne.Do(func() {
+		uiDo(func() {
 			if err != nil {
 				out += "\n" + err.Error()
 			}

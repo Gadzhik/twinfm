@@ -136,7 +136,7 @@ func (a *App) showSync() {
 				}
 				if t%5 == 0 {
 					n, cur := pr.DoneFiles.Load(), pr.Current()
-					fyne.Do(func() { status.SetText(fmt.Sprintf("Comparing… %d entries   %s", n, cur)) })
+					uiDo(func() { status.SetText(fmt.Sprintf("Comparing… %d entries   %s", n, cur)) })
 				}
 				t++
 				select {
@@ -151,7 +151,7 @@ func (a *App) showSync() {
 		go func() {
 			res, err := ops.SyncCompare(ctx, lf, lroot, rf, rroot, opts, pr)
 			close(done)
-			fyne.Do(func() {
+			uiDo(func() {
 				if err != nil {
 					status.SetText("Error: " + err.Error())
 					return

@@ -58,11 +58,11 @@ func TestArchiveEditingInPanels(t *testing.T) {
 	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
 	cfg.Right = cfg.Left
 	var a *App
-	fyne.DoAndWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
 	// The panel keeps a.zip open; close it before t.TempDir is removed
 	// (Windows cannot delete an open file).
 	t.Cleanup(func() {
-		fyne.DoAndWait(func() {
+		uiDoWait(func() {
 			for _, ar := range a.archs.m {
 				a.closeArchive(ar)
 			}
@@ -74,7 +74,7 @@ func TestArchiveEditingInPanels(t *testing.T) {
 	cursor := func(p *Panel, name string) {
 		t.Helper()
 		found := false
-		fyne.DoAndWait(func() {
+		uiDoWait(func() {
 			for i, it := range p.tab().items {
 				if it.Name == name {
 					p.setCursor(i)
@@ -91,22 +91,22 @@ func TestArchiveEditingInPanels(t *testing.T) {
 	key(a, fyne.KeyReturn)
 	waitFor(t, func() bool {
 		var ok bool
-		fyne.DoAndWait(func() { _, ok = l.tab().fs.(*vfs.Archive); ok = ok && !l.tab().loading })
+		uiDoWait(func() { _, ok = l.tab().fs.(*vfs.Archive); ok = ok && !l.tab().loading })
 		return ok
 	})
 	if !l.free.Visible() || l.free.Text != "ZIP archive, editable" {
 		t.Fatalf("status %q", l.free.Text)
 	}
 	// F5 from the right panel copies into the archive
-	fyne.DoAndWait(func() { r.focus() })
+	uiDoWait(func() { r.focus() })
 	cursor(r, "new.txt")
 	key(a, fyne.KeyF5)
 	key(a, fyne.KeyReturn) // confirm the target
 	waitFor(t, func() bool { return zipNames(t, arch)["new.txt"] == "new" })
 	// F7 inside the archive
-	fyne.DoAndWait(func() { l.focus() })
+	uiDoWait(func() { l.focus() })
 	key(a, fyne.KeyF7)
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		e := a.win.Canvas().Focused().(*dlgEntry)
 		e.SetText("folder")
 	})

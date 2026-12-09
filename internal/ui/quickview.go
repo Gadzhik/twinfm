@@ -116,7 +116,7 @@ func (q *quickView) show(f vfs.FS, dir string, e vfs.Entry) {
 	// show a placeholder only if loading takes noticeable time
 	go func() {
 		time.Sleep(150 * time.Millisecond)
-		fyne.Do(func() {
+		uiDo(func() {
 			if gen == q.gen && ctx.Err() == nil && len(q.body.Objects) == 0 {
 				q.setBody(centered("Loading…"))
 			}
@@ -124,7 +124,7 @@ func (q *quickView) show(f vfs.FS, dir string, e vfs.Entry) {
 	}()
 	go func() {
 		obj, info := q.build(ctx, f, full, e)
-		fyne.Do(func() {
+		uiDo(func() {
 			if gen != q.gen {
 				if l, ok := obj.(*lazyObj); ok && l.drop != nil {
 					l.drop()
@@ -165,7 +165,7 @@ func (q *quickView) watch(ctx context.Context, gen int, f vfs.FS, dir, full stri
 			continue
 		}
 		ne.Name = e.Name
-		fyne.Do(func() {
+		uiDo(func() {
 			if gen == q.gen {
 				q.show(f, dir, ne)
 			}
@@ -437,7 +437,7 @@ func (q *quickView) buildDir(ctx context.Context, f vfs.FS, full string, e vfs.E
 			}
 		}
 		txt := sb.String()
-		fyne.Do(func() {
+		uiDo(func() {
 			if ctx.Err() == nil {
 				stats.SetText(txt)
 			}
