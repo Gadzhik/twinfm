@@ -64,27 +64,9 @@ func RunShell(dir, cmdline string) (string, error) {
 	return string(out), err
 }
 
-// Trash moves a local file or directory to the system trash.
-func Trash(path string) error {
-	if runtime.GOOS == "windows" {
-		return trashWindows(path)
-	}
-	return trashFreedesktop(path)
-}
-
-func trashWindows(path string) error {
-	ps := `Add-Type -AssemblyName Microsoft.VisualBasic; ` +
-		`$p = $env:TWINFM_TRASH; ` +
-		`if (Test-Path -LiteralPath $p -PathType Container) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($p,'OnlyErrorDialogs','SendToRecycleBin') } ` +
-		`else { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($p,'OnlyErrorDialogs','SendToRecycleBin') }`
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", ps)
-	cmd.Env = append(os.Environ(), "TWINFM_TRASH="+path)
-	hideWindow(cmd)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("recycle bin: %v %s", err, strings.TrimSpace(string(out)))
-	}
-	return nil
-}
+// Trash moves a local file or directory to the system trash
+// (the Recycle Bin on Windows, the freedesktop.org trash elsewhere).
+func Trash(path string) error { return trash(path) }
 
 func trashFreedesktop(path string) error {
 	data := os.Getenv("XDG_DATA_HOME")

@@ -3,9 +3,12 @@
 package platform
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -57,4 +60,55 @@ func FreeSpace(path string) (free, total uint64, ok bool) {
 		return 0, 0, false
 	}
 	return avail, tot, true
+}
+
+// shFileOpStruct is SHFILEOPSTRUCTW (naturally aligned on 64-bit Windows).
+type shFileOpStruct struct {
+	hwnd                  uintptr
+	wFunc                 uint32
+	pFrom                 *uint16
+	pTo                   *uint16
+	fFlags                uint16
+	fAnyOperationsAborted int32
+	hNameMappings         uintptr
+	lpszProgressTitle     *uint16
+}
+
+var procSHFileOperationW = windows.NewLazySystemDLL("shell32.dll").NewProc("SHFileOperationW")
+
+// trash sends a file or folder to the Recycle Bin with the shell, in the
+// process (a PowerShell per item took about half a second each). Where
+// there is no Recycle Bin (some USB and network drives), Windows asks
+// before deleting for good instead of doing it silently.
+func trash(path string) error {
+	const (
+		foDelete           = 3
+		fofSilent          = 0x0004
+		fofNoConfirmation  = 0x0010
+		fofAllowUndo       = 0x0040
+		fofNoErrorUI       = 0x0400
+		fofWantNukeWarning = 0x4000
+	)
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+	from, err := windows.UTF16FromString(filepath.Clean(abs))
+	if err != nil {
+		return err
+	}
+	from = append(from, 0) // the list ends with an empty string
+	op := shFileOpStruct{
+		wFunc:  foDelete,
+		pFrom:  &from[0],
+		fFlags: fofAllowUndo | fofNoConfirmation | fofSilent | fofNoErrorUI | fofWantNukeWarning,
+	}
+	r, _, _ := procSHFileOperationW.Call(uintptr(unsafe.Pointer(&op)))
+	switch {
+	case r != 0:
+		return fmt.Errorf("recycle bin: cannot delete %s (shell error 0x%x)", abs, r)
+	case op.fAnyOperationsAborted != 0:
+		return fmt.Errorf("recycle bin: deleting %s was cancelled", abs)
+	}
+	return nil
 }

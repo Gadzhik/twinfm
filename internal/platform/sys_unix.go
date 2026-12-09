@@ -10,6 +10,8 @@ import (
 
 func hideWindow(*exec.Cmd) {}
 
+func trash(path string) error { return trashFreedesktop(path) }
+
 // shellCommand runs cmdline with $SHELL (or /bin/sh) -c.
 func shellCommand(cmdline string) *exec.Cmd {
 	sh := os.Getenv("SHELL")
