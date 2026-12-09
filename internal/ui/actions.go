@@ -50,9 +50,19 @@ func (a *App) runQuick(msg string, fn func() (func(), error)) {
 	}()
 }
 
-// askConflict is called from a worker goroutine and blocks until the user answers.
-func (a *App) askConflict(dst string, src, existing vfs.Entry) ops.Resolution {
+// conflictAsker returns the Copier's question for a job; the question goes
+// away when the job is cancelled.
+func (a *App) conflictAsker(ctx context.Context) ops.ConflictFunc {
+	return func(dst string, src, existing vfs.Entry) ops.Resolution {
+		return a.askConflict(ctx, dst, src, existing)
+	}
+}
+
+// askConflict is called from a worker goroutine and blocks until the user
+// answers or ctx is cancelled.
+func (a *App) askConflict(ctx context.Context, dst string, src, existing vfs.Entry) ops.Resolution {
 	ch := make(chan ops.Resolution, 1)
+	var dismiss func() // UI thread only
 	fyne.Do(func() {
 		msg := fmt.Sprintf("%s already exists.\n\nNew:      %s, %s\nExisting: %s, %s", dst,
 			humanSize(src.Size), src.ModTime.Format("2006-01-02 15:04:05"),
@@ -85,10 +95,21 @@ func (a *App) askConflict(dst string, src, existing vfs.Entry) ops.Resolution {
 		}
 		d = dialog.NewCustomWithoutButtons("File exists", keyed, a.win)
 		a.asking++ // keeps the progress dialog from covering the question
+		dismiss = answer(ops.Cancel)
 		d.Show()
 		a.win.Canvas().Focus(kc)
 	})
-	return <-ch
+	select {
+	case r := <-ch:
+		return r
+	case <-ctx.Done(): // cancelled from the progress dialog or Ctrl+J
+		fyne.Do(func() {
+			if dismiss != nil {
+				dismiss()
+			}
+		})
+		return ops.Cancel
+	}
 }
 
 // ---------------------------------------------------------------- copy / move
@@ -177,7 +198,7 @@ func (a *App) doCopy(srcFS vfs.FS, items []ops.Item, dstFS vfs.FS, dstDir, newNa
 		title += " " + fmt.Sprint(len(items)) + " item(s) to " + vfs.Base(dstDir)
 	}
 	start(title, func(ctx context.Context, pr *ops.Progress) error {
-		c := &ops.Copier{Src: srcFS, Dst: dstFS, Move: move, OnConflict: a.askConflict, Progress: pr}
+		c := &ops.Copier{Src: srcFS, Dst: dstFS, Move: move, OnConflict: a.conflictAsker(ctx), Progress: pr}
 		return c.Run(ctx, items, dstDir, newName)
 	}, func(error) { after() })
 }
@@ -488,7 +509,7 @@ func (a *App) extract() {
 		for _, c := range top {
 			items = append(items, ops.Item{Path: arch.Join("/", c.Name), Entry: c})
 		}
-		c := &ops.Copier{Src: arch, Dst: dt.fs, OnConflict: a.askConflict, Progress: pr}
+		c := &ops.Copier{Src: arch, Dst: dt.fs, OnConflict: a.conflictAsker(ctx), Progress: pr}
 		return c.Run(ctx, items, dt.path, "")
 	}, func(error) { p.other().reload() })
 }
