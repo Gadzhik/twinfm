@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -385,5 +386,31 @@ func TestMediaPreview(t *testing.T) {
 	key(a, fyne.KeyEscape)
 	if r.doc != nil || pdf.pdf.Pages() != 0 {
 		t.Fatal("viewer not closed or PDF left open")
+	}
+}
+
+// A match far down must end up inside the visible part of the list
+// (rows are lineH plus the list's padding apart).
+func TestCodeViewFindScrollsToMatch(t *testing.T) {
+	test.NewTempApp(t)
+	cv := newCodeView()
+	w := test.NewWindow(cv)
+	defer w.Close()
+	w.Resize(fyne.NewSize(600, 400))
+	var b strings.Builder
+	for i := 1; i <= 300; i++ {
+		fmt.Fprintf(&b, "line %d: the quick brown fox\n", i)
+	}
+	cv.SetText("a.txt", b.String(), false)
+	for _, line := range []int{250, 40, 299} {
+		if n := cv.Find(fmt.Sprintf("line %d:", line), true); n != 1 {
+			t.Fatalf("matches %d", n)
+		}
+		cv.Next(1)
+		y := float32(cv.rowFor(line-1, 0)) * cv.pitch()
+		top, h := cv.list.GetScrollOffset(), cv.list.Size().Height
+		if y < top || y+cv.lineH > top+h {
+			t.Fatalf("line %d at y=%v, view %v..%v", line, y, top, top+h)
+		}
 	}
 }
