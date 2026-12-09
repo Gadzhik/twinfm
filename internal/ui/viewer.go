@@ -428,7 +428,7 @@ func (v *viewer) copyText() {
 func (v *viewer) edit() {
 	f, p := v.fs, v.path
 	v.w.Close()
-	v.a.openEditor(f, p)
+	v.a.editPath(f, p)
 }
 
 // followLink opens a relative link from a Markdown document.

@@ -30,6 +30,7 @@ func defaultActions() []Action {
 		// files
 		{"view", "View", "Files", []string{"F3"}, (*App).view},
 		{"edit", "Edit", "Files", []string{"F4"}, (*App).edit},
+		{"edit_builtin", "Edit in built-in editor", "Files", []string{"Shift+F4"}, (*App).editBuiltin},
 		{"new_file", "New file", "Files", []string{"Shift+F4"}, (*App).newFile},
 		{"copy", "Copy to other panel", "Files", []string{"F5"}, func(a *App) { a.copyOrMove(false) }},
 		{"move", "Move to other panel", "Files", []string{"F6"}, func(a *App) { a.copyOrMove(true) }},
@@ -71,6 +72,7 @@ func defaultActions() []Action {
 		{"refresh", "Refresh", "Commands", []string{"Ctrl+R"}, (*App).refreshBoth},
 		{"hotkeys", "Configure hotkeys…", "Commands", nil, (*App).showHotkeys},
 		{"user_commands", "Edit user commands…", "Commands", nil, (*App).showUserCommands},
+		{"editor_settings", "Editor…", "Commands", nil, (*App).showEditorSettings},
 		// navigation & tabs
 		{"back", "History back", "Tabs", []string{"Alt+Left"}, func(a *App) { a.activePanel().back() }},
 		{"forward", "History forward", "Tabs", []string{"Alt+Right"}, func(a *App) { a.activePanel().forward() }},

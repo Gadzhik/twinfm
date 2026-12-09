@@ -586,7 +586,24 @@ func (a *App) edit() {
 	if !ok || e.IsDir {
 		return
 	}
-	a.openEditor(t.fs, t.fs.Join(t.path, e.Name))
+	a.editPath(t.fs, t.fs.Join(t.path, e.Name))
+}
+
+// editPath opens a file in the configured editor (external for local files).
+func (a *App) editPath(f vfs.FS, p string) {
+	if lp, local := f.(vfs.LocalPather); local && a.cfg.Editor != "" {
+		a.openExternalEditor(lp.LocalPath(p))
+		return
+	}
+	a.openEditor(f, p)
+}
+
+// editBuiltin always uses TwinFM's own editor.
+func (a *App) editBuiltin() {
+	t := a.activePanel().tab()
+	if e, ok := t.current(); ok && !e.IsDir {
+		a.openEditor(t.fs, t.fs.Join(t.path, e.Name))
+	}
 }
 
 // ---------------------------------------------------------------- sizes

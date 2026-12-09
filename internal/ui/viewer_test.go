@@ -4,7 +4,9 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -232,7 +234,9 @@ func TestDocsInPanels(t *testing.T) {
 	}
 	fyne.DoAndWait(func() { ed.SetText("# Changed\n") })
 	// Ctrl+1: edit only, the right panel returns to the list
-	fyne.DoAndWait(func() { ed.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.Key1, Modifier: fyne.KeyModifierControl}) })
+	fyne.DoAndWait(func() {
+		ed.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.Key1, Modifier: fyne.KeyModifierControl})
+	})
 	if r.doc != nil || !r.normal.Visible() {
 		t.Fatal("edit mode kept the preview")
 	}
@@ -248,4 +252,58 @@ func TestDocsInPanels(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(dir, "b.md")); string(b) != "# Doc\n\ntext\n" {
 		t.Fatalf("file changed: %q", b)
 	}
+}
+
+func TestEditorArgv(t *testing.T) {
+	sh, _ := exec.LookPath("sh")
+	if sh == "" {
+		t.Skip("no sh")
+	}
+	prog, args, err := editorArgv("sh -c 'x y'", "/tmp/a b.txt")
+	if err != nil || prog != sh || len(args) != 3 || args[1] != "x y" || args[2] != "/tmp/a b.txt" {
+		t.Fatalf("%v %q %v", prog, args, err)
+	}
+	_, args, _ = editorArgv("sh --file=%f -x", "/f")
+	if args[0] != "--file=/f" || len(args) != 2 {
+		t.Fatalf("%q", args)
+	}
+	if _, _, err := editorArgv("no-such-editor-xyz", "f"); err == nil {
+		t.Fatal("missing editor accepted")
+	}
+	if !isGUIEditor("code --wait") || isGUIEditor("nvim") || isGUIEditor("emacs -nw") {
+		t.Fatal("gui guess")
+	}
+}
+
+func TestPanelTerminalEditor(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil || runtime.GOOS == "windows" {
+		t.Skip("needs sh")
+	}
+	fa := test.NewTempApp(t)
+	dir := t.TempDir()
+	file := filepath.Join(dir, "x.txt")
+	os.WriteFile(file, []byte("old"), 0o644)
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
+	cfg.Right = cfg.Left
+	// a fake "editor": writes the file and exits
+	cfg.Editor = "sh -c 'echo new > \"$0\"'"
+	cfg.EditorMode = "panel"
+	var a *App
+	fyne.DoAndWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	l := a.panels[0]
+	waitLoaded(t, l)
+	fyne.DoAndWait(func() {
+		for i, it := range l.tab().items {
+			if it.Name == "x.txt" {
+				l.setCursor(i)
+			}
+		}
+	})
+	key(a, fyne.KeyF4)
+	waitFor(t, func() bool {
+		b, _ := os.ReadFile(file)
+		return string(b) == "new\n"
+	})
+	waitFor(t, func() bool { return l.doc == nil }) // the frame closes when the editor exits
 }

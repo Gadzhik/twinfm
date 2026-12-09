@@ -55,7 +55,9 @@ type Config struct {
 	WindowW       float32           `json:"window_w"`
 	WindowH       float32           `json:"window_h"`
 	Split         float64           `json:"split"`
-	MDMode        string            `json:"md_mode,omitempty"` // edit, split, read
+	MDMode        string            `json:"md_mode,omitempty"`     // edit, split, read
+	Editor        string            `json:"editor,omitempty"`      // external editor command; "" = built-in
+	EditorMode    string            `json:"editor_mode,omitempty"` // auto, panel (embedded terminal), window
 	TermShell     string            `json:"term_shell,omitempty"`
 	TermSplit     float64           `json:"term_split"`
 	ClassicIcons  bool              `json:"classic_icons"` // built-in icons instead of the system theme
