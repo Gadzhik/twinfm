@@ -167,8 +167,12 @@ func (c *Copier) Run(ctx context.Context, items []Item, dstDir, newName string) 
 			name = newName
 		}
 		dst := c.Dst.Join(dstDir, name)
-		if c.Src.ID() == c.Dst.ID() && (dst == it.Path || strings.HasPrefix(dst, it.Path+"/")) {
-			return fmt.Errorf("cannot copy %s into itself", it.Path)
+		if c.Src.ID() == c.Dst.ID() && dst == it.Path {
+			return fmt.Errorf("%s is already in %s: the source and target folders are the same.\n"+
+				"Open another folder in the other panel, or type a new name to make a copy", name, dstDir)
+		}
+		if c.Src.ID() == c.Dst.ID() && strings.HasPrefix(dst, it.Path+"/") {
+			return fmt.Errorf("cannot copy the folder %s into itself", it.Path)
 		}
 		if err := c.copyOne(ctx, it.Path, it.Entry, dst); err != nil {
 			if errors.Is(err, errCancelled) {
