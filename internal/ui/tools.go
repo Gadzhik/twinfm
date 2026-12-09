@@ -266,8 +266,12 @@ func (a *App) properties() {
 		widget.NewFormItem("Type", widget.NewLabel(typ)),
 		widget.NewFormItem("Size", sizeLbl),
 		widget.NewFormItem("Modified", widget.NewLabel(e.ModTime.Format("2006-01-02 15:04:05"))),
-		widget.NewFormItem("Mode", widget.NewLabel(e.Mode.String())),
 	)
+	if e.Attrs != "" {
+		form.Append("Attributes", widget.NewLabel(attrNames(e.Attrs)))
+	} else {
+		form.Append("Mode", widget.NewLabel(e.Mode.String()))
+	}
 	content := container.NewVBox(form)
 	chm, canChmod := t.fs.(vfs.Chmoder)
 	var checks []*widget.Check

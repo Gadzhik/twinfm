@@ -134,3 +134,12 @@ func TestShortenLeft(t *testing.T) {
 		}
 	}
 }
+
+func TestAttrNames(t *testing.T) {
+	if got := attrNames("RH-A"); got != "Read-only, Hidden, Archive" {
+		t.Error(got)
+	}
+	if got := attrNames("----"); got != "none" {
+		t.Error(got)
+	}
+}

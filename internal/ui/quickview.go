@@ -547,3 +547,17 @@ func plural[N int | int64](n N, word string) string {
 	}
 	return fmt.Sprintf("%d %ss", n, word)
 }
+
+// attrNames spells out Windows attributes ("R-SA") for the properties form.
+func attrNames(a string) string {
+	var out []string
+	for i, n := range []string{"Read-only", "Hidden", "System", "Archive"} {
+		if i < len(a) && a[i] != '-' {
+			out = append(out, n)
+		}
+	}
+	if len(out) == 0 {
+		return "none"
+	}
+	return strings.Join(out, ", ")
+}
