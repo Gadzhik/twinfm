@@ -8,29 +8,33 @@ import (
 	"os/exec"
 	"path/filepath"
 	"syscall"
+	"unicode/utf8"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
+// hideWindow starts a console program without a console window. Unlike
+// HideWindow (SW_HIDE) it leaves the windows of GUI programs alone.
 func hideWindow(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_NO_WINDOW
 }
 
 // shellCommand runs cmdline with cmd.exe. The line is handed over verbatim:
 // Go's argument escaping (\" for quotes) is not understood by cmd.exe and
 // broke every command with a quoted path. /s /c "..." makes cmd strip just
-// the outer quotes. The console window is hidden (TwinFM is a GUI program).
+// the outer quotes. There is no console window (TwinFM is a GUI program).
 func shellCommand(cmdline string) *exec.Cmd {
 	comspec := os.Getenv("ComSpec")
 	if comspec == "" {
 		comspec = "cmd.exe"
 	}
 	cmd := exec.Command(comspec)
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		HideWindow: true,
-		CmdLine:    `cmd.exe /s /c "` + cmdline + `"`,
-	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd.exe /s /c "` + cmdline + `"`}
+	hideWindow(cmd)
 	return cmd
 }
 
@@ -111,4 +115,35 @@ func trash(path string) error {
 		return fmt.Errorf("recycle bin: deleting %s was cancelled", abs)
 	}
 	return nil
+}
+
+var procGetOEMCP = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetOEMCP")
+
+// decodeOutput turns the output of a console program into a string. cmd.exe
+// and most console programs write in the OEM code page (866 on Russian
+// Windows, 437 or 850 in the West) unless the system uses UTF-8.
+func decodeOutput(b []byte) string {
+	if utf8.Valid(b) {
+		return string(b)
+	}
+	cp, _, _ := procGetOEMCP.Call()
+	if s, ok := decodeCodePage(b, uint32(cp)); ok {
+		return s
+	}
+	return string(b)
+}
+
+func decodeCodePage(b []byte, cp uint32) (string, bool) {
+	if len(b) == 0 {
+		return "", true
+	}
+	n, err := windows.MultiByteToWideChar(cp, 0, &b[0], int32(len(b)), nil, 0)
+	if err != nil || n <= 0 {
+		return "", false
+	}
+	w := make([]uint16, n)
+	if _, err = windows.MultiByteToWideChar(cp, 0, &b[0], int32(len(b)), &w[0], n); err != nil {
+		return "", false
+	}
+	return windows.UTF16ToString(w), true
 }

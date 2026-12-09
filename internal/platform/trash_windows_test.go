@@ -40,3 +40,22 @@ func TestTrashWindows(t *testing.T) {
 		t.Fatal("no error for a missing file")
 	}
 }
+
+func TestDecodeCodePage(t *testing.T) {
+	// "Привет" in CP866, as cmd.exe writes it on Russian Windows
+	got, ok := decodeCodePage([]byte{0x8F, 0xE0, 0xA8, 0xA2, 0xA5, 0xE2}, 866)
+	if !ok || got != "Привет" {
+		t.Fatalf("%q %v", got, ok)
+	}
+	if s := decodeOutput([]byte("уже UTF-8")); s != "уже UTF-8" {
+		t.Fatalf("utf-8 changed: %q", s)
+	}
+}
+
+// Console programs get no window, but their output still arrives.
+func TestHideWindowKeepsOutput(t *testing.T) {
+	out, err := RunShell(t.TempDir(), "echo hidden")
+	if err != nil || out == "" {
+		t.Fatalf("%q %v", out, err)
+	}
+}

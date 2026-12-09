@@ -61,7 +61,7 @@ func RunShell(dir, cmdline string) (string, error) {
 	cmd := shellCommand(cmdline)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
-	return string(out), err
+	return decodeOutput(out), err
 }
 
 // Trash moves a local file or directory to the system trash
@@ -122,3 +122,7 @@ func urlEscapePath(p string) string {
 
 // HideWindow keeps a console program from flashing a window on Windows.
 func HideWindow(cmd *exec.Cmd) { hideWindow(cmd) }
+
+// DecodeOutput converts the output of a console program to UTF-8 (on
+// Windows it may be in the OEM code page).
+func DecodeOutput(b []byte) string { return decodeOutput(b) }
