@@ -64,6 +64,9 @@ func (a *App) runJob(title string, fn func(ctx context.Context, pr *ops.Progress
 	}()
 	go func() {
 		err := fn(ctx, pr)
+		if ferr := a.flushArchives(); err == nil { // write changed archives
+			err = ferr
+		}
 		close(finished)
 		cancel()
 		fyne.Do(func() {

@@ -28,6 +28,7 @@ type App struct {
 	active   int
 	split    *container.Split
 	conns    map[string]vfs.FS // open remote connections by ID
+	archs    archiveSet        // open archives
 	clip     clipboard
 	cmdLine  *widget.Entry
 	term     *termPane
@@ -173,6 +174,15 @@ func (a *App) saveState() {
 }
 
 func (a *App) quit() {
+	if err := a.flushArchives(); err != nil {
+		confirm(a.win, "Archives not saved", err.Error()+"\n\nQuit anyway?", "Quit", func(ok bool) {
+			if ok {
+				a.archs.m = nil
+				a.quit()
+			}
+		})
+		return
+	}
 	a.saveState()
 	a.term.close()
 	for _, c := range a.conns {
@@ -631,14 +641,16 @@ func (a *App) closeConn(f vfs.FS) {
 
 // releaseFS closes archive file systems that are no longer used by a closed tab.
 func (a *App) releaseFS(t *Tab) {
-	if t.fs.ReadOnly() && t.fs.Scheme() != "local" {
-		for _, p := range a.panels {
-			for _, o := range p.tabs {
-				if o.fs == t.fs {
-					return
-				}
+	ar, ok := t.fs.(*vfs.Archive)
+	if !ok {
+		return
+	}
+	for _, p := range a.panels {
+		for _, o := range p.tabs {
+			if o.fs == t.fs {
+				return
 			}
 		}
-		t.fs.Close()
 	}
+	a.closeArchive(ar)
 }

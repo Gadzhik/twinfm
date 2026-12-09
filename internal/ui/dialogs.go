@@ -6,6 +6,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
 )
@@ -162,9 +163,8 @@ func message(win fyne.Window, title, msg string, onClosed func()) {
 	var d *dialog.CustomDialog
 	content, k := withKeys(lbl, func() { d.Hide() }, func() { d.Hide() })
 	d = dialog.NewCustom(title, "OK", content, win)
-	if lbl.MinSize().Width > 420 {
-		d.Resize(fyne.NewSize(520, 0))
-	}
+	// a wrapping label asks for almost no width: size the dialog by the text
+	d.Resize(fyne.NewSize(messageWidth(msg), 0))
 	if onClosed != nil {
 		d.SetOnClosed(onClosed)
 	}
@@ -193,4 +193,13 @@ func showCustom(win fyne.Window, title, dismiss string, content fyne.CanvasObjec
 	d.Show()
 	win.Canvas().Focus(k)
 	return d
+}
+
+// messageWidth picks a dialog width that fits msg's longest line, within limits.
+func messageWidth(msg string) float32 {
+	var w float32
+	for _, line := range strings.Split(msg, "\n") {
+		w = max(w, fyne.MeasureText(line, theme.TextSize(), fyne.TextStyle{}).Width)
+	}
+	return min(max(w+4*theme.Padding()+16, 320), 640)
 }

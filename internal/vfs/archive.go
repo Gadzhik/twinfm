@@ -14,6 +14,8 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/bodgit/sevenzip"
 	"github.com/nwaples/rardecode/v2"
@@ -52,11 +54,17 @@ type archNode struct {
 	zipFile  *zip.File
 	szFile   *sevenzip.File
 	rarFile  *rardecode.File
-	tarName  string // original name inside the tar/rar stream
+	tarName  string // original name inside the archive ("" for added entries)
+	staged   string // local file with new contents (written, not yet saved)
+	explicit bool   // directory has its own entry (not only implied by paths)
 }
 
-// Archive is a read-only FS over a zip or tar archive.
+// Archive is a file system over an archive. zip and tar (plain, gz, xz)
+// archives are writable: changes are kept aside and the archive is
+// rewritten by Flush (automatically shortly after the last change).
 type Archive struct {
+	mu       sync.Mutex
+	parent   FS
 	kind     string
 	parentID string
 	srcPath  string // path within parent FS (for display)
@@ -65,6 +73,13 @@ type Archive struct {
 	zr       *zip.ReadCloser
 	sz       *sevenzip.ReadCloser
 	root     *archNode
+
+	stageDir string      // where written files wait until Flush
+	dirty    bool        // there are unsaved changes
+	busy     int         // open readers and writers (Flush waits)
+	timer    *time.Timer // pending automatic flush
+	// OnFlush is called after an automatic flush (err != nil on failure).
+	OnFlush func(err error)
 }
 
 // OpenArchive opens the archive at p within the parent file system.
@@ -73,7 +88,7 @@ func OpenArchive(parent FS, p string) (*Archive, error) {
 	if kind == "" {
 		return nil, errors.New("unsupported archive type")
 	}
-	a := &Archive{kind: kind, parentID: parent.ID(), srcPath: p}
+	a := &Archive{kind: kind, parent: parent, parentID: parent.ID(), srcPath: p}
 	if lp, ok := parent.(LocalPather); ok {
 		a.local = lp.LocalPath(p)
 	} else {
@@ -96,9 +111,18 @@ func OpenArchive(parent FS, p string) (*Archive, error) {
 		}
 		a.local, a.tmp = tf.Name(), true
 	}
+	if err := a.index(); err != nil {
+		a.Close()
+		return nil, err
+	}
+	return a, nil
+}
+
+// index reads the archive's table of contents.
+func (a *Archive) index() error {
 	a.root = &archNode{entry: Entry{Name: "/", IsDir: true, Mode: fs.ModeDir | 0o755}, children: map[string]*archNode{}}
 	var err error
-	switch kind {
+	switch a.kind {
 	case "zip":
 		err = a.indexZip()
 	case "7z":
@@ -108,11 +132,7 @@ func OpenArchive(parent FS, p string) (*Archive, error) {
 	default:
 		err = a.indexTar()
 	}
-	if err != nil {
-		a.Close()
-		return nil, err
-	}
-	return a, nil
+	return err
 }
 
 func (a *Archive) node(p string, create bool) *archNode {
@@ -163,8 +183,11 @@ func (a *Archive) indexZip() error {
 			e.Mode |= fs.ModeDir
 		}
 		n := a.add(f.Name, e)
+		n.tarName = f.Name
 		if !isDir {
 			n.zipFile = f
+		} else {
+			n.explicit = true
 		}
 	}
 	return nil
@@ -271,18 +294,40 @@ func (a *Archive) indexTar() error {
 			IsLink: h.Typeflag == tar.TypeSymlink}
 		n := a.add(h.Name, e)
 		n.tarName = h.Name
+		n.explicit = e.IsDir
 	}
 }
 
 func (a *Archive) Scheme() string { return a.kind }
 func (a *Archive) ID() string     { return a.parentID + "!" + a.srcPath }
 func (a *Archive) Label() string  { return Base(a.srcPath) }
-func (a *Archive) ReadOnly() bool { return true }
+
+// ReadOnly is true for formats TwinFM cannot write (7z, rar, tar.bz2) and
+// for archives inside read-only file systems.
+func (a *Archive) ReadOnly() bool { return !a.writable() || a.parent.ReadOnly() }
+
+func (a *Archive) writable() bool {
+	switch a.kind {
+	case "zip", "tar", "tgz", "txz":
+		return true
+	}
+	return false
+}
 
 // Source returns the parent FS ID and the archive path inside it.
 func (a *Archive) Source() (string, string) { return a.parentID, a.srcPath }
 
 func (a *Archive) Close() error {
+	err := a.Flush()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.timer != nil {
+		a.timer.Stop()
+	}
+	if a.stageDir != "" {
+		os.RemoveAll(a.stageDir)
+		a.stageDir = ""
+	}
 	if a.zr != nil {
 		a.zr.Close()
 	}
@@ -292,10 +337,12 @@ func (a *Archive) Close() error {
 	if a.tmp {
 		os.Remove(a.local)
 	}
-	return nil
+	return err
 }
 
 func (a *Archive) List(dir string) ([]Entry, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	n := a.node(dir, false)
 	if n == nil || !n.entry.IsDir {
 		return nil, fs.ErrNotExist
@@ -309,6 +356,8 @@ func (a *Archive) List(dir string) ([]Entry, error) {
 }
 
 func (a *Archive) Stat(p string) (Entry, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	n := a.node(p, false)
 	if n == nil {
 		return Entry{}, fs.ErrNotExist
@@ -324,6 +373,17 @@ type multiCloser struct {
 func (m multiCloser) Close() error { return m.c.Close() }
 
 func (a *Archive) Open(p string) (io.ReadCloser, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	rc, err := a.open(p)
+	if err != nil {
+		return nil, err
+	}
+	a.busy++
+	return &busyCloser{ReadCloser: rc, a: a}, nil
+}
+
+func (a *Archive) open(p string) (io.ReadCloser, error) {
 	n := a.node(p, false)
 	if n == nil {
 		return nil, fs.ErrNotExist
@@ -331,6 +391,14 @@ func (a *Archive) Open(p string) (io.ReadCloser, error) {
 	if n.entry.IsDir {
 		return nil, fmt.Errorf("%s is a directory", p)
 	}
+	if n.staged != "" {
+		return os.Open(n.staged)
+	}
+	return a.openOriginal(n)
+}
+
+// openOriginal reads an entry's data from the archive file.
+func (a *Archive) openOriginal(n *archNode) (io.ReadCloser, error) {
 	switch a.kind {
 	case "zip":
 		return n.zipFile.Open()
@@ -361,10 +429,6 @@ func (a *Archive) Open(p string) (io.ReadCloser, error) {
 	}
 }
 
-func (a *Archive) Create(string) (io.WriteCloser, error) { return nil, ErrReadOnly }
-func (a *Archive) Mkdir(string) error                    { return ErrReadOnly }
-func (a *Archive) Remove(string) error                   { return ErrReadOnly }
-func (a *Archive) Rename(string, string) error           { return ErrReadOnly }
-func (a *Archive) Join(elem ...string) string            { return SlashJoin(elem...) }
-func (a *Archive) Parent(p string) string                { return SlashParent(p) }
-func (a *Archive) Root(string) string                    { return "/" }
+func (a *Archive) Join(elem ...string) string { return SlashJoin(elem...) }
+func (a *Archive) Parent(p string) string     { return SlashParent(p) }
+func (a *Archive) Root(string) string         { return "/" }

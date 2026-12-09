@@ -402,6 +402,16 @@ func (p *Panel) updateStatus() {
 		if free, tot, ok := platform.FreeSpace(lp.LocalPath(t.path)); ok {
 			p.free.SetText(fmt.Sprintf("%s free of %s", humanSize(int64(free)), humanSize(int64(tot))))
 		}
+	} else if ar, ok := t.fs.(*vfs.Archive); ok {
+		kind := map[string]string{"tgz": "TAR.GZ", "tbz": "TAR.BZ2", "txz": "TAR.XZ"}[ar.Scheme()]
+		if kind == "" {
+			kind = strings.ToUpper(ar.Scheme())
+		}
+		if ar.ReadOnly() {
+			p.free.SetText(kind + " archive, read-only")
+		} else {
+			p.free.SetText(kind + " archive, editable")
+		}
 	} else if t.fs.ReadOnly() {
 		p.free.SetText("read-only")
 	}
@@ -498,7 +508,7 @@ func (p *Panel) rowActivated(i int) {
 	}
 	if vfs.IsArchive(e.Name) {
 		p.app.runQuick("Opening archive…", func() (func(), error) {
-			a, err := vfs.OpenArchive(t.fs, full)
+			a, err := p.app.openArchive(t.fs, full)
 			if err != nil {
 				return nil, err
 			}
