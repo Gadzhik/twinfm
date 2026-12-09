@@ -1,0 +1,68 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev libarchive-tools
+      - name: Test
+        run: go vet ./... && go test -count=1 ./...
+      - name: Build
+        run: make linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: twinfm-linux-amd64
+          path: bin/twinfm
+
+  windows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: MinGW
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+      - name: Build
+        run: make windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: twinfm-windows-amd64
+          path: bin/twinfm.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          mv twinfm-linux-amd64/twinfm twinfm-linux-amd64.bin && chmod +x twinfm-linux-amd64.bin
+          mv twinfm-windows-amd64/twinfm.exe twinfm-windows-amd64.exe
+          sha256sum twinfm-linux-amd64.bin twinfm-windows-amd64.exe > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
+            twinfm-linux-amd64.bin twinfm-windows-amd64.exe SHA256SUMS
