@@ -246,7 +246,7 @@ func (a *App) askDrop(src vfs.FS, items []ops.Item, tg *dropTarget, pos fyne.Pos
 	if len(items) > 1 {
 		what = fmt.Sprintf("%d items", len(items))
 	}
-	title := fyne.NewMenuItem(what+" → "+tg.label, nil)
+	title := fyne.NewMenuItem(shortenLeft(what, 40)+" → "+shortenLeft(tg.label, 50), nil)
 	title.Disabled = true
 	menu := fyne.NewMenu("",
 		title,
@@ -311,4 +311,14 @@ func (a *App) dropFromOutside(pos fyne.Position, uris []fyne.URI) {
 	}
 	tg.panel.focus()
 	a.askDrop(a.local, items, tg, pos, currentModifiers())
+}
+
+// shortenLeft keeps the last max characters of s, so a long path keeps the
+// folder names nearest to the target (a popup menu does not truncate).
+func shortenLeft(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return "…" + string(r[len(r)-max+1:])
 }

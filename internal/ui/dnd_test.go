@@ -118,3 +118,19 @@ func pick(t *testing.T, a *App, label string) {
 	}
 	t.Fatalf("no %q in the menu", label)
 }
+
+func TestShortenLeft(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		max  int
+		want string
+	}{
+		{"short", 10, "short"},
+		{"C:/Users/x/папка/right", 10, "…пка/right"},
+		{"abcdef", 6, "abcdef"},
+	} {
+		if got := shortenLeft(c.in, c.max); got != c.want {
+			t.Errorf("shortenLeft(%q, %d) = %q, want %q", c.in, c.max, got, c.want)
+		}
+	}
+}
