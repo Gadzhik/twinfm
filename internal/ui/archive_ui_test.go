@@ -50,6 +50,15 @@ func TestArchiveEditingInPanels(t *testing.T) {
 	cfg.Right = cfg.Left
 	var a *App
 	fyne.DoAndWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	// The panel keeps a.zip open; close it before t.TempDir is removed
+	// (Windows cannot delete an open file).
+	t.Cleanup(func() {
+		fyne.DoAndWait(func() {
+			for _, ar := range a.archs.m {
+				a.closeArchive(ar)
+			}
+		})
+	})
 	l, r := a.panels[0], a.panels[1]
 	waitLoaded(t, l)
 	waitLoaded(t, r)

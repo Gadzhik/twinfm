@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -76,7 +77,11 @@ func TestRebindAndUserCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if !strings.Contains(cmd, `'it'\''s.txt'`) || !strings.HasSuffix(cmd, "100%") || !strings.HasPrefix(cmd, "ls '"+dir+"'") {
+	wantName, wantDir := `'it'\''s.txt'`, "'"+dir+"'"
+	if runtime.GOOS == "windows" { // cmd.exe: double quotes; ' needs no escaping
+		wantName, wantDir = `"it's.txt"`, `"`+dir+`"`
+	}
+	if !strings.Contains(cmd, wantName) || !strings.HasSuffix(cmd, "100%") || !strings.HasPrefix(cmd, "ls "+wantDir) {
 		t.Fatalf("expanded: %s", cmd)
 	}
 	// user command bound to a key appears in bindings and menu
