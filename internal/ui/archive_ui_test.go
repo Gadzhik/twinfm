@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -16,7 +17,15 @@ import (
 
 func zipNames(t *testing.T, p string) map[string]string {
 	t.Helper()
-	zr, err := zip.OpenReader(p)
+	// the app may be replacing the file right now (Windows: busy for a moment)
+	var zr *zip.ReadCloser
+	var err error
+	for i := 0; i < 50; i++ {
+		if zr, err = zip.OpenReader(p); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

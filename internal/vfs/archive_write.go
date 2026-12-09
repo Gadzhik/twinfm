@@ -311,13 +311,13 @@ func (a *Archive) Flush() error {
 		if st, serr := os.Stat(a.local); serr == nil {
 			_ = os.Chmod(out.Name(), st.Mode().Perm())
 		}
-		err = os.Rename(out.Name(), a.local)
-		if err != nil {
-			os.Remove(out.Name())
+		if err = replaceFile(out.Name(), a.local); err != nil {
+			// keep the new archive: the changes are in it
+			err = fmt.Errorf("%w\nThe changed archive was kept as %s", err, out.Name())
 		}
 	}
 	if err != nil {
-		_ = a.index() // reopen the unchanged archive; the changes are lost
+		_ = a.index() // reopen the unchanged archive
 		a.dirty = false
 		return err
 	}
