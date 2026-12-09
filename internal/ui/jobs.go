@@ -126,16 +126,24 @@ func (m *jobManager) start(j *job) {
 	j.pr.Started = time.Now()
 	if !j.queued {
 		m.makeDialog(j)
-		go func() { // show the dialog only if the job takes a while
-			time.Sleep(300 * time.Millisecond)
+		// Show the dialog only if the job takes a while, and not over a
+		// question it asked (it would hide it and take its keys).
+		var show func()
+		show = func() {
 			uiDo(func() {
-				if j.state == jobRunning && !j.dlgHidden {
-					j.dlgShown = true
-					j.dlg.Show()
-					a.win.Canvas().Focus(j.dlgKeys())
+				if j.state != jobRunning || j.dlgHidden {
+					return
 				}
+				if a.asking > 0 {
+					go func() { time.Sleep(200 * time.Millisecond); show() }()
+					return
+				}
+				j.dlgShown = true
+				j.dlg.Show()
+				a.win.Canvas().Focus(j.dlgKeys())
 			})
-		}()
+		}
+		go func() { time.Sleep(300 * time.Millisecond); show() }()
 	}
 	go func() {
 		err := j.fn(j.ctx, j.pr)

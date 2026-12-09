@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -157,5 +158,56 @@ func TestJobCancelQueued(t *testing.T) {
 	close(gate)
 	if ran {
 		t.Fatal("cancelled queued job ran")
+	}
+}
+
+// The delayed progress dialog must not cover a conflict question: it would
+// hide it and take the keys meant for it.
+func TestConflictQuestionStaysOnTop(t *testing.T) {
+	fa := test.NewTempApp(t)
+	src, dst := t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(src, "a.txt"), []byte("new"), 0o644)
+	os.WriteFile(filepath.Join(dst, "a.txt"), []byte("old"), 0o644)
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(src)}}}
+	cfg.Right = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dst)}}}
+	var a *App
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	l := a.panels[0]
+	waitLoaded(t, l)
+	waitLoaded(t, a.panels[1])
+	uiDoWait(func() {
+		for i, it := range l.tab().items {
+			if it.Name == "a.txt" {
+				l.setCursor(i)
+			}
+		}
+	})
+	key(a, fyne.KeyF5)
+	key(a, fyne.KeyReturn) // confirm the target: the copy starts and asks
+	waitFor(t, func() bool {
+		var n int
+		uiDoWait(func() { n = a.asking })
+		return n == 1
+	})
+	time.Sleep(700 * time.Millisecond) // past the progress dialog's delay
+	var shown, onQuestion bool
+	uiDoWait(func() {
+		j := a.jobs.list[len(a.jobs.list)-1]
+		shown = j.dlgShown
+		onQuestion = a.win.Canvas().Focused() != j.dlgKeys()
+	})
+	if shown || !onQuestion {
+		t.Fatalf("progress dialog over the question: shown=%v, question has keys=%v", shown, onQuestion)
+	}
+	typeRune(a, 'o') // overwrite
+	waitFor(t, func() bool {
+		b, _ := os.ReadFile(filepath.Join(dst, "a.txt"))
+		return string(b) == "new"
+	})
+	var n int
+	uiDoWait(func() { n = a.asking })
+	if n != 0 {
+		t.Fatalf("asking=%d after the answer", n)
 	}
 }

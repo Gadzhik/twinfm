@@ -58,8 +58,17 @@ func (a *App) askConflict(dst string, src, existing vfs.Entry) ops.Resolution {
 			humanSize(src.Size), src.ModTime.Format("2006-01-02 15:04:05"),
 			humanSize(existing.Size), existing.ModTime.Format("2006-01-02 15:04:05"))
 		var d dialog.Dialog
+		answered := false
 		answer := func(r ops.Resolution) func() {
-			return func() { d.Hide(); ch <- r }
+			return func() {
+				if answered { // a key and a click, or two keys
+					return
+				}
+				answered = true
+				a.asking--
+				d.Hide()
+				ch <- r
+			}
 		}
 		btns := container.NewGridWithColumns(3,
 			widget.NewButton("Overwrite (O)", answer(ops.Overwrite)),
@@ -75,6 +84,7 @@ func (a *App) askConflict(dst string, src, existing vfs.Entry) ops.Resolution {
 			's': answer(ops.Skip), 'l': answer(ops.SkipAll),
 		}
 		d = dialog.NewCustomWithoutButtons("File exists", keyed, a.win)
+		a.asking++ // keeps the progress dialog from covering the question
 		d.Show()
 		a.win.Canvas().Focus(kc)
 	})
