@@ -20,24 +20,27 @@ import (
 
 // App is the main application.
 type App struct {
-	fa       fyne.App
-	win      fyne.Window
-	cfg      *config.Config
-	local    *vfs.Local
-	panels   [2]*Panel
-	active   int
-	split    *container.Split
-	conns    map[string]vfs.FS // open remote connections by ID
-	archs    archiveSet        // open archives
-	jobs     jobManager        // operations and their queue
-	clip     clipboard
-	cmdLine  *widget.Entry
-	term     *termPane
-	vsplit   *container.Split
-	center   *fyne.Container
-	bindings map[string]string   // normalized key -> action id
-	maxSaved []fyne.CanvasObject // center content while a document is maximized
-	qvTarget *Panel              // panel showing the quick view, nil when off
+	fa        fyne.App
+	win       fyne.Window
+	cfg       *config.Config
+	local     *vfs.Local
+	panels    [2]*Panel
+	active    int
+	split     *container.Split
+	conns     map[string]vfs.FS // open remote connections by ID
+	archs     archiveSet        // open archives
+	jobs      jobManager        // operations and their queue
+	drag      *dragState        // files being dragged between panels
+	dropMenu  *fyne.Menu        // last copy/move menu shown after a drop
+	dragLayer *fyne.Container   // holds the drag "ghost" above everything
+	clip      clipboard
+	cmdLine   *widget.Entry
+	term      *termPane
+	vsplit    *container.Split
+	center    *fyne.Container
+	bindings  map[string]string   // normalized key -> action id
+	maxSaved  []fyne.CanvasObject // center content while a document is maximized
+	qvTarget  *Panel              // panel showing the quick view, nil when off
 }
 
 type clipboard struct {
@@ -104,7 +107,9 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	a.term = a.newTermPane()
 	a.center = container.NewStack(a.split)
 	content := container.NewBorder(a.buildToolbar(), container.NewVBox(a.cmdLine, a.buildFKeyBar()), nil, nil, a.center)
-	a.win.SetContent(content)
+	a.dragLayer = container.NewWithoutLayout()
+	a.win.SetContent(container.NewStack(content, a.dragLayer))
+	a.win.SetOnDropped(a.dropFromOutside)
 	a.rebuildBindings()
 	a.win.SetMainMenu(a.buildMenu())
 	a.win.SetCloseIntercept(func() { a.quit() })

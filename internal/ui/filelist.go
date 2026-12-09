@@ -195,10 +195,14 @@ type FileList struct {
 	hdrBtns []*widget.Button
 	border  *canvas.Rectangle
 	focused bool
+
+	dropIndex int        // row highlighted as a drop target (-1: none)
+	rows      []*fileRow // created rows, to find the one under the mouse
+	tiles     []*thumbTile
 }
 
 func newFileList(p *Panel) *FileList {
-	fl := &FileList{panel: p}
+	fl := &FileList{panel: p, dropIndex: -1}
 	fl.list = widget.NewList(
 		func() int {
 			if t := p.tab(); t != nil {
@@ -206,7 +210,7 @@ func newFileList(p *Panel) *FileList {
 			}
 			return 0
 		},
-		func() fyne.CanvasObject { return newFileRow(fl) },
+		func() fyne.CanvasObject { r := newFileRow(fl); fl.rows = append(fl.rows, r); return r },
 		func(id widget.ListItemID, o fyne.CanvasObject) { fl.updateRow(id, o.(*fileRow)) },
 	)
 	fl.list.HideSeparators = true
@@ -217,7 +221,7 @@ func newFileList(p *Panel) *FileList {
 			}
 			return 0
 		},
-		func() fyne.CanvasObject { return newThumbTile(fl) },
+		func() fyne.CanvasObject { t := newThumbTile(fl); fl.tiles = append(fl.tiles, t); return t },
 		func(id widget.GridWrapItemID, o fyne.CanvasObject) { fl.updateTile(id, o.(*thumbTile)) },
 	)
 	fl.grid.Hide()
@@ -304,8 +308,10 @@ func (fl *FileList) updateRow(id int, r *fileRow) {
 		fg = colSelected
 		bold = true
 	}
-	// background: cursor
+	// background: drop target, cursor
 	switch {
+	case fl.dropIndex == id:
+		r.bg.FillColor = dropColor()
 	case id == t.cursor && fl.panel.isActive():
 		c := theme.Color(theme.ColorNamePrimary)
 		rr, gg, bb, _ := c.RGBA()

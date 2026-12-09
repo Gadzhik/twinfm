@@ -76,7 +76,7 @@ type jobManager struct {
 
 	indicator *widget.Button // toolbar: "2 jobs · 40%"
 	indBox    *fyne.Container
-	view      *jobsView      // the open Ctrl+J list, if any
+	view      *jobsView // the open Ctrl+J list, if any
 }
 
 // runJob starts an operation now; the progress dialog appears if it takes a while.

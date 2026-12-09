@@ -169,6 +169,8 @@ func (fl *FileList) updateTile(id int, tile *thumbTile) {
 		fg = colSelected
 	}
 	switch {
+	case fl.dropIndex == id:
+		tile.bg.FillColor = dropColor()
 	case id == t.cursor && p.isActive():
 		c := theme.Color(theme.ColorNamePrimary)
 		rr, gg, bb, _ := c.RGBA()
