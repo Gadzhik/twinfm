@@ -275,7 +275,7 @@ func (p *Panel) load(t *Tab, focusName string) {
 	p.updateStatus()
 	go func() {
 		entries, err := f.List(dir)
-		fyne.Do(func() {
+		uiDo(func() {
 			if gen != t.loadGen {
 				return
 			}
@@ -307,7 +307,7 @@ func (p *Panel) rebuild(t *Tab, focusName string) {
 	items := make([]vfs.Entry, 0, len(t.all)+1)
 	filter := strings.ToLower(t.filter)
 	for _, e := range t.all {
-		if !p.app.cfg.ShowHidden && strings.HasPrefix(e.Name, ".") {
+		if !p.app.cfg.ShowHidden && e.Hidden() {
 			continue
 		}
 		if filter != "" && !ops.MatchGlob(filter, e.Name) {

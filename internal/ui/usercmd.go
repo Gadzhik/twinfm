@@ -232,8 +232,20 @@ func (a *App) showHotkeys() {
 	bottom := container.NewVBox(note, container.NewHBox(setBtn, addBtn, clearBtn, defBtn, resetAll))
 	w.SetContent(container.NewBorder(filter, bottom, nil, nil, list))
 	w.SetOnClosed(a.focusActive)
+	closeOnEsc(w)
 	w.Resize(fyne.NewSize(720, 640))
 	w.Show()
+	w.Canvas().Focus(filter) // typing filters right away, Esc closes
+}
+
+// closeOnEsc closes a tool window on Esc when no widget took the key
+// (nothing focused, e.g. after a click on a button).
+func closeOnEsc(w fyne.Window) {
+	w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		if ev.Name == fyne.KeyEscape {
+			w.Close()
+		}
+	})
 }
 
 // ---------------------------------------------------------------- user commands
@@ -295,14 +307,14 @@ func (a *App) runUserCommand(uc config.UserCommand) {
 		go func() {
 			out, err := platform.RunShell(dir, cmd)
 			if err != nil {
-				fyne.Do(func() { a.showError(fmt.Errorf("%s: %v\n%s", uc.Name, err, out)) })
+				uiDo(func() { a.showError(fmt.Errorf("%s: %v\n%s", uc.Name, err, out)) })
 			}
-			fyne.Do(a.refreshBoth)
+			uiDo(a.refreshBoth)
 		}()
 	default: // output
 		go func() {
 			out, err := platform.RunShell(dir, cmd)
-			fyne.Do(func() {
+			uiDo(func() {
 				if err != nil {
 					out += "\n" + err.Error()
 				}
@@ -424,6 +436,7 @@ func (a *App) showUserCommands() {
 	split.Offset = 0.3
 	w.SetContent(split)
 	w.SetOnClosed(a.focusActive)
+	closeOnEsc(w)
 	w.Resize(fyne.NewSize(980, 520))
 	w.Show()
 }

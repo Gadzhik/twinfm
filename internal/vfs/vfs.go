@@ -23,6 +23,15 @@ type Entry struct {
 	ModTime time.Time
 	IsDir   bool
 	IsLink  bool
+	// Attrs are the Windows attributes of a local file as "RHSA" with "-"
+	// for the ones not set (read-only, hidden, system, archive); empty
+	// elsewhere.
+	Attrs string
+}
+
+// Hidden reports a dot file or, on Windows, a file with the hidden attribute.
+func (e Entry) Hidden() bool {
+	return strings.HasPrefix(e.Name, ".") || (len(e.Attrs) > 1 && e.Attrs[1] == 'H')
 }
 
 // Ext returns the lower-case extension without the dot.

@@ -176,7 +176,7 @@ func (a *App) editInPanelTerminal(sh platform.Shell, file string) {
 	go func() {
 		for c := range cfg {
 			c := c
-			fyne.Do(func() {
+			uiDo(func() {
 				if c.Columns > 0 && c.Rows > 0 && (int(c.Columns) != cols || int(c.Rows) != rows) {
 					cols, rows = int(c.Columns), int(c.Rows)
 					if pty != nil {
@@ -191,7 +191,7 @@ func (a *App) editInPanelTerminal(sh platform.Shell, file string) {
 	go func() {
 		for i := 0; i < 100; i++ { // wait for the layout so the editor starts at the right size
 			var ok bool
-			fyne.DoAndWait(func() { ok = t.Size().Width > 0 })
+			uiDoWait(func() { ok = t.Size().Width > 0 })
 			if ok {
 				break
 			}
@@ -199,14 +199,14 @@ func (a *App) editInPanelTerminal(sh platform.Shell, file string) {
 		}
 		timeSleep(60)
 		var c, r int
-		fyne.DoAndWait(func() { c, r = cols, rows })
+		uiDoWait(func() { c, r = cols, rows })
 		p, err := platform.StartShell(sh, filepath.Dir(file), c, r)
 		if err == nil {
-			fyne.DoAndWait(func() { pty = p })
+			uiDoWait(func() { pty = p })
 			err = t.RunWithConnection(p, p)
 			p.Close()
 		}
-		fyne.Do(func() {
+		uiDo(func() {
 			t.RemoveListener(cfg)
 			if err != nil {
 				a.showError(fmt.Errorf("%s: %w", sh.Name, err))
@@ -224,7 +224,7 @@ type seqFilter struct {
 
 func (f *seqFilter) Write(b []byte) (int, error) {
 	if fn, ok := f.seqs[string(b)]; ok {
-		fyne.Do(fn)
+		uiDo(fn)
 		return len(b), nil
 	}
 	return f.w.Write(b)

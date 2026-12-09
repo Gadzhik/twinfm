@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -109,6 +110,17 @@ func TestEditEntryFormatting(t *testing.T) {
 	if !saved {
 		t.Fatal("Ctrl+S swallowed by the entry")
 	}
+	// Ctrl+End / Ctrl+Home go to the end / start of the document
+	e.SetText("first line\nsecond line\nthird")
+	e.setOffset(3)
+	e.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyEnd, Modifier: fyne.KeyModifierControl})
+	if got, want := e.offset(), len([]rune(e.Text)); got != want {
+		t.Fatalf("Ctrl+End: offset %d, want %d", got, want)
+	}
+	e.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyHome, Modifier: fyne.KeyModifierControl})
+	if got := e.offset(); got != 0 {
+		t.Fatalf("Ctrl+Home: offset %d", got)
+	}
 }
 
 func TestViewerModes(t *testing.T) {
@@ -126,7 +138,7 @@ func TestViewerModes(t *testing.T) {
 	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
 	cfg.Right = cfg.Left
 	var cfgApp *App
-	fyne.DoAndWait(func() { cfgApp = newApp(fa, cfg) })
+	uiDoWait(func() { cfgApp = newApp(fa, cfg) })
 	root := vfs.FromOS(dir)
 
 	open := func(name string) *viewer {
@@ -137,7 +149,7 @@ func TestViewerModes(t *testing.T) {
 			t.Fatal(err)
 		}
 		var v *viewer
-		fyne.DoAndWait(func() { v = cfgApp.showViewer(local, p, e, data, trunc) })
+		uiDoWait(func() { v = cfgApp.showViewer(local, p, e, data, trunc) })
 		return v
 	}
 
@@ -145,25 +157,25 @@ func TestViewerModes(t *testing.T) {
 	if v.mode != "md" {
 		t.Fatalf("markdown opens in %q mode", v.mode)
 	}
-	fyne.DoAndWait(func() { v.typedRune('t') })
+	uiDoWait(func() { v.typedRune('t') })
 	if v.mode != "text" || len(v.cv.lines) != 3 {
 		t.Fatalf("source mode: %s, %d lines", v.mode, len(v.cv.lines))
 	}
 	// relative link opens the other document in the same window
-	fyne.DoAndWait(func() { v.setMode("md"); v.followLink("other.md") })
+	uiDoWait(func() { v.setMode("md"); v.followLink("other.md") })
 	waitFor(t, func() bool { return vfs.Base(v.path) == "other.md" })
-	fyne.DoAndWait(func() { v.w.Close() })
+	uiDoWait(func() { v.w.Close() })
 
 	v = open("b.png")
 	waitFor(t, func() bool { return len(v.images) == 3 })
 	if v.imgIdx != 1 {
 		t.Fatalf("b.png index %d", v.imgIdx)
 	}
-	fyne.DoAndWait(func() { v.typedKey(&fyne.KeyEvent{Name: fyne.KeyRight}) })
+	uiDoWait(func() { v.typedKey(&fyne.KeyEvent{Name: fyne.KeyRight}) })
 	waitFor(t, func() bool { return vfs.Base(v.path) == "c.png" })
-	fyne.DoAndWait(func() { v.typedKey(&fyne.KeyEvent{Name: fyne.KeyRight}) })
+	uiDoWait(func() { v.typedKey(&fyne.KeyEvent{Name: fyne.KeyRight}) })
 	waitFor(t, func() bool { return vfs.Base(v.path) == "a.png" }) // wraps around
-	fyne.DoAndWait(func() { v.w.Close() })
+	uiDoWait(func() { v.w.Close() })
 }
 
 func waitFor(t *testing.T, cond func() bool) {
@@ -171,7 +183,7 @@ func waitFor(t *testing.T, cond func() bool) {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		ok := false
-		fyne.DoAndWait(func() { ok = cond() })
+		uiDoWait(func() { ok = cond() })
 		if ok {
 			return
 		}
@@ -189,11 +201,11 @@ func TestDocsInPanels(t *testing.T) {
 	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
 	cfg.Right = cfg.Left
 	var a *App
-	fyne.DoAndWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
 	l, r := a.panels[0], a.panels[1]
 	waitLoaded(t, l)
 	cursorTo := func(name string) {
-		fyne.DoAndWait(func() {
+		uiDoWait(func() {
 			for i, it := range l.tab().items {
 				if it.Name == name {
 					l.setCursor(i)
@@ -207,7 +219,7 @@ func TestDocsInPanels(t *testing.T) {
 	key(a, fyne.KeyF3)
 	waitFor(t, func() bool {
 		var ok bool
-		fyne.DoAndWait(func() { ok = r.doc != nil && a.win.Canvas().Focused() == r.doc })
+		uiDoWait(func() { ok = r.doc != nil && a.win.Canvas().Focused() == r.doc })
 		return ok
 	})
 	if r.normal.Visible() || a.win.Canvas().Focused() != r.doc {
@@ -238,9 +250,9 @@ func TestDocsInPanels(t *testing.T) {
 	if !ok {
 		t.Fatal("editor not focused")
 	}
-	fyne.DoAndWait(func() { ed.SetText("# Changed\n") })
+	uiDoWait(func() { ed.SetText("# Changed\n") })
 	// Ctrl+1: edit only, the right panel returns to the list
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		ed.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.Key1, Modifier: fyne.KeyModifierControl})
 	})
 	if r.doc != nil || !r.normal.Visible() {
@@ -296,10 +308,10 @@ func TestPanelTerminalEditor(t *testing.T) {
 	cfg.Editor = "sh -c 'echo new > \"$0\"'"
 	cfg.EditorMode = "panel"
 	var a *App
-	fyne.DoAndWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
 	l := a.panels[0]
 	waitLoaded(t, l)
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		for i, it := range l.tab().items {
 			if it.Name == "x.txt" {
 				l.setCursor(i)
@@ -325,11 +337,11 @@ func TestMediaPreview(t *testing.T) {
 	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
 	cfg.Right = cfg.Left
 	var a *App
-	fyne.DoAndWait(func() { a = newApp(fa, cfg); a.win.Resize(fyne.NewSize(1200, 800)); a.win.Show(); a.panels[0].focus() })
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Resize(fyne.NewSize(1200, 800)); a.win.Show(); a.panels[0].focus() })
 	l, r := a.panels[0], a.panels[1]
 	waitLoaded(t, l)
 	cursorTo := func(name string) {
-		fyne.DoAndWait(func() {
+		uiDoWait(func() {
 			for i, it := range l.tab().items {
 				if it.Name == name {
 					l.setCursor(i)
@@ -340,7 +352,7 @@ func TestMediaPreview(t *testing.T) {
 
 	// quick view shows the PDF pages; moving on closes the document
 	cursorTo("doc.pdf")
-	fyne.DoAndWait(a.toggleQuickView)
+	uiDoWait(a.toggleQuickView)
 	waitFor(t, func() bool { return r.qv.media != nil && r.qv.media.pv != nil })
 	m := r.qv.media
 	if m.pv.pages != 3 || !strings.Contains(r.qv.info.Text, "3 pages") {
@@ -351,14 +363,14 @@ func TestMediaPreview(t *testing.T) {
 	if m.pdf.Pages() != 0 {
 		t.Fatal("PDF left open")
 	}
-	fyne.DoAndWait(a.closeQuickView)
+	uiDoWait(a.closeQuickView)
 
 	// F3: pages, keys turn them, T shows searchable text
 	cursorTo("doc.pdf")
 	key(a, fyne.KeyF3)
 	waitFor(t, func() bool {
 		var ok bool
-		fyne.DoAndWait(func() { ok = r.doc != nil && a.win.Canvas().Focused() == r.doc })
+		uiDoWait(func() { ok = r.doc != nil && a.win.Canvas().Focused() == r.doc })
 		return ok
 	})
 	v := r.doc.owner.(*viewer)
@@ -385,5 +397,87 @@ func TestMediaPreview(t *testing.T) {
 	key(a, fyne.KeyEscape)
 	if r.doc != nil || pdf.pdf.Pages() != 0 {
 		t.Fatal("viewer not closed or PDF left open")
+	}
+}
+
+// A match far down must end up inside the visible part of the list
+// (rows are lineH plus the list's padding apart).
+func TestCodeViewFindScrollsToMatch(t *testing.T) {
+	test.NewTempApp(t)
+	cv := newCodeView()
+	w := test.NewWindow(cv)
+	defer w.Close()
+	w.Resize(fyne.NewSize(600, 400))
+	var b strings.Builder
+	for i := 1; i <= 300; i++ {
+		fmt.Fprintf(&b, "line %d: the quick brown fox\n", i)
+	}
+	cv.SetText("a.txt", b.String(), false)
+	for _, line := range []int{250, 40, 299} {
+		if n := cv.Find(fmt.Sprintf("line %d:", line), true); n != 1 {
+			t.Fatalf("matches %d", n)
+		}
+		cv.Next(1)
+		y := float32(cv.rowFor(line-1, 0)) * cv.pitch()
+		top, h := cv.list.GetScrollOffset(), cv.list.Size().Height
+		if y < top || y+cv.lineH > top+h {
+			t.Fatalf("line %d at y=%v, view %v..%v", line, y, top, top+h)
+		}
+	}
+}
+
+// After a click on a button nothing has the keyboard (Fyne buttons drop the
+// focus); keys must still reach the viewer shown in the active panel.
+func TestDocKeysAfterFocusLost(t *testing.T) {
+	fa := test.NewTempApp(t)
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("hello\nhello\n"), 0o644)
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
+	cfg.Right = cfg.Left
+	var a *App
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	l, r := a.panels[0], a.panels[1]
+	waitLoaded(t, l)
+	uiDoWait(func() {
+		for i, it := range l.tab().items {
+			if it.Name == "a.txt" {
+				l.setCursor(i)
+			}
+		}
+	})
+	key(a, fyne.KeyF3)
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() { ok = r.doc != nil && a.win.Canvas().Focused() == r.doc })
+		return ok
+	})
+	// a click on the current mode clears the radio group: the mode is
+	// selected again and the viewer gets the keyboard back
+	var sel, want string
+	var focused bool
+	uiDoWait(func() {
+		v := r.doc.owner.(*viewer)
+		a.win.Canvas().Focus(nil)
+		v.modeSel.Selected = ""
+		v.modeSel.OnChanged("")
+		sel, want = v.modeSel.Selected, v.labelFor(v.mode)
+		focused = a.win.Canvas().Focused() == r.doc
+	})
+	if sel == "" || sel != want || !focused {
+		t.Fatalf("mode radio: selected %q (want %q), viewer focused %v", sel, want, focused)
+	}
+	// what a button click does, then Escape at window level
+	uiDoWait(func() {
+		a.win.Canvas().Focus(nil)
+		a.win.Canvas().OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	})
+	var open bool
+	uiDoWait(func() { open = r.doc != nil })
+	if open {
+		t.Fatal("Escape did not reach the viewer after it lost the focus")
+	}
+	if a.win.Canvas().Focused() != l.list {
+		t.Fatal("focus did not go back to the file list")
 	}
 }

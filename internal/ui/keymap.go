@@ -262,14 +262,25 @@ func (a *App) registerCanvasShortcuts() {
 	}
 	c := a.win.Canvas()
 	for _, s := range []fyne.Shortcut{&fyne.ShortcutSelectAll{}, &fyne.ShortcutCopy{}, &fyne.ShortcutPaste{}, &fyne.ShortcutCut{}} {
-		c.AddShortcut(s, a.handleShortcut)
+		c.AddShortcut(s, a.canvasShortcut)
 	}
 	for k := range a.bindings {
 		name, m := parseKey(k)
 		if m&(fyne.KeyModifierControl|fyne.KeyModifierAlt|fyne.KeyModifierSuper) != 0 {
-			c.AddShortcut(&desktop.CustomShortcut{KeyName: name, Modifier: m}, a.handleShortcut)
+			c.AddShortcut(&desktop.CustomShortcut{KeyName: name, Modifier: m}, a.canvasShortcut)
 		}
 	}
+}
+
+// canvasShortcut runs a shortcut that no focused widget took. While a dialog
+// or menu is on top only the operations list may open (the progress dialog
+// offers it): Ctrl+W, Ctrl+U, Ctrl+D... must not act on the panels behind a
+// question such as "File exists".
+func (a *App) canvasShortcut(s fyne.Shortcut) {
+	if a.win.Canvas().Overlays().Top() != nil && a.bindings[normalizeKey(shortcutKey(s))] != "jobs" {
+		return
+	}
+	a.handleShortcut(s)
 }
 
 // menuItem creates a menu entry for an action, showing its current keys.

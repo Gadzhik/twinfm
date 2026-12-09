@@ -24,7 +24,7 @@ func waitLoaded(t *testing.T, p *Panel) {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		done := false
-		fyne.DoAndWait(func() { done = !p.tab().loading && p.tab().all != nil })
+		uiDoWait(func() { done = !p.tab().loading && p.tab().all != nil })
 		if done {
 			return
 		}
@@ -57,7 +57,7 @@ func TestKeyboardNavigation(t *testing.T) {
 	cfg.Right = config.PanelState{Tabs: []config.TabState{{Path: root}}}
 
 	var a *App
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		a = newApp(fa, cfg)
 		a.win.Show()
 		a.panels[0].focus()
@@ -105,7 +105,7 @@ func TestKeyboardNavigation(t *testing.T) {
 		t.Fatal("tab did not switch back")
 	}
 	// quick filter
-	fyne.DoAndWait(func() { l.list.TypedRune('f'); l.list.TypedRune('i') })
+	uiDoWait(func() { l.list.TypedRune('f'); l.list.TypedRune('i') })
 	if n := len(l.tab().items); n != 2 { // .. + file.txt
 		t.Fatalf("filter items = %d", n)
 	}
@@ -114,20 +114,20 @@ func TestKeyboardNavigation(t *testing.T) {
 		t.Fatalf("filter not cleared: %d", n)
 	}
 	// history back/forward
-	fyne.DoAndWait(func() { l.navigate(a.local, root+"/beta", nil, "") })
+	uiDoWait(func() { l.navigate(a.local, root+"/beta", nil, "") })
 	waitLoaded(t, l)
-	fyne.DoAndWait(func() { l.back() })
+	uiDoWait(func() { l.back() })
 	waitLoaded(t, l)
 	if l.tab().path != root {
 		t.Fatalf("back: %s", l.tab().path)
 	}
 	// tabs
-	fyne.DoAndWait(func() { a.newTab() })
+	uiDoWait(func() { a.newTab() })
 	waitLoaded(t, l)
 	if len(l.tabs) != 2 || l.active != 1 {
 		t.Fatalf("new tab: %d active %d", len(l.tabs), l.active)
 	}
-	fyne.DoAndWait(func() { l.closeTab(1) })
+	uiDoWait(func() { l.closeTab(1) })
 	if len(l.tabs) != 1 {
 		t.Fatal("close tab")
 	}
@@ -138,15 +138,15 @@ func TestKeyboardNavigation(t *testing.T) {
 		var buf bytes.Buffer
 		png.Encode(&buf, img)
 		os.WriteFile(filepath.Join(dir, "pic.png"), buf.Bytes(), 0o644)
-		fyne.DoAndWait(func() { l.reload() })
+		uiDoWait(func() { l.reload() })
 		waitLoaded(t, l)
-		fyne.DoAndWait(func() { a.win.Resize(fyne.NewSize(1400, 800)); l.focus(); a.toggleThumbs() })
+		uiDoWait(func() { a.win.Resize(fyne.NewSize(1400, 800)); l.focus(); a.toggleThumbs() })
 		if !l.tab().thumbs || l.list.grid.Hidden || !l.list.listBox.Hidden {
 			t.Fatal("thumbnail mode not active")
 		}
 		var e vfs.Entry
 		var full string
-		fyne.DoAndWait(func() {
+		uiDoWait(func() {
 			for _, it := range l.tab().items {
 				if it.Name == "pic.png" {
 					e, full = it, l.tab().fs.Join(l.tab().path, it.Name)
@@ -167,7 +167,7 @@ func TestKeyboardNavigation(t *testing.T) {
 			}
 			time.Sleep(20 * time.Millisecond)
 		}
-		fyne.DoAndWait(func() { l.setCursor(0) })
+		uiDoWait(func() { l.setCursor(0) })
 		key(a, fyne.KeyRight)
 		if l.tab().cursor != 1 {
 			t.Fatalf("right in grid: cursor %d", l.tab().cursor)
@@ -176,14 +176,14 @@ func TestKeyboardNavigation(t *testing.T) {
 		if l.tab().cursor != 0 || l.tab().path != root {
 			t.Fatal("left in grid should move, not go up")
 		}
-		fyne.DoAndWait(func() { a.toggleThumbs() })
+		uiDoWait(func() { a.toggleThumbs() })
 		if l.tab().thumbs || l.list.listBox.Hidden {
 			t.Fatal("back to list failed")
 		}
 	}
 
 	// Ctrl+Q quick view: right panel previews the left cursor item
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		l.focus()
 		for i, it := range l.tab().items {
 			if it.Name == "file.txt" {
@@ -191,14 +191,14 @@ func TestKeyboardNavigation(t *testing.T) {
 			}
 		}
 	})
-	fyne.DoAndWait(func() { a.toggleQuickView() })
+	uiDoWait(func() { a.toggleQuickView() })
 	if a.qvTarget != r || r.normal.Visible() || !r.qv.box.Visible() {
 		t.Fatal("quick view not shown in right panel")
 	}
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		var txt string
-		fyne.DoAndWait(func() {
+		uiDoWait(func() {
 			if len(r.qv.body.Objects) == 1 {
 				if cv, ok := r.qv.body.Objects[0].(*codeView); ok {
 					for _, l := range cv.lines {
@@ -221,7 +221,7 @@ func TestKeyboardNavigation(t *testing.T) {
 		var buf bytes.Buffer
 		png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 50, 50)))
 		os.WriteFile(filepath.Join(dir, "alpha", "shots", "s.png"), buf.Bytes(), 0o644)
-		fyne.DoAndWait(func() {
+		uiDoWait(func() {
 			for i, it := range l.tab().items {
 				if it.Name == "alpha" {
 					l.setCursor(i)
@@ -231,7 +231,7 @@ func TestKeyboardNavigation(t *testing.T) {
 		deadline := time.Now().Add(3 * time.Second)
 		for {
 			found := false
-			fyne.DoAndWait(func() {
+			uiDoWait(func() {
 				if len(r.qv.body.Objects) == 1 {
 					if b, ok := r.qv.body.Objects[0].(*fyne.Container); ok {
 						for _, o := range b.Objects {
@@ -253,15 +253,15 @@ func TestKeyboardNavigation(t *testing.T) {
 			time.Sleep(20 * time.Millisecond)
 		}
 	}
-	fyne.DoAndWait(func() { a.toggleQuickView() })
+	uiDoWait(func() { a.toggleQuickView() })
 	if a.qvTarget != nil || !r.normal.Visible() {
 		t.Fatal("quick view not closed")
 	}
 
 	// sync window opens and compares without crashing (both panels on the same dir)
-	fyne.DoAndWait(func() { a.showSync() })
+	uiDoWait(func() { a.showSync() })
 	time.Sleep(200 * time.Millisecond)
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		for _, w := range fa.Driver().AllWindows() {
 			if w.Title() == "Synchronize directories" {
 				w.Close()
@@ -274,25 +274,25 @@ func TestKeyboardNavigation(t *testing.T) {
 	if !a.term.shown || a.center.Objects[0] != a.vsplit || a.win.Canvas().Focused() != a.term.current().term {
 		t.Fatal("F9 did not show and focus the terminal")
 	}
-	fyne.DoAndWait(func() { a.term.toggle() }) // F9 pressed inside the terminal
+	uiDoWait(func() { a.term.toggle() }) // F9 pressed inside the terminal
 	if a.term.shown || a.center.Objects[0] != a.split || a.win.Canvas().Focused() != l.list {
 		t.Fatal("second F9 did not hide the terminal")
 	}
 	// mouse: the F9 button toggles by visibility, even though clicking moved focus away
-	fyne.DoAndWait(func() { a.term.toggleVisible() })
+	uiDoWait(func() { a.term.toggleVisible() })
 	if !a.term.shown {
 		t.Fatal("F9 button did not show the terminal")
 	}
-	fyne.DoAndWait(func() { l.focus(); a.term.toggleVisible() })
+	uiDoWait(func() { l.focus(); a.term.toggleVisible() })
 	if a.term.shown {
 		t.Fatal("second F9 button click did not hide the terminal")
 	}
 	// tabs: a second shell opens in its own tab; closing a tab keeps the pane
-	fyne.DoAndWait(func() { a.term.newSession(platform.Shells()[0].Name) })
+	uiDoWait(func() { a.term.newSession(platform.Shells()[0].Name) })
 	if len(a.term.sessions) != 2 || len(a.term.tabs.Items) != 2 || a.term.current() != a.term.sessions[1] {
 		t.Fatalf("new terminal tab: %d sessions, %d tabs", len(a.term.sessions), len(a.term.tabs.Items))
 	}
-	fyne.DoAndWait(func() {
+	uiDoWait(func() {
 		s := a.term.sessions[1]
 		a.term.tabs.Remove(s.item)
 		a.term.removeSession(s, false)
@@ -300,7 +300,7 @@ func TestKeyboardNavigation(t *testing.T) {
 	if len(a.term.sessions) != 1 || !a.term.shown {
 		t.Fatal("closing one tab should keep the other")
 	}
-	fyne.DoAndWait(func() { a.term.close() })
+	uiDoWait(func() { a.term.close() })
 }
 
 func TestShellCd(t *testing.T) {
@@ -318,5 +318,5 @@ func TestShellCd(t *testing.T) {
 }
 
 func typeRune(a *App, r rune) {
-	fyne.DoAndWait(func() { a.win.Canvas().Focused().TypedRune(r) })
+	uiDoWait(func() { a.win.Canvas().Focused().TypedRune(r) })
 }

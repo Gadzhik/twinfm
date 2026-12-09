@@ -116,7 +116,7 @@ func (q *quickView) show(f vfs.FS, dir string, e vfs.Entry) {
 	// show a placeholder only if loading takes noticeable time
 	go func() {
 		time.Sleep(150 * time.Millisecond)
-		fyne.Do(func() {
+		uiDo(func() {
 			if gen == q.gen && ctx.Err() == nil && len(q.body.Objects) == 0 {
 				q.setBody(centered("Loading…"))
 			}
@@ -124,7 +124,7 @@ func (q *quickView) show(f vfs.FS, dir string, e vfs.Entry) {
 	}()
 	go func() {
 		obj, info := q.build(ctx, f, full, e)
-		fyne.Do(func() {
+		uiDo(func() {
 			if gen != q.gen {
 				if l, ok := obj.(*lazyObj); ok && l.drop != nil {
 					l.drop()
@@ -165,7 +165,7 @@ func (q *quickView) watch(ctx context.Context, gen int, f vfs.FS, dir, full stri
 			continue
 		}
 		ne.Name = e.Name
-		fyne.Do(func() {
+		uiDo(func() {
 			if gen == q.gen {
 				q.show(f, dir, ne)
 			}
@@ -423,7 +423,7 @@ func (q *quickView) buildDir(ctx context.Context, f vfs.FS, full string, e vfs.E
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].size > items[j].size })
 		var sb strings.Builder
-		fmt.Fprintf(&sb, "%s in %d files, %d folders   modified %s", humanSize(size), files, dirs, e.ModTime.Format("2006-01-02 15:04"))
+		fmt.Fprintf(&sb, "%s in %s, %s   modified %s", humanSize(size), plural(files, "file"), plural(dirs, "folder"), e.ModTime.Format("2006-01-02 15:04"))
 		if len(items) > 1 && size > 0 {
 			sb.WriteString("\nLargest: ")
 			for i, it := range items {
@@ -437,7 +437,7 @@ func (q *quickView) buildDir(ctx context.Context, f vfs.FS, full string, e vfs.E
 			}
 		}
 		txt := sb.String()
-		fyne.Do(func() {
+		uiDo(func() {
 			if ctx.Err() == nil {
 				stats.SetText(txt)
 			}
@@ -538,4 +538,26 @@ func (a *App) cursorMoved(p *Panel) {
 		return
 	}
 	a.qvTarget.qv.show(t.fs, t.path, e)
+}
+
+// plural returns "1 file", "2 files".
+func plural[N int | int64](n N, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
+}
+
+// attrNames spells out Windows attributes ("R-SA") for the properties form.
+func attrNames(a string) string {
+	var out []string
+	for i, n := range []string{"Read-only", "Hidden", "System", "Archive"} {
+		if i < len(a) && a[i] != '-' {
+			out = append(out, n)
+		}
+	}
+	if len(out) == 0 {
+		return "none"
+	}
+	return strings.Join(out, ", ")
 }

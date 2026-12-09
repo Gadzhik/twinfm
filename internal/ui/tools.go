@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"net/url"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,6 +27,7 @@ import (
 
 	"twinfm/internal/config"
 	"twinfm/internal/ops"
+	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
 )
 
@@ -195,7 +197,7 @@ func (a *App) checksums() {
 	}
 	var sb strings.Builder
 	a.runJob("Calculating checksums", func(ctx context.Context, pr *ops.Progress) error {
-		pr.TotalFiles = int64(len(files))
+		pr.TotalFiles.Store(int64(len(files)))
 		for _, it := range files {
 			pr.SetCurrent(it.Path)
 			h, err := ops.Hashes(ctx, t.fs, it.Path)
@@ -236,11 +238,11 @@ func (a *App) properties() {
 		sizeLbl.SetText("calculating…")
 		go func() {
 			s, nf, nd, err := ops.DirSize(context.Background(), t.fs, full)
-			fyne.Do(func() {
+			uiDo(func() {
 				if err != nil {
 					sizeLbl.SetText(err.Error())
 				} else {
-					sizeLbl.SetText(fmt.Sprintf("%s (%d bytes), %d files, %d folders", humanSize(s), s, nf, nd))
+					sizeLbl.SetText(fmt.Sprintf("%s (%d bytes), %s, %s", humanSize(s), s, plural(nf, "file"), plural(nd, "folder")))
 				}
 			})
 		}()
@@ -254,18 +256,37 @@ func (a *App) properties() {
 	case e.IsDir:
 		typ = "Folder"
 	}
+	wrapped := func(s string) *widget.Label { // long names/paths wrap instead of widening the dialog
+		l := widget.NewLabel(s)
+		l.Wrapping = fyne.TextWrapBreak
+		return l
+	}
 	form := widget.NewForm(
-		widget.NewFormItem("Name", widget.NewLabel(e.Name)),
-		widget.NewFormItem("Location", widget.NewLabel(locDisplay(t.fs, t.fs.Parent(full)))),
+		widget.NewFormItem("Name", wrapped(e.Name)),
+		widget.NewFormItem("Location", wrapped(locDisplay(t.fs, t.fs.Parent(full)))),
 		widget.NewFormItem("Type", widget.NewLabel(typ)),
 		widget.NewFormItem("Size", sizeLbl),
 		widget.NewFormItem("Modified", widget.NewLabel(e.ModTime.Format("2006-01-02 15:04:05"))),
-		widget.NewFormItem("Mode", widget.NewLabel(e.Mode.String())),
 	)
+	if e.Attrs != "" {
+		form.Append("Attributes", widget.NewLabel(attrNames(e.Attrs)))
+	} else {
+		form.Append("Mode", widget.NewLabel(e.Mode.String()))
+	}
 	content := container.NewVBox(form)
 	chm, canChmod := t.fs.(vfs.Chmoder)
 	var checks []*widget.Check
-	if canChmod && !t.fs.ReadOnly() {
+	var readOnly, hidden *widget.Check // Windows disks: attributes instead of permissions
+	wasHidden := len(e.Attrs) > 1 && e.Attrs[1] == 'H'
+	local, isLocal := t.fs.(*vfs.Local)
+	if canChmod && !t.fs.ReadOnly() && isLocal && runtime.GOOS == "windows" {
+		readOnly = widget.NewCheck("Read-only", nil)
+		readOnly.SetChecked(e.Mode&0o200 == 0)
+		hidden = widget.NewCheck("Hidden", nil)
+		hidden.SetChecked(wasHidden)
+		content.Add(widget.NewSeparator())
+		content.Add(container.NewHBox(readOnly, hidden))
+	} else if canChmod && !t.fs.ReadOnly() {
 		grid := container.NewGridWithColumns(4, widget.NewLabel(""), widget.NewLabel("Read"), widget.NewLabel("Write"), widget.NewLabel("Exec"))
 		who := []string{"Owner", "Group", "Others"}
 		for i := 0; i < 3; i++ {
@@ -286,6 +307,31 @@ func (a *App) properties() {
 	keyed, kc := withKeys(content, func() { d.Confirm() }, func() { d.Dismiss() })
 	d = dialog.NewCustomConfirm("Properties", "Apply", "Close", keyed, func(ok bool) {
 		defer a.focusActive()
+		if ok && readOnly != nil {
+			changed := false
+			if hidden.Checked != wasHidden {
+				if err := platform.SetHidden(local.LocalPath(full), hidden.Checked); err != nil {
+					a.showError(err)
+					return
+				}
+				changed = true
+			}
+			if readOnly.Checked != (e.Mode&0o200 == 0) {
+				mode := e.Mode.Perm() | 0o200
+				if readOnly.Checked {
+					mode &^= 0o222
+				}
+				if err := chm.Chmod(full, mode); err != nil {
+					a.showError(err)
+					return
+				}
+				changed = true
+			}
+			if changed {
+				p.reload()
+			}
+			return
+		}
 		if !ok || len(checks) == 0 {
 			return
 		}
@@ -532,7 +578,7 @@ func (a *App) showSearch() {
 			flush := func(final bool) {
 				b := batch
 				batch = nil
-				fyne.Do(func() {
+				uiDo(func() {
 					results = append(results, b...)
 					list.Refresh()
 					if final {
@@ -613,7 +659,7 @@ func parseConnURL(s string) (vfs.ConnParams, error) {
 // hostKeyPrompt runs on a worker goroutine and asks the user in the UI.
 func (a *App) hostKeyPrompt(host, fp string, changed bool) bool {
 	ch := make(chan bool, 1)
-	fyne.Do(func() {
+	uiDo(func() {
 		msg := fmt.Sprintf("The authenticity of host %s can't be established.\nKey fingerprint: %s\n\nTrust this host and remember it?", host, fp)
 		if changed {
 			msg = fmt.Sprintf("WARNING: the host key for %s HAS CHANGED!\nThis could be a man-in-the-middle attack.\nNew fingerprint: %s\n\nConnect anyway (key will NOT be saved)?", host, fp)

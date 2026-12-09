@@ -29,3 +29,19 @@ func TestSort(t *testing.T) {
 		t.Fatal(es)
 	}
 }
+
+func TestEntryHidden(t *testing.T) {
+	for _, c := range []struct {
+		e    Entry
+		want bool
+	}{
+		{Entry{Name: ".git"}, true},
+		{Entry{Name: "a.txt"}, false},
+		{Entry{Name: "a.txt", Attrs: "-H-A"}, true},
+		{Entry{Name: "a.txt", Attrs: "R--A"}, false},
+	} {
+		if got := c.e.Hidden(); got != c.want {
+			t.Errorf("%+v Hidden() = %v", c.e, got)
+		}
+	}
+}

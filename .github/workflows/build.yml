@@ -30,19 +30,31 @@ jobs:
           name: twinfm-linux-amd64
           path: bin/twinfm
 
+  # Built natively with MSYS2 UCRT64: Ubuntu's MinGW is too old for the
+  # MuPDF library go-fitz ships (undefined __intrinsic_setjmpex).
   windows:
-    runs-on: ubuntu-24.04
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: msys2 {0}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: MinGW
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Test
+        env:
+          CGO_ENABLED: "1"
+        run: go vet ./... && go test -count=1 ./...
       - name: Build
-        run: make windows
+        env:
+          CGO_ENABLED: "1"
+        run: go build -ldflags "-s -w -H=windowsgui" -o bin/twinfm.exe ./cmd/twinfm
       - uses: actions/upload-artifact@v4
         with:
           name: twinfm-windows-amd64

@@ -118,7 +118,17 @@ func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, trunc
 	v.cv = newCodeView()
 	v.md = newMDView(f, f.Parent(p))
 	v.md.onLink = v.followLink
-	v.modeSel = widget.NewRadioGroup(nil, func(s string) { v.setMode(modeKey(s)) })
+	// A radio takes the keyboard when clicked: give it back to the viewer.
+	// Clicking the current mode clears the group: select it again (not
+	// Required, as then that click would keep the keyboard on the radio).
+	v.modeSel = widget.NewRadioGroup(nil, func(s string) {
+		if s == "" {
+			v.modeSel.SetSelected(v.labelFor(v.mode)) // comes back here
+			return
+		}
+		v.setMode(modeKey(s))
+		v.w.Unfocus()
+	})
 	v.modeSel.Horizontal = true
 	v.wrapChk = widget.NewCheck("Wrap", func(on bool) { v.cv.SetWrap(on); v.w.Unfocus() })
 	v.wrapChk.SetChecked(true)
@@ -137,7 +147,7 @@ func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, trunc
 	v.findLbl = widget.NewLabel("")
 	v.icase = widget.NewCheck("Ignore case", nil)
 	v.icase.SetChecked(true)
-	v.icase.OnChanged = func(bool) { v.runFind() }
+	v.icase.OnChanged = func(bool) { v.runFind(); v.w.Canvas().Focus(v.find) }
 	v.find.OnChanged = func(string) { v.runFind() }
 	closeFind := widget.NewButtonWithIcon("", theme.CancelIcon(), v.hideFind)
 	closeFind.Importance = widget.LowImportance
@@ -577,7 +587,7 @@ func (v *viewer) followLink(target string) {
 	}
 	go func() {
 		data, trunc, err := readHead(v.fs, p, e)
-		fyne.Do(func() {
+		uiDo(func() {
 			if err != nil {
 				showErrorIn(v.a.win, err, nil)
 				return
@@ -650,7 +660,7 @@ func (v *viewer) listImages() {
 			}
 		}
 		vfs.SortEntries(imgs, vfs.SortName, false)
-		fyne.Do(func() {
+		uiDo(func() {
 			if v.mode != "image" || v.fs.Parent(v.path) != dir {
 				return
 			}
@@ -685,7 +695,7 @@ func (v *viewer) gotoImage(i int) {
 		if err == nil {
 			im, _, err = image.Decode(bytes.NewReader(data))
 		}
-		fyne.Do(func() {
+		uiDo(func() {
 			if v.imgIdx != i {
 				return // the user moved on
 			}

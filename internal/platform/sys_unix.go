@@ -3,11 +3,28 @@
 package platform
 
 import (
+	"errors"
+	"os"
 	"os/exec"
 	"syscall"
 )
 
 func hideWindow(*exec.Cmd) {}
+
+func setHidden(string, bool) error { return errors.ErrUnsupported }
+
+func trash(path string) error { return trashFreedesktop(path) }
+
+func decodeOutput(b []byte) string { return string(b) }
+
+// shellCommand runs cmdline with $SHELL (or /bin/sh) -c.
+func shellCommand(cmdline string) *exec.Cmd {
+	sh := os.Getenv("SHELL")
+	if sh == "" {
+		sh = "/bin/sh"
+	}
+	return exec.Command(sh, "-c", cmdline)
+}
 
 // Drives returns mount roots for the drive menu.
 func Drives() []string { return []string{"/"} }

@@ -42,6 +42,7 @@ func entryFromInfo(name string, fi fs.FileInfo) Entry {
 		ModTime: fi.ModTime(),
 		IsDir:   fi.IsDir(),
 		IsLink:  fi.Mode()&fs.ModeSymlink != 0,
+		Attrs:   fileAttrs(fi),
 	}
 }
 

@@ -44,6 +44,7 @@ type App struct {
 	bindings    map[string]string   // normalized key -> action id
 	maxSaved    []fyne.CanvasObject // center content while a document is maximized
 	qvTarget    *Panel              // panel showing the quick view, nil when off
+	asking      int                 // questions from running operations on screen (UI thread)
 }
 
 type clipboard struct {
@@ -83,7 +84,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	a.applyTheme()
 	useSystemIcons = !a.cfg.ClassicIcons
 	platform.WarmIcons(func() {
-		fyne.Do(func() {
+		uiDo(func() {
 			for _, p := range a.panels {
 				if p != nil {
 					p.list.refreshItems()
@@ -117,8 +118,32 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	a.rebuildBindings()
 	a.win.SetMainMenu(a.buildMenu())
 	a.win.SetCloseIntercept(func() { a.quit() })
+	// Nothing has the keyboard, e.g. after a click on a button (Fyne buttons
+	// drop the focus). Keys go to the viewer/editor shown in the active
+	// panel, if any, else to its file list.
 	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		if a.win.Canvas().Overlays().Top() != nil {
+			return // a dialog or menu is open: not for the panels behind it
+		}
+		if f := a.activeDoc(); f != nil {
+			f.focus() // the frame or its main widget (an editor's text)
+			if o := a.win.Canvas().Focused(); o != nil {
+				o.TypedKey(ev)
+			}
+			return
+		}
 		a.handleKey(a.activePanel(), ev.Name, currentModifiers())
+	})
+	a.win.Canvas().SetOnTypedRune(func(r rune) {
+		if a.win.Canvas().Overlays().Top() != nil {
+			return
+		}
+		if f := a.activeDoc(); f != nil {
+			f.focus()
+			if o := a.win.Canvas().Focused(); o != nil {
+				o.TypedRune(r)
+			}
+		}
 	})
 	a.setActive(a.panels[0])
 	return a
@@ -249,6 +274,14 @@ func (a *App) toggleIcons() {
 }
 
 func (a *App) activePanel() *Panel { return a.panels[a.active] }
+
+// activeDoc is the viewer/editor frame shown in the active panel, if any.
+func (a *App) activeDoc() *docFrame {
+	if p := a.activePanel(); p != nil && p.doc != nil && !p.doc.closed {
+		return p.doc
+	}
+	return nil
+}
 
 func (a *App) setActive(p *Panel) {
 	if p == nil {
@@ -574,7 +607,7 @@ func (a *App) runCommandLine(cmd string) {
 	a.cmdLine.SetText("")
 	go func() {
 		out, err := platform.RunShell(dir, cmd)
-		fyne.Do(func() {
+		uiDo(func() {
 			if err != nil {
 				out += "\n" + err.Error()
 			}

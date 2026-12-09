@@ -113,11 +113,14 @@ func (a *App) targetAt(pos fyne.Position, d *dragState) *dropTarget {
 			continue
 		}
 		t := p.tab()
-		if t == nil || t.loading {
+		if t == nil {
 			return nil
 		}
 		tg := &dropTarget{panel: p, row: -1, fs: t.fs, dir: t.path, label: t.Display()}
-		if i := p.list.indexAt(pos); i >= 0 && i < len(t.items) {
+		// While the folder (re)loads, the rows are stale: the drop still goes
+		// into the folder itself (t.fs and t.path are already current), but
+		// not into a subfolder row.
+		if i := p.list.indexAt(pos); !t.loading && i >= 0 && i < len(t.items) {
 			e := t.items[i]
 			switch {
 			case e.Name == "..":
@@ -243,7 +246,7 @@ func (a *App) askDrop(src vfs.FS, items []ops.Item, tg *dropTarget, pos fyne.Pos
 	if len(items) > 1 {
 		what = fmt.Sprintf("%d items", len(items))
 	}
-	title := fyne.NewMenuItem(what+" → "+tg.label, nil)
+	title := fyne.NewMenuItem(shortenLeft(what, 40)+" → "+shortenLeft(tg.label, 50), nil)
 	title.Disabled = true
 	menu := fyne.NewMenu("",
 		title,
@@ -308,4 +311,14 @@ func (a *App) dropFromOutside(pos fyne.Position, uris []fyne.URI) {
 	}
 	tg.panel.focus()
 	a.askDrop(a.local, items, tg, pos, currentModifiers())
+}
+
+// shortenLeft keeps the last max characters of s, so a long path keeps the
+// folder names nearest to the target (a popup menu does not truncate).
+func shortenLeft(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return "…" + string(r[len(r)-max+1:])
 }

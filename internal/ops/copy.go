@@ -32,17 +32,26 @@ type ConflictFunc func(dst string, src, existing vfs.Entry) Resolution
 
 // Progress tracks a running operation. Fields are updated atomically.
 type Progress struct {
-	TotalBytes int64
+	// Totals and counters are written by the operation and read by the UI
+	// at the same time: all atomic.
+	TotalBytes atomic.Int64
 	DoneBytes  atomic.Int64
-	TotalFiles int64
+	TotalFiles atomic.Int64
 	DoneFiles  atomic.Int64
 	current    atomic.Value // string
-	Started    time.Time
+	Started    time.Time    // set with Start once the operation runs (guarded by pauseMu)
 
 	pauseMu     sync.Mutex
 	paused      bool
 	pausedAt    time.Time
 	pausedTotal time.Duration
+}
+
+// Start records the time the operation started.
+func (p *Progress) Start() {
+	p.pauseMu.Lock()
+	p.Started = time.Now()
+	p.pauseMu.Unlock()
 }
 
 // Pause makes the operation wait at the next block of data.
@@ -104,11 +113,11 @@ func (p *Progress) Current() string {
 
 // Fraction returns progress in [0,1].
 func (p *Progress) Fraction() float64 {
-	if p.TotalBytes > 0 {
-		return float64(p.DoneBytes.Load()) / float64(p.TotalBytes)
+	if tb := p.TotalBytes.Load(); tb > 0 {
+		return float64(p.DoneBytes.Load()) / float64(tb)
 	}
-	if p.TotalFiles > 0 {
-		return float64(p.DoneFiles.Load()) / float64(p.TotalFiles)
+	if tf := p.TotalFiles.Load(); tf > 0 {
+		return float64(p.DoneFiles.Load()) / float64(tf)
 	}
 	return 0
 }
@@ -187,7 +196,7 @@ func (c *Copier) Run(ctx context.Context, items []Item, dstDir, newName string) 
 	if c.Progress == nil {
 		c.Progress = &Progress{}
 	}
-	c.Progress.Started = time.Now()
+	c.Progress.Start()
 	// Fast path: move within the same FS by rename.
 	if c.Move && c.Src.ID() == c.Dst.ID() {
 		var rest []Item
@@ -215,7 +224,9 @@ func (c *Copier) Run(ctx context.Context, items []Item, dstDir, newName string) 
 			return nil
 		}
 	}
-	c.Progress.TotalBytes, c.Progress.TotalFiles = Measure(ctx, c.Src, items)
+	tb, tf := Measure(ctx, c.Src, items)
+	c.Progress.TotalBytes.Store(tb)
+	c.Progress.TotalFiles.Store(tf)
 	for _, it := range items {
 		name := it.Entry.Name
 		if newName != "" && len(items) == 1 {

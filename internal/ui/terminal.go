@@ -54,7 +54,7 @@ type keyFilter struct {
 
 func (k *keyFilter) Write(b []byte) (int, error) {
 	if bytes.Equal(b, f9Seq) {
-		fyne.Do(k.toggle)
+		uiDo(k.toggle)
 		return len(b), nil
 	}
 	return k.w.Write(b)
@@ -178,7 +178,7 @@ func (tp *termPane) makeSession(shellName string) *termSession {
 	go func() {
 		for c := range cfg {
 			c := c
-			fyne.Do(func() {
+			uiDo(func() {
 				if c.PWD != "" {
 					s.pwd = c.PWD
 				}
@@ -212,21 +212,21 @@ func (s *termSession) run(dir string, cfg chan terminal.Config) {
 	// wait until the widget is laid out so the shell starts with the right size
 	for i := 0; i < 100; i++ {
 		var ok bool
-		fyne.DoAndWait(func() { ok = s.term.Size().Width > 0 })
+		uiDoWait(func() { ok = s.term.Size().Width > 0 })
 		if ok {
 			break
 		}
 		timeSleep(30)
 	}
 	var cols, rows int
-	fyne.DoAndWait(func() { cols, rows = s.cols, s.rows })
+	uiDoWait(func() { cols, rows = s.cols, s.rows })
 	p, err := platform.StartShell(s.shell, dir, cols, rows)
 	if err == nil {
-		fyne.DoAndWait(func() { s.pty = p })
+		uiDoWait(func() { s.pty = p })
 		err = s.term.RunWithConnection(p, p)
 		p.Close()
 	}
-	fyne.Do(func() {
+	uiDo(func() {
 		s.term.RemoveListener(cfg)
 		s.running = false
 		if err != nil {
@@ -399,10 +399,10 @@ func (tp *termPane) runCommand(cmd string) {
 	go func() { // the shell is starting
 		for i := 0; i < 200; i++ {
 			var ready bool
-			fyne.DoAndWait(func() { ready = s.pty != nil })
+			uiDoWait(func() { ready = s.pty != nil })
 			if ready {
 				timeSleep(300)
-				fyne.Do(func() { s.send(cmd) })
+				uiDo(func() { s.send(cmd) })
 				return
 			}
 			timeSleep(50)

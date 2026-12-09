@@ -64,7 +64,7 @@ func (c *thumbCache) get(f vfs.FS, p string, e vfs.Entry, ready func()) (image.I
 		delete(c.pending, key)
 		c.mu.Unlock()
 		if img != nil {
-			fyne.Do(ready)
+			uiDo(ready)
 		}
 	}()
 	return nil, false

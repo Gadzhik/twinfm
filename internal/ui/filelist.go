@@ -288,7 +288,7 @@ func (fl *FileList) updateRow(id int, r *fileRow) {
 	e := t.items[id]
 	isUp := e.Name == ".."
 	fg := theme.Color(theme.ColorNameForeground)
-	if !isUp && strings.HasPrefix(e.Name, ".") {
+	if !isUp && e.Hidden() {
 		fg = theme.Color(theme.ColorNameDisabled)
 	}
 	if st, ok := t.cmp[e.Name]; ok {
@@ -354,9 +354,13 @@ func (fl *FileList) updateRow(id int, r *fileRow) {
 	}
 	perm := ""
 	if !isUp {
-		perm = e.Mode.String()
-		if len(perm) > 10 {
-			perm = perm[len(perm)-10:]
+		if e.Attrs != "" {
+			perm = e.Attrs // Windows: R H S A
+		} else {
+			perm = e.Mode.String()
+			if len(perm) > 10 {
+				perm = perm[len(perm)-10:]
+			}
 		}
 	}
 	vals := []string{name, ext, size, date, perm}

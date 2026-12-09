@@ -261,7 +261,7 @@ func (cv *codeView) relayout(force bool) {
 	}
 	topLine := -1
 	if !force && len(cv.rows) > 0 {
-		if i := int(cv.list.GetScrollOffset() / cv.lineH); i >= 0 && i < len(cv.rows) {
+		if i := int(cv.list.GetScrollOffset() / cv.pitch()); i >= 0 && i < len(cv.rows) {
 			topLine = cv.rows[i].line
 		}
 	}
@@ -306,6 +306,12 @@ func (cv *codeView) rowFor(line, col int) int {
 	return min(i, max(0, len(cv.rows)-1))
 }
 
+// pitch is the distance between rows of the list: widget.List puts
+// theme padding between items, so it is more than lineH.
+func (cv *codeView) pitch() float32 {
+	return cv.lineH + cv.list.Theme().Size(theme.SizeNamePadding)
+}
+
 func (cv *codeView) scrollToLine(line, col int) {
 	if len(cv.rows) == 0 {
 		return
@@ -313,7 +319,7 @@ func (cv *codeView) scrollToLine(line, col int) {
 	// put the row in the upper third instead of at the very edge
 	r := cv.rowFor(line, col)
 	top := cv.list.GetScrollOffset()
-	y := float32(r) * cv.lineH
+	y := float32(r) * cv.pitch()
 	if h := cv.list.Size().Height; h > 0 && (y < top || y > top+h-cv.lineH*2) {
 		cv.list.ScrollToOffset(max(0, y-h/3))
 	} else if h <= 0 {
@@ -331,7 +337,7 @@ func (cv *codeView) scrollToLine(line, col int) {
 
 // Scroll moves the view by lines (negative = up).
 func (cv *codeView) Scroll(lines int) {
-	cv.list.ScrollToOffset(max(0, cv.list.GetScrollOffset()+float32(lines)*cv.lineH))
+	cv.list.ScrollToOffset(max(0, cv.list.GetScrollOffset()+float32(lines)*cv.pitch()))
 }
 
 func (cv *codeView) Page(dir int) {
@@ -399,7 +405,7 @@ func (cv *codeView) Next(dir int) {
 	}
 	if cv.cur < 0 {
 		top := 0
-		if i := int(cv.list.GetScrollOffset() / cv.lineH); i >= 0 && i < len(cv.rows) {
+		if i := int(cv.list.GetScrollOffset() / cv.pitch()); i >= 0 && i < len(cv.rows) {
 			top = cv.rows[i].line
 		}
 		cv.cur = sort.Search(len(cv.matches), func(i int) bool { return cv.matches[i].line >= top })

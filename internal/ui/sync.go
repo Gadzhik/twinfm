@@ -136,7 +136,7 @@ func (a *App) showSync() {
 				}
 				if t%5 == 0 {
 					n, cur := pr.DoneFiles.Load(), pr.Current()
-					fyne.Do(func() { status.SetText(fmt.Sprintf("Comparing… %d entries   %s", n, cur)) })
+					uiDo(func() { status.SetText(fmt.Sprintf("Comparing… %d entries   %s", n, cur)) })
 				}
 				t++
 				select {
@@ -151,7 +151,7 @@ func (a *App) showSync() {
 		go func() {
 			res, err := ops.SyncCompare(ctx, lf, lroot, rf, rroot, opts, pr)
 			close(done)
-			fyne.Do(func() {
+			uiDo(func() {
 				if err != nil {
 					status.SetText("Error: " + err.Error())
 					return
@@ -204,10 +204,17 @@ func (a *App) showSync() {
 	}
 	noneBtn := widget.NewButton("Skip all", func() { setAll(func(ops.SyncItem) ops.SyncAction { return ops.ActNone }) })
 
+	// Long paths must not widen the window: a grid makes every column as
+	// wide as the widest, and the window cannot be smaller than that.
+	sideLabel := func(text string) *widget.Label {
+		l := widget.NewLabelWithStyle(text, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+		l.Truncation = fyne.TextTruncateEllipsis
+		return l
+	}
 	header := container.NewGridWithColumns(3,
-		widget.NewLabelWithStyle("Left: "+lt.Display(), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		sideLabel("Left: "+lt.Display()),
 		widget.NewLabelWithStyle("action", fyne.TextAlignCenter, fyne.TextStyle{Bold: true}),
-		widget.NewLabelWithStyle("Right: "+rt.Display(), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}))
+		sideLabel("Right: "+rt.Display()))
 	opts := container.NewVBox(
 		container.NewBorder(nil, nil, widget.NewLabel("Mode"), nil, mode),
 		container.NewHBox(subdirs, byContent, showEqual, widget.NewLabel("Files:"), container.NewGridWrap(fyne.NewSize(160, mask.MinSize().Height), mask)),

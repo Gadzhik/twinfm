@@ -4,6 +4,7 @@
 package plugins
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -18,6 +19,8 @@ import (
 	"time"
 
 	"github.com/dop251/goja"
+
+	"twinfm/internal/platform"
 )
 
 // EntryInfo describes a file for plugins.
@@ -408,13 +411,14 @@ func (m *Manager) installAPI(p *Plugin) {
 	// processes
 	must(tw.Set("exec", func(cmd string, args []string, opts *goja.Object) map[string]any {
 		c := exec.Command(cmd, args...)
+		platform.HideWindow(c) // no console window flashing up on Windows
 		if opts != nil {
 			c.Dir = getStr(opts, "dir")
 			if in := getStr(opts, "stdin"); in != "" {
 				c.Stdin = strings.NewReader(in)
 			}
 		}
-		var out, errb strings.Builder
+		var out, errb bytes.Buffer
 		c.Stdout, c.Stderr = &out, &errb
 		err := c.Run()
 		code := 0
@@ -426,7 +430,7 @@ func (m *Manager) installAPI(p *Plugin) {
 				throw("%v", err)
 			}
 		}
-		return map[string]any{"code": code, "stdout": out.String(), "stderr": errb.String()}
+		return map[string]any{"code": code, "stdout": platform.DecodeOutput(out.Bytes()), "stderr": platform.DecodeOutput(errb.Bytes())}
 	}))
 
 	// files (local)

@@ -395,7 +395,7 @@ func (p *audioPlayer) start(at time.Duration) {
 		at = 0
 	}
 	err := media.Play(p.m.path, at, func() {
-		fyne.Do(func() { // reached the end
+		uiDo(func() { // reached the end
 			p.halt()
 			p.pos = 0
 			p.update()
@@ -415,7 +415,7 @@ func (p *audioPlayer) start(at time.Duration) {
 		for {
 			select {
 			case <-tk.C:
-				fyne.Do(p.update)
+				uiDo(p.update)
 			case <-stop:
 				return
 			}
@@ -564,7 +564,7 @@ func (v *pdfView) render() {
 		if err != nil {
 			return
 		}
-		fyne.Do(func() {
+		uiDo(func() {
 			if gen != v.gen {
 				return
 			}
@@ -627,7 +627,7 @@ func (l *pdfLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 	if size.Width != v.viewW && size.Width > 0 {
 		grow := size.Width*canvasScale(v.scroll) > float32(v.px)*1.15
 		v.viewW = size.Width
-		fyne.Do(func() {
+		uiDo(func() {
 			v.holder.Refresh()
 			v.scroll.Refresh()
 			if grow {

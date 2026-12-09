@@ -88,7 +88,10 @@ func TestPluginsInUI(t *testing.T) {
 		uiDoWait(func() { n = len(a.win.Canvas().Overlays().List()) })
 		return n > 0
 	})
-	uiDoWait(func() { a.win.Canvas().Overlays().Top().Hide(); a.win.Canvas().Overlays().Remove(a.win.Canvas().Overlays().Top()) })
+	uiDoWait(func() {
+		a.win.Canvas().Overlays().Top().Hide()
+		a.win.Canvas().Overlays().Remove(a.win.Canvas().Overlays().Top())
+	})
 
 	// F3 on a file a plugin previews opens on the plugin's view
 	e, _ := a.local.Stat(vfs.FromOS(filepath.Join(left, "data.xyz")))

@@ -5,8 +5,6 @@ import (
 	"strings"
 	"sync"
 
-	"fyne.io/fyne/v2"
-
 	"twinfm/internal/vfs"
 )
 
@@ -30,7 +28,7 @@ func (a *App) openArchive(f vfs.FS, full string) (*vfs.Archive, error) {
 	if err != nil {
 		return nil, err
 	}
-	ar.OnFlush = func(err error) { fyne.Do(func() { a.archiveSaved(ar, err) }) }
+	ar.OnFlush = func(err error) { uiDo(func() { a.archiveSaved(ar, err) }) }
 	a.archs.mu.Lock()
 	defer a.archs.mu.Unlock()
 	if a.archs.m == nil {

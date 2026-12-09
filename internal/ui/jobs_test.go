@@ -4,8 +4,13 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -15,10 +20,35 @@ import (
 	"twinfm/internal/vfs"
 )
 
-var testUIMu sync.Mutex
+// The Fyne test driver runs "UI thread" code at once on the calling
+// goroutine, so the app's background loaders would touch widgets in
+// parallel. Serialize them with a lock that the goroutine holding it may
+// take again (code run on the UI thread may itself call uiDo).
+var (
+	testUIMu    sync.Mutex
+	testUIOwner atomic.Int64
+)
+
+func goroutineID() int64 {
+	var buf [64]byte
+	s := string(buf[:runtime.Stack(buf[:], false)]) // "goroutine 123 [..."
+	s = strings.TrimPrefix(s, "goroutine ")
+	id, _ := strconv.ParseInt(s[:strings.IndexByte(s, ' ')], 10, 64)
+	return id
+}
 
 func init() {
-	uiDo = func(f func()) { testUIMu.Lock(); defer testUIMu.Unlock(); f() }
+	uiDo = func(f func()) {
+		id := goroutineID()
+		if testUIOwner.Load() == id {
+			f()
+			return
+		}
+		testUIMu.Lock()
+		testUIOwner.Store(id)
+		defer func() { testUIOwner.Store(0); testUIMu.Unlock() }()
+		f()
+	}
 	uiDoWait = uiDo
 }
 
@@ -157,5 +187,97 @@ func TestJobCancelQueued(t *testing.T) {
 	close(gate)
 	if ran {
 		t.Fatal("cancelled queued job ran")
+	}
+}
+
+// The delayed progress dialog must not cover a conflict question: it would
+// hide it and take the keys meant for it.
+func TestConflictQuestionStaysOnTop(t *testing.T) {
+	fa := test.NewTempApp(t)
+	src, dst := t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(src, "a.txt"), []byte("new"), 0o644)
+	os.WriteFile(filepath.Join(dst, "a.txt"), []byte("old"), 0o644)
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(src)}}}
+	cfg.Right = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dst)}}}
+	var a *App
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	l := a.panels[0]
+	waitLoaded(t, l)
+	waitLoaded(t, a.panels[1])
+	uiDoWait(func() {
+		for i, it := range l.tab().items {
+			if it.Name == "a.txt" {
+				l.setCursor(i)
+			}
+		}
+	})
+	key(a, fyne.KeyF5)
+	key(a, fyne.KeyReturn) // confirm the target: the copy starts and asks
+	waitFor(t, func() bool {
+		var n int
+		uiDoWait(func() { n = a.asking })
+		return n == 1
+	})
+	time.Sleep(700 * time.Millisecond) // past the progress dialog's delay
+	var shown, onQuestion bool
+	uiDoWait(func() {
+		j := a.jobs.list[len(a.jobs.list)-1]
+		shown = j.dlgShown
+		onQuestion = a.win.Canvas().Focused() != j.dlgKeys()
+	})
+	if shown || !onQuestion {
+		t.Fatalf("progress dialog over the question: shown=%v, question has keys=%v", shown, onQuestion)
+	}
+	typeRune(a, 'o') // overwrite
+	waitFor(t, func() bool {
+		b, _ := os.ReadFile(filepath.Join(dst, "a.txt"))
+		return string(b) == "new"
+	})
+	var n int
+	uiDoWait(func() { n = a.asking })
+	if n != 0 {
+		t.Fatalf("asking=%d after the answer", n)
+	}
+}
+
+// Cancelling a job (progress dialog, Ctrl+J) while it asks closes the question.
+func TestCancelWhileAsking(t *testing.T) {
+	fa := test.NewTempApp(t)
+	src, dst := t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(src, "a.txt"), []byte("new"), 0o644)
+	os.WriteFile(filepath.Join(dst, "a.txt"), []byte("old"), 0o644)
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(src)}}}
+	cfg.Right = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dst)}}}
+	var a *App
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show(); a.panels[0].focus() })
+	l := a.panels[0]
+	waitLoaded(t, l)
+	waitLoaded(t, a.panels[1])
+	uiDoWait(func() {
+		for i, it := range l.tab().items {
+			if it.Name == "a.txt" {
+				l.setCursor(i)
+			}
+		}
+	})
+	key(a, fyne.KeyF5)
+	key(a, fyne.KeyReturn)
+	waitFor(t, func() bool {
+		var n int
+		uiDoWait(func() { n = a.asking })
+		return n == 1
+	})
+	var j *job
+	uiDoWait(func() { j = a.jobs.list[len(a.jobs.list)-1]; a.jobs.cancelJob(j) })
+	waitFor(t, func() bool {
+		var n int
+		var st jobState
+		uiDoWait(func() { n, st = a.asking, j.state })
+		return n == 0 && st == jobCancelled
+	})
+	if b, _ := os.ReadFile(filepath.Join(dst, "a.txt")); string(b) != "old" {
+		t.Fatalf("target changed: %q", b)
 	}
 }

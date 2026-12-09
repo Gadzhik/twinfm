@@ -31,13 +31,13 @@ func (a *App) runQuick(msg string, fn func() (func(), error)) {
 		select {
 		case <-finished:
 		case <-time.After(250 * time.Millisecond):
-			fyne.Do(d.Show)
+			uiDo(d.Show)
 		}
 	}()
 	go func() {
 		cont, err := fn()
 		close(finished)
-		fyne.Do(func() {
+		uiDo(func() {
 			d.Hide()
 			if err != nil {
 				a.showError(err)
@@ -50,16 +50,35 @@ func (a *App) runQuick(msg string, fn func() (func(), error)) {
 	}()
 }
 
-// askConflict is called from a worker goroutine and blocks until the user answers.
-func (a *App) askConflict(dst string, src, existing vfs.Entry) ops.Resolution {
+// conflictAsker returns the Copier's question for a job; the question goes
+// away when the job is cancelled.
+func (a *App) conflictAsker(ctx context.Context) ops.ConflictFunc {
+	return func(dst string, src, existing vfs.Entry) ops.Resolution {
+		return a.askConflict(ctx, dst, src, existing)
+	}
+}
+
+// askConflict is called from a worker goroutine and blocks until the user
+// answers or ctx is cancelled.
+func (a *App) askConflict(ctx context.Context, dst string, src, existing vfs.Entry) ops.Resolution {
 	ch := make(chan ops.Resolution, 1)
-	fyne.Do(func() {
+	var dismiss func() // UI thread only
+	uiDo(func() {
 		msg := fmt.Sprintf("%s already exists.\n\nNew:      %s, %s\nExisting: %s, %s", dst,
 			humanSize(src.Size), src.ModTime.Format("2006-01-02 15:04:05"),
 			humanSize(existing.Size), existing.ModTime.Format("2006-01-02 15:04:05"))
 		var d dialog.Dialog
+		answered := false
 		answer := func(r ops.Resolution) func() {
-			return func() { d.Hide(); ch <- r }
+			return func() {
+				if answered { // a key and a click, or two keys
+					return
+				}
+				answered = true
+				a.asking--
+				d.Hide()
+				ch <- r
+			}
 		}
 		btns := container.NewGridWithColumns(3,
 			widget.NewButton("Overwrite (O)", answer(ops.Overwrite)),
@@ -75,10 +94,22 @@ func (a *App) askConflict(dst string, src, existing vfs.Entry) ops.Resolution {
 			's': answer(ops.Skip), 'l': answer(ops.SkipAll),
 		}
 		d = dialog.NewCustomWithoutButtons("File exists", keyed, a.win)
+		a.asking++ // keeps the progress dialog from covering the question
+		dismiss = answer(ops.Cancel)
 		d.Show()
 		a.win.Canvas().Focus(kc)
 	})
-	return <-ch
+	select {
+	case r := <-ch:
+		return r
+	case <-ctx.Done(): // cancelled from the progress dialog or Ctrl+J
+		uiDo(func() {
+			if dismiss != nil {
+				dismiss()
+			}
+		})
+		return ops.Cancel
+	}
 }
 
 // ---------------------------------------------------------------- copy / move
@@ -167,7 +198,7 @@ func (a *App) doCopy(srcFS vfs.FS, items []ops.Item, dstFS vfs.FS, dstDir, newNa
 		title += " " + fmt.Sprint(len(items)) + " item(s) to " + vfs.Base(dstDir)
 	}
 	start(title, func(ctx context.Context, pr *ops.Progress) error {
-		c := &ops.Copier{Src: srcFS, Dst: dstFS, Move: move, OnConflict: a.askConflict, Progress: pr}
+		c := &ops.Copier{Src: srcFS, Dst: dstFS, Move: move, OnConflict: a.conflictAsker(ctx), Progress: pr}
 		return c.Run(ctx, items, dstDir, newName)
 	}, func(error) { after() })
 }
@@ -281,7 +312,7 @@ func (a *App) deleteSel(permanent bool) {
 		if useTrash {
 			lp := t.fs.(vfs.LocalPather)
 			a.runJob("Moving to trash", func(ctx context.Context, pr *ops.Progress) error {
-				pr.TotalFiles = int64(len(items))
+				pr.TotalFiles.Store(int64(len(items)))
 				for _, it := range items {
 					if ctx.Err() != nil {
 						return ctx.Err()
@@ -459,7 +490,7 @@ func (a *App) extract() {
 	t := p.tab()
 	e, ok := t.current()
 	if !ok || e.IsDir || !vfs.IsArchive(e.Name) {
-		a.info("Extract", "Put the cursor on a zip / tar / tar.gz / tar.bz2 archive.")
+		a.info("Extract", "Put the cursor on an archive: zip, tar, tar.gz, tar.bz2, tar.xz, 7z or rar.")
 		return
 	}
 	dt := p.other().tab()
@@ -478,7 +509,7 @@ func (a *App) extract() {
 		for _, c := range top {
 			items = append(items, ops.Item{Path: arch.Join("/", c.Name), Entry: c})
 		}
-		c := &ops.Copier{Src: arch, Dst: dt.fs, OnConflict: a.askConflict, Progress: pr}
+		c := &ops.Copier{Src: arch, Dst: dt.fs, OnConflict: a.conflictAsker(ctx), Progress: pr}
 		return c.Run(ctx, items, dt.path, "")
 	}, func(error) { p.other().reload() })
 }
@@ -581,7 +612,7 @@ func (a *App) calcSize(p *Panel, name string) {
 		if err != nil {
 			return
 		}
-		fyne.Do(func() {
+		uiDo(func() {
 			t.sizes[name] = size
 			if p.tab() == t {
 				p.list.refreshItems()
