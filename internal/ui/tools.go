@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"net/url"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -265,7 +266,14 @@ func (a *App) properties() {
 	content := container.NewVBox(form)
 	chm, canChmod := t.fs.(vfs.Chmoder)
 	var checks []*widget.Check
-	if canChmod && !t.fs.ReadOnly() {
+	var readOnly *widget.Check // Windows disks: the only bit os.Chmod changes there
+	_, isLocal := t.fs.(*vfs.Local)
+	if canChmod && !t.fs.ReadOnly() && isLocal && runtime.GOOS == "windows" {
+		readOnly = widget.NewCheck("Read-only", nil)
+		readOnly.SetChecked(e.Mode&0o200 == 0)
+		content.Add(widget.NewSeparator())
+		content.Add(readOnly)
+	} else if canChmod && !t.fs.ReadOnly() {
 		grid := container.NewGridWithColumns(4, widget.NewLabel(""), widget.NewLabel("Read"), widget.NewLabel("Write"), widget.NewLabel("Exec"))
 		who := []string{"Owner", "Group", "Others"}
 		for i := 0; i < 3; i++ {
@@ -286,6 +294,21 @@ func (a *App) properties() {
 	keyed, kc := withKeys(content, func() { d.Confirm() }, func() { d.Dismiss() })
 	d = dialog.NewCustomConfirm("Properties", "Apply", "Close", keyed, func(ok bool) {
 		defer a.focusActive()
+		if ok && readOnly != nil {
+			if readOnly.Checked == (e.Mode&0o200 == 0) {
+				return
+			}
+			mode := e.Mode.Perm() | 0o200
+			if readOnly.Checked {
+				mode &^= 0o222
+			}
+			if err := chm.Chmod(full, mode); err != nil {
+				a.showError(err)
+				return
+			}
+			p.reload()
+			return
+		}
 		if !ok || len(checks) == 0 {
 			return
 		}
