@@ -118,10 +118,18 @@ func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, trunc
 	v.cv = newCodeView()
 	v.md = newMDView(f, f.Parent(p))
 	v.md.onLink = v.followLink
-	// a radio takes the keyboard when clicked: give it back to the viewer
-	v.modeSel = widget.NewRadioGroup(nil, func(s string) { v.setMode(modeKey(s)); v.w.Unfocus() })
+	// A radio takes the keyboard when clicked: give it back to the viewer.
+	// Clicking the current mode clears the group: select it again (not
+	// Required, as then that click would keep the keyboard on the radio).
+	v.modeSel = widget.NewRadioGroup(nil, func(s string) {
+		if s == "" {
+			v.modeSel.SetSelected(v.labelFor(v.mode)) // comes back here
+			return
+		}
+		v.setMode(modeKey(s))
+		v.w.Unfocus()
+	})
 	v.modeSel.Horizontal = true
-	v.modeSel.Required = true // clicking the current mode must not clear it
 	v.wrapChk = widget.NewCheck("Wrap", func(on bool) { v.cv.SetWrap(on); v.w.Unfocus() })
 	v.wrapChk.SetChecked(true)
 

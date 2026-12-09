@@ -452,6 +452,21 @@ func TestDocKeysAfterFocusLost(t *testing.T) {
 		fyne.DoAndWait(func() { ok = r.doc != nil && a.win.Canvas().Focused() == r.doc })
 		return ok
 	})
+	// a click on the current mode clears the radio group: the mode is
+	// selected again and the viewer gets the keyboard back
+	var sel, want string
+	var focused bool
+	fyne.DoAndWait(func() {
+		v := r.doc.owner.(*viewer)
+		a.win.Canvas().Focus(nil)
+		v.modeSel.Selected = ""
+		v.modeSel.OnChanged("")
+		sel, want = v.modeSel.Selected, v.labelFor(v.mode)
+		focused = a.win.Canvas().Focused() == r.doc
+	})
+	if sel == "" || sel != want || !focused {
+		t.Fatalf("mode radio: selected %q (want %q), viewer focused %v", sel, want, focused)
+	}
 	// what a button click does, then Escape at window level
 	fyne.DoAndWait(func() {
 		a.win.Canvas().Focus(nil)
