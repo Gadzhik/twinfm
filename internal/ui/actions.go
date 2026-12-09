@@ -490,7 +490,7 @@ func (a *App) extract() {
 	t := p.tab()
 	e, ok := t.current()
 	if !ok || e.IsDir || !vfs.IsArchive(e.Name) {
-		a.info("Extract", "Put the cursor on a zip / tar / tar.gz / tar.bz2 archive.")
+		a.info("Extract", "Put the cursor on an archive: zip, tar, tar.gz, tar.bz2, tar.xz, 7z or rar.")
 		return
 	}
 	dt := p.other().tab()

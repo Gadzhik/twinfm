@@ -423,7 +423,7 @@ func (q *quickView) buildDir(ctx context.Context, f vfs.FS, full string, e vfs.E
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].size > items[j].size })
 		var sb strings.Builder
-		fmt.Fprintf(&sb, "%s in %d files, %d folders   modified %s", humanSize(size), files, dirs, e.ModTime.Format("2006-01-02 15:04"))
+		fmt.Fprintf(&sb, "%s in %s, %s   modified %s", humanSize(size), plural(files, "file"), plural(dirs, "folder"), e.ModTime.Format("2006-01-02 15:04"))
 		if len(items) > 1 && size > 0 {
 			sb.WriteString("\nLargest: ")
 			for i, it := range items {
@@ -538,4 +538,12 @@ func (a *App) cursorMoved(p *Panel) {
 		return
 	}
 	a.qvTarget.qv.show(t.fs, t.path, e)
+}
+
+// plural returns "1 file", "2 files".
+func plural[N int | int64](n N, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
 }

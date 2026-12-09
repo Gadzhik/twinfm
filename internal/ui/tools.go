@@ -240,7 +240,7 @@ func (a *App) properties() {
 				if err != nil {
 					sizeLbl.SetText(err.Error())
 				} else {
-					sizeLbl.SetText(fmt.Sprintf("%s (%d bytes), %d files, %d folders", humanSize(s), s, nf, nd))
+					sizeLbl.SetText(fmt.Sprintf("%s (%d bytes), %s, %s", humanSize(s), s, plural(nf, "file"), plural(nd, "folder")))
 				}
 			})
 		}()
