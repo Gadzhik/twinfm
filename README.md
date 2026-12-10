@@ -74,7 +74,7 @@ twinfm.previewer({
 });
 ```
 
-**Plugins → Manage plugins** (Ctrl+Shift+P) opens the plugin manager, where you can:
+**Plugins → Manage plugins** opens the plugin manager, where you can:
 
 - turn plugins on and off;
 - reload them after editing;

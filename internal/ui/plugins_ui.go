@@ -59,7 +59,7 @@ func (a *App) reloadPlugins() {
 	}
 	note := fmt.Sprintf("Plugins reloaded: %d running", ok)
 	if bad > 0 {
-		note += fmt.Sprintf(", %d with errors (Ctrl+Shift+P)", bad)
+		note += fmt.Sprintf(", %d with errors (Plugins → Manage plugins)", bad)
 	}
 	a.setStatusNote(note)
 }

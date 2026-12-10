@@ -1,0 +1,101 @@
+package ui
+
+import (
+	"math"
+	"strings"
+	"unicode"
+)
+
+// fuzzyScore matches q against s as a subsequence (case-insensitive) and
+// returns a score, or -1. Matches at word starts and runs of consecutive
+// characters score higher, so "cpo" finds "Copy to other panel".
+func fuzzyScore(q, s string) int {
+	if q == "" {
+		return 0
+	}
+	qr := []rune(strings.ToLower(q))
+	sr := []rune(s)
+	lr := []rune(strings.ToLower(s))
+	score, qi, prev := 0, 0, -2
+	for i := 0; i < len(lr) && qi < len(qr); i++ {
+		if qr[qi] == ' ' { // spaces in the query match anything
+			qi++
+			prev = -2
+			if qi == len(qr) {
+				break
+			}
+		}
+		if lr[i] != qr[qi] {
+			continue
+		}
+		score += 10
+		if i == prev+1 {
+			score += 15
+		}
+		if i == 0 || isWordStart(sr, i) {
+			score += 20
+		}
+		if gap := i - prev - 1; prev >= 0 && gap > 0 {
+			score -= min(gap, 5)
+		}
+		prev = i
+		qi++
+	}
+	for qi < len(qr) && qr[qi] == ' ' {
+		qi++
+	}
+	if qi < len(qr) {
+		return -1
+	}
+	return score - len(sr)/8 // shorter texts first among equals
+}
+
+func isWordStart(s []rune, i int) bool {
+	p := s[i-1]
+	switch p {
+	case ' ', '/', '\\', '-', '_', '.', ':', '›', '(':
+		return true
+	}
+	return unicode.IsLower(p) && unicode.IsUpper(s[i])
+}
+
+// dirScore ranks a folder for a jump query, zoxide style: the words must
+// appear in the path in this order and the last one in the folder's own
+// name ("proj aur" → ~/Projects/aurora). Otherwise a fuzzy match on the
+// name still counts, lower. frec is the folder's frecency.
+func dirScore(q, path string, frec float64) int {
+	words := strings.Fields(strings.ToLower(q))
+	if len(words) == 0 {
+		return int(100 * math.Log1p(frec))
+	}
+	lp := strings.ToLower(strings.ReplaceAll(path, "\\", "/"))
+	base := lp[strings.LastIndex(strings.TrimSuffix(lp, "/"), "/")+1:]
+	bonus := int(100 * math.Log1p(frec))
+	pos, ok := 0, true
+	for i, w := range words {
+		j := strings.Index(lp[pos:], w)
+		if j < 0 {
+			ok = false
+			break
+		}
+		pos += j + len(w)
+		if i == len(words)-1 && !strings.Contains(base, w) {
+			ok = false
+		}
+	}
+	if ok {
+		last := words[len(words)-1]
+		s := 1000
+		switch {
+		case base == last:
+			s += 500
+		case strings.HasPrefix(base, last):
+			s += 250
+		}
+		return s + bonus
+	}
+	if f := fuzzyScore(q, base); f >= 0 {
+		return 300 + f + bonus
+	}
+	return -1
+}

@@ -37,9 +37,11 @@ type App struct {
 	jobs        jobManager        // operations and their queue
 	drag        *dragState        // files being dragged between panels
 	plugins     *plugins.Manager  // JavaScript plugins
-	pluginsView *pluginsView      // the plugin manager, when open
-	dropMenu    *fyne.Menu        // last copy/move menu shown after a drop
-	dragLayer   *fyne.Container   // holds the drag "ghost" above everything
+	pluginsView *pluginsView
+	pal         *palette           // the Ctrl+P palette, when open
+	dirs        *config.DirHistory // folders opened, for Ctrl+P      // the plugin manager, when open
+	dropMenu    *fyne.Menu         // last copy/move menu shown after a drop
+	dragLayer   *fyne.Container    // holds the drag "ghost" above everything
 	clip        clipboard
 	cmdLine     *widget.Entry
 	term        *termPane
@@ -118,6 +120,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 		conns: map[string]vfs.FS{},
 	}
 	a.jobs = jobManager{a: a}
+	a.dirs = config.LoadDirHistory(cfg.DirHistoryPath())
 	a.loadPlugins()
 	a.applyTheme()
 	useSystemIcons = !a.cfg.ClassicIcons
@@ -212,6 +215,7 @@ func (a *App) restoreTabs(p *Panel, st config.PanelState) {
 }
 
 func (a *App) saveState() {
+	_ = a.dirs.Save()
 	for i, p := range a.panels {
 		ps := config.PanelState{Active: p.active}
 		for _, t := range p.tabs {

@@ -49,6 +49,7 @@ type Tab struct {
 	fwd      []location
 	loadGen  int
 	loading  bool
+	visited  string // last folder counted in the Ctrl+P history
 	err      error
 }
 
@@ -288,6 +289,10 @@ func (p *Panel) load(t *Tab, focusName string) {
 				}
 			} else {
 				t.all = entries
+				if _, local := f.(*vfs.Local); local && t.visited != dir {
+					t.visited = dir // reloads of the same folder do not count
+					p.app.dirs.Visit(dir)
+				}
 			}
 			p.rebuild(t, focusName)
 		})

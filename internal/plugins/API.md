@@ -4,7 +4,7 @@ A plugin is a JavaScript file in the plugin folder:
 
 `{{DIR}}`
 
-Every `*.js` file there is loaded at start and with **Plugins → Reload plugins** (or **R** in the plugin manager, **Ctrl+Shift+P**). Plugins run inside TwinFM: nothing has to be installed. The language is modern JavaScript (ES5 with most of ES6: `let`, `const`, arrow functions, template strings, classes); there is no `require`, no DOM and no network access.
+Every `*.js` file there is loaded at start and with **Plugins → Reload plugins** (or **R** in **Plugins → Manage plugins**). Plugins run inside TwinFM: nothing has to be installed. The language is modern JavaScript (ES5 with most of ES6: `let`, `const`, arrow functions, template strings, classes); there is no `require`, no DOM and no network access.
 
 ## A first plugin
 

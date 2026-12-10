@@ -71,11 +71,13 @@ func defaultActions() []Action {
 		{"focus_cmd", "Focus command line", "Commands", []string{"Ctrl+E"}, func(a *App) { a.win.Canvas().Focus(a.cmdLine) }},
 		{"focus_addr", "Edit address", "Commands", []string{"Ctrl+L"}, func(a *App) { a.win.Canvas().Focus(a.activePanel().addr) }},
 		{"refresh", "Refresh", "Commands", []string{"Ctrl+R"}, (*App).refreshBoth},
+		{"palette", "Go to folder, bookmark or tab…", "Commands", []string{"Ctrl+P"}, (*App).showPalette},
+		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"hotkeys", "Configure hotkeys…", "Commands", nil, (*App).showHotkeys},
 		{"user_commands", "Edit user commands…", "Commands", nil, (*App).showUserCommands},
 		{"editor_settings", "Editor…", "Commands", nil, (*App).showEditorSettings},
 		// plugins
-		{"plugins", "Manage plugins…", "Plugins", []string{"Ctrl+Shift+P"}, (*App).showPlugins},
+		{"plugins", "Manage plugins…", "Plugins", nil, (*App).showPlugins},
 		{"plugins_reload", "Reload plugins", "Plugins", nil, (*App).reloadPlugins},
 		{"plugins_api", "Plugin API reference", "Plugins", nil, (*App).showPluginAPI},
 		// navigation & tabs
