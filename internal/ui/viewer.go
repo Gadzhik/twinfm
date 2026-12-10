@@ -10,6 +10,7 @@ import (
 	"strings"
 	"twinfm/internal/media"
 	"twinfm/internal/plugins"
+	"twinfm/internal/sqlitedb"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -74,6 +75,15 @@ func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
 		data, trunc, err := readHead(f, p, e)
 		if err != nil {
 			return nil, err
+		}
+		if lp, ok := f.(vfs.LocalPather); ok && bytes.HasPrefix(data, []byte(sqlitedb.Magic)) {
+			if db, err := sqlitedb.Open(lp.LocalPath(p)); err == nil {
+				objs, err := db.Objects(context.Background())
+				if err == nil {
+					return func() { a.showSQLite(db, objs, e.Name) }, nil
+				}
+				db.Close() // unreadable: the hex view
+			}
 		}
 		plug, ok, perr := a.pluginPreview(context.Background(), f, p, e)
 		if !ok || perr != nil {
