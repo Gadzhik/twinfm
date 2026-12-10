@@ -345,10 +345,14 @@ func (a *App) gitMenuItems(p *Panel) []*fyne.MenuItem {
 	sub := fyne.NewMenuItem(tr("Git"), nil)
 	sub.ChildMenu = fyne.NewMenu("",
 		a.menuItem("git_diff"),
+		a.menuItem("git_log"),
 		a.menuItem("git_stage"),
 		a.menuItem("git_discard"),
 		fyne.NewMenuItemSeparator(),
 		a.menuItem("git_commit"),
+		a.menuItem("git_branch"),
+		a.menuItem("git_pull"),
+		a.menuItem("git_push"),
 	)
 	return []*fyne.MenuItem{sub}
 }

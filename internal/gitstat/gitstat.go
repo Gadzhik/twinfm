@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -50,6 +51,11 @@ func run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	}
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.quotepath=off", "--no-optional-locks"}, args...)...)
 	cmd.Dir = dir
+	// never wait for a password on a terminal nobody sees
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	if os.Getenv("GIT_SSH_COMMAND") == "" {
+		cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+	}
 	hideWindow(cmd)
 	var errb bytes.Buffer
 	cmd.Stderr = &errb
@@ -284,4 +290,158 @@ func Show(ctx context.Context, root, rev, path string) ([]byte, bool, error) {
 	}
 	out, err := run(ctx, root, "show", spec)
 	return out, true, err
+}
+
+// LogEntry is one commit of the history.
+type LogEntry struct {
+	Hash, Short, Author, Subject string
+	Date                         time.Time
+}
+
+// Log returns up to n commits touching path (a file or folder; the whole
+// repository when path is root), newest first; renames of a file are
+// followed.
+func Log(ctx context.Context, root, path string, n int) ([]LogEntry, error) {
+	args := []string{"log", fmt.Sprintf("-n%d", n), "--format=%H%x1f%h%x1f%an%x1f%at%x1f%s%x1e"}
+	r, err := rel(root, path)
+	if err != nil {
+		return nil, err
+	}
+	if r != "." {
+		if fi, err := os.Stat(path); err == nil && !fi.IsDir() {
+			args = append(args, "--follow")
+		}
+		args = append(args, "--", r)
+	}
+	out, err := run(ctx, root, args...)
+	if err != nil {
+		if strings.Contains(err.Error(), "does not have any commits") {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var cs []LogEntry
+	for _, rec := range strings.Split(string(out), "\x1e") {
+		f := strings.Split(strings.TrimSpace(rec), "\x1f")
+		if len(f) != 5 {
+			continue
+		}
+		ts, _ := strconv.ParseInt(f[3], 10, 64)
+		cs = append(cs, LogEntry{Hash: f[0], Short: f[1], Author: f[2], Date: time.Unix(ts, 0), Subject: f[4]})
+	}
+	return cs, nil
+}
+
+// PathAt returns where the file now at path was in commit hash (it may have
+// been renamed since), as a slash path relative to root; "" when the commit
+// does not hold it.
+func PathAt(ctx context.Context, root, hash, path string) string {
+	r, err := rel(root, path)
+	if err != nil {
+		return ""
+	}
+	out, err := run(ctx, root, "log", "--follow", "--name-only", "--format=%H", "--", r)
+	if err != nil {
+		return ""
+	}
+	// lines: hash, empty, name, empty, hash…
+	lines := strings.Split(string(out), "\n")
+	for i, l := range lines {
+		if strings.TrimSpace(l) == hash {
+			for _, m := range lines[i+1:] {
+				if m = strings.TrimSpace(m); m != "" {
+					return m
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// ShowRel returns the file at slash path relp in commit rev; ok is false
+// when it is not there.
+func ShowRel(ctx context.Context, root, rev, relp string) ([]byte, bool) {
+	spec := rev + ":" + relp
+	if _, err := run(ctx, root, "cat-file", "-e", spec); err != nil {
+		return nil, false
+	}
+	out, err := run(ctx, root, "show", spec)
+	return out, err == nil
+}
+
+// CommitText describes a commit: message and changed files.
+func CommitText(ctx context.Context, root, hash string) (string, error) {
+	out, err := run(ctx, root, "show", "--stat", "--format=commit %H%nAuthor: %an <%ae>%nDate:   %ad%n%n%B", hash)
+	return string(out), err
+}
+
+// Branches lists the local branches and returns the current one.
+func Branches(ctx context.Context, root string) ([]string, string, error) {
+	out, err := run(ctx, root, "branch", "--format=%(HEAD)%(refname:short)")
+	if err != nil {
+		return nil, "", err
+	}
+	var bs []string
+	cur := ""
+	for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if l == "" {
+			continue
+		}
+		name := strings.TrimSpace(l[1:])
+		if l[0] == '*' {
+			cur = name
+		}
+		if !strings.HasPrefix(name, "(") { // "(HEAD detached at …)"
+			bs = append(bs, name)
+		}
+	}
+	return bs, cur, nil
+}
+
+// Switch checks out branch; git refuses when local changes would be lost.
+func Switch(ctx context.Context, root, branch string) error {
+	_, err := run(ctx, root, "switch", "--", branch)
+	if err != nil && strings.Contains(err.Error(), "is not a git command") {
+		_, err = run(ctx, root, "checkout", branch, "--")
+	}
+	return err
+}
+
+// NewBranch creates branch at HEAD and switches to it.
+func NewBranch(ctx context.Context, root, branch string) error {
+	_, err := run(ctx, root, "switch", "-c", branch)
+	return err
+}
+
+// Pull fetches and fast-forwards the current branch (never merges).
+func Pull(ctx context.Context, root string) (string, error) {
+	out, err := runAll(ctx, root, "pull", "--ff-only")
+	return lastLine(out), err
+}
+
+// Push pushes the current branch to its upstream, setting it on the first
+// push of a new branch.
+func Push(ctx context.Context, root string) (string, error) {
+	out, err := runAll(ctx, root, "push")
+	if err != nil && strings.Contains(err.Error(), "has no upstream branch") {
+		_, cur, _ := Branches(ctx, root)
+		out, err = runAll(ctx, root, "push", "--set-upstream", "origin", cur)
+	}
+	return lastLine(out), err
+}
+
+// runAll is run, returning stderr too (git reports progress there).
+func runAll(ctx context.Context, dir string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	out, err := run(ctx, dir, args...)
+	return string(out), err
+}
+
+func lastLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.LastIndex(s, "\n"); i >= 0 {
+		s = s[i+1:]
+	}
+	return strings.TrimSpace(s)
 }

@@ -10,7 +10,7 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 - **Jump anywhere** (Ctrl+P): folders you use, ranked by how often and how recently you opened them (type `proj aur` for `~/Projects/aurora`), bookmarks, tabs and paths. **Ctrl+Shift+P** runs any command by name
 - **Cloud storage** (Ctrl+Shift+N): Google Drive, OneDrive, Dropbox, S3 and the other clouds of [rclone](https://rclone.org) open as folders — copy, view, rename and delete as on a disk
 - **English and Russian** interface (View → Language; the system language by default)
-- **Git** in the panels: changed, staged, new and ignored files in colour, the branch in the status line; stage, commit and diff with HEAD from the Git menu
+- **Git** in the panels: changed, staged, new and ignored files in colour, the branch in the status line; stage, commit, diff with HEAD, history of a file, branches, pull and push from the Git menu
 - **Compare files** (Ctrl+Shift+F3): side by side, changed words marked, copy changes across and save
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space, with the biggest items listed. **Find duplicates** (Ctrl+Shift+D) compares files by content and deletes the extra copies
 - **Copy, move and delete between any two places**: local disks, archives, SFTP, FTP/FTPS, WebDAV, SMB and S3. Operations show progress and speed, can be paused and cancelled, and ask how to resolve conflicts (overwrite, skip, keep both, or the same for all)

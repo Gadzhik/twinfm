@@ -36,7 +36,9 @@ func openDiff(t *testing.T, a *App, action string) *diffView {
 		uiDoWait(func() {
 			for _, p := range a.panels {
 				if p.doc != nil {
-					v, _ = p.doc.owner.(*diffView)
+					if x, ok := p.doc.owner.(*diffView); ok {
+						v = x
+					}
 				}
 			}
 		})
@@ -185,4 +187,78 @@ func TestGitPanel(t *testing.T) {
 			t.Errorf("still shown: %v %q", l.tab().git, l.status.Text)
 		}
 	})
+}
+
+func TestGitHistory(t *testing.T) {
+	if !gitstat.Available() {
+		t.Skip("no git")
+	}
+	for k, v := range map[string]string{"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+		"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"} {
+		t.Setenv(k, v)
+	}
+	dir := t.TempDir()
+	git := func(args ...string) {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	git("init", "-q", "-b", "main")
+	put(t, filepath.Join(dir, "a.txt"), []byte("one\n"))
+	git("add", ".")
+	git("commit", "-q", "-m", "add a")
+	put(t, filepath.Join(dir, "a.txt"), []byte("one\ntwo\n"))
+	git("commit", "-qam", "more a")
+
+	a := duApp(t, dir)
+	l := a.panels[0]
+	cursorOn(t, l, "a.txt")
+	uiDoWait(func() { a.runAction("git_log") })
+	var h *historyView
+	waitFor(t, func() bool {
+		uiDoWait(func() {
+			if r := a.panels[1]; r.doc != nil {
+				h, _ = r.doc.owner.(*historyView)
+			}
+		})
+		return h != nil
+	})
+	uiDoWait(func() {
+		if len(h.log) != 2 || h.log[0].Subject != "more a" || !strings.Contains(h.status.Text, "1 of 2") {
+			t.Fatalf("log %+v %q", h.log, h.status.Text)
+		}
+	})
+	// Enter: the diff of the newest commit adds one line
+	key(a, fyne.KeyReturn)
+	var d *diffView
+	waitFor(t, func() bool {
+		uiDoWait(func() {
+			for _, p := range a.panels {
+				if p.doc != nil {
+					if x, ok := p.doc.owner.(*diffView); ok {
+						d = x
+					}
+				}
+			}
+		})
+		return d != nil
+	})
+	uiDoWait(func() {
+		if len(d.hunks) != 1 || d.hunks[0].b1-d.hunks[0].b0 != 1 || d.r.writable || d.l.writable {
+			t.Fatalf("commit diff %+v", d.hunks)
+		}
+		d.frame.Close()
+	})
+	// branches: create and come back
+	uiDoWait(func() {
+		if err := gitstat.NewBranch(t.Context(), dir, "topic"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	bs, cur, _ := gitstat.Branches(t.Context(), dir)
+	if cur != "topic" || len(bs) != 2 {
+		t.Fatalf("%v %q", bs, cur)
+	}
 }

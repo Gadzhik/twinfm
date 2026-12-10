@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -114,5 +115,83 @@ func TestStatus(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "two\n" {
 		t.Fatalf("discard: %q", b)
+	}
+}
+
+func TestHistoryAndBranches(t *testing.T) {
+	if !Available() {
+		t.Skip("no git")
+	}
+	for k, v := range map[string]string{"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "Ann",
+		"GIT_AUTHOR_EMAIL": "a@example.com", "GIT_COMMITTER_NAME": "Ann", "GIT_COMMITTER_EMAIL": "a@example.com"} {
+		t.Setenv(k, v)
+	}
+	ctx := context.Background()
+	remote := t.TempDir()
+	git(t, remote, "init", "-q", "--bare", "-b", "main")
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	git(t, dir, "remote", "add", "origin", remote)
+	if cs, err := Log(ctx, dir, dir, 10); err != nil || len(cs) != 0 {
+		t.Fatalf("log before the first commit: %v %v", cs, err)
+	}
+	write(t, filepath.Join(dir, "old.txt"), "v1\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "first")
+	git(t, dir, "mv", "old.txt", "new.txt")
+	git(t, dir, "commit", "-q", "-m", "rename")
+	write(t, filepath.Join(dir, "new.txt"), "v2\n")
+	git(t, dir, "commit", "-qam", "second")
+
+	cs, err := Log(ctx, dir, filepath.Join(dir, "new.txt"), 10)
+	if err != nil || len(cs) != 3 || cs[0].Subject != "second" || cs[2].Subject != "first" || cs[0].Author != "t" || cs[0].Date.IsZero() {
+		t.Fatalf("log %+v %v", cs, err)
+	}
+	if p := PathAt(ctx, dir, cs[2].Hash, filepath.Join(dir, "new.txt")); p != "old.txt" {
+		t.Fatalf("path at first: %q", p)
+	}
+	if b, ok := ShowRel(ctx, dir, cs[2].Hash, "old.txt"); !ok || string(b) != "v1\n" {
+		t.Fatalf("show %q", b)
+	}
+	if txt, err := CommitText(ctx, dir, cs[0].Hash); err != nil || !strings.Contains(txt, "second") || !strings.Contains(txt, "new.txt") {
+		t.Fatalf("commit text %q %v", txt, err)
+	}
+	// push sets the upstream; a new branch; switching back
+	if _, err := Push(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := Read(ctx, dir)
+	if s.Ahead != 0 {
+		t.Errorf("ahead after push: %d", s.Ahead)
+	}
+	if err := NewBranch(ctx, dir, "feature"); err != nil {
+		t.Fatal(err)
+	}
+	bs, cur, err := Branches(ctx, dir)
+	if err != nil || cur != "feature" || len(bs) != 2 {
+		t.Fatalf("branches %v %q %v", bs, cur, err)
+	}
+	if _, err := Push(ctx, dir); err != nil { // first push of a new branch
+		t.Fatal(err)
+	}
+	if err := Switch(ctx, dir, "main"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Pull(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	// a clone that is behind pulls the new commit
+	clone := t.TempDir()
+	git(t, clone, "clone", "-q", remote, ".")
+	write(t, filepath.Join(dir, "new.txt"), "v3\n")
+	git(t, dir, "commit", "-qam", "third")
+	if _, err := Push(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Pull(ctx, clone); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(clone, "new.txt")); string(b) != "v3\n" {
+		t.Fatalf("pulled %q", b)
 	}
 }

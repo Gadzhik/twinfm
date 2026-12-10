@@ -84,6 +84,10 @@ func defaultActions() []Action {
 		{"git_stage", "Stage / unstage", "Git", []string{"Ctrl+Shift+Insert"}, (*App).gitStage},
 		{"git_discard", "Discard changes…", "Git", nil, (*App).gitDiscard},
 		{"git_commit", "Commit…", "Git", []string{"Ctrl+Shift+K"}, (*App).gitCommit},
+		{"git_log", "History", "Git", []string{"Ctrl+Shift+L"}, (*App).gitHistory},
+		{"git_branch", "Switch branch…", "Git", []string{"Ctrl+Shift+B"}, (*App).gitBranch},
+		{"git_pull", "Pull", "Git", nil, (*App).gitPull},
+		{"git_push", "Push", "Git", nil, (*App).gitPush},
 		{"git_toggle", "Show git status in panels", "Git", nil, (*App).toggleGit},
 		// plugins
 		{"plugins", "Manage plugins…", "Plugins", nil, (*App).showPlugins},
