@@ -104,7 +104,9 @@ func TestAICommitMessage(t *testing.T) {
 func TestAICredentials(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home on Windows
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("APPDATA", t.TempDir())
 	keyring.MockInit()
@@ -118,7 +120,7 @@ func TestAICredentials(t *testing.T) {
 		t.Fatal("stored key not found")
 	}
 	keyring.Delete(keyringService, keyringUser)
-	os.MkdirAll(filepath.Join(os.Getenv("HOME"), ".config", "anthropic"), 0o700)
+	os.MkdirAll(filepath.Join(home, ".config", "anthropic"), 0o700)
 	if !aiCredentials() {
 		t.Fatal("ant profile not seen")
 	}
