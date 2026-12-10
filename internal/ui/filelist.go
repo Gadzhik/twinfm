@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/gitstat"
 	"twinfm/internal/ops"
 	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
@@ -290,6 +291,9 @@ func (fl *FileList) updateRow(id int, r *fileRow) {
 	fg := theme.Color(theme.ColorNameForeground)
 	if !isUp && e.Hidden() {
 		fg = theme.Color(theme.ColorNameDisabled)
+	}
+	if c, ok := gitColor(gitstat.Lookup(t.git, e.Name)); ok && !isUp {
+		fg = c
 	}
 	if st, ok := t.cmp[e.Name]; ok {
 		switch st {

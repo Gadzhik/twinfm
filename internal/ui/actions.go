@@ -684,6 +684,11 @@ func (a *App) showContextMenu(p *Panel, pos fyne.Position) {
 	if e.IsDir && e.Name != ".." {
 		items = append(items, item("Open in new tab", a.openInNewTab), item("Calculate size", func() { a.calcSize(p, e.Name) }))
 	}
+	if g := a.gitMenuItems(p); g != nil {
+		items = append(items, fyne.NewMenuItemSeparator())
+		items = append(items, g...)
+		items = append(items, fyne.NewMenuItemSeparator())
+	}
 	items = append(items,
 		item("Checksums (Ctrl+K)", a.checksums),
 		item("Copy path", a.copyPaths),

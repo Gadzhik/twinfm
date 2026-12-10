@@ -8,6 +8,8 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 
 - **Two panels** with **tabs**, **history** (Alt+←/→) and **bookmarks** (Ctrl+D / Ctrl+B)
 - **Jump anywhere** (Ctrl+P): folders you use, ranked by how often and how recently you opened them (type `proj aur` for `~/Projects/aurora`), bookmarks, tabs and paths. **Ctrl+Shift+P** runs any command by name
+- **Git** in the panels: changed, staged, new and ignored files in colour, the branch in the status line; stage, commit and diff with HEAD from the Git menu
+- **Compare files** (Ctrl+Shift+F3): side by side, changed words marked, copy changes across and save
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space, with the biggest items listed. **Find duplicates** (Ctrl+Shift+D) compares files by content and deletes the extra copies
 - **Copy, move and delete between any two places**: local disks, archives, SFTP, FTP/FTPS, WebDAV, SMB and S3. Operations show progress and speed, can be paused and cancelled, and ask how to resolve conflicts (overwrite, skip, keep both, or the same for all)
 - **Operations queue**: press F2 in the copy/move dialog to queue an operation. Queued operations run one after another, and Ctrl+J lists them so you can pause, cancel or reorder
@@ -45,6 +47,8 @@ F1 shows every keyboard shortcut.
 | **Operations queue** (Ctrl+J): pause, cancel, reorder | A **plugin** previews CSV files as a table |
 | ![Jump to a folder](docs/screenshots/palette.png) | ![Duplicates](docs/screenshots/duplicates.png) |
 | **Ctrl+P**: jump to the folders you use | **Duplicates**: mark the extra copies, delete them |
+| ![Git status in the panel](docs/screenshots/git.png) | ![Diff with HEAD](docs/screenshots/diff.png) |
+| **Git**: changed (yellow), staged (blue), new (green), ignored (dim) | **Diff with HEAD** (Ctrl+Shift+G) / **compare files** (Ctrl+Shift+F3) |
 
 ![Disk usage treemap](docs/screenshots/disk-usage.png)
 

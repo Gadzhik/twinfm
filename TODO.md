@@ -7,8 +7,12 @@ other side sees it after `git pull`.
 
 ## In progress
 
-- [Linux] Git in the panels: file status colours, branch in the status line, stage / commit / diff from the panel
-- [Linux] File diff: two files side by side, changes highlighted, jump between them, copy blocks across
+(nothing)
+
+## Done since v0.1.0 (please check on Windows too)
+
+- Git in the panels (`internal/gitstat`, `internal/ui/git.go`): runs `git.exe` with a hidden console window (`CREATE_NO_WINDOW`), so check that no console flashes when a folder of a repository opens, and that colours / the branch appear (Git for Windows must be in PATH; without it the panels show no git state)
+- Compare files, Ctrl+Shift+F3 (`internal/diff`, `internal/ui/diffview.go`): check CRLF files (line ends are kept when saving) and Alt+← / Alt+→
 
 ## Windows (for the Windows laptop)
 

@@ -11,6 +11,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/gitstat"
 	"twinfm/internal/ops"
 	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
@@ -49,7 +50,10 @@ type Tab struct {
 	fwd      []location
 	loadGen  int
 	loading  bool
-	visited  string // last folder counted in the Ctrl+P history
+	visited  string                   // last folder counted in the Ctrl+P history
+	git      map[string]gitstat.State // git state of the entries (nil outside a work tree)
+	gitSt    *gitstat.Status
+	gitGen   int
 	err      error
 }
 
@@ -296,6 +300,7 @@ func (p *Panel) load(t *Tab, focusName string) {
 					p.app.dirs.Visit(dir)
 				}
 			}
+			p.loadGit(t)
 			p.rebuild(t, focusName)
 		})
 	}()
@@ -404,7 +409,7 @@ func (p *Panel) updateStatus() {
 	if t.filter != "" {
 		s = fmt.Sprintf("Filter: %q  —  %s", t.filter, s)
 	}
-	p.status.SetText(s)
+	p.status.SetText(gitStatusText(t.gitSt) + s)
 	p.free.SetText("")
 	if lp, ok := t.fs.(vfs.LocalPather); ok {
 		if free, tot, ok := platform.FreeSpace(lp.LocalPath(t.path)); ok {

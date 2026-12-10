@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Git in the panels: in a git work tree file names are coloured (changed yellow, staged blue, new green, ignored dimmed, conflicts red) and the status line shows the branch, ahead / behind and the number of changes. The Git menu (and the context menu) stages and unstages (Ctrl+Shift+Insert), commits (Ctrl+Shift+K), discards changes and compares a file with HEAD (Ctrl+Shift+G); turn it off with Git → Show git status in panels. Needs the `git` command
+- Compare files (Ctrl+Shift+F3): two files side by side, the changed words marked; N / P jump between changes, Alt+← / Alt+→ copy a change to the other side, Ctrl+S saves. Compares the file under the cursor with the other panel's file, or two selected files
+
 ## v0.1.0
 
 The first release of TwinFM, a dual-pane file manager for Linux and Windows.

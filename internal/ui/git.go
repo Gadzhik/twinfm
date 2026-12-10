@@ -1,0 +1,354 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"image/color"
+	"os"
+	"strings"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+
+	"twinfm/internal/gitstat"
+	"twinfm/internal/vfs"
+)
+
+// Git in the panels: in a local folder inside a git work tree the file
+// names are coloured by their state, the status line shows the branch, and
+// the Git menu stages, commits, discards and compares with HEAD.
+
+var (
+	colGitModified  = color.NRGBA{R: 0xe2, G: 0xc0, B: 0x4d, A: 0xff}
+	colGitStaged    = color.NRGBA{R: 0x4d, G: 0xa3, B: 0xff, A: 0xff}
+	colGitUntracked = color.NRGBA{R: 0x4c, G: 0xd1, B: 0x6a, A: 0xff}
+	colGitConflict  = color.NRGBA{R: 0xf1, G: 0x4c, B: 0x4c, A: 0xff}
+)
+
+// gitColor returns the colour for a state; ok is false for clean files.
+func gitColor(s gitstat.State) (color.Color, bool) {
+	switch s {
+	case gitstat.Modified:
+		return colGitModified, true
+	case gitstat.Staged:
+		return colGitStaged, true
+	case gitstat.Untracked:
+		return colGitUntracked, true
+	case gitstat.Conflict:
+		return colGitConflict, true
+	case gitstat.Ignored:
+		return theme.Color(theme.ColorNameDisabled), true
+	}
+	return nil, false
+}
+
+// loadGit reads the git state of t's folder in the background.
+func (p *Panel) loadGit(t *Tab) {
+	t.gitGen++
+	gen := t.gitGen
+	lp, ok := t.fs.(*vfs.Local)
+	if !ok || p.app.cfg.HideGit || !gitstat.Available() {
+		t.git, t.gitSt = nil, nil
+		return
+	}
+	dir := lp.LocalPath(t.path)
+	go func() {
+		st, err := gitstat.Read(context.Background(), dir)
+		uiDo(func() {
+			if gen != t.gitGen {
+				return
+			}
+			t.gitSt = nil
+			t.git = nil
+			if err == nil && st != nil {
+				t.gitSt = st
+				t.git = st.For(dir)
+			}
+			if p.tab() == t {
+				p.list.refreshAll()
+				p.updateStatus()
+			}
+		})
+	}()
+}
+
+// gitStatusText is the branch part of the status line.
+func gitStatusText(st *gitstat.Status) string {
+	if st == nil {
+		return ""
+	}
+	b := st.Branch
+	if b == "" {
+		b = "(" + st.Head + ")"
+	}
+	s := "⎇ " + b
+	if st.Ahead > 0 {
+		s += fmt.Sprintf(" ↑%d", st.Ahead)
+	}
+	if st.Behind > 0 {
+		s += fmt.Sprintf(" ↓%d", st.Behind)
+	}
+	if st.Changed > 0 {
+		s += fmt.Sprintf(" ●%d", st.Changed)
+	}
+	return s + "   "
+}
+
+func (a *App) toggleGit() {
+	a.cfg.HideGit = !a.cfg.HideGit
+	for _, p := range a.panels {
+		for _, t := range p.tabs {
+			p.loadGit(t)
+		}
+		p.list.refreshAll()
+		p.updateStatus()
+	}
+	if a.cfg.HideGit {
+		a.setStatusNote("Git status hidden")
+	} else {
+		a.setStatusNote("Git status shown")
+	}
+}
+
+// gitTargets returns the repository and the files the git commands act on:
+// the selection, or the item under the cursor.
+func (a *App) gitTargets() (*gitstat.Status, []string, error) {
+	p := a.activePanel()
+	t := p.tab()
+	lp, ok := t.fs.(*vfs.Local)
+	if !ok {
+		return nil, nil, errors.New("git works in local folders")
+	}
+	if !gitstat.Available() {
+		return nil, nil, gitstat.ErrNoGit
+	}
+	st, err := gitstat.Read(context.Background(), lp.LocalPath(t.path))
+	if err != nil {
+		return nil, nil, err
+	}
+	if st == nil {
+		return nil, nil, fmt.Errorf("%s is not in a git repository", t.Display())
+	}
+	var paths []string
+	for _, it := range p.selectedItems() {
+		if it.Entry.Name != ".." {
+			paths = append(paths, lp.LocalPath(it.Path))
+		}
+	}
+	return st, paths, nil
+}
+
+// gitRun runs a git command off the UI thread, then refreshes the panels.
+func (a *App) gitRun(msg string, fn func(ctx context.Context) (string, error)) {
+	a.runQuick(msg, func() (func(), error) {
+		note, err := fn(context.Background())
+		if err != nil {
+			return nil, err
+		}
+		return func() {
+			a.refreshBoth()
+			if note != "" {
+				a.setStatusNote(note)
+			}
+		}, nil
+	})
+}
+
+// gitStage stages the selected files, or unstages them when all of them
+// are staged already.
+func (a *App) gitStage() {
+	st, paths, err := a.gitTargets()
+	if err != nil {
+		a.showError(err)
+		return
+	}
+	if len(paths) == 0 {
+		return
+	}
+	t := a.activePanel().tab()
+	allStaged := true
+	for _, p := range paths {
+		if gitstat.Lookup(t.git, vfs.Base(p)) != gitstat.Staged {
+			allStaged = false
+		}
+	}
+	if allStaged {
+		a.gitRun("Unstaging…", func(ctx context.Context) (string, error) {
+			return "Unstaged " + plural(len(paths), "item"), gitstat.Unstage(ctx, st.Root, paths...)
+		})
+		return
+	}
+	a.gitRun("Staging…", func(ctx context.Context) (string, error) {
+		return "Staged " + plural(len(paths), "item"), gitstat.Stage(ctx, st.Root, paths...)
+	})
+}
+
+// gitDiscard throws away the changes of the selected tracked files.
+func (a *App) gitDiscard() {
+	st, paths, err := a.gitTargets()
+	if err != nil {
+		a.showError(err)
+		return
+	}
+	t := a.activePanel().tab()
+	var tracked []string
+	for _, p := range paths {
+		switch gitstat.Lookup(t.git, vfs.Base(p)) {
+		case gitstat.Modified, gitstat.Conflict:
+			tracked = append(tracked, p)
+		}
+	}
+	if len(tracked) == 0 {
+		a.info("Discard changes", "Nothing to discard: put the cursor on a changed file (yellow). New files are removed with Delete; staged changes are unstaged first.")
+		return
+	}
+	what := vfs.Base(tracked[0])
+	if len(tracked) > 1 {
+		what = plural(len(tracked), "item")
+	}
+	confirm(a.win, "Discard changes", fmt.Sprintf("Throw away the unstaged changes in %s? This cannot be undone.", what), "Discard", func(ok bool) {
+		if !ok {
+			return
+		}
+		a.gitRun("Discarding…", func(ctx context.Context) (string, error) {
+			return "Changes discarded", gitstat.Discard(ctx, st.Root, tracked...)
+		})
+	})
+}
+
+// gitCommit asks for a message and commits what is staged; with nothing
+// staged it offers to commit every change.
+func (a *App) gitCommit() {
+	st, _, err := a.gitTargets()
+	if err != nil {
+		a.showError(err)
+		return
+	}
+	staged, err := gitstat.StagedFiles(context.Background(), st.Root)
+	if err != nil {
+		a.showError(err)
+		return
+	}
+	all := len(staged) == 0
+	if all && st.Changed == 0 {
+		a.info("Commit", "There is nothing to commit: the work tree is clean.")
+		return
+	}
+	var info string
+	if all {
+		info = fmt.Sprintf("Nothing is staged: all %s will be committed (git add -A).", plural(st.Changed, "changed file"))
+	} else {
+		show := staged
+		if len(show) > 12 {
+			show = append(append([]string(nil), show[:12]...), fmt.Sprintf("… and %d more", len(staged)-12))
+		}
+		info = plural(len(staged), "staged file") + ":\n  " + strings.Join(show, "\n  ")
+	}
+	branch := st.Branch
+	if branch == "" {
+		branch = "detached HEAD"
+	}
+	lbl := widget.NewLabel(info)
+	lbl.Wrapping = fyne.TextWrapWord
+	msg := newDlgEntry()
+	msg.MultiLine = true
+	msg.Wrapping = fyne.TextWrapWord
+	msg.SetPlaceHolder("Commit message (Ctrl+Enter commits)")
+	msg.SetMinRowsVisible(4)
+	var d *dialog.ConfirmDialog
+	content := container.NewBorder(lbl, nil, nil, nil, msg)
+	d = dialog.NewCustomConfirm("Commit to "+branch, "Commit", "Cancel", content, func(ok bool) {
+		text := strings.TrimSpace(msg.Text)
+		if !ok {
+			return
+		}
+		if text == "" {
+			a.info("Commit", "Write a commit message first.")
+			return
+		}
+		a.gitRun("Committing…", func(ctx context.Context) (string, error) {
+			if all {
+				if err := gitstat.StageAll(ctx, st.Root); err != nil {
+					return "", err
+				}
+			}
+			sum, err := gitstat.Commit(ctx, st.Root, text)
+			return "Committed " + sum, err
+		})
+	}, a.win)
+	msg.onEsc = func() { d.Dismiss() }
+	msg.ctrlEnter = func() { d.Confirm() }
+	d.Resize(fyne.NewSize(560, 0))
+	d.Show()
+	a.win.Canvas().Focus(msg)
+}
+
+// gitDiff compares the file under the cursor with its last committed
+// version (or, for a staged file, with HEAD all the same: what the next
+// commit plus the unstaged work would change).
+func (a *App) gitDiff() {
+	p := a.activePanel()
+	t := p.tab()
+	e, ok := t.current()
+	if !ok || e.IsDir || e.Name == ".." {
+		a.info("Diff with HEAD", "Put the cursor on a file.")
+		return
+	}
+	st, _, err := a.gitTargets()
+	if err != nil {
+		a.showError(err)
+		return
+	}
+	lp := t.fs.(*vfs.Local)
+	path := lp.LocalPath(t.fs.Join(t.path, e.Name))
+	vpath := t.fs.Join(t.path, e.Name)
+	a.runQuick("Reading…", func() (func(), error) {
+		old, found, err := gitstat.Show(context.Background(), st.Root, "HEAD", path)
+		if err != nil {
+			return nil, err
+		}
+		if isBinary(old) {
+			return nil, fmt.Errorf("%s is not a text file", e.Name)
+		}
+		cur, err := readText(t.fs, vpath)
+		if err != nil {
+			if _, serr := os.Stat(path); serr != nil {
+				cur = nil // deleted in the work tree
+			} else {
+				return nil, err
+			}
+		}
+		title := e.Name + " @ HEAD"
+		if st.Head != "" {
+			title = e.Name + " @ " + st.Head
+		}
+		if !found {
+			title = e.Name + " (new file)"
+		}
+		left := diffSource{title: title, data: old}
+		right := diffSource{fs: t.fs, path: vpath, title: e.Name + " (working copy)", data: cur, writable: true}
+		return func() { a.showDiff(left, right) }, nil
+	})
+}
+
+// gitMenuItems are the Git entries of the file context menu, when the
+// panel shows a git work tree.
+func (a *App) gitMenuItems(p *Panel) []*fyne.MenuItem {
+	t := p.tab()
+	if t.gitSt == nil {
+		return nil
+	}
+	sub := fyne.NewMenuItem("Git", nil)
+	sub.ChildMenu = fyne.NewMenu("",
+		a.menuItem("git_diff"),
+		a.menuItem("git_stage"),
+		a.menuItem("git_discard"),
+		fyne.NewMenuItemSeparator(),
+		a.menuItem("git_commit"),
+	)
+	return []*fyne.MenuItem{sub}
+}

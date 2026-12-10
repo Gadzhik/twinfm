@@ -40,6 +40,7 @@ func defaultActions() []Action {
 		{"delete", "Delete to trash", "Files", []string{"F8", "Delete"}, func(a *App) { a.deleteSel(false) }},
 		{"delete_perm", "Delete permanently", "Files", []string{"Shift+Delete", "Shift+F8"}, func(a *App) { a.deleteSel(true) }},
 		{"open_default", "Open with default app", "Files", nil, (*App).openDefaultCurrent},
+		{"compare_files", "Compare files", "Files", []string{"Ctrl+Shift+F3"}, (*App).compareFiles},
 		{"pack", "Pack into archive", "Files", []string{"Alt+F5"}, (*App).pack},
 		{"extract", "Extract archive to other panel", "Files", []string{"Alt+F9"}, (*App).extract},
 		{"checksums", "Checksums MD5/SHA", "Files", []string{"Ctrl+K"}, (*App).checksums},
@@ -78,6 +79,12 @@ func defaultActions() []Action {
 		{"hotkeys", "Configure hotkeys…", "Commands", nil, (*App).showHotkeys},
 		{"user_commands", "Edit user commands…", "Commands", nil, (*App).showUserCommands},
 		{"editor_settings", "Editor…", "Commands", nil, (*App).showEditorSettings},
+		// git
+		{"git_diff", "Diff with HEAD", "Git", []string{"Ctrl+Shift+G"}, (*App).gitDiff},
+		{"git_stage", "Stage / unstage", "Git", []string{"Ctrl+Shift+Insert"}, (*App).gitStage},
+		{"git_discard", "Discard changes…", "Git", nil, (*App).gitDiscard},
+		{"git_commit", "Commit…", "Git", []string{"Ctrl+Shift+K"}, (*App).gitCommit},
+		{"git_toggle", "Show git status in panels", "Git", nil, (*App).toggleGit},
 		// plugins
 		{"plugins", "Manage plugins…", "Plugins", nil, (*App).showPlugins},
 		{"plugins_reload", "Reload plugins", "Plugins", nil, (*App).reloadPlugins},
@@ -339,6 +346,7 @@ func (a *App) buildMenu() *fyne.MainMenu {
 		cmds,
 		a.groupMenu("Tabs", "Tabs"),
 		a.groupMenu("Network", "Network"),
+		a.groupMenu("Git", "Git"),
 		a.groupMenu("View", "View"),
 		a.groupMenu("Bookmarks", "Bookmarks"),
 		a.pluginMenu(),

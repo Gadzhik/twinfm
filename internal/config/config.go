@@ -50,7 +50,8 @@ type Config struct {
 	Left          PanelState        `json:"left"`
 	Right         PanelState        `json:"right"`
 	ShowHidden    bool              `json:"show_hidden"`
-	Theme         string            `json:"theme"` // "dark", "light", "" = system
+	HideGit       bool              `json:"hide_git,omitempty"` // no git colours / branch in local folders
+	Theme         string            `json:"theme"`              // "dark", "light", "" = system
 	UseTrash      bool              `json:"use_trash"`
 	ConfirmDelete bool              `json:"confirm_delete"`
 	WindowW       float32           `json:"window_w"`
