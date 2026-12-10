@@ -213,6 +213,7 @@ func (a *App) showDiff(left, right diffSource) *diffView {
 	f.shortcuts["Alt+Left"] = func() { v.copyHunk(false) }
 	f.shortcuts["Alt+Down"] = func() { v.jump(1) }
 	f.shortcuts["Alt+Up"] = func() { v.jump(-1) }
+	f.shortcuts["Ctrl+I"] = func() { v.review() }
 	f.closeIntercept = v.askClose
 	v.recompute()
 	a.activePanel().other().openDoc(f)
