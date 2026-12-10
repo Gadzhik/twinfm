@@ -26,12 +26,21 @@ import (
 // runQuick runs fn in background with a small busy indicator; fn returns a UI continuation.
 func (a *App) runQuick(msg string, fn func() (func(), error)) {
 	d := dialog.NewCustomWithoutButtons(msg, widget.NewProgressBarInfinite(), a.win)
+	a.quickDlg = d
 	finished := make(chan struct{})
 	go func() {
 		select {
 		case <-finished:
 		case <-time.After(250 * time.Millisecond):
-			uiDo(d.Show)
+			uiDo(func() {
+				select {
+				case <-finished:
+				default:
+					if a.prompting == 0 {
+						d.Show()
+					}
+				}
+			})
 		}
 	}()
 	go func() {
@@ -39,6 +48,9 @@ func (a *App) runQuick(msg string, fn func() (func(), error)) {
 		close(finished)
 		uiDo(func() {
 			d.Hide()
+			if a.quickDlg == d {
+				a.quickDlg = nil
+			}
 			if err != nil {
 				a.showError(err)
 				return

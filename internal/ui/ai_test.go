@@ -254,7 +254,7 @@ func TestAICommandLine(t *testing.T) {
 	// "To the command line" puts the edited command there
 	var dl *aiCmdDialog
 	uiDoWait(func() {
-		dl = a.showAICommand("x", aiCommand{Command: "rm -rf build", Risk: "dangerous", Explanation: "Deletes build."})
+		dl = a.showAICommand("x", aiCommand{Command: "rm -rf build", Risk: "dangerous", Explanation: "Deletes build."}, nil)
 		dl.cmd.SetText("rm -rf ./build")
 	})
 	if dl.cmd.ctrlEnter != nil {
@@ -267,7 +267,7 @@ func TestAICommandLine(t *testing.T) {
 		t.Errorf("command line %q", line)
 	}
 	// no command: nothing to run
-	uiDoWait(func() { dl = a.showAICommand("x", aiCommand{Note: "unclear"}) })
+	uiDoWait(func() { dl = a.showAICommand("x", aiCommand{Note: "unclear"}, nil) })
 	if !dl.run.Disabled() || !dl.put.Disabled() {
 		t.Error("buttons on for an empty command")
 	}

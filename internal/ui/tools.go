@@ -665,7 +665,11 @@ func (a *App) hostKeyPrompt(host, fp string, changed bool) bool {
 		if changed {
 			msg = fmt.Sprintf(tr("WARNING: the host key for %s HAS CHANGED!\nThis could be a man-in-the-middle attack.\nNew fingerprint: %s\n\nConnect anyway (key will NOT be saved)?"), host, fp)
 		}
-		confirm(a.win, tr("Host key"), msg, tr("Trust"), func(ok bool) { ch <- ok })
+		a.prompting++ // the "Connecting…" progress must not cover the question
+		if a.quickDlg != nil {
+			a.quickDlg.Hide()
+		}
+		confirm(a.win, tr("Host key"), msg, tr("Trust"), func(ok bool) { a.prompting--; ch <- ok })
 	})
 	return <-ch
 }

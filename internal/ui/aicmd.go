@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"twinfm/internal/vfs"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -48,9 +49,12 @@ Write the explanation and the note in the language of the task.`
 // never run without the user pressing Run.
 func (a *App) aiCommandLine(task string) {
 	p := a.activePanel()
+	remote, isRemote := p.tab().fs.(vfs.Runner)
 	dir, ok := p.currentDirLocal()
-	if !ok {
-		a.info(tr("Command line"), tr("Commands run only in local folders."))
+	if isRemote {
+		dir = p.tab().path
+	} else if !ok {
+		a.info(tr("Command line"), tr("Commands run only in local folders and on servers connected over SFTP."))
 		return
 	}
 	shell := a.term.shellSel.Selected
@@ -62,7 +66,11 @@ func (a *App) aiCommandLine(task string) {
 		}
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "Operating system: %s\nShell: %s\nCurrent folder: %s\n", runtime.GOOS, shell, dir)
+	if isRemote {
+		fmt.Fprintf(&sb, "Where: a server reached over SSH (most likely Linux); the command runs there through the login shell, without a terminal for input\nCurrent folder on the server: %s\n", dir)
+	} else {
+		fmt.Fprintf(&sb, "Operating system: %s\nShell: %s\nCurrent folder: %s\n", runtime.GOOS, shell, dir)
+	}
 	if len(names) > 0 {
 		sb.WriteString("Selected (or under the cursor): " + strings.Join(names, ", ") + "\n")
 	}
@@ -74,7 +82,12 @@ func (a *App) aiCommandLine(task string) {
 			if err := c.AskJSON(context.Background(), aiCommandPrompt, []ai.Turn{{User: true, Text: req}}, "medium", aiCommandSchema, &out); err != nil {
 				return func() { a.aiError(err) }, nil
 			}
-			return func() { a.showAICommand(task, out) }, nil
+			if isRemote {
+				return func() {
+					a.showAICommand(task, out, func(s string) { a.showRemoteLog(remote, dir, s, p.reload) })
+				}, nil
+			}
+			return func() { a.showAICommand(task, out, nil) }, nil
 		})
 	}, func() { a.cmdLine.SetText("? " + task) })
 }
@@ -88,7 +101,8 @@ type aiCmdDialog struct {
 
 // showAICommand shows the proposed command: edit it, then run it in the
 // terminal or put it into the command line.
-func (a *App) showAICommand(task string, c aiCommand) *aiCmdDialog {
+// runRemote, when set, runs the command on a server instead of the terminal.
+func (a *App) showAICommand(task string, c aiCommand, runRemote func(string)) *aiCmdDialog {
 	taskL := widget.NewLabel(task)
 	taskL.TextStyle.Italic = true
 	taskL.Wrapping = fyne.TextWrapWord
@@ -119,12 +133,20 @@ func (a *App) showAICommand(task string, c aiCommand) *aiCmdDialog {
 		note.Hide()
 	}
 	var d *dialog.CustomDialog
-	run := widget.NewButtonWithIcon(tr("Run in the terminal"), theme.MediaPlayIcon(), func() {
+	runLabel := tr("Run in the terminal")
+	if runRemote != nil {
+		runLabel = tr("Run on the server")
+	}
+	run := widget.NewButtonWithIcon(runLabel, theme.MediaPlayIcon(), func() {
 		s := strings.TrimSpace(cmd.Text)
 		if s == "" {
 			return
 		}
 		d.Hide()
+		if runRemote != nil {
+			runRemote(s)
+			return
+		}
 		a.term.runCommand(s)
 	})
 	run.Importance = widget.HighImportance
@@ -151,7 +173,7 @@ func (a *App) showAICommand(task string, c aiCommand) *aiCmdDialog {
 			note.Show()
 		}
 	}
-	hint := widget.NewLabel(tr("Nothing runs until you press “Run in the terminal”.   Ctrl+Enter: run   Esc: cancel"))
+	hint := widget.NewLabel(fmt.Sprintf(tr("Nothing runs until you press “%s”.   Ctrl+Enter: run   Esc: cancel"), runLabel))
 	hint.Wrapping = fyne.TextWrapWord
 	content := container.NewVBox(taskL, cmd, expl, risk, note, hint,
 		container.NewHBox(layout.NewSpacer(), cancel, copyB, put, run))
@@ -159,7 +181,7 @@ func (a *App) showAICommand(task string, c aiCommand) *aiCmdDialog {
 	cmd.ctrlEnter = run.OnTapped
 	if c.Risk == "dangerous" {
 		cmd.ctrlEnter = nil // only the button, on purpose
-		hint.SetText(tr("Nothing runs until you press “Run in the terminal”.   Esc: cancel"))
+		hint.SetText(fmt.Sprintf(tr("Nothing runs until you press “%s”.   Esc: cancel"), runLabel))
 	}
 	d = dialog.NewCustomWithoutButtons(tr("Command from Claude"), content, a.win)
 	d.SetOnClosed(a.focusActive)

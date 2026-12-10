@@ -144,6 +144,27 @@ func (a *App) showCommandLog(title, name string, mk func(ctx context.Context) *e
 	return a.openLogView(v, func() { v.runCommand(mk(v.ctx)) })
 }
 
+// showRemoteLog runs cmdline on the server r, in dir, with its output in
+// the other panel; closing the view stops it. done (may be nil) runs on
+// the UI thread when it ends.
+func (a *App) showRemoteLog(r vfs.Runner, dir, cmdline string, done func()) *logView {
+	v := &logView{a: a, follow: true, title: r.Where() + ": " + cmdline, name: cmdline}
+	v.ctx, v.cancel = context.WithCancel(context.Background())
+	return a.openLogView(v, func() {
+		v.runProc(func(out io.Writer) (func() error, error) {
+			wait, err := r.Run(v.ctx, dir, cmdline, out)
+			if err != nil || done == nil {
+				return wait, err
+			}
+			return func() error {
+				err := wait()
+				uiDo(done)
+				return err
+			}, nil
+		})
+	})
+}
+
 func (a *App) openLogView(v *logView, run func()) *logView {
 	fr := newDocFrame(a)
 	fr.owner = v
@@ -215,16 +236,28 @@ func (a *App) openLogView(v *logView, run func()) *logView {
 
 // runCommand feeds the command's output to the view, a batch every 100 ms.
 func (v *logView) runCommand(cmd *exec.Cmd) {
+	v.runProc(func(out io.Writer) (func() error, error) {
+		cmd.Stdout, cmd.Stderr = out, out
+		if err := cmd.Start(); err != nil {
+			return nil, err
+		}
+		return cmd.Wait, nil
+	})
+}
+
+// runProc shows the output of something started by start (a local
+// process, a command on a server) until it ends.
+func (v *logView) runProc(start func(out io.Writer) (wait func() error, err error)) {
 	pr, pw := io.Pipe()
-	cmd.Stdout, cmd.Stderr = pw, pw
-	if err := cmd.Start(); err != nil {
+	wait, err := start(pw)
+	if err != nil {
 		v.feed([]logLine{{text: "— " + err.Error() + " —", level: logMark}})
 		return
 	}
-	start := time.Now()
+	began := time.Now()
 	go func() {
-		err := cmd.Wait()
-		took := time.Since(start).Round(100 * time.Millisecond).String()
+		err := wait()
+		took := time.Since(began).Round(100 * time.Millisecond).String()
 		msg := fmt.Sprintf(tr("done in %s"), took)
 		if err != nil && v.ctx.Err() == nil {
 			msg = "\x01" + fmt.Sprintf(tr("failed: %s (%s)"), err, took) // \x01: shown as an error
@@ -236,7 +269,7 @@ func (v *logView) runCommand(cmd *exec.Cmd) {
 		sc := bufio.NewScanner(pr)
 		sc.Buffer(make([]byte, 64<<10), 4<<20)
 		for sc.Scan() {
-			lines <- sc.Text()
+			lines <- strings.TrimSuffix(sc.Text(), "\r") // a terminal's line ends
 		}
 		if err := sc.Err(); err != nil && v.ctx.Err() == nil {
 			lines <- "\x00" + err.Error()

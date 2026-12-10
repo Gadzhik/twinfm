@@ -3,6 +3,7 @@ package ui
 
 import (
 	"fmt"
+	"fyne.io/fyne/v2/dialog"
 	"image/color"
 	"net/url"
 	"os"
@@ -26,6 +27,11 @@ import (
 
 // App is the main application.
 type App struct {
+	// quickDlg is the progress of the latest runQuick; asking (a host
+	// key…) hides it and keeps it from showing over the question
+	quickDlg  *dialog.CustomDialog
+	prompting int
+
 	fa           fyne.App
 	win          fyne.Window
 	cfg          *config.Config
@@ -89,6 +95,10 @@ func Run() {
 // openArg shows a folder (or a file's folder, with the cursor on the file)
 // given on the command line, e.g. by the desktop file or "Open with".
 func (a *App) openArg(arg string) {
+	if i := strings.Index(arg, "://"); i > 0 && !strings.HasPrefix(arg, "file://") {
+		a.navigateAddress(a.panels[0], arg) // sftp://user@host/dir: the connect dialog, filled in
+		return
+	}
 	if strings.HasPrefix(arg, "file://") {
 		if u, err := url.Parse(arg); err == nil {
 			arg = u.Path
@@ -663,9 +673,14 @@ func (a *App) runCommandLine(cmd string) {
 		a.cmdLine.SetText("")
 		return
 	}
+	if r, ok := p.tab().fs.(vfs.Runner); ok { // a server: the command runs there
+		a.cmdLine.SetText("")
+		a.showRemoteLog(r, p.tab().path, cmd, p.reload)
+		return
+	}
 	dir, ok := p.currentDirLocal()
 	if !ok {
-		a.info(tr("Command line"), tr("Commands run only in local folders."))
+		a.info(tr("Command line"), tr("Commands run only in local folders and on servers connected over SFTP."))
 		return
 	}
 	a.cmdLine.SetText("")
