@@ -7,7 +7,7 @@ other side sees it after `git pull`.
 
 ## In progress
 
-(nothing)
+- kraens (Windows laptop): checking "Done since v0.1.0" and the v0.1.0 release on Windows; Scoop bucket and winget manifest
 
 ## Done since v0.1.0 (please check on Windows too)
 
