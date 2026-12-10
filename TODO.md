@@ -7,37 +7,37 @@ other side sees it after `git pull`.
 
 ## In progress
 
-- kraens (Windows laptop): checking "Done since v0.1.0" and the v0.1.0 release on Windows; Scoop bucket and winget manifest
+(nothing)
 
-## Done since v0.1.0 (please check on Windows too)
+## Checked on Windows (kraens, Windows 11 26300, 150 % display, 2026-12-10)
 
-- Git in the panels (`internal/gitstat`, `internal/ui/git.go`): runs `git.exe` with a hidden console window (`CREATE_NO_WINDOW`), so check that no console flashes when a folder of a repository opens, and that colours / the branch appear (Git for Windows must be in PATH; without it the panels show no git state)
-- Cloud storage through rclone, Ctrl+Shift+N (`internal/vfs/rclone*.go`, `internal/ui/cloud.go`): install rclone (`winget install Rclone.Rclone`), add a remote with `rclone config`, then open it, copy a file both ways, rename, delete. Check that no console window appears, and that `rclone.exe` is gone from the Task Manager after TwinFM quits (on Windows it is stopped through the API at quit; it does not end by itself if TwinFM crashes)
-- Russian interface (`internal/ui/i18n.go`, `i18n/ru.json`): with Windows in Russian, TwinFM should start in Russian (system language through Fyne's `lang.SystemLocale`); View → Язык switches. Look for texts left in English and for words cut off in narrow buttons
-- Git history / branches / pull / push (`internal/ui/githistory.go`): with Git for Windows, check Ctrl+Shift+L on a file and on a folder, switching branches (Ctrl+Shift+B), and pull / push against a remote that needs credentials (Git Credential Manager should still work; a remote that would ask in a terminal must fail with a message, not hang)
-- Compare files, Ctrl+Shift+F3 (`internal/diff`, `internal/ui/diffview.go`): check CRLF files (line ends are kept when saving) and Alt+← / Alt+→
+Everything below works on Windows; the bugs found are fixed in 3483614.
+
+- Git in the panels: colours, branch and ahead / behind appear; no console window flashes (watched every new top-level window while a repository opened)
+- Git history / branches / pull / push: Ctrl+Shift+L on a file (renames followed) and on a folder, Enter and C; Ctrl+Shift+B created and switched a branch; push set the upstream of the new branch, pull fast-forwarded. A remote that asks for a password (HTTP 401, no credential helper) fails at once with "terminal prompts disabled", no hang. *Not checked*: Git Credential Manager with a real account (it would open the GCM login window)
+  - fixed: the diff of a commit from before a rename called the missing side by today's name
+- Cloud storage through rclone (rclone v1.76.1, an alias remote): the list, open, copy both ways, rename, delete; no console window; `rclone.exe` is gone after F10
+  - fixed: the tab was titled `cloudsim::/`
+- Russian interface: starts in Russian with Windows formats in Russian (UI language en-US, region ru-RU); View → Язык → English works after a restart. In the menus, dialogs and function keys I opened no English was left and nothing was cut off at 150 % (not every dialog was opened)
+- Compare files: CRLF kept on both sides after Alt+→ / Alt+← and Ctrl+S
+- v0.1.0 release exe (hash matches SHA256SUMS):
+  - version resource 0.1.0.0 / "v0.1.0", icon in the exe, manifest embedded (asInvoker, PerMonitorV2, longPathAware); text sharp at 150 %
+  - a 399-character path opens and its file shows in F3 (LongPathsEnabled is 1 on this machine)
+  - Help → About shows v0.1.0, Check now says it is the latest
+  - Ctrl+P, Ctrl+Shift+P, Ctrl+Shift+U, Ctrl+Shift+D work; deleting duplicates says "PERMANENTLY delete" here because this machine has the Recycle Bin turned off (the confirmation is right about that)
+  - `twinfm.exe <folder>` opens the folder in the left panel
+  - fixed: Ctrl+Shift+P ranked "Open with default app" above "Find duplicates" for "dup"
+  - first start of a downloaded copy (Zone.Identifier = Internet), started through the shell: Windows shows "Open File – Security Warning: The publisher could not be verified … Publisher: Unknown Publisher". Signing removes the "Unknown Publisher"; SmartScreen's blue "Windows protected your PC" window depends on reputation and was not shown in this test
 
 ## Windows (for the Windows laptop)
 
-### Check the v0.1.0 release on Windows
-Download `twinfm-v0.1.0-windows-amd64.exe` from
-https://github.com/Gadzhik/twinfm/releases/tag/v0.1.0 and check:
-- [ ] The icon shows in Explorer, on the taskbar and in Alt+Tab; file Properties → Details shows version v0.1.0 (resources come from `cmd/twinfm/winres/twinfm.rc`, built with windres)
-- [ ] The manifest (`cmd/twinfm/winres/twinfm.manifest`) does no harm: per-monitor DPI on a scaled display (text sharp, no double scaling), long paths (> 260 chars) open
-- [ ] Help → About shows v0.1.0; Help → Check for updates says it is the latest
-- [ ] Ctrl+P / Ctrl+Shift+P palette, Ctrl+Shift+U disk usage, Ctrl+Shift+D duplicates (delete goes to the Recycle Bin)
-- [ ] `twinfm.exe C:\some\folder` opens the folder in the left panel
-- [ ] SmartScreen: note what it says on first start (for the signing task below)
-
 ### Distribution
-- [ ] **winget**: a manifest for `Gadzhik.TwinFM` (portable installer type pointing at the release `.exe`), submitted to microsoft/winget-pkgs; ideally updated by CI on each `v*` tag (e.g. `wingetcreate update` with a token)
-- [ ] **Scoop**: a `bucket/twinfm.json` in this repo (portable exe, `checkver` on GitHub releases, `autoupdate` with the hash from `SHA256SUMS`), so `scoop bucket add twinfm https://github.com/Gadzhik/twinfm` works
-- [ ] **Code signing**, so SmartScreen does not warn: look at SignPath Foundation (free for open source) or Azure Trusted Signing; sign `twinfm.exe` in the release job
+- [x] **Scoop**: `bucket/twinfm.json` (portable exe as `twinfm.exe`, Start menu shortcut, `checkver` on GitHub releases, `autoupdate` with the hash from `SHA256SUMS`). Valid against Scoop's schema; the release job rewrites it for each `v*` tag (`packaging/scoop/update.py`), so `scoop bucket add twinfm https://github.com/Gadzhik/twinfm` + `scoop install twinfm` stays current. Not installed with Scoop yet (Scoop is not on this laptop)
+- [ ] **winget**: manifests in `packaging/winget/manifests/g/Gadzhik/TwinFM/0.1.0` pass `winget validate`. **Needs the owner**: the first submission to microsoft/winget-pkgs is a PR from your GitHub account (`wingetcreate submit`, see `packaging/winget/README.md`); after it is merged, a CI step with `wingetcreate update` and a token secret can follow
+- [ ] **Code signing**, so the "Unknown Publisher" warning goes away: SignPath Foundation (free for open source, needs an application) or Azure Trusted Signing (paid, identity validation); sign `twinfm.exe` in the release job. Needs the owner's account either way
 
 ## Later (ideas, not started)
 
-- Cloud storage through rclone (Google Drive, OneDrive, Dropbox…) as folders
-- Russian interface, language choice in settings
 - Archives: zip with a password (AES), creating 7z
 - Pictures: batch resize / convert, EXIF, rotate
 - Devices: USB drives and disks, mount / eject

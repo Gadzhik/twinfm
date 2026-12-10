@@ -103,14 +103,17 @@ twinfm.previewer({
 Get the latest version from [Releases](../../releases/latest):
 
 - **Linux** (x86-64): `twinfm-…-linux-amd64.tar.gz`. Unpack it and run `./install.sh` to install TwinFM for your user (`~/.local/bin` and an application menu entry; `./install.sh --system` installs for everyone, `--uninstall` removes it). Or simply run `./twinfm`.
-- **Windows** (x86-64): `twinfm-…-windows-amd64.exe` is portable: download and run, nothing to install. The `.zip` has the same program with the license.
+- **Windows** (x86-64): `twinfm-…-windows-amd64.exe` is portable: download and run, nothing to install. The `.zip` has the same program with the license. The exe is not signed yet, so Windows may warn about an unknown publisher on the first start.
+- **Windows with [Scoop](https://scoop.sh)**: `scoop bucket add twinfm https://github.com/Gadzhik/twinfm`, then `scoop install twinfm` (adds `twinfm` to PATH and a Start menu entry; `scoop update twinfm` updates it).
 
 `twinfm <folder>` opens that folder in the left panel. **Help → Check for updates** looks for a newer release; **Help → About** can turn on a daily check at start (off by default).
 
 Optional tools:
 
 - `ffmpeg` / `ffprobe` show video frames and media information;
-- `ffplay` plays audio.
+- `ffplay` plays audio;
+- `git` shows git status, history and branches in the panels;
+- `rclone` opens cloud storage (Google Drive, OneDrive, Dropbox…).
 
 Every push to `main` is built too: the binaries are in the run's artifacts on the [Actions](../../actions) tab.
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows: a Scoop bucket in this repository (`scoop bucket add twinfm https://github.com/Gadzhik/twinfm`, then `scoop install twinfm`), updated by each release; winget manifests ready in `packaging/winget`
+- Fixes: the command palette ranks the best match of the first letter ("dup" finds Find duplicates first); git history names the file as it was called in old commits; cloud tabs no longer show a double colon
 - Cloud storage through rclone (Network → Cloud storage, Ctrl+Shift+N): every remote of the rclone config (Google Drive, OneDrive, Dropbox, S3, Mega, pCloud…) opens as a folder; the clouds are also in the drives menu (Ctrl+D) and can be bookmarked. TwinFM runs `rclone rcd` in the background, on 127.0.0.1 with a random password, and stops it on exit. Needs rclone; without it the dialog says how to get it
 - Git history (Ctrl+Shift+L): the commits that changed the file or folder under the cursor (renames followed); Enter shows what a commit changed in the file, C the whole commit. Switch or create branches (Ctrl+Shift+B), pull (fast-forward only) and push (sets the upstream of a new branch) from the Git menu; git never waits for a password in an invisible terminal
 - Russian interface. View → Language chooses English, Russian or the system language (applied at the next start)

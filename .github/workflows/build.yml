@@ -103,3 +103,15 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --title "TwinFM $GITHUB_REF_NAME" --notes-file notes.md \
             dist/*.tar.gz dist/*.zip dist/*.exe dist/SHA256SUMS
+      # The Scoop bucket of this repo (bucket/twinfm.json) points at the new
+      # release. Not fatal: the release is out either way.
+      - name: Update the Scoop manifest
+        continue-on-error: true
+        run: |
+          cp dist/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS"
+          git fetch --depth=1 origin main
+          git checkout -B main FETCH_HEAD
+          python3 packaging/scoop/update.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/SHA256SUMS"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Scoop: TwinFM $GITHUB_REF_NAME" && git push origin main

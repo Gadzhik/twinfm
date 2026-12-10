@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: Gadzhik.TwinFM
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: Gadzhik
+PublisherUrl: https://github.com/Gadzhik
+PublisherSupportUrl: https://github.com/Gadzhik/twinfm/issues
+PackageName: TwinFM
+PackageUrl: https://github.com/Gadzhik/twinfm
+License: AGPL-3.0
+LicenseUrl: https://github.com/Gadzhik/twinfm/blob/main/LICENSE
+ShortDescription: Dual-pane file manager for Windows and Linux
+Description: |-
+  TwinFM is a dual-pane file manager: two panels with tabs, background copy and move with a queue,
+  archives opened as folders, SFTP, FTP, WebDAV, SMB, S3 and rclone clouds, git status and history,
+  a viewer for text, images, PDF and media, a built-in editor and terminal, and JavaScript plugins.
+Tags:
+- file-manager
+- dual-pane
+- commander
+- sftp
+- git
+ReleaseNotesUrl: https://github.com/Gadzhik/twinfm/releases/tag/v0.1.0
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0
