@@ -1,0 +1,37 @@
+# TODO
+
+Shared task list. The Linux machine works on features; the Windows laptop
+checks Windows builds and does the Windows-only work below. Take a task by
+moving it to "In progress" with your machine's name in a commit, so the
+other side sees it after `git pull`.
+
+## In progress
+
+- [Linux] Git in the panels: file status colours, branch in the status line, stage / commit / diff from the panel
+- [Linux] File diff: two files side by side, changes highlighted, jump between them, copy blocks across
+
+## Windows (for the Windows laptop)
+
+### Check the v0.1.0 release on Windows
+Download `twinfm-v0.1.0-windows-amd64.exe` from
+https://github.com/Gadzhik/twinfm/releases/tag/v0.1.0 and check:
+- [ ] The icon shows in Explorer, on the taskbar and in Alt+Tab; file Properties → Details shows version v0.1.0 (resources come from `cmd/twinfm/winres/twinfm.rc`, built with windres)
+- [ ] The manifest (`cmd/twinfm/winres/twinfm.manifest`) does no harm: per-monitor DPI on a scaled display (text sharp, no double scaling), long paths (> 260 chars) open
+- [ ] Help → About shows v0.1.0; Help → Check for updates says it is the latest
+- [ ] Ctrl+P / Ctrl+Shift+P palette, Ctrl+Shift+U disk usage, Ctrl+Shift+D duplicates (delete goes to the Recycle Bin)
+- [ ] `twinfm.exe C:\some\folder` opens the folder in the left panel
+- [ ] SmartScreen: note what it says on first start (for the signing task below)
+
+### Distribution
+- [ ] **winget**: a manifest for `Gadzhik.TwinFM` (portable installer type pointing at the release `.exe`), submitted to microsoft/winget-pkgs; ideally updated by CI on each `v*` tag (e.g. `wingetcreate update` with a token)
+- [ ] **Scoop**: a `bucket/twinfm.json` in this repo (portable exe, `checkver` on GitHub releases, `autoupdate` with the hash from `SHA256SUMS`), so `scoop bucket add twinfm https://github.com/Gadzhik/twinfm` works
+- [ ] **Code signing**, so SmartScreen does not warn: look at SignPath Foundation (free for open source) or Azure Trusted Signing; sign `twinfm.exe` in the release job
+
+## Later (ideas, not started)
+
+- Cloud storage through rclone (Google Drive, OneDrive, Dropbox…) as folders
+- Russian interface, language choice in settings
+- Archives: zip with a password (AES), creating 7z
+- Pictures: batch resize / convert, EXIF, rotate
+- Devices: USB drives and disks, mount / eject
+- Linux packages: AppImage, AUR
