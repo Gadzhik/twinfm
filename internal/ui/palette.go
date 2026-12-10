@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/tasks"
 	"twinfm/internal/vfs"
 )
 
@@ -36,6 +37,9 @@ type palette struct {
 	hint  *widget.Label
 	items []palItem
 	sel   int
+
+	tasks    []tasks.Task // found for tasksDir
+	tasksDir string
 }
 
 const palMax = 60
@@ -50,9 +54,10 @@ func (a *App) openPalette(prefix string) {
 	pl := &palette{a: a}
 	a.pal = pl
 	pl.entry = newDlgEntry()
-	pl.entry.SetPlaceHolder(tr("Folder, bookmark, tab or path…   > for commands"))
+	pl.entry.SetPlaceHolder(tr("Folder, bookmark, tab or path…   > for commands   ! for project tasks"))
 	pl.entry.onEsc = pl.close
 	pl.entry.onEnter = func() { pl.runSel(currentModifiers()&fyne.KeyModifierControl != 0) }
+	pl.entry.ctrlEnter = func() { pl.runSel(true) } // Ctrl+Enter comes as a shortcut
 	pl.entry.keys = map[fyne.KeyName]func(){
 		fyne.KeyUp:       func() { pl.move(-1) },
 		fyne.KeyDown:     func() { pl.move(1) },
@@ -113,14 +118,17 @@ func (pl *palette) runSel(other bool) {
 
 func (pl *palette) refresh() {
 	q := pl.entry.Text
-	if strings.HasPrefix(q, ">") {
+	if strings.HasPrefix(q, "!") {
+		pl.items = pl.a.taskItems(strings.TrimSpace(q[1:]))
+		pl.hint.SetText(tr("Enter: run, output in the other panel   Ctrl+Enter: run in the terminal   ↑/↓: choose   Esc: close"))
+	} else if strings.HasPrefix(q, ">") {
 		pl.items = pl.a.commandItems(strings.TrimSpace(q[1:]))
 		pl.hint.SetText(tr("Enter: run   ↑/↓: choose   Esc: close   (delete > for folders)"))
 	} else {
 		pl.items = pl.a.placeItems(strings.TrimSpace(q))
 		pl.hint.SetText(tr("Enter: open   Ctrl+Enter: open in the other panel   ↑/↓: choose   > : commands   Esc: close"))
 	}
-	if len(pl.items) == 0 && q != "" && q != ">" {
+	if len(pl.items) == 0 && q != "" && q != ">" && q != "!" {
 		pl.items = []palItem{{icon: theme.InfoIcon(), title: tr("No matches"), detail: tr("type a path, or > for commands")}}
 	}
 	pl.sel = 0

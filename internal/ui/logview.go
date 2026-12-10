@@ -221,11 +221,13 @@ func (v *logView) runCommand(cmd *exec.Cmd) {
 		v.feed([]logLine{{text: "— " + err.Error() + " —", level: logMark}})
 		return
 	}
+	start := time.Now()
 	go func() {
 		err := cmd.Wait()
-		msg := tr("the command ended")
+		took := time.Since(start).Round(100 * time.Millisecond).String()
+		msg := fmt.Sprintf(tr("done in %s"), took)
 		if err != nil && v.ctx.Err() == nil {
-			msg = tr("the command ended: ") + err.Error()
+			msg = "\x01" + fmt.Sprintf(tr("failed: %s (%s)"), err, took) // \x01: shown as an error
 		}
 		pw.CloseWithError(errors.New(msg))
 	}()
@@ -252,7 +254,11 @@ func (v *logView) runCommand(cmd *exec.Cmd) {
 				return
 			}
 			if strings.HasPrefix(l, "\x00") {
-				batch = append(batch, logLine{text: "— " + l[1:] + " —", level: logMark})
+				lvl, text := logMark, l[1:]
+				if strings.HasPrefix(text, "\x01") {
+					lvl, text = logError, text[1:]
+				}
+				batch = append(batch, logLine{text: "— " + text + " —", level: lvl})
 				continue
 			}
 			batch = append(batch, newLogLine(l))

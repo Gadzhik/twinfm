@@ -2,6 +2,7 @@
 package platform
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -57,6 +58,20 @@ func OpenEditor(path string) error {
 }
 
 // RunShell runs a command line in dir, detached, in the system shell.
+// ShellCommand is cmdline for the system's shell in dir; when ctx ends,
+// it and every process it started are stopped.
+func ShellCommand(ctx context.Context, dir, cmdline string) *exec.Cmd {
+	c := shellCommand(cmdline)
+	cmd := exec.CommandContext(ctx, c.Path, c.Args[1:]...)
+	if c.SysProcAttr != nil {
+		cmd.SysProcAttr = c.SysProcAttr
+	}
+	shellGroup(cmd)
+	cmd.Dir = dir
+	cmd.WaitDelay = 3 * time.Second // then the pipes are closed anyway
+	return cmd
+}
+
 func RunShell(dir, cmdline string) (string, error) {
 	cmd := shellCommand(cmdline)
 	cmd.Dir = dir

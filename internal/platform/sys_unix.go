@@ -37,3 +37,10 @@ func FreeSpace(path string) (free, total uint64, ok bool) {
 	}
 	return st.Bavail * uint64(st.Bsize), st.Blocks * uint64(st.Bsize), true
 }
+
+// shellGroup puts the command in its own process group, and makes the
+// context's end stop the whole group (a make and the compilers it runs).
+func shellGroup(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
+}

@@ -167,3 +167,16 @@ func decodeCodePage(b []byte, cp uint32) (string, bool) {
 	}
 	return windows.UTF16ToString(w), true
 }
+
+// shellGroup makes the context's end stop the command with the processes
+// it started (taskkill /T), not only cmd.exe.
+func shellGroup(cmd *exec.Cmd) {
+	cmd.Cancel = func() error {
+		k := exec.Command("taskkill", "/T", "/F", "/PID", fmt.Sprint(cmd.Process.Pid))
+		hideWindow(k)
+		if err := k.Run(); err != nil {
+			return cmd.Process.Kill()
+		}
+		return nil
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"twinfm/internal/tasks"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -40,6 +41,7 @@ type App struct {
 	plugins      *plugins.Manager  // JavaScript plugins
 	pluginsView  *pluginsView
 	pal          *palette           // the Ctrl+P palette, when open
+	lastTask     *tasks.Task        // the project task run last, first in the list
 	dirs         *config.DirHistory // folders opened, for Ctrl+P      // the plugin manager, when open
 	dropMenu     *fyne.Menu         // last copy/move menu shown after a drop
 	dragLayer    *fyne.Container    // holds the drag "ghost" above everything
