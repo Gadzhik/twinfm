@@ -155,7 +155,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	}
 
 	a.cmdLine = widget.NewEntry()
-	a.cmdLine.SetPlaceHolder(tr("Command line — runs in the current local directory (Enter)"))
+	a.cmdLine.SetPlaceHolder(tr("Command line — runs in the current local directory (Enter); ? and a task in plain words: Claude writes the command"))
 	a.cmdLine.OnSubmitted = a.runCommandLine
 
 	a.term = a.newTermPane()
@@ -646,6 +646,13 @@ func (a *App) openTerminal() { a.term.toggle() }
 func (a *App) runCommandLine(cmd string) {
 	cmd = strings.TrimSpace(cmd)
 	if cmd == "" {
+		return
+	}
+	if strings.HasPrefix(cmd, "?") { // a task in plain words, for Claude
+		if task := strings.TrimSpace(cmd[1:]); task != "" {
+			a.cmdLine.SetText("")
+			a.aiCommandLine(task)
+		}
 		return
 	}
 	p := a.activePanel()

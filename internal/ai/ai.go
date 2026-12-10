@@ -7,6 +7,7 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -68,6 +69,23 @@ var fallbackModels = map[string]bool{
 // gets each piece of text as it arrives. effort is low, medium or high.
 // It returns the whole reply.
 func (c *Client) Ask(ctx context.Context, system string, turns []Turn, effort string, onText func(string)) (string, error) {
+	return c.ask(ctx, system, turns, effort, nil, onText)
+}
+
+// AskJSON asks for a reply that follows the JSON schema (structured
+// outputs) and decodes it into out.
+func (c *Client) AskJSON(ctx context.Context, system string, turns []Turn, effort string, schema map[string]any, out any) error {
+	text, err := c.ask(ctx, system, turns, effort, schema, nil)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal([]byte(text), out); err != nil {
+		return fmt.Errorf("Claude's reply is not the JSON asked for: %w", err)
+	}
+	return nil
+}
+
+func (c *Client) ask(ctx context.Context, system string, turns []Turn, effort string, schema map[string]any, onText func(string)) (string, error) {
 	msgs := make([]anthropic.BetaMessageParam, 0, len(turns))
 	for _, t := range turns {
 		b := anthropic.NewBetaTextBlock(t.Text)
@@ -89,7 +107,10 @@ func (c *Client) Ask(ctx context.Context, system string, turns []Turn, effort st
 		p.System = []anthropic.BetaTextBlockParam{{Text: system}}
 	}
 	if effort != "" {
-		p.OutputConfig = anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffort(effort)}
+		p.OutputConfig.Effort = anthropic.BetaOutputConfigEffort(effort)
+	}
+	if schema != nil {
+		p.OutputConfig.Format = anthropic.BetaJSONOutputFormatParam{Schema: schema}
 	}
 	if fallbackModels[c.Model] {
 		// a request a safety classifier declines is re-served by a model

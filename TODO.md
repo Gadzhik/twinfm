@@ -33,6 +33,7 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 
 ### Done since the last check (please check on Windows too)
 - Claude (AI), `internal/ai`, `internal/ui/ai.go`, `aiask.go`: **without a real key** start TwinFM with `ANTHROPIC_BASE_URL` pointing at a fake Messages API (the tests use `internal/ai/aitest`; a small script that streams SSE works too) and `ANTHROPIC_API_KEY=fake`. Check: AI → Claude (AI) settings stores a key in the **Windows Credential Manager** (`cmdkey /list` shows `TwinFM`), "Remove the stored key" deletes it; Ctrl+I on a file, a folder and a selection; the consent dialog; Markdown answers at 150 %; Ctrl+I in the commit dialog. Do not spend money on the real API without asking the owner
+- Commands from plain words (`? task` in the command line, `internal/ui/aicmd.go`): the proposal should be for PowerShell / cmd when that shell is chosen in the terminal; "Run in the terminal" runs it in the embedded terminal in the panel's folder
 - Follow a log (Shift+F3), `internal/ui/logview.go`: a log another program keeps open and writes to (e.g. `powershell -c "while(1){Add-Content x.log (Get-Date); sleep 1}"`), CRLF line ends, a file deleted and created again, a file emptied (truncate); errors / warnings coloured, filter, pause, Ctrl+I
 - Escape in dialogs without focus (branch dialog, cloud dialog); the commit dialog with no git identity asks for name and e-mail (with "for all repositories" it writes the global config: use a test user or put it back)
 
@@ -48,4 +49,4 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 - Devices: USB drives and disks, mount / eject
 - Linux packages: AppImage, AUR
 - Development and administration (the direction chosen on 2026-12-10, with AI): Docker / Podman as a file system (containers as folders, logs, start / stop), systemd services and the journal, processes, SSH commands on a connected server, JSON / YAML / TOML tree view, SQLite browser, running project tasks (Makefile, npm scripts, go test), git blame / stash / hunks / three-way merge
-- AI next: commands from plain language (shown before they run), review of a diff, batch rename by description
+- AI next: review of a diff, batch rename by description

@@ -218,3 +218,56 @@ func TestAskClaude(t *testing.T) {
 		t.Errorf("after clearing: %s", r.Text())
 	}
 }
+
+func TestAICommandLine(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "test")
+	srv := aitest.New(`{"command":"find . -size +100M -mtime +365","explanation":"Lists files over 100 MB not changed for a year.","risk":"read_only","note":""}`)
+	defer srv.Close()
+	ai.TestOptions = srv.Options()
+	defer func() { ai.TestOptions = nil }()
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "video.mkv"), []byte("x"))
+	a := duApp(t, dir)
+	a.cfg.AISendOK = true
+	cursorOn(t, a.panels[0], "video.mkv")
+	uiDoWait(func() { a.runCommandLine("? find big old files") })
+	waitFor(t, func() bool { return len(srv.Requests()) == 1 })
+	req := srv.Requests()[0]
+	for _, want := range []string{"Task: find big old files", "Current folder: " + dir, "video.mkv", "Operating system: "} {
+		if !strings.Contains(req.Text(), want) {
+			t.Errorf("request lacks %q:\n%s", want, req.Text())
+		}
+	}
+	if f, _ := req.Body["output_config"].(map[string]any)["format"].(map[string]any); f["type"] != "json_schema" {
+		t.Errorf("no JSON schema: %v", req.Body["output_config"])
+	}
+	// the proposal is shown, nothing runs by itself
+	waitFor(t, func() bool {
+		var n int
+		uiDoWait(func() { n = len(a.win.Canvas().Overlays().List()) })
+		return n == 1
+	})
+	uiDoWait(func() { dismissTop(a.win) })
+
+	// "To the command line" puts the edited command there
+	var dl *aiCmdDialog
+	uiDoWait(func() {
+		dl = a.showAICommand("x", aiCommand{Command: "rm -rf build", Risk: "dangerous", Explanation: "Deletes build."})
+		dl.cmd.SetText("rm -rf ./build")
+	})
+	if dl.cmd.ctrlEnter != nil {
+		t.Error("Ctrl+Enter runs a dangerous command")
+	}
+	uiDoWait(func() { dl.put.OnTapped() })
+	var line string
+	uiDoWait(func() { line = a.cmdLine.Text })
+	if line != "rm -rf ./build" {
+		t.Errorf("command line %q", line)
+	}
+	// no command: nothing to run
+	uiDoWait(func() { dl = a.showAICommand("x", aiCommand{Note: "unclear"}) })
+	if !dl.run.Disabled() || !dl.put.Disabled() {
+		t.Error("buttons on for an empty command")
+	}
+	uiDoWait(func() { dl.d.Hide() })
+}

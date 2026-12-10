@@ -68,3 +68,27 @@ func TestAskErrors(t *testing.T) {
 		t.Errorf("refusal: %v", err)
 	}
 }
+
+func TestAskJSON(t *testing.T) {
+	srv := aitest.New(`{"command":"du -sh *","risk":"safe"}`)
+	defer srv.Close()
+	TestOptions = srv.Options()
+	defer func() { TestOptions = nil }()
+	schema := map[string]any{"type": "object", "properties": map[string]any{"command": map[string]any{"type": "string"}},
+		"required": []string{"command"}, "additionalProperties": false}
+	var out struct{ Command, Risk string }
+	if err := New("", "").AskJSON(context.Background(), "", []Turn{{User: true, Text: "sizes"}}, "low", schema, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Command != "du -sh *" || out.Risk != "safe" {
+		t.Fatalf("%+v", out)
+	}
+	f, _ := srv.Requests()[0].Body["output_config"].(map[string]any)["format"].(map[string]any)
+	if f["type"] != "json_schema" || f["schema"] == nil {
+		t.Fatalf("format %v", f)
+	}
+	srv.Reply = func(aitest.Request) (string, string, int) { return "not json", "", 0 }
+	if err := New("", "").AskJSON(context.Background(), "", []Turn{{User: true, Text: "x"}}, "", schema, &out); err == nil {
+		t.Fatal("bad JSON accepted")
+	}
+}
