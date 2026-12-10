@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -115,4 +116,31 @@ func isHex(s string) bool {
 func FilePatch(ctx context.Context, root, hash, relp string) (string, error) {
 	out, err := run(ctx, root, "show", "--format=commit %H%nAuthor: %an%nDate:   %ad%n%n%B", "--patch", hash, "--", relp)
 	return string(out), err
+}
+
+// WriteIndex stages data as the content of the file at path, leaving the
+// working tree alone: what staging some of a file's changes comes down to.
+// With remove the file is taken out of the index instead (it was new and
+// nothing of it is staged any more).
+func WriteIndex(ctx context.Context, root, path string, data []byte, remove bool) error {
+	r, err := rel(root, path)
+	if err != nil {
+		return err
+	}
+	if remove {
+		_, err := run(ctx, root, "rm", "--cached", "-q", "--", r)
+		return err
+	}
+	mode := "100644"
+	if out, err := run(ctx, root, "ls-files", "-s", "--", r); err == nil && len(out) > 6 {
+		mode = string(out[:6])
+	} else if fi, err := os.Stat(path); err == nil && fi.Mode()&0o111 != 0 {
+		mode = "100755"
+	}
+	out, err := runIn(ctx, root, bytes.NewReader(data), "hash-object", "-w", "--stdin")
+	if err != nil {
+		return err
+	}
+	_, err = run(ctx, root, "update-index", "--add", "--cacheinfo", mode+","+strings.TrimSpace(string(out))+","+r)
+	return err
 }

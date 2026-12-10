@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,6 +47,11 @@ func Available() bool {
 }
 
 func run(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	return runIn(ctx, dir, nil, args...)
+}
+
+// runIn is run with stdin fed from in.
+func runIn(ctx context.Context, dir string, in io.Reader, args ...string) ([]byte, error) {
 	if !Available() {
 		return nil, ErrNoGit
 	}
@@ -57,6 +63,7 @@ func run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 		cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	}
 	hideWindow(cmd)
+	cmd.Stdin = in
 	var errb bytes.Buffer
 	cmd.Stderr = &errb
 	out, err := cmd.Output()

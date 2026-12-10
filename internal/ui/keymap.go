@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		// git
 		{"git_diff", "Diff with HEAD", "Git", []string{"Ctrl+Shift+G"}, (*App).gitDiff},
 		{"git_stage", "Stage / unstage", "Git", []string{"Ctrl+Shift+Insert"}, (*App).gitStage},
+		{"git_hunks", "Stage by parts…", "Git", []string{"Alt+Shift+G"}, (*App).gitHunks},
 		{"git_discard", "Discard changes…", "Git", nil, (*App).gitDiscard},
 		{"git_commit", "Commit…", "Git", []string{"Ctrl+Shift+K"}, (*App).gitCommit},
 		{"git_log", "History", "Git", []string{"Ctrl+Shift+L"}, (*App).gitHistory},

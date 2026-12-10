@@ -63,3 +63,40 @@ func TestBlame(t *testing.T) {
 		t.Fatalf("patch %q %v", p, err)
 	}
 }
+
+func TestWriteIndex(t *testing.T) {
+	gitEnv(t)
+	ctx := context.Background()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	f := filepath.Join(dir, "a.txt")
+	write(t, f, "1\n2\n3\n")
+	commitAs(t, dir, "ann", "2026-01-02T10:00:00Z", "Start")
+	write(t, f, "1 changed\n2\n3 changed\n")
+	// stage only the first line's change
+	if err := WriteIndex(ctx, dir, f, []byte("1 changed\n2\n3\n"), false); err != nil {
+		t.Fatal(err)
+	}
+	staged, _, _ := Show(ctx, dir, ":", f)
+	if string(staged) != "1 changed\n2\n3\n" {
+		t.Fatalf("index %q", staged)
+	}
+	if b, _ := os.ReadFile(f); string(b) != "1 changed\n2\n3 changed\n" {
+		t.Fatalf("work tree changed: %q", b)
+	}
+	// a new file staged then taken out again
+	n := filepath.Join(dir, "n.txt")
+	write(t, n, "x\n")
+	if err := WriteIndex(ctx, dir, n, []byte("x\n"), false); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := Show(ctx, dir, ":", n); !ok {
+		t.Fatal("new file not staged")
+	}
+	if err := WriteIndex(ctx, dir, n, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := Show(ctx, dir, ":", n); ok {
+		t.Fatal("new file still staged")
+	}
+}

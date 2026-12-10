@@ -31,6 +31,7 @@ type diffSource struct {
 	short    string // for the header line, if title is a long path
 	data     []byte
 	writable bool
+	index    *gitIndex // the side is the git index: saving stages it
 }
 
 type diffSide struct {
@@ -88,6 +89,8 @@ type diffView struct {
 	empty  *widget.Label
 	charW  float32
 	lineH  float32
+
+	flip func() // I: from the unstaged changes to the staged ones and back
 }
 
 // compareFiles compares two files: the two selected in the active panel,
@@ -329,7 +332,14 @@ func (v *diffView) updateStatus() {
 	if h := v.curHunk(); h >= 0 {
 		s = fmt.Sprintf(tr("change %d of %d   ·   "), h+1, len(v.hunks)) + s
 	}
-	s += tr("   ·   N / P: next / previous change   Alt+Right / Alt+Left: copy the change to the right / left   Ctrl+S: save   W: whitespace   Esc: close")
+	switch {
+	case v.l.index != nil:
+		s += tr("   ·   S: stage this change   Alt+Right then Ctrl+S: undo it in the file   I: the staged changes   N / P: next / previous   Esc: close")
+	case v.r.index != nil:
+		s += tr("   ·   U: unstage this change   I: the changes not staged   N / P: next / previous   Esc: close")
+	default:
+		s += tr("   ·   N / P: next / previous change   Alt+Right / Alt+Left: copy the change to the right / left   Ctrl+S: save   W: whitespace   Esc: close")
+	}
 	v.status.SetText(s)
 }
 
@@ -400,6 +410,13 @@ func (v *diffView) copyHunk(toRight bool) {
 
 func (v *diffView) save() {
 	for _, s := range []*diffSide{v.l, v.r} {
+		if s.dirty && s.index != nil {
+			if err := v.saveIndex(s); err != nil {
+				v.a.showError(err)
+				return
+			}
+			continue
+		}
 		if !s.dirty || s.fs == nil {
 			continue
 		}
@@ -491,6 +508,18 @@ func (v *diffView) rune(r rune) {
 	case 'w', 'W', 'ц', 'Ц':
 		v.ignWS = !v.ignWS
 		v.recompute()
+	case 's', 'S', 'ы', 'Ы':
+		if v.l.index != nil {
+			v.moveHunkToIndex(false)
+		}
+	case 'u', 'U', 'г', 'Г':
+		if v.r.index != nil {
+			v.moveHunkToIndex(true)
+		}
+	case 'i', 'I', 'ш', 'Ш':
+		if v.flip != nil {
+			v.flip()
+		}
 	}
 }
 
