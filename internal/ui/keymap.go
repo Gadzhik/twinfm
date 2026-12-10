@@ -29,6 +29,7 @@ func defaultActions() []Action {
 	return []Action{
 		// files
 		{"view", "View", "Files", []string{"F3"}, (*App).view},
+		{"follow_log", "Follow log (tail -f)", "Files", []string{"Shift+F3"}, (*App).followLog},
 		{"edit", "Edit", "Files", []string{"F4"}, (*App).edit},
 		{"edit_builtin", "Edit in built-in editor", "Files", []string{"Ctrl+Shift+F4"}, (*App).editBuiltin},
 		{"new_file", "New file", "Files", []string{"Shift+F4"}, (*App).newFile},

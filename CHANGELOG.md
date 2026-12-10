@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Claude (AI)**, through the Anthropic API. Nothing is sent before you agree; sign in with `ant auth login`, set `ANTHROPIC_API_KEY`, or enter an API key in AI → Claude (AI) settings (kept in the system keyring, not in the config file). Opus 5.5 by default; Sonnet or Haiku in the settings
+  - **Ask Claude about files** (Ctrl+I): the selection, the file under the cursor or the current folder go along with the first question, and the answer streams into the other panel as Markdown. Follow-up questions, quick questions (explain, find problems, summarize), copy the answer
+  - **Commit messages**: "Write with Claude" (Ctrl+I) in the commit dialog writes the message from the staged changes, in the style of the repository's recent commits
+- **Follow a log** (Shift+F3), like `tail -f`: new lines come in as the file grows, errors red and warnings yellow, a filter (text or regular expression), pause, and truncated or rotated files are read again from the start. Ctrl+I sends the lines in view to Claude to find what went wrong
+- Escape closes dialogs even when nothing in them has the focus; the commit dialog asks for the author's name and e-mail when git does not know them
 - Windows: a Scoop bucket in this repository (`scoop bucket add twinfm https://github.com/Gadzhik/twinfm`, then `scoop install twinfm`), updated by each release; winget manifests ready in `packaging/winget`
 - Fixes: the command palette ranks the best match of the first letter ("dup" finds Find duplicates first); git history names the file as it was called in old commits; cloud tabs no longer show a double colon
 - Cloud storage through rclone (Network → Cloud storage, Ctrl+Shift+N): every remote of the rclone config (Google Drive, OneDrive, Dropbox, S3, Mega, pCloud…) opens as a folder; the clouds are also in the drives menu (Ctrl+D) and can be bookmarked. TwinFM runs `rclone rcd` in the background, on 127.0.0.1 with a random password, and stops it on exit. Needs rclone; without it the dialog says how to get it

@@ -222,7 +222,6 @@ func (a *App) showAsk(title, material, what string) *askView {
 	}
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
-	v.status.Importance = widget.LowImportance
 	v.setStatus("")
 	bottom := container.NewVBox(quick, container.NewBorder(nil, nil, nil, v.send, v.input), v.status)
 	f.SetContent(container.NewBorder(header, bottom, nil, nil, v.scroll))

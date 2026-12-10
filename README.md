@@ -8,6 +8,8 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 
 - **Two panels** with **tabs**, **history** (Alt+←/→) and **bookmarks** (Ctrl+D / Ctrl+B)
 - **Jump anywhere** (Ctrl+P): folders you use, ranked by how often and how recently you opened them (type `proj aur` for `~/Projects/aurora`), bookmarks, tabs and paths. **Ctrl+Shift+P** runs any command by name
+- **Claude (AI)**: ask about files, folders and logs (Ctrl+I) and get the answer in the other panel; Claude writes commit messages from your changes. Uses the Anthropic API with your account, and asks before anything is sent
+- **Follow logs** (Shift+F3) like `tail -f`, with errors and warnings in colour, a filter and pause
 - **Cloud storage** (Ctrl+Shift+N): Google Drive, OneDrive, Dropbox, S3 and the other clouds of [rclone](https://rclone.org) open as folders — copy, view, rename and delete as on a disk
 - **English and Russian** interface (View → Language; the system language by default)
 - **Git** in the panels: changed, staged, new and ignored files in colour, the branch in the status line; stage, commit, diff with HEAD, history of a file, branches, pull and push from the Git menu
@@ -133,7 +135,7 @@ Building needs Go (see `go.mod`) and a C compiler, because Fyne and the PDF rend
 
 ## Settings
 
-TwinFM keeps its settings in `~/.config/twinfm/config.json` (on Windows: `%AppData%\twinfm`). It never saves passwords.
+TwinFM keeps its settings in `~/.config/twinfm/config.json` (on Windows: `%AppData%\twinfm`). It never saves passwords. An Anthropic API key entered in AI → Claude (AI) settings is kept in the system keyring (Secret Service on Linux, Credential Manager on Windows); TwinFM also uses `ANTHROPIC_API_KEY` or the sign-in of `ant auth login`.
 
 ## Translations
 

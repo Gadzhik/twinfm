@@ -258,16 +258,21 @@ func (a *App) gitCommit() {
 	msg := newDlgEntry()
 	msg.MultiLine = true
 	msg.Wrapping = fyne.TextWrapWord
-	msg.SetPlaceHolder(tr("Commit message (Ctrl+Enter commits)"))
+	msg.SetPlaceHolder(tr("Commit message (Ctrl+Enter commits, Ctrl+I: Claude writes it)"))
 	msg.SetMinRowsVisible(4)
 	var d *dialog.ConfirmDialog
 	ctx, cancel := context.WithCancel(context.Background())
-	aiBtn := widget.NewButtonWithIcon(tr("Write with Claude"), theme.DocumentCreateIcon(), nil)
+	aiBtn := widget.NewButtonWithIcon(tr("Write with Claude (Ctrl+I)"), theme.DocumentCreateIcon(), nil)
 	aiNote := widget.NewLabel("")
-	aiNote.Importance = widget.LowImportance
 	aiNote.Wrapping = fyne.TextWrapWord
 	aiNote.Hide()
 	aiBtn.OnTapped = func() { a.aiCommitMessage(ctx, st, all, msg, aiBtn, aiNote) }
+	// Tab types a tab in the message: the button needs a key of its own
+	msg.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: func() {
+		if !aiBtn.Disabled() {
+			aiBtn.OnTapped()
+		}
+	}}
 	top := container.NewVBox(lbl, container.NewBorder(nil, nil, nil, aiBtn, aiNote))
 	content := fyne.CanvasObject(container.NewBorder(top, nil, nil, nil, msg))
 	// git refuses to commit without an author: ask for one here rather than

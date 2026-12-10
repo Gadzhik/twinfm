@@ -25,6 +25,7 @@ type dlgEntry struct {
 	// ctrlEnter, when set, runs on Ctrl+Enter (a multi-line entry keeps
 	// plain Enter for new lines)
 	ctrlEnter func()
+	ctrlKeys  map[fyne.KeyName]func() // other Ctrl+key commands of the dialog
 }
 
 func (e *dlgEntry) TypedShortcut(s fyne.Shortcut) {
@@ -32,6 +33,12 @@ func (e *dlgEntry) TypedShortcut(s fyne.Shortcut) {
 		(cs.KeyName == fyne.KeyReturn || cs.KeyName == fyne.KeyEnter) {
 		e.ctrlEnter()
 		return
+	}
+	if cs, ok := s.(*desktop.CustomShortcut); ok && cs.Modifier == fyne.KeyModifierControl {
+		if f, ok := e.ctrlKeys[cs.KeyName]; ok {
+			f()
+			return
+		}
 	}
 	e.Entry.TypedShortcut(s)
 }
