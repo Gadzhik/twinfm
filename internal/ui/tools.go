@@ -417,6 +417,7 @@ func (a *App) batchRename() {
 	width.SetText("1")
 
 	newNames := make([]string, len(entries))
+	var aiNames []string // Claude's names, while the rules are not touched
 	var previewErr string
 	preview := widget.NewList(func() int { return len(entries) },
 		func() fyne.CanvasObject { return widget.NewLabel("") },
@@ -424,7 +425,13 @@ func (a *App) batchRename() {
 			o.(*widget.Label).SetText(entries[i].Name + "  →  " + newNames[i])
 		})
 	errLbl := widget.NewLabel("")
+	errLbl.Wrapping = fyne.TextWrapWord
 	update := func() {
+		if aiNames != nil {
+			copy(newNames, aiNames)
+			preview.Refresh()
+			return
+		}
 		st, _ := strconv.Atoi(start.Text)
 		wd, _ := strconv.Atoi(width.Text)
 		names, err := ops.ApplyRename(ops.RenameRule{Mask: mask.Text, Find: find.Text, Replace: repl.Text,
@@ -438,12 +445,43 @@ func (a *App) batchRename() {
 		errLbl.SetText(previewErr)
 		preview.Refresh()
 	}
-	for _, e := range []*dlgEntry{mask, find, repl, start, width} {
-		e.OnChanged = func(string) { update() }
+	ruleChanged := func() {
+		if aiNames != nil {
+			aiNames = nil
+			errLbl.SetText("")
+		}
+		update()
 	}
-	regex.OnChanged = func(bool) { update() }
-	caseSel.OnChanged = func(string) { update() }
+	for _, e := range []*dlgEntry{mask, find, repl, start, width} {
+		e.OnChanged = func(string) { ruleChanged() }
+	}
+	regex.OnChanged = func(bool) { ruleChanged() }
+	caseSel.OnChanged = func(string) { ruleChanged() }
 	update()
+
+	describe := newDlgEntry()
+	describe.SetPlaceHolder(tr("…or describe the new names in words, e.g. “photos as 2024-05-01 Trip 01.jpg by date”"))
+	aiBtn := widget.NewButtonWithIcon(tr("Claude (Ctrl+I)"), theme.QuestionIcon(), nil)
+	askAI := func() {
+		desc := strings.TrimSpace(describe.Text)
+		if desc == "" {
+			a.win.Canvas().Focus(describe)
+			return
+		}
+		aiBtn.Disable()
+		a.askAIRename(entries, desc, func(names []string, note string) {
+			aiBtn.Enable()
+			if names == nil {
+				return
+			}
+			aiNames = names
+			previewErr = ""
+			errLbl.SetText(strings.TrimSpace(tr("Names by Claude: check them below. Changing the mask goes back to the rules.") + "\n" + note))
+			update()
+			a.win.Canvas().Focus(describe)
+		})
+	}
+	aiBtn.OnTapped = askAI
 
 	help := widget.NewLabel(tr("[N] name  [E] extension  [C] counter  [D] date (YYYYMMDD)"))
 	form := widget.NewForm(
@@ -453,6 +491,7 @@ func (a *App) batchRename() {
 		widget.NewFormItem("", regex),
 		widget.NewFormItem(tr("Case"), caseSel),
 		widget.NewFormItem(tr("Counter start / width"), container.NewGridWithColumns(2, start, width)),
+		widget.NewFormItem("Claude", container.NewBorder(nil, nil, nil, aiBtn, describe)),
 	)
 	content := container.NewBorder(container.NewVBox(help, form, errLbl), nil, nil, nil, preview)
 	var d *dialog.ConfirmDialog
@@ -500,9 +539,11 @@ func (a *App) batchRename() {
 		a.focusActive()
 	}, a.win)
 	d.Resize(fyne.NewSize(760, 620))
-	for _, e := range []*dlgEntry{mask, find, repl, start, width} {
+	for _, e := range []*dlgEntry{mask, find, repl, start, width, describe} {
 		e.onEnter, e.onEsc = d.Confirm, d.Dismiss
+		e.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: askAI}
 	}
+	describe.onEnter = askAI // Enter in the description asks, it does not rename
 	showDialog(a.win, d)
 	a.win.Canvas().Focus(mask)
 	mask.selectRange(0, len([]rune(mask.Text)))

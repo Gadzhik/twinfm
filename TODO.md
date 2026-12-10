@@ -57,4 +57,3 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 - Pictures: batch resize / convert, EXIF, rotate
 - Devices: USB drives and disks, mount / eject
 - Linux packages: AppImage, AUR
-- AI next: batch rename by description
