@@ -6,9 +6,13 @@
 package containerstest
 
 import (
+	"archive/tar"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -115,10 +119,126 @@ func Main(args []string) bool {
 				fmt.Printf("tick %d\n", i)
 			}
 		}
+	case "exec": // exec [-i] CTR cmd…: run locally, in the container's folder
+		rest := args[1:]
+		if rest[0] == "-i" {
+			rest = rest[1:]
+		}
+		c := find(rest[0])
+		if c.State != "running" {
+			fmt.Fprintf(os.Stderr, "Error response from daemon: container %s is not running\n", c.ID)
+			os.Exit(1)
+		}
+		root := Root(dir, c.Name)
+		cmdArgs := append([]string(nil), rest[1:]...)
+		for i, a := range cmdArgs {
+			if strings.HasPrefix(a, "/") {
+				cmdArgs[i] = filepath.Join(root, a)
+			}
+		}
+		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+		if err := cmd.Run(); err != nil {
+			var ee *exec.ExitError
+			if errors.As(err, &ee) {
+				os.Exit(ee.ExitCode())
+			}
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(127)
+		}
+	case "cp": // cp CTR:path - (out as tar) or cp - CTR:dir (tar in)
+		if args[2] == "-" {
+			id, p, _ := strings.Cut(args[1], ":")
+			src := filepath.Join(Root(dir, find(id).Name), p)
+			if err := writeTar(os.Stdout, src); err != nil {
+				fmt.Fprintf(os.Stderr, "Error response from daemon: Could not find the file %s in container %s\n", p, id)
+				os.Exit(1)
+			}
+		} else {
+			id, p, _ := strings.Cut(args[2], ":")
+			if err := readTar(os.Stdin, filepath.Join(Root(dir, find(id).Name), p)); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+		}
 	default:
 		fmt.Fprintln(os.Stderr, "fake docker: unknown command", args[0])
 		os.Exit(1)
 	}
 	os.Exit(0)
 	return true
+}
+
+// Root is the folder that stands for the root of container name's files.
+func Root(dir, name string) string { return filepath.Join(dir, "fs", name) }
+
+func writeTar(w io.Writer, src string) error {
+	if _, err := os.Lstat(src); err != nil {
+		return err
+	}
+	tw := tar.NewWriter(w)
+	base := filepath.Dir(src)
+	// Walk does not follow a link given as src: it is sent as a link, like docker
+	err := filepath.Walk(src, func(p string, fi os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		link := ""
+		if fi.Mode()&os.ModeSymlink != 0 {
+			link, _ = os.Readlink(p)
+		}
+		h, err := tar.FileInfoHeader(fi, link)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(base, p)
+		h.Name = filepath.ToSlash(rel)
+		if err := tw.WriteHeader(h); err != nil {
+			return err
+		}
+		if fi.Mode().IsRegular() {
+			f, err := os.Open(p)
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			_, err = io.Copy(tw, f)
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return tw.Close()
+}
+
+func readTar(r io.Reader, dst string) error {
+	tr := tar.NewReader(r)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		p := filepath.Join(dst, filepath.FromSlash(h.Name))
+		if h.Typeflag == tar.TypeDir {
+			if err := os.MkdirAll(p, 0o755); err != nil {
+				return err
+			}
+			continue
+		}
+		f, err := os.OpenFile(p, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, os.FileMode(h.Mode).Perm())
+		if err != nil {
+			return err
+		}
+		_, err = io.Copy(f, tr)
+		f.Close()
+		if err != nil {
+			return err
+		}
+		_ = os.Chmod(p, os.FileMode(h.Mode).Perm())
+	}
 }

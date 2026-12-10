@@ -59,6 +59,7 @@ func (a *App) openContainers(eng containers.Engine) *ctrView {
 		btn("", theme.MediaReplayIcon(), func() { v.do("restart") }),
 		btn("", theme.ListIcon(), func() { v.logs() }),
 		btn("", theme.ComputerIcon(), v.shell),
+		btn("", theme.FolderOpenIcon(), v.files),
 		btn("Claude", theme.QuestionIcon(), func() { v.askClaude() }),
 		btn("", theme.ViewRefreshIcon(), v.refresh),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
@@ -117,6 +118,8 @@ func (a *App) openContainers(eng containers.Engine) *ctrView {
 			v.pause()
 		case 't', 'T':
 			v.shell()
+		case 'f', 'F':
+			v.files()
 		case 'i', 'I':
 			v.inspect()
 		}
@@ -239,7 +242,7 @@ func (v *ctrView) updateStatus() {
 	if v.busy != "" {
 		s += "   " + v.busy
 	}
-	v.status.SetText(s + "   " + tr("Enter: log   S: start / stop   R: restart   P: pause   T: shell   F3: details   Del: remove   Ctrl+I: ask Claude"))
+	v.status.SetText(s + "   " + tr("Enter: log   S: start / stop   R: restart   P: pause   T: shell   F: files   F3: details   Del: remove   Ctrl+I: ask Claude"))
 }
 
 // do runs an action on the current container, then lists them again.
@@ -348,6 +351,23 @@ func (v *ctrView) shell() {
 		return
 	}
 	v.a.term.runCommand(v.eng.ShellCommand(c.ID))
+}
+
+// files opens the container's files in the panel next to the list, to
+// copy to and from it with F5 like any folder.
+func (v *ctrView) files() {
+	c, ok := v.current()
+	if !ok {
+		return
+	}
+	if c.State != "running" {
+		v.a.info(tr("Container files"), fmt.Sprintf(tr("%s is not running: start it first (S)."), c.Name))
+		return
+	}
+	p := v.frame.panel.other()
+	p.navigate(v.eng.Files(c), "/", nil, "")
+	v.a.setActive(p)
+	p.focus()
 }
 
 // askClaude starts a conversation about the container: its settings

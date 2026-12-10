@@ -1,7 +1,10 @@
 package ui
 
 import (
+	"io"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -88,5 +91,58 @@ func TestWithoutEnv(t *testing.T) {
 	}
 	if withoutEnv("garbage PASSWORD=1") != "(not shown)" {
 		t.Fatal("unreadable inspect sent")
+	}
+}
+
+func TestContainerFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake container runs sh and stat")
+	}
+	dir := t.TempDir()
+	t.Setenv("FAKE_DOCKER_DIR", dir)
+	exe, _ := os.Executable()
+	containers.TestPath = exe
+	defer func() { containers.TestPath = "" }()
+	if err := containerstest.Setup(dir, []containerstest.Ctr{{ID: "aaa111", Name: "web", Image: "nginx:1.27", State: "running"}}); err != nil {
+		t.Fatal(err)
+	}
+	root := containerstest.Root(dir, "web")
+	put(t, filepath.Join(root, "etc", "app.conf"), []byte("port 80\n"))
+
+	a := duApp(t, t.TempDir())
+	eng, _ := containers.Detect()
+	var v *ctrView
+	uiDoWait(func() { v = a.openContainers(eng) })
+	waitFor(t, func() bool {
+		n := 0
+		uiDoWait(func() { n = len(v.items) })
+		return n == 1
+	})
+	uiDoWait(func() { v.frame.onRune('f') })
+	p := a.panels[0]
+	waitFor(t, func() bool {
+		ok := false
+		uiDoWait(func() {
+			if p.tab().fs.Scheme() == "container" {
+				for _, e := range p.tab().items {
+					ok = ok || e.Name == "etc"
+				}
+			}
+		})
+		return ok
+	})
+	if a.activePanel() != p {
+		t.Error("the files' panel is not active")
+	}
+	// the files are a folder like any other: copy one out
+	f := p.tab().fs
+	r, err := f.Open("/etc/app.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(r)
+	r.Close()
+	if string(b) != "port 80\n" {
+		t.Fatalf("%q", b)
 	}
 }
