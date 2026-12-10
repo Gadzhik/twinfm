@@ -21,6 +21,18 @@ type dlgEntry struct {
 	onEnter func()
 	onEsc   func()
 	keys    map[fyne.KeyName]func() // extra keys (e.g. F2 in the copy dialog)
+	// ctrlEnter, when set, runs on Ctrl+Enter (a multi-line entry keeps
+	// plain Enter for new lines)
+	ctrlEnter func()
+}
+
+func (e *dlgEntry) TypedShortcut(s fyne.Shortcut) {
+	if cs, ok := s.(*desktop.CustomShortcut); ok && e.ctrlEnter != nil && cs.Modifier == fyne.KeyModifierControl &&
+		(cs.KeyName == fyne.KeyReturn || cs.KeyName == fyne.KeyEnter) {
+		e.ctrlEnter()
+		return
+	}
+	e.Entry.TypedShortcut(s)
 }
 
 func newDlgEntry() *dlgEntry {
