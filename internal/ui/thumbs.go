@@ -36,7 +36,7 @@ type thumbCache struct {
 var thumbs = &thumbCache{imgs: map[string]image.Image{}, pending: map[string]bool{}, sem: make(chan struct{}, 4)}
 
 func thumbKey(f vfs.FS, p string, e vfs.Entry) string {
-	return fmt.Sprintf("%s|%s|%d|%d", f.ID(), p, e.Size, e.ModTime.UnixNano())
+	return fmt.Sprintf(tr("%s|%s|%d|%d"), f.ID(), p, e.Size, e.ModTime.UnixNano())
 }
 
 // get returns a cached thumbnail; if missing it starts generation and calls

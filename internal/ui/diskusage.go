@@ -54,10 +54,10 @@ func (a *App) showDiskUsage() {
 		b.Importance = widget.LowImportance
 		return b
 	}
-	header, title := docHeader("Disk usage — "+locDisplay(t.fs, t.path),
+	header, title := docHeader(tr("Disk usage — ")+locDisplay(t.fs, t.path),
 		btn(theme.MoveUpIcon(), "", v.up),
 		btn(theme.ViewRefreshIcon(), "", v.scan),
-		btn(theme.FolderOpenIcon(), "Show", v.reveal),
+		btn(theme.FolderOpenIcon(), tr("Show"), v.reveal),
 		btn(theme.ViewFullScreenIcon(), "", func() { f.toggleMaximize() }),
 		btn(theme.CancelIcon(), "", f.Close))
 	v.title = title
@@ -92,11 +92,11 @@ func (v *duView) scan() {
 	ctx, cancel := context.WithCancel(context.Background())
 	v.cancel = cancel
 	var pr du.Progress
-	label := widget.NewLabel("Scanning…")
+	label := widget.NewLabel(tr("Scanning…"))
 	label.Alignment = fyne.TextAlignCenter
 	v.body.Objects = []fyne.CanvasObject{container.NewCenter(container.NewVBox(widget.NewProgressBarInfinite(), label))}
 	v.body.Refresh()
-	v.status.SetText("Esc: stop")
+	v.status.SetText(tr("Esc: stop"))
 	tick := time.NewTicker(200 * time.Millisecond)
 	go func() {
 		for {
@@ -106,7 +106,7 @@ func (v *duView) scan() {
 				return
 			case <-tick.C:
 				uiDo(func() {
-					label.SetText(fmt.Sprintf("Scanning…  %d files in %d folders, %s",
+					label.SetText(fmt.Sprintf(tr("Scanning…  %d files in %d folders, %s"),
 						pr.Files.Load(), pr.Dirs.Load(), humanSize(pr.Bytes.Load())))
 				})
 			}
@@ -166,7 +166,7 @@ func (v *duView) show(n, focus *du.Node) {
 	}
 	v.body.Refresh()
 	rel := strings.TrimPrefix(n.Path(v.root, v.fs.Join), v.root)
-	v.title.SetText("Disk usage — " + locDisplay(v.fs, v.root) + rel)
+	v.title.SetText(tr("Disk usage — ") + locDisplay(v.fs, v.root) + rel)
 	v.list.Refresh()
 	if len(n.Children) > 0 {
 		v.list.Select(v.sel)
@@ -185,15 +185,15 @@ func (v *duView) selected() *du.Node {
 
 func (v *duView) updateStatus() {
 	n := v.cur
-	s := fmt.Sprintf("%s in %s", humanSize(n.Size), plural(n.Files, "file"))
+	s := fmt.Sprintf(tr("%s in %s"), humanSize(n.Size), plural(n.Files, "file"))
 	if c := v.selected(); c != nil {
 		pct := 0.0
 		if n.Size > 0 {
 			pct = float64(c.Size) * 100 / float64(n.Size)
 		}
-		s = fmt.Sprintf("%s: %s (%.1f%%)   ·   %s", c.Name, humanSize(c.Size), pct, s)
+		s = fmt.Sprintf(tr("%s: %s (%.1f%%)   ·   %s"), c.Name, humanSize(c.Size), pct, s)
 	}
-	v.status.SetText(s + "   ·   Enter: open   Backspace: up   G: show in the panel   R: rescan   Esc: close")
+	v.status.SetText(s + tr("   ·   Enter: open   Backspace: up   G: show in the panel   R: rescan   Esc: close"))
 }
 
 func (v *duView) enter(n *du.Node) {
@@ -283,7 +283,7 @@ func (r *duRow) CreateRenderer() fyne.WidgetRenderer {
 func (r *duRow) set(n *du.Node, total int64) {
 	if n.IsDir {
 		r.icon.SetResource(theme.FolderIcon())
-		r.name.SetText(fmt.Sprintf("%s   (%s)", n.Name, plural(n.Files, "file")))
+		r.name.SetText(fmt.Sprintf(tr("%s   (%s)"), n.Name, plural(n.Files, "file")))
 	} else {
 		r.icon.SetResource(theme.FileIcon())
 		r.name.SetText(n.Name)
@@ -430,7 +430,7 @@ func (t *treemap) rebuild(s fyne.Size) {
 		}
 	}
 	if len(objs) == 0 {
-		objs = append(objs, container.NewCenter(widget.NewLabel("(empty)")))
+		objs = append(objs, container.NewCenter(widget.NewLabel(tr("(empty)"))))
 	}
 	t.box.Objects = objs
 	t.box.Refresh()

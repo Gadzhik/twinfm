@@ -11,6 +11,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	os.Setenv("TWINFM_LANG", "en") // tests compare English texts
 	// started by TestCloud as "rclone rcd …"
 	if os.Getenv("FAKE_RCLONE_DIR") != "" && rclonetest.Main(os.Args[1:]) {
 		return

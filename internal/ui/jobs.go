@@ -87,7 +87,7 @@ func (a *App) runJob(title string, fn func(ctx context.Context, pr *ops.Progress
 // queueJob adds an operation to the queue; it starts when the jobs before it end.
 func (a *App) queueJob(title string, fn func(ctx context.Context, pr *ops.Progress) error, done func(err error)) {
 	a.jobs.add(title, fn, done, true)
-	a.setStatusNote(fmt.Sprintf("%s: queued (Ctrl+J shows the operations)", title))
+	a.setStatusNote(fmt.Sprintf(tr("%s: queued (Ctrl+J shows the operations)"), title))
 }
 
 func (m *jobManager) add(title string, fn func(ctx context.Context, pr *ops.Progress) error, done func(err error), queued bool) *job {
@@ -173,7 +173,7 @@ func (m *jobManager) finish(j *job, err error) {
 		j.dlg.Hide()
 	}
 	if j.state == jobFailed {
-		a.showError(fmt.Errorf("%s: %w", j.title, err))
+		a.showError(fmt.Errorf(tr("%s: %w"), j.title, err))
 	}
 	if j.done != nil {
 		j.done(err)
@@ -182,7 +182,7 @@ func (m *jobManager) finish(j *job, err error) {
 		a.focusActive()
 	}
 	if j.queued && j.state == jobDone {
-		a.setStatusNote(j.title + ": done")
+		a.setStatusNote(j.title + tr(": done"))
 	}
 	m.pump()
 	m.changed()
@@ -195,10 +195,10 @@ func (m *jobManager) makeDialog(j *job) {
 	j.cur = widget.NewLabel("")
 	j.cur.Truncation = fyne.TextTruncateEllipsis
 	j.stats = widget.NewLabel("")
-	cancelBtn := widget.NewButtonWithIcon("Cancel", theme.CancelIcon(), func() { j.cancel() })
-	j.pauseBtn = widget.NewButtonWithIcon("Pause", theme.MediaPauseIcon(), func() { m.togglePause(j) })
-	bgBtn := widget.NewButtonWithIcon("Background", theme.MoveDownIcon(), func() { m.background(j) })
-	hint := widget.NewLabel("Esc / B: background   P: pause   Ctrl+J: all operations")
+	cancelBtn := widget.NewButtonWithIcon(tr("Cancel"), theme.CancelIcon(), func() { j.cancel() })
+	j.pauseBtn = widget.NewButtonWithIcon(tr("Pause"), theme.MediaPauseIcon(), func() { m.togglePause(j) })
+	bgBtn := widget.NewButtonWithIcon(tr("Background"), theme.MoveDownIcon(), func() { m.background(j) })
+	hint := widget.NewLabel(tr("Esc / B: background   P: pause   Ctrl+J: all operations"))
 	hint.Importance = widget.LowImportance
 	content := container.NewVBox(j.cur, j.bar, j.stats, container.NewHBox(bgBtn, j.pauseBtn, cancelBtn), hint)
 	keyed, kc := withKeys(container.NewGridWrap(fyne.NewSize(560, content.MinSize().Height), content),
@@ -330,13 +330,13 @@ func (m *jobManager) tick() {
 
 func jobStats(j *job) string {
 	pr := j.pr
-	s := fmt.Sprintf("%d / %d files   %s / %s", pr.DoneFiles.Load(), pr.TotalFiles.Load(),
+	s := fmt.Sprintf(tr("%d / %d files   %s / %s"), pr.DoneFiles.Load(), pr.TotalFiles.Load(),
 		humanSize(pr.DoneBytes.Load()), humanSize(pr.TotalBytes.Load()))
 	if j.state == jobRunning {
 		if pr.Paused() {
 			s += "   paused"
 		} else {
-			s += fmt.Sprintf("   %s/s", humanSize(int64(pr.Speed())))
+			s += fmt.Sprintf(tr("   %s/s"), humanSize(int64(pr.Speed())))
 		}
 	}
 	return s
@@ -352,10 +352,10 @@ func (m *jobManager) refresh() {
 		j.cur.SetText(j.pr.Current())
 		j.stats.SetText(jobStats(j))
 		if j.pr.Paused() {
-			j.pauseBtn.SetText("Resume")
+			j.pauseBtn.SetText(tr("Resume"))
 			j.pauseBtn.SetIcon(theme.MediaPlayIcon())
 		} else {
-			j.pauseBtn.SetText("Pause")
+			j.pauseBtn.SetText(tr("Pause"))
 			j.pauseBtn.SetIcon(theme.MediaPauseIcon())
 		}
 	}
@@ -370,9 +370,9 @@ func (m *jobManager) refresh() {
 		if r+q == 0 {
 			m.indicator.Hide()
 		} else {
-			txt := fmt.Sprintf("%d running", r)
+			txt := fmt.Sprintf(tr("%d running"), r)
 			if q > 0 {
-				txt += fmt.Sprintf(", %d queued", q)
+				txt += fmt.Sprintf(tr(", %d queued"), q)
 			}
 			var frac float64
 			n := 0
@@ -383,7 +383,7 @@ func (m *jobManager) refresh() {
 				}
 			}
 			if n > 0 {
-				txt += fmt.Sprintf(" · %d%%", int(frac/float64(n)*100))
+				txt += fmt.Sprintf(tr(" · %d%%"), int(frac/float64(n)*100))
 			}
 			m.indicator.SetText(txt)
 			m.indicator.Show()
@@ -426,14 +426,14 @@ func (a *App) toggleJobs() {
 	f := newDocFrame(a)
 	v.frame = f
 	f.owner = v
-	clearBtn := widget.NewButtonWithIcon("Clear finished", theme.DeleteIcon(), m.clearFinished)
+	clearBtn := widget.NewButtonWithIcon(tr("Clear finished"), theme.DeleteIcon(), m.clearFinished)
 	closeBtn := widget.NewButtonWithIcon("", theme.CancelIcon(), f.Close)
 	clearBtn.Importance, closeBtn.Importance = widget.LowImportance, widget.LowImportance
-	header, _ := docHeader("Operations", clearBtn, closeBtn)
+	header, _ := docHeader(tr("Operations"), clearBtn, closeBtn)
 	v.box = container.NewVBox()
-	v.empty = widget.NewLabel("No operations. F5 / F6 → \"Queue\" (F2) puts a copy or move in the queue: queued operations run one after another.")
+	v.empty = widget.NewLabel(tr("No operations. F5 / F6 → \"Queue\" (F2) puts a copy or move in the queue: queued operations run one after another."))
 	v.empty.Wrapping = fyne.TextWrapWord
-	help := widget.NewLabel("↑/↓ select   Space: pause / resume   Del: cancel   Ctrl+↑/↓: reorder queue   Esc: close")
+	help := widget.NewLabel(tr("↑/↓ select   Space: pause / resume   Del: cancel   Ctrl+↑/↓: reorder queue   Esc: close"))
 	help.Importance = widget.LowImportance
 	help.Truncation = fyne.TextTruncateEllipsis
 	f.SetContent(container.NewBorder(header, help, nil, nil, container.NewVScroll(container.NewVBox(v.empty, v.box))))
@@ -542,10 +542,10 @@ func (v *jobsView) update() {
 		if j.queued {
 			kind = " (queue)"
 		}
-		r.title.SetText(fmt.Sprintf("%s#%d %s%s — %s", mark, j.id, j.title, kind, j.state))
+		r.title.SetText(fmt.Sprintf(tr("%s#%d %s%s — %s"), mark, j.id, j.title, kind, j.state))
 		switch j.state {
 		case jobQueued:
-			r.cur.SetText("waiting for the operations before it")
+			r.cur.SetText(tr("waiting for the operations before it"))
 			r.bar.SetValue(0)
 			r.stats.SetText("")
 		case jobRunning:
@@ -558,7 +558,7 @@ func (v *jobsView) update() {
 			} else {
 				r.bar.SetValue(j.pr.Fraction())
 			}
-			msg := fmt.Sprintf("%s   finished %s", jobStats(j), j.ended.Format("15:04:05"))
+			msg := fmt.Sprintf(tr("%s   finished %s"), jobStats(j), j.ended.Format("15:04:05"))
 			if j.err != nil && j.state == jobFailed {
 				msg = j.err.Error()
 			}

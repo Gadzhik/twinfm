@@ -57,9 +57,9 @@ func (a *App) reloadPlugins() {
 			ok++
 		}
 	}
-	note := fmt.Sprintf("Plugins reloaded: %d running", ok)
+	note := fmt.Sprintf(tr("Plugins reloaded: %d running"), ok)
 	if bad > 0 {
-		note += fmt.Sprintf(", %d with errors (Plugins → Manage plugins)", bad)
+		note += fmt.Sprintf(tr(", %d with errors (Plugins → Manage plugins)"), bad)
 	}
 	a.setStatusNote(note)
 }
@@ -183,7 +183,7 @@ func (h *pluginHost) Prompt(title, label, def string) (string, bool) {
 	uiDo(func() {
 		entry := newDlgEntry()
 		entry.SetText(def)
-		d := dialog.NewForm(title, "OK", "Cancel", []*widget.FormItem{widget.NewFormItem(label, entry)}, func(ok bool) {
+		d := dialog.NewForm(title, tr("OK"), tr("Cancel"), []*widget.FormItem{widget.NewFormItem(label, entry)}, func(ok bool) {
 			h.a.focusActive()
 			ch <- answer{entry.Text, ok}
 		}, h.a.win)
@@ -198,7 +198,7 @@ func (h *pluginHost) Prompt(title, label, def string) (string, bool) {
 func (h *pluginHost) Confirm(title, text string) bool {
 	ch := make(chan bool, 1)
 	uiDo(func() {
-		confirm(h.a.win, title, text, "OK", func(ok bool) { h.a.focusActive(); ch <- ok })
+		confirm(h.a.win, title, text, tr("OK"), func(ok bool) { h.a.focusActive(); ch <- ok })
 	})
 	return <-ch
 }
@@ -335,7 +335,7 @@ func pluginObject(res *plugins.Preview, f vfs.FS, dir string) fyne.CanvasObject 
 	case text != nil:
 		return text
 	}
-	return centered("(the plugin returned nothing to show)")
+	return centered(tr("(the plugin returned nothing to show)"))
 }
 
 // ---------------------------------------------------------------- text in a panel
@@ -377,9 +377,9 @@ func (a *App) showTextDoc(title, text string, markdown bool) *docFrame {
 			}
 		}
 	}
-	copyBtn := widget.NewButtonWithIcon("Copy", theme.ContentCopyIcon(), func() {
+	copyBtn := widget.NewButtonWithIcon(tr("Copy"), theme.ContentCopyIcon(), func() {
 		a.win.Clipboard().SetContent(text)
-		a.setStatusNote("Copied to the clipboard")
+		a.setStatusNote(tr("Copied to the clipboard"))
 	})
 	maxBtn := widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() })
 	closeBtn := widget.NewButtonWithIcon("", theme.CancelIcon(), f.Close)
@@ -387,7 +387,7 @@ func (a *App) showTextDoc(title, text string, markdown bool) *docFrame {
 		b.Importance = widget.LowImportance
 	}
 	header, _ := docHeader(title, copyBtn, maxBtn, closeBtn)
-	help := widget.NewLabel("↑/↓ PgUp/PgDn Home/End: scroll   F11: both panels   Esc: close")
+	help := widget.NewLabel(tr("↑/↓ PgUp/PgDn Home/End: scroll   F11: both panels   Esc: close"))
 	help.Importance = widget.LowImportance
 	help.Truncation = fyne.TextTruncateEllipsis
 	f.SetContent(container.NewBorder(header, help, nil, nil, body))
@@ -416,7 +416,7 @@ func (a *App) showTextDoc(title, text string, markdown bool) *docFrame {
 }
 
 func (a *App) showPluginAPI() {
-	a.showTextDoc("Plugin API", plugins.APIDoc(a.cfg.PluginDir()), true)
+	a.showTextDoc(tr("Plugin API"), plugins.APIDoc(a.cfg.PluginDir()), true)
 }
 
 // ---------------------------------------------------------------- manager
@@ -441,13 +441,13 @@ func (a *App) showPlugins() {
 		b.Importance = widget.LowImportance
 		return b
 	}
-	header, _ := docHeader("Plugins",
-		btn("Reload", theme.ViewRefreshIcon(), a.reloadPlugins),
-		btn("Folder", theme.FolderOpenIcon(), v.openFolder),
-		btn("Examples", theme.ContentAddIcon(), v.installExamples),
+	header, _ := docHeader(tr("Plugins"),
+		btn(tr("Reload"), theme.ViewRefreshIcon(), a.reloadPlugins),
+		btn(tr("Folder"), theme.FolderOpenIcon(), v.openFolder),
+		btn(tr("Examples"), theme.ContentAddIcon(), v.installExamples),
 		btn("API", theme.HelpIcon(), a.showPluginAPI),
 		btn("", theme.CancelIcon(), f.Close))
-	help := widget.NewLabel("R: reload   O: open the folder   Esc: close")
+	help := widget.NewLabel(tr("R: reload   O: open the folder   Esc: close"))
 	help.Importance = widget.LowImportance
 	f.SetContent(container.NewBorder(header, help, nil, nil, container.NewVScroll(container.NewPadded(v.box))))
 	f.onKey = func(ev *fyne.KeyEvent) {
@@ -491,9 +491,9 @@ func (v *pluginsView) installExamples() {
 	}
 	v.a.reloadPlugins()
 	if len(added) == 0 {
-		v.a.setStatusNote("The examples are already in the plugin folder")
+		v.a.setStatusNote(tr("The examples are already in the plugin folder"))
 	} else {
-		v.a.setStatusNote("Added " + strings.Join(added, ", "))
+		v.a.setStatusNote(tr("Added ") + strings.Join(added, ", "))
 	}
 }
 
@@ -502,10 +502,10 @@ func (v *pluginsView) rebuild() {
 	v.box.Objects = nil
 	dir := a.cfg.PluginDir()
 	if len(a.plugins.Plugins) == 0 {
-		l := widget.NewLabel("No plugins yet. Plugins are JavaScript files (*.js) in\n" + dir +
-			"\n\nThey add commands (the Plugins menu, hotkeys) and previews of file types in Ctrl+Q and F3. " +
-			"\"Examples\" adds a few to start from: a CSV table preview, a JSON formatter, line counting and git status. " +
-			"\"API\" describes everything a plugin can do.")
+		l := widget.NewLabel(tr("No plugins yet. Plugins are JavaScript files (*.js) in\n") + dir +
+			tr("\n\nThey add commands (the Plugins menu, hotkeys) and previews of file types in Ctrl+Q and F3. ") +
+			tr("\"Examples\" adds a few to start from: a CSV table preview, a JSON formatter, line counting and git status. ") +
+			tr("\"API\" describes everything a plugin can do."))
 		l.Wrapping = fyne.TextWrapWord
 		v.box.Add(l)
 		v.box.Refresh()
@@ -550,7 +550,7 @@ func (v *pluginsView) card(p *plugins.Plugin) fyne.CanvasObject {
 	status := ""
 	switch {
 	case p.Disabled:
-		status = "Disabled"
+		status = tr("Disabled")
 	case p.Err != nil:
 	default:
 		var parts []string
@@ -563,13 +563,13 @@ func (v *pluginsView) card(p *plugins.Plugin) fyne.CanvasObject {
 				}
 				names = append(names, n)
 			}
-			parts = append(parts, "Commands: "+strings.Join(names, ", "))
+			parts = append(parts, tr("Commands: ")+strings.Join(names, ", "))
 		}
 		for _, pv := range p.Previewers {
-			parts = append(parts, "Preview: ."+strings.Join(pv.Exts, ", ."))
+			parts = append(parts, tr("Preview: .")+strings.Join(pv.Exts, ", ."))
 		}
 		if len(parts) == 0 {
-			parts = append(parts, "Adds nothing yet")
+			parts = append(parts, tr("Adds nothing yet"))
 		}
 		status = strings.Join(parts, "\n")
 	}
@@ -589,17 +589,17 @@ func (v *pluginsView) card(p *plugins.Plugin) fyne.CanvasObject {
 	file.Truncation = fyne.TextTruncateEllipsis
 	lines = append(lines, file)
 
-	edit := widget.NewButtonWithIcon("Edit", theme.DocumentCreateIcon(), func() {
+	edit := widget.NewButtonWithIcon(tr("Edit"), theme.DocumentCreateIcon(), func() {
 		v.frame.panel.other().focus()
 		a.editPath(a.local, vfs.FromOS(p.File))
 	})
-	logBtn := widget.NewButtonWithIcon("Log", theme.ListIcon(), func() {
+	logBtn := widget.NewButtonWithIcon(tr("Log"), theme.ListIcon(), func() {
 		l := p.Log()
 		text := strings.Join(l, "\n")
 		if len(l) == 0 {
-			text = "(nothing logged yet — console.log() in the plugin writes here)"
+			text = tr("(nothing logged yet — console.log() in the plugin writes here)")
 		}
-		a.showTextDoc("Log — "+p.Name, text, false)
+		a.showTextDoc(tr("Log — ")+p.Name, text, false)
 	})
 	edit.Importance, logBtn.Importance = widget.LowImportance, widget.LowImportance
 	head := container.NewBorder(nil, nil, on, container.NewHBox(logBtn, edit), title)

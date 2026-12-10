@@ -60,7 +60,7 @@ func lazy(f func() fyne.CanvasObject) *lazyObj {
 }
 
 func newQuickView(a *App) *quickView {
-	q := &quickView{app: a, title: widget.NewLabel("Quick view"), info: widget.NewLabel("")}
+	q := &quickView{app: a, title: widget.NewLabel(tr("Quick view")), info: widget.NewLabel("")}
 	q.title.TextStyle.Bold = true
 	q.title.Truncation = fyne.TextTruncateEllipsis
 	q.info.Truncation = fyne.TextTruncateEllipsis
@@ -118,7 +118,7 @@ func (q *quickView) show(f vfs.FS, dir string, e vfs.Entry) {
 		time.Sleep(150 * time.Millisecond)
 		uiDo(func() {
 			if gen == q.gen && ctx.Err() == nil && len(q.body.Objects) == 0 {
-				q.setBody(centered("Loading…"))
+				q.setBody(centered(tr("Loading…")))
 			}
 		})
 	}()
@@ -189,7 +189,7 @@ func (q *quickView) build(ctx context.Context, f vfs.FS, full string, e vfs.Entr
 			}
 			return centered(err.Error()), "plugin error"
 		}
-		meta := fmt.Sprintf("%s   %s   %s", res.Plugin, humanSize(e.Size), e.ModTime.Format("2006-01-02 15:04"))
+		meta := fmt.Sprintf(tr("%s   %s   %s"), res.Plugin, humanSize(e.Size), e.ModTime.Format("2006-01-02 15:04"))
 		return lazy(func() fyne.CanvasObject { return pluginObject(res, f, f.Parent(full)) }), meta
 	}
 	if media.Kind(e.Name) != "" {
@@ -215,7 +215,7 @@ func (q *quickView) build(ctx context.Context, f vfs.FS, full string, e vfs.Entr
 	limit := int64(qvTextLimit)
 	if isImageName(e.Name) {
 		if e.Size > qvImageLimit {
-			return centered(fmt.Sprintf("Image too large to preview (%s)", humanSize(e.Size))), ""
+			return centered(fmt.Sprintf(tr("Image too large to preview (%s)"), humanSize(e.Size))), ""
 		}
 		limit = qvImageLimit
 	}
@@ -226,13 +226,13 @@ func (q *quickView) build(ctx context.Context, f vfs.FS, full string, e vfs.Entr
 	if ctx.Err() != nil {
 		return centered(""), ""
 	}
-	meta := fmt.Sprintf("%s   %s   %s", humanSize(e.Size), e.ModTime.Format("2006-01-02 15:04"), e.Mode)
+	meta := fmt.Sprintf(tr("%s   %s   %s"), humanSize(e.Size), e.ModTime.Format("2006-01-02 15:04"), e.Mode)
 	if img, format, err := image.Decode(bytes.NewReader(data)); err == nil {
 		ci := canvas.NewImageFromImage(img)
 		ci.FillMode = canvas.ImageFillContain
 		ci.ScaleMode = canvas.ImageScaleSmooth
 		b := img.Bounds()
-		return ci, fmt.Sprintf("%s image %d×%d   %s", strings.ToUpper(format), b.Dx(), b.Dy(), meta)
+		return ci, fmt.Sprintf(tr("%s image %d×%d   %s"), strings.ToUpper(format), b.Dx(), b.Dy(), meta)
 	}
 	if len(data) == 0 {
 		return centered("(empty file)"), meta
@@ -246,7 +246,7 @@ func (q *quickView) build(ctx context.Context, f vfs.FS, full string, e vfs.Entr
 	}
 	txt := string(data)
 	if e.Size > int64(len(data)) {
-		meta += fmt.Sprintf("   (first %s shown)", humanSize(int64(len(data))))
+		meta += fmt.Sprintf(tr("   (first %s shown)"), humanSize(int64(len(data))))
 	}
 	if isMarkdownName(e.Name) {
 		return lazy(func() fyne.CanvasObject {
@@ -263,7 +263,7 @@ func (q *quickView) build(ctx context.Context, f vfs.FS, full string, e vfs.Entr
 			q.md.fs, q.md.dir = f, f.Parent(full)
 			q.md.SetText(txt, keep)
 			return q.md.scroll
-		}), "Markdown   " + meta + "   (updates when the file is saved)"
+		}), tr("Markdown   ") + meta + tr("   (updates when the file is saved)")
 	}
 	lines, lang := highlight(e.Name, txt)
 	if lang != "" {
@@ -306,7 +306,7 @@ func (q *quickView) buildDir(ctx context.Context, f vfs.FS, full string, e vfs.E
 	}
 	vfs.SortEntries(entries, vfs.SortName, false)
 
-	stats := widget.NewLabel(fmt.Sprintf("%d items — calculating size…", len(entries)))
+	stats := widget.NewLabel(fmt.Sprintf(tr("%d items — calculating size…"), len(entries)))
 	stats.TextStyle.Monospace = true
 	stats.Wrapping = fyne.TextWrapWord
 
@@ -378,7 +378,7 @@ func (q *quickView) buildDir(ctx context.Context, f vfs.FS, full string, e vfs.E
 		rows := make([]fyne.CanvasObject, 0, len(entries))
 		for i, c := range entries {
 			if i == 300 {
-				rows = append(rows, widget.NewLabel(fmt.Sprintf("… and %d more", len(entries)-300)))
+				rows = append(rows, widget.NewLabel(fmt.Sprintf(tr("… and %d more"), len(entries)-300)))
 				break
 			}
 			ic := widget.NewIcon(iconFor(c))
@@ -423,7 +423,7 @@ func (q *quickView) buildDir(ctx context.Context, f vfs.FS, full string, e vfs.E
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].size > items[j].size })
 		var sb strings.Builder
-		fmt.Fprintf(&sb, "%s in %s, %s   modified %s", humanSize(size), plural(files, "file"), plural(dirs, "folder"), e.ModTime.Format("2006-01-02 15:04"))
+		fmt.Fprintf(&sb, tr("%s in %s, %s   modified %s"), humanSize(size), plural(files, "file"), plural(dirs, "folder"), e.ModTime.Format("2006-01-02 15:04"))
 		if len(items) > 1 && size > 0 {
 			sb.WriteString("\nLargest: ")
 			for i, it := range items {
@@ -444,9 +444,9 @@ func (q *quickView) buildDir(ctx context.Context, f vfs.FS, full string, e vfs.E
 		})
 	}()
 
-	info := fmt.Sprintf("Folder, %d items", len(entries))
+	info := fmt.Sprintf(tr("Folder, %d items"), len(entries))
 	if len(pics) > 0 {
-		info += fmt.Sprintf(", %d pictures shown", len(pics))
+		info += fmt.Sprintf(tr(", %d pictures shown"), len(pics))
 	}
 	return container.NewBorder(stats, nil, nil, nil, body), info
 }
@@ -474,10 +474,10 @@ func (q *quickView) buildArchive(f vfs.FS, full string, e vfs.Entry) (fyne.Canva
 		return nil
 	})
 	if n > 500 {
-		fmt.Fprintf(&sb, "… %d more entries\n", n-500)
+		fmt.Fprintf(&sb, tr("… %d more entries\n"), n-500)
 	}
 	return widget.NewTextGridFromString(sb.String()),
-		fmt.Sprintf("Archive %s, %d entries, %s unpacked — Enter to open", humanSize(e.Size), n, humanSize(total))
+		fmt.Sprintf(tr("Archive %s, %d entries, %s unpacked — Enter to open"), humanSize(e.Size), n, humanSize(total))
 }
 
 // ---------------------------------------------------------------- app glue
@@ -540,18 +540,10 @@ func (a *App) cursorMoved(p *Panel) {
 	a.qvTarget.qv.show(t.fs, t.path, e)
 }
 
-// plural returns "1 file", "2 files".
-func plural[N int | int64](n N, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	return fmt.Sprintf("%d %ss", n, word)
-}
-
 // attrNames spells out Windows attributes ("R-SA") for the properties form.
 func attrNames(a string) string {
 	var out []string
-	for i, n := range []string{"Read-only", "Hidden", "System", "Archive"} {
+	for i, n := range []string{tr("Read-only"), tr("Hidden"), tr("System"), tr("Archive")} {
 		if i < len(a) && a[i] != '-' {
 			out = append(out, n)
 		}

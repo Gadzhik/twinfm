@@ -71,10 +71,10 @@ func (a *App) showDuplicates() {
 		f.Unfocus()
 	})
 	v.minSel.SetSelected("≥ 1 KB")
-	header, _ := docHeader("Duplicates — "+locDisplay(t.fs, t.path),
+	header, _ := docHeader(tr("Duplicates — ")+locDisplay(t.fs, t.path),
 		v.minSel,
-		low(widget.NewButtonWithIcon("Mark extra copies", theme.CheckButtonCheckedIcon(), v.markExtra)),
-		low(widget.NewButtonWithIcon("Delete marked", theme.DeleteIcon(), v.deleteMarked)),
+		low(widget.NewButtonWithIcon(tr("Mark extra copies"), theme.CheckButtonCheckedIcon(), v.markExtra)),
+		low(widget.NewButtonWithIcon(tr("Delete marked"), theme.DeleteIcon(), v.deleteMarked)),
 		low(widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() })),
 		low(widget.NewButtonWithIcon("", theme.CancelIcon(), f.Close)))
 	v.summary = widget.NewLabel("")
@@ -110,11 +110,11 @@ func (v *dupView) scan() {
 	v.cancel = cancel
 	var pr du.Progress
 	var hashed, toHash atomic.Int64
-	label := widget.NewLabel("Looking for files…")
+	label := widget.NewLabel(tr("Looking for files…"))
 	label.Alignment = fyne.TextAlignCenter
 	v.body.Objects = []fyne.CanvasObject{container.NewCenter(container.NewVBox(widget.NewProgressBarInfinite(), label))}
 	v.body.Refresh()
-	v.summary.SetText("Esc: stop")
+	v.summary.SetText(tr("Esc: stop"))
 	tick := time.NewTicker(200 * time.Millisecond)
 	go func() {
 		for {
@@ -124,9 +124,9 @@ func (v *dupView) scan() {
 				return
 			case <-tick.C:
 				h, n := hashed.Load(), toHash.Load()
-				txt := fmt.Sprintf("Looking for files…  %d files, %s", pr.Files.Load(), humanSize(pr.Bytes.Load()))
+				txt := fmt.Sprintf(tr("Looking for files…  %d files, %s"), pr.Files.Load(), humanSize(pr.Bytes.Load()))
 				if n > 0 {
-					txt = fmt.Sprintf("Comparing contents…  %d / %d files of equal size", h, n)
+					txt = fmt.Sprintf(tr("Comparing contents…  %d / %d files of equal size"), h, n)
 				}
 				uiDo(func() { label.SetText(txt) })
 			}
@@ -165,7 +165,7 @@ func (v *dupView) showResults() {
 		}
 	}
 	if len(v.groups) == 0 {
-		v.body.Objects = []fyne.CanvasObject{centered("No duplicate files found.")}
+		v.body.Objects = []fyne.CanvasObject{centered(tr("No duplicate files found."))}
 		v.body.Refresh()
 		v.updateSummary()
 		return
@@ -206,11 +206,11 @@ func (v *dupView) updateSummary() {
 			}
 		}
 	}
-	s := fmt.Sprintf("%d groups, %d files, %s in extra copies", len(v.groups), files, humanSize(wasted))
+	s := fmt.Sprintf(tr("%d groups, %d files, %s in extra copies"), len(v.groups), files, humanSize(wasted))
 	if n := len(v.marked); n > 0 {
-		s += fmt.Sprintf("   ·   %d marked (%s)", n, humanSize(markedSize))
+		s += fmt.Sprintf(tr("   ·   %d marked (%s)"), n, humanSize(markedSize))
 	}
-	v.summary.SetText(s + "   ·   Space: mark   M: mark extra copies   Del: delete marked   G: show in the panel   Esc: close")
+	v.summary.SetText(s + tr("   ·   Space: mark   M: mark extra copies   Del: delete marked   G: show in the panel   Esc: close"))
 }
 
 func (v *dupView) toggle(i int) {
@@ -230,7 +230,7 @@ func (v *dupView) toggle(i int) {
 			}
 		}
 		if n == len(g.Files)-1 {
-			v.a.setStatusNote("One copy is always kept: unmark another one first")
+			v.a.setStatusNote(tr("One copy is always kept: unmark another one first"))
 			return
 		}
 		v.marked[f.Path] = true
@@ -263,7 +263,7 @@ func (v *dupView) markExtra() {
 
 func (v *dupView) deleteMarked() {
 	if len(v.marked) == 0 {
-		v.a.setStatusNote("Mark copies to delete first: Space, or M for all extra copies")
+		v.a.setStatusNote(tr("Mark copies to delete first: Space, or M for all extra copies"))
 		return
 	}
 	var items []ops.Item
@@ -372,8 +372,8 @@ func (r *dupRow) set(i int) {
 	if ref.f < 0 {
 		r.check.Hide()
 		r.text.TextStyle.Bold = true
-		r.text.SetText(fmt.Sprintf("%d copies × %s", len(g.Files), humanSize(g.Size)))
-		r.date.SetText(humanSize(g.Wasted()) + " extra")
+		r.text.SetText(fmt.Sprintf(tr("%d copies × %s"), len(g.Files), humanSize(g.Size)))
+		r.date.SetText(humanSize(g.Wasted()) + tr(" extra"))
 		return
 	}
 	f := g.Files[ref.f]

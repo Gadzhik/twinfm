@@ -289,7 +289,7 @@ func (p *Panel) load(t *Tab, focusName string) {
 			t.loading = false
 			t.err = err
 			if err != nil {
-				p.app.showError(fmt.Errorf("%s: %w", locDisplay(f, dir), err))
+				p.app.showError(fmt.Errorf(tr("%s: %w"), locDisplay(f, dir), err))
 				if t.all == nil {
 					t.all = []vfs.Entry{}
 				}
@@ -383,7 +383,7 @@ func (p *Panel) updateStatus() {
 		return
 	}
 	if t.loading {
-		p.status.SetText("Loading…")
+		p.status.SetText(tr("Loading…"))
 		return
 	}
 	var nFiles, nDirs, nSel int
@@ -405,15 +405,15 @@ func (p *Panel) updateStatus() {
 			selBytes += sz
 		}
 	}
-	s := fmt.Sprintf("%s of %s, %d of %d files/dirs selected", humanSize(selBytes), humanSize(total), nSel, nFiles+nDirs)
+	s := fmt.Sprintf(tr("%s of %s, %d of %d files/dirs selected"), humanSize(selBytes), humanSize(total), nSel, nFiles+nDirs)
 	if t.filter != "" {
-		s = fmt.Sprintf("Filter: %q  —  %s", t.filter, s)
+		s = fmt.Sprintf(tr("Filter: %q  —  %s"), t.filter, s)
 	}
 	p.status.SetText(gitStatusText(t.gitSt) + s)
 	p.free.SetText("")
 	if lp, ok := t.fs.(vfs.LocalPather); ok {
 		if free, tot, ok := platform.FreeSpace(lp.LocalPath(t.path)); ok {
-			p.free.SetText(fmt.Sprintf("%s free of %s", humanSize(int64(free)), humanSize(int64(tot))))
+			p.free.SetText(fmt.Sprintf(tr("%s free of %s"), humanSize(int64(free)), humanSize(int64(tot))))
 		}
 	} else if ar, ok := t.fs.(*vfs.Archive); ok {
 		kind := map[string]string{"tgz": "TAR.GZ", "tbz": "TAR.BZ2", "txz": "TAR.XZ"}[ar.Scheme()]
@@ -421,12 +421,12 @@ func (p *Panel) updateStatus() {
 			kind = strings.ToUpper(ar.Scheme())
 		}
 		if ar.ReadOnly() {
-			p.free.SetText(kind + " archive, read-only")
+			p.free.SetText(kind + tr(" archive, read-only"))
 		} else {
-			p.free.SetText(kind + " archive, editable")
+			p.free.SetText(kind + tr(" archive, editable"))
 		}
 	} else if t.fs.ReadOnly() {
-		p.free.SetText("read-only")
+		p.free.SetText(tr("read-only"))
 	}
 	// the free-space text changes width: without a new layout it would
 	// spill over the status text or the other panel
@@ -523,7 +523,7 @@ func (p *Panel) rowActivated(i int) {
 		return
 	}
 	if vfs.IsArchive(e.Name) {
-		p.app.runQuick("Opening archive…", func() (func(), error) {
+		p.app.runQuick(tr("Opening archive…"), func() (func(), error) {
 			a, err := p.app.openArchive(t.fs, full)
 			if err != nil {
 				return nil, err
@@ -679,10 +679,10 @@ func (p *Panel) typedRune(r rune) {
 	if t.filter == "" {
 		switch r {
 		case '+':
-			p.app.askMask("Select files", true)
+			p.app.askMask(tr("Select files"), true)
 			return
 		case '-':
-			p.app.askMask("Deselect files", false)
+			p.app.askMask(tr("Deselect files"), false)
 			return
 		case '*':
 			p.invertSel()

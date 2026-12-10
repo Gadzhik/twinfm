@@ -19,23 +19,23 @@ import (
 func (a *App) showSync() {
 	lt, rt := a.panels[0].tab(), a.panels[1].tab()
 	lf, lroot, rf, rroot := lt.fs, lt.path, rt.fs, rt.path
-	w := a.fa.NewWindow("Synchronize directories")
+	w := a.fa.NewWindow(tr("Synchronize directories"))
 
 	mode := widget.NewSelect([]string{
-		"Left → Right (copy new and changed)",
-		"Right → Left (copy new and changed)",
-		"Both ways (newer wins)",
-		"Mirror Left → Right (delete extras on the right!)",
+		tr("Left → Right (copy new and changed)"),
+		tr("Right → Left (copy new and changed)"),
+		tr("Both ways (newer wins)"),
+		tr("Mirror Left → Right (delete extras on the right!)"),
 	}, nil)
 	mode.SetSelectedIndex(0)
-	byContent := widget.NewCheck("Compare contents (slow)", nil)
-	subdirs := widget.NewCheck("Subfolders", nil)
+	byContent := widget.NewCheck(tr("Compare contents (slow)"), nil)
+	subdirs := widget.NewCheck(tr("Subfolders"), nil)
 	subdirs.SetChecked(true)
-	showEqual := widget.NewCheck("Show equal", nil)
+	showEqual := widget.NewCheck(tr("Show equal"), nil)
 	mask := newDlgEntry()
 	mask.onEsc = w.Close
 	mask.SetText("*")
-	status := widget.NewLabel("Press Compare.")
+	status := widget.NewLabel(tr("Press Compare."))
 	status.Truncation = fyne.TextTruncateEllipsis
 
 	var items []ops.SyncItem
@@ -68,7 +68,7 @@ func (a *App) showSync() {
 					name += "/"
 					return name
 				}
-				return fmt.Sprintf("%s   %s  %s", name, humanSize(en.Size), en.ModTime.Format("01-02 15:04"))
+				return fmt.Sprintf(tr("%s   %s  %s"), name, humanSize(en.Size), en.ModTime.Format("01-02 15:04"))
 			}
 			left.SetText(desc(&it, true))
 			right.SetText(desc(&it, false))
@@ -105,14 +105,14 @@ func (a *App) showSync() {
 				del++
 			}
 		}
-		return fmt.Sprintf("%d differences:  → %d   ← %d   delete %d   (%s to copy). Click a row to change its action.",
+		return fmt.Sprintf(tr("%d differences:  → %d   ← %d   delete %d   (%s to copy). Click a row to change its action."),
 			len(items), cr, cl, del, humanSize(bytes))
 	}
 
 	var cancel context.CancelFunc
-	compareBtn := widget.NewButton("Compare", nil)
+	compareBtn := widget.NewButton(tr("Compare"), nil)
 	compareBtn.Importance = widget.HighImportance
-	syncBtn := widget.NewButton("Synchronize", nil)
+	syncBtn := widget.NewButton(tr("Synchronize"), nil)
 	syncBtn.Disable()
 	compare := func() {
 		if cancel != nil {
@@ -122,7 +122,7 @@ func (a *App) showSync() {
 		ctx, cancel = context.WithCancel(context.Background())
 		opts := ops.SyncOptions{Mode: ops.SyncMode(mode.SelectedIndex()), ByContent: byContent.Checked,
 			Mask: mask.Text, Subdirs: subdirs.Checked, ShowEqual: showEqual.Checked}
-		status.SetText("Comparing…")
+		status.SetText(tr("Comparing…"))
 		syncBtn.Disable()
 		pr := &ops.Progress{}
 		done := make(chan struct{})
@@ -136,7 +136,7 @@ func (a *App) showSync() {
 				}
 				if t%5 == 0 {
 					n, cur := pr.DoneFiles.Load(), pr.Current()
-					uiDo(func() { status.SetText(fmt.Sprintf("Comparing… %d entries   %s", n, cur)) })
+					uiDo(func() { status.SetText(fmt.Sprintf(tr("Comparing… %d entries   %s"), n, cur)) })
 				}
 				t++
 				select {
@@ -153,7 +153,7 @@ func (a *App) showSync() {
 			close(done)
 			uiDo(func() {
 				if err != nil {
-					status.SetText("Error: " + err.Error())
+					status.SetText(tr("Error: ") + err.Error())
 					return
 				}
 				items = res
@@ -175,7 +175,7 @@ func (a *App) showSync() {
 		}
 		run := func() {
 			chosen := append([]ops.SyncItem(nil), items...)
-			a.runJob("Synchronizing", func(ctx context.Context, pr *ops.Progress) error {
+			a.runJob(tr("Synchronizing"), func(ctx context.Context, pr *ops.Progress) error {
 				return ops.SyncRun(ctx, lf, lroot, rf, rroot, chosen, pr)
 			}, func(err error) {
 				a.refreshBoth()
@@ -185,7 +185,7 @@ func (a *App) showSync() {
 			})
 		}
 		if del > 0 {
-			confirm(w, "Synchronize", fmt.Sprintf("%d item(s) will be DELETED. Continue?", del), "Delete and sync", func(ok bool) {
+			confirm(w, tr("Synchronize"), fmt.Sprintf(tr("%d item(s) will be DELETED. Continue?"), del), tr("Delete and sync"), func(ok bool) {
 				if ok {
 					run()
 				}
@@ -202,7 +202,7 @@ func (a *App) showSync() {
 		list.Refresh()
 		status.SetText(summary())
 	}
-	noneBtn := widget.NewButton("Skip all", func() { setAll(func(ops.SyncItem) ops.SyncAction { return ops.ActNone }) })
+	noneBtn := widget.NewButton(tr("Skip all"), func() { setAll(func(ops.SyncItem) ops.SyncAction { return ops.ActNone }) })
 
 	// Long paths must not widen the window: a grid makes every column as
 	// wide as the widest, and the window cannot be smaller than that.
@@ -212,12 +212,12 @@ func (a *App) showSync() {
 		return l
 	}
 	header := container.NewGridWithColumns(3,
-		sideLabel("Left: "+lt.Display()),
-		widget.NewLabelWithStyle("action", fyne.TextAlignCenter, fyne.TextStyle{Bold: true}),
-		sideLabel("Right: "+rt.Display()))
+		sideLabel(tr("Left: ")+lt.Display()),
+		widget.NewLabelWithStyle(tr("action"), fyne.TextAlignCenter, fyne.TextStyle{Bold: true}),
+		sideLabel(tr("Right: ")+rt.Display()))
 	opts := container.NewVBox(
-		container.NewBorder(nil, nil, widget.NewLabel("Mode"), nil, mode),
-		container.NewHBox(subdirs, byContent, showEqual, widget.NewLabel("Files:"), container.NewGridWrap(fyne.NewSize(160, mask.MinSize().Height), mask)),
+		container.NewBorder(nil, nil, widget.NewLabel(tr("Mode")), nil, mode),
+		container.NewHBox(subdirs, byContent, showEqual, widget.NewLabel(tr("Files:")), container.NewGridWrap(fyne.NewSize(160, mask.MinSize().Height), mask)),
 		container.NewHBox(compareBtn, syncBtn, noneBtn),
 		header,
 	)

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"runtime"
 	"sort"
@@ -27,7 +28,7 @@ type keyCapture struct {
 
 func newKeyCapture(onKey func(string)) *keyCapture {
 	k := &keyCapture{onKey: onKey}
-	k.Text = "Press a key combination…"
+	k.Text = tr("Press a key combination…")
 	k.Alignment = fyne.TextAlignCenter
 	k.TextStyle.Bold = true
 	k.ExtendBaseWidget(k)
@@ -73,11 +74,11 @@ func (a *App) askKey(parent fyne.Window, title string, done func(string)) {
 			if act := actionByID(id); act != nil {
 				name = act.Title
 			}
-			conflict.SetText(fmt.Sprintf("Currently used by “%s” — it will be reassigned.", name))
+			conflict.SetText(fmt.Sprintf(tr("Currently used by “%s” — it will be reassigned."), name))
 		}
 	})
 	content := container.NewVBox(widget.NewLabel(title), kc, conflict)
-	d := dialog.NewCustomConfirm("Set key", "OK", "Cancel", content, func(ok bool) {
+	d := dialog.NewCustomConfirm(tr("Set key"), tr("OK"), tr("Cancel"), content, func(ok bool) {
 		if ok && got != "" {
 			done(got)
 		}
@@ -139,17 +140,17 @@ func (a *App) applyKeyChanges() {
 }
 
 func (a *App) showHotkeys() {
-	w := a.fa.NewWindow("Hotkeys")
+	w := a.fa.NewWindow(tr("Hotkeys"))
 	filter := newDlgEntry()
 	filter.onEsc = w.Close
-	filter.SetPlaceHolder("filter…")
+	filter.SetPlaceHolder(tr("filter…"))
 	var shown []Action
 	refilter := func() {
 		shown = nil
 		q := strings.ToLower(filter.Text)
 		for _, act := range a.hotkeyActions() {
 			keys := strings.ToLower(strings.Join(a.keysFor(act.ID), " "))
-			if q == "" || strings.Contains(strings.ToLower(act.Title), q) || strings.Contains(keys, q) || strings.Contains(strings.ToLower(act.Group), q) {
+			if q == "" || strings.Contains(strings.ToLower(act.Title), q) || strings.Contains(keys, q) || strings.Contains(strings.ToLower(trGroup(act.Group)), q) {
 				shown = append(shown, act)
 			}
 		}
@@ -165,7 +166,7 @@ func (a *App) showHotkeys() {
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			c := o.(*fyne.Container)
 			act := shown[i]
-			c.Objects[0].(*widget.Label).SetText(act.Group + " › " + act.Title)
+			c.Objects[0].(*widget.Label).SetText(trGroup(act.Group) + " › " + act.Title)
 			ks := a.keysFor(act.ID)
 			txt := strings.Join(ks, "  ")
 			if txt == "" {
@@ -185,41 +186,41 @@ func (a *App) showHotkeys() {
 		}
 		return &shown[sel]
 	}
-	setBtn := widget.NewButton("Set key…", func() {
+	setBtn := widget.NewButton(tr("Set key…"), func() {
 		act := current()
 		if act == nil {
 			return
 		}
-		a.askKey(w, "New key for “"+act.Title+"”", func(k string) {
+		a.askKey(w, tr("New key for “")+act.Title+"”", func(k string) {
 			a.setKeys(act.ID, []string{k})
 			list.Refresh()
 		})
 	})
-	addBtn := widget.NewButton("Add key…", func() {
+	addBtn := widget.NewButton(tr("Add key…"), func() {
 		act := current()
 		if act == nil {
 			return
 		}
-		a.askKey(w, "Additional key for “"+act.Title+"”", func(k string) {
+		a.askKey(w, tr("Additional key for “")+act.Title+"”", func(k string) {
 			a.setKeys(act.ID, append(a.keysFor(act.ID), k))
 			list.Refresh()
 		})
 	})
-	clearBtn := widget.NewButton("Clear", func() {
+	clearBtn := widget.NewButton(tr("Clear"), func() {
 		if act := current(); act != nil {
 			a.setKeys(act.ID, nil)
 			list.Refresh()
 		}
 	})
-	defBtn := widget.NewButton("Default", func() {
+	defBtn := widget.NewButton(tr("Default"), func() {
 		if act := current(); act != nil {
 			delete(a.cfg.Hotkeys, act.ID)
 			a.applyKeyChanges()
 			list.Refresh()
 		}
 	})
-	resetAll := widget.NewButton("Reset all", func() {
-		confirm(w, "Hotkeys", "Reset all hotkeys to defaults?", "Reset", func(ok bool) {
+	resetAll := widget.NewButton(tr("Reset all"), func() {
+		confirm(w, tr("Hotkeys"), tr("Reset all hotkeys to defaults?"), tr("Reset"), func(ok bool) {
 			if ok {
 				a.cfg.Hotkeys = nil
 				a.applyKeyChanges()
@@ -227,7 +228,7 @@ func (a *App) showHotkeys() {
 			}
 		})
 	})
-	note := widget.NewLabel("Navigation keys (arrows, Enter, Backspace, Tab, Insert, Space, Esc) are fixed. * = changed.")
+	note := widget.NewLabel(tr("Navigation keys (arrows, Enter, Backspace, Tab, Insert, Space, Esc) are fixed. * = changed."))
 	note.Wrapping = fyne.TextWrapWord
 	bottom := container.NewVBox(note, container.NewHBox(setBtn, addBtn, clearBtn, defBtn, resetAll))
 	w.SetContent(container.NewBorder(filter, bottom, nil, nil, list))
@@ -262,7 +263,7 @@ func (a *App) expandCommand(cmd string) (string, string, error) {
 	p := a.activePanel()
 	dir, ok := p.currentDirLocal()
 	if !ok {
-		return "", "", fmt.Errorf("user commands run only in local folders")
+		return "", "", errors.New(tr("user commands run only in local folders"))
 	}
 	t := p.tab()
 	lp := t.fs.(vfs.LocalPather)
@@ -307,7 +308,7 @@ func (a *App) runUserCommand(uc config.UserCommand) {
 		go func() {
 			out, err := platform.RunShell(dir, cmd)
 			if err != nil {
-				uiDo(func() { a.showError(fmt.Errorf("%s: %v\n%s", uc.Name, err, out)) })
+				uiDo(func() { a.showError(fmt.Errorf(tr("%s: %v\n%s"), uc.Name, err, out)) })
 			}
 			uiDo(a.refreshBoth)
 		}()
@@ -326,7 +327,7 @@ func (a *App) runUserCommand(uc config.UserCommand) {
 }
 
 func (a *App) showUserCommands() {
-	w := a.fa.NewWindow("User commands")
+	w := a.fa.NewWindow(tr("User commands"))
 	cmds := a.cfg.UserCommands
 	sel := -1
 	name := widget.NewEntry()
@@ -334,7 +335,7 @@ func (a *App) showUserCommands() {
 	command.SetMinRowsVisible(3)
 	command.TextStyle.Monospace = true
 	keys := widget.NewEntry()
-	keys.SetPlaceHolder("e.g. Ctrl+Alt+G (optional)")
+	keys.SetPlaceHolder(tr("e.g. Ctrl+Alt+G (optional)"))
 	mode := widget.NewSelect([]string{"output", "terminal", "background"}, nil)
 	mode.SetSelected("output")
 	var list *widget.List
@@ -358,8 +359,8 @@ func (a *App) showUserCommands() {
 			mode.SetSelected(cmds[i].Mode)
 		}
 	}
-	keyBtn := widget.NewButton("Capture…", func() {
-		a.askKey(w, "Key for this command", func(k string) { keys.SetText(k) })
+	keyBtn := widget.NewButton(tr("Capture…"), func() {
+		a.askKey(w, tr("Key for this command"), func(k string) { keys.SetText(k) })
 	})
 	commit := func() {
 		a.cfg.UserCommands = cmds
@@ -368,10 +369,10 @@ func (a *App) showUserCommands() {
 		_ = a.cfg.Save()
 		list.Refresh()
 	}
-	save := widget.NewButton("Save", func() {
+	save := widget.NewButton(tr("Save"), func() {
 		n := strings.TrimSpace(name.Text)
 		if n == "" || strings.TrimSpace(command.Text) == "" {
-			showErrorIn(w, fmt.Errorf("name and command are required"), nil)
+			showErrorIn(w, errors.New(tr("name and command are required")), nil)
 			return
 		}
 		uc := config.UserCommand{Name: n, Command: command.Text, Keys: strings.Join(splitKeys(keys.Text), ", "), Mode: mode.Selected}
@@ -389,7 +390,7 @@ func (a *App) showUserCommands() {
 		} else {
 			for _, c := range cmds {
 				if c.Name == n {
-					showErrorIn(w, fmt.Errorf("a command named %q exists", n), nil)
+					showErrorIn(w, fmt.Errorf(tr("a command named %q exists"), n), nil)
 					return
 				}
 			}
@@ -400,7 +401,7 @@ func (a *App) showUserCommands() {
 		commit()
 	})
 	save.Importance = widget.HighImportance
-	newBtn := widget.NewButton("New", func() {
+	newBtn := widget.NewButton(tr("New"), func() {
 		sel = -1
 		list.UnselectAll()
 		name.SetText("")
@@ -408,7 +409,7 @@ func (a *App) showUserCommands() {
 		keys.SetText("")
 		mode.SetSelected("output")
 	})
-	del := widget.NewButton("Delete", func() {
+	del := widget.NewButton(tr("Delete"), func() {
 		if sel < 0 || sel >= len(cmds) {
 			return
 		}
@@ -417,19 +418,19 @@ func (a *App) showUserCommands() {
 		list.UnselectAll()
 		commit()
 	})
-	run := widget.NewButton("Run", func() {
+	run := widget.NewButton(tr("Run"), func() {
 		uc := config.UserCommand{Name: name.Text, Command: command.Text, Mode: mode.Selected}
 		a.runUserCommand(uc)
 	})
-	help := widget.NewLabel("%p folder   %n name   %f full path   %s selected (quoted)   %o other folder   %O other cursor path   %% percent\n" +
-		"Example: git -C %p log --oneline -20      ffmpeg -i %f %f.mp3      code %s")
+	help := widget.NewLabel(tr("%p folder   %n name   %f full path   %s selected (quoted)   %o other folder   %O other cursor path   %% percent\n") +
+		tr("Example: git -C %p log --oneline -20      ffmpeg -i %f %f.mp3      code %s"))
 	help.Wrapping = fyne.TextWrapWord
 	help.TextStyle.Monospace = true
 	form := widget.NewForm(
-		widget.NewFormItem("Name", name),
-		widget.NewFormItem("Command", command),
-		widget.NewFormItem("Keys", container.NewBorder(nil, nil, nil, keyBtn, keys)),
-		widget.NewFormItem("Run in", mode),
+		widget.NewFormItem(tr("Name"), name),
+		widget.NewFormItem(tr("Command"), command),
+		widget.NewFormItem(tr("Keys"), container.NewBorder(nil, nil, nil, keyBtn, keys)),
+		widget.NewFormItem(tr("Run in"), mode),
 	)
 	right := container.NewBorder(nil, container.NewHBox(newBtn, save, del, run), nil, nil, container.NewVBox(form, help))
 	split := container.NewHSplit(list, right)

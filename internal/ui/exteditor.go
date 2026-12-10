@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -67,11 +68,11 @@ func splitCommand(s string) []string {
 func editorArgv(cmd, file string) (string, []string, error) {
 	words := splitCommand(cmd)
 	if len(words) == 0 {
-		return "", nil, fmt.Errorf("no editor command")
+		return "", nil, errors.New(tr("no editor command"))
 	}
 	path, err := exec.LookPath(words[0])
 	if err != nil {
-		return "", nil, fmt.Errorf("editor %q not found", words[0])
+		return "", nil, fmt.Errorf(tr("editor %q not found"), words[0])
 	}
 	var args []string
 	used := false
@@ -153,7 +154,7 @@ func (a *App) editInPanelTerminal(sh platform.Shell, file string) {
 		}
 	}
 	closeBtn.OnTapped = func() {
-		confirm(a.win, "Close editor", "Stop "+sh.Name+"? Unsaved changes in it are lost.", "Stop", func(ok bool) {
+		confirm(a.win, tr("Close editor"), tr("Stop ")+sh.Name+tr("? Unsaved changes in it are lost."), tr("Stop"), func(ok bool) {
 			if ok {
 				kill()
 				w.forceClose()
@@ -209,7 +210,7 @@ func (a *App) editInPanelTerminal(sh platform.Shell, file string) {
 		uiDo(func() {
 			t.RemoveListener(cfg)
 			if err != nil {
-				a.showError(fmt.Errorf("%s: %w", sh.Name, err))
+				a.showError(fmt.Errorf(tr("%s: %w"), sh.Name, err))
 			}
 			w.forceClose()
 		})
@@ -234,7 +235,7 @@ func (f *seqFilter) Close() error { return f.w.Close() }
 
 // showEditorSettings chooses what F4 opens.
 func (a *App) showEditorSettings() {
-	const builtin = "Built-in (TwinFM)"
+	builtin := tr("Built-in (TwinFM)")
 	opts := []string{builtin}
 	for _, k := range knownEditors {
 		if _, err := exec.LookPath(strings.Fields(k.cmd)[0]); err == nil {
@@ -242,7 +243,7 @@ func (a *App) showEditorSettings() {
 		}
 	}
 	cmd := newDlgEntry()
-	cmd.SetPlaceHolder("e.g. nvim, code --wait, hx %f")
+	cmd.SetPlaceHolder(tr("e.g. nvim, code --wait, hx %f"))
 	cmd.SetText(a.cfg.Editor)
 	pick := widget.NewSelect(opts, func(s string) {
 		if s == builtin {
@@ -260,7 +261,7 @@ func (a *App) showEditorSettings() {
 			}
 		}
 	}
-	modes := []string{"Auto", "In the panel (terminal)", "Separate window"}
+	modes := []string{tr("Auto"), tr("In the panel (terminal)"), tr("Separate window")}
 	modeKeys := []string{"auto", "panel", "window"}
 	mode := widget.NewSelect(modes, nil)
 	mode.SetSelectedIndex(0)
@@ -269,14 +270,14 @@ func (a *App) showEditorSettings() {
 			mode.SetSelectedIndex(i)
 		}
 	}
-	note := widget.NewLabel("F4 uses this editor for local files; Ctrl+Shift+F4 always opens the built-in one " +
-		"(Markdown preview included). Console editors (nvim, hx, nano…) run inside the panel, " +
-		"GUI editors (VS Code…) in their own window. %f in the command is the file path.")
+	note := widget.NewLabel(tr("F4 uses this editor for local files; Ctrl+Shift+F4 always opens the built-in one ") +
+		tr("(Markdown preview included). Console editors (nvim, hx, nano…) run inside the panel, ") +
+		tr("GUI editors (VS Code…) in their own window. %f in the command is the file path."))
 	note.Wrapping = fyne.TextWrapWord
-	d := dialog.NewForm("Editor", "Save", "Cancel", []*widget.FormItem{
-		widget.NewFormItem("Editor", pick),
-		widget.NewFormItem("Command", cmd),
-		widget.NewFormItem("Open", mode),
+	d := dialog.NewForm(tr("Editor"), tr("Save"), tr("Cancel"), []*widget.FormItem{
+		widget.NewFormItem(tr("Editor"), pick),
+		widget.NewFormItem(tr("Command"), cmd),
+		widget.NewFormItem(tr("Open"), mode),
 		widget.NewFormItem("", note),
 	}, func(ok bool) {
 		if ok {

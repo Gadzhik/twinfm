@@ -65,7 +65,7 @@ type viewer struct {
 }
 
 func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
-	a.runQuick("Loading…", func() (func(), error) {
+	a.runQuick(tr("Loading…"), func() (func(), error) {
 		data, trunc, err := readHead(f, p, e)
 		if err != nil {
 			return nil, err
@@ -130,11 +130,11 @@ func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, trunc
 		v.w.Unfocus()
 	})
 	v.modeSel.Horizontal = true
-	v.wrapChk = widget.NewCheck("Wrap", func(on bool) { v.cv.SetWrap(on); v.w.Unfocus() })
+	v.wrapChk = widget.NewCheck(tr("Wrap"), func(on bool) { v.cv.SetWrap(on); v.w.Unfocus() })
 	v.wrapChk.SetChecked(true)
 
 	v.find = newDlgEntry()
-	v.find.SetPlaceHolder("find… (Enter = next, Shift+Enter = previous)")
+	v.find.SetPlaceHolder(tr("find… (Enter = next, Shift+Enter = previous)"))
 	v.find.onEnter = func() {
 		dir := 1
 		if currentModifiers()&fyne.KeyModifierShift != 0 {
@@ -145,7 +145,7 @@ func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, trunc
 	}
 	v.find.onEsc = v.hideFind
 	v.findLbl = widget.NewLabel("")
-	v.icase = widget.NewCheck("Ignore case", nil)
+	v.icase = widget.NewCheck(tr("Ignore case"), nil)
 	v.icase.SetChecked(true)
 	v.icase.OnChanged = func(bool) { v.runFind(); v.w.Canvas().Focus(v.find) }
 	v.find.OnChanged = func(string) { v.runFind() }
@@ -155,7 +155,7 @@ func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, trunc
 		container.NewHBox(v.icase, v.findLbl, closeFind), v.find)
 	v.findBar.Hide()
 
-	editBtn := widget.NewButtonWithIcon("Edit", theme.DocumentCreateIcon(), v.edit)
+	editBtn := widget.NewButtonWithIcon(tr("Edit"), theme.DocumentCreateIcon(), v.edit)
 	findBtn := widget.NewButtonWithIcon("", theme.SearchIcon(), v.showFind)
 	closeBtn := widget.NewButtonWithIcon("", theme.CancelIcon(), v.w.Close)
 	maxBtn := widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), func() { v.w.toggleMaximize() })
@@ -189,15 +189,15 @@ func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, trunc
 
 func modeKey(label string) string {
 	switch {
-	case strings.HasPrefix(label, "Reading"):
+	case strings.HasPrefix(label, tr("Reading")):
 		return "md"
-	case strings.HasPrefix(label, "Hex"):
+	case strings.HasPrefix(label, tr("Hex")):
 		return "hex"
-	case strings.HasPrefix(label, "Image"):
+	case strings.HasPrefix(label, tr("Image")):
 		return "image"
-	case strings.HasPrefix(label, "Pages"), strings.HasPrefix(label, "Media"):
+	case strings.HasPrefix(label, tr("Pages")), strings.HasPrefix(label, tr("Media")):
 		return "media"
-	case strings.HasPrefix(label, "Plugin"):
+	case strings.HasPrefix(label, tr("Plugin")):
 		return "plugin"
 	}
 	return "text"
@@ -206,7 +206,7 @@ func modeKey(label string) string {
 // load shows a (new) file in the window.
 func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 	v.path, v.entry, v.data, v.truncated = p, e, data, truncated
-	v.w.SetTitle("View — " + vfs.Base(p))
+	v.w.SetTitle(tr("View — ") + vfs.Base(p))
 	v.md.fs, v.md.dir = v.fs, v.fs.Parent(p)
 	v.lang = ""
 	v.medText = ""
@@ -218,7 +218,7 @@ func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 		v.plug = nil
 	}
 	if v.plug != nil && v.med == nil {
-		v.modeSel.Options = []string{"Plugin: " + v.plug.Plugin, "Text", "Hex"}
+		v.modeSel.Options = []string{tr("Plugin: ") + v.plug.Plugin, tr("Text"), tr("Hex")}
 		v.modeSel.Show()
 		v.modeSel.Refresh()
 		v.mode = ""
@@ -226,9 +226,9 @@ func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 		return
 	}
 	if v.med != nil {
-		opts := []string{"Media", "Hex"}
+		opts := []string{tr("Media"), tr("Hex")}
 		if v.med.kind == "pdf" {
-			opts = []string{"Pages", "Text", "Hex"}
+			opts = []string{tr("Pages"), tr("Text"), tr("Hex")}
 		}
 		v.modeSel.Options = opts
 		v.modeSel.Show()
@@ -241,13 +241,13 @@ func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 		v.showImage(im)
 		return
 	}
-	opts := []string{"Text", "Hex"}
+	opts := []string{tr("Text"), tr("Hex")}
 	mode := "text"
 	if isBinary(data) {
 		mode = "hex"
 	}
 	if isMarkdownName(e.Name) && mode == "text" {
-		opts = append([]string{"Reading"}, opts...)
+		opts = append([]string{tr("Reading")}, opts...)
 		mode = "md"
 	}
 	v.modeSel.Options = opts
@@ -319,42 +319,42 @@ func (v *viewer) updateTitle() {
 	title := locDisplay(v.fs, v.path)
 	if v.mode == "image" {
 		b := v.img.Image.Bounds()
-		title = fmt.Sprintf("%s   %d×%d", vfs.Base(v.path), b.Dx(), b.Dy())
+		title = fmt.Sprintf(tr("%s   %d×%d"), vfs.Base(v.path), b.Dx(), b.Dy())
 		if len(v.images) > 1 {
-			title += fmt.Sprintf("   %d / %d", v.imgIdx+1, len(v.images))
+			title += fmt.Sprintf(tr("   %d / %d"), v.imgIdx+1, len(v.images))
 		}
 		v.title.SetText(title)
-		zoom := "fit to window"
+		zoom := tr("fit to window")
 		if !v.fit {
 			zoom = "100%"
 		}
-		v.status.SetText(fmt.Sprintf("%s   %s   ←/→ Space Backspace: previous/next   Z: zoom (%s)   F: full screen   Esc: close",
+		v.status.SetText(fmt.Sprintf(tr("%s   %s   ←/→ Space Backspace: previous/next   Z: zoom (%s)   F: full screen   Esc: close"),
 			humanSize(v.entry.Size), v.entry.ModTime.Format("2006-01-02 15:04"), zoom))
 		return
 	}
 	v.title.SetText(title)
 	if v.mode == "media" {
-		v.status.SetText(v.med.info + "   " + v.med.help() + "   Esc: close")
+		v.status.SetText(v.med.info + "   " + v.med.help() + tr("   Esc: close"))
 		return
 	}
 	if v.mode == "plugin" {
 		if v.plug.Title != "" {
 			v.title.SetText(title + " — " + v.plug.Title)
 		}
-		v.status.SetText(fmt.Sprintf("%s   preview by the %q plugin   T: text   H: hex   F4: edit   Esc: close",
+		v.status.SetText(fmt.Sprintf(tr("%s   preview by the %q plugin   T: text   H: hex   F4: edit   Esc: close"),
 			humanSize(v.entry.Size), v.plug.Plugin))
 		return
 	}
-	info := fmt.Sprintf("%s   %d lines", humanSize(v.entry.Size), len(v.cv.lines))
+	info := fmt.Sprintf(tr("%s   %d lines"), humanSize(v.entry.Size), len(v.cv.lines))
 	if v.lang != "" && v.mode == "text" {
 		info += "   " + v.lang
 	}
 	if v.truncated {
-		info += fmt.Sprintf("   (first %s shown)", humanSize(int64(len(v.data))))
+		info += fmt.Sprintf(tr("   (first %s shown)"), humanSize(int64(len(v.data))))
 	}
 	switch v.mode {
 	case "md":
-		info = humanSize(v.entry.Size) + "   T: source  H: hex   Ctrl+F: find in source   F4: edit   Esc: close"
+		info = humanSize(v.entry.Size) + tr("   T: source  H: hex   Ctrl+F: find in source   F4: edit   Esc: close")
 	default:
 		info += "   Ctrl+F or /: find   N / Shift+N: next / previous   W: wrap   F4: edit   Esc: close"
 	}
@@ -398,9 +398,9 @@ func (v *viewer) updateFind() {
 	case v.find.Text == "":
 		v.findLbl.SetText("")
 	case total == 0:
-		v.findLbl.SetText("not found")
+		v.findLbl.SetText(tr("not found"))
 	default:
-		v.findLbl.SetText(fmt.Sprintf("%d of %d", cur, total))
+		v.findLbl.SetText(fmt.Sprintf(tr("%d of %d"), cur, total))
 	}
 }
 
@@ -554,7 +554,7 @@ func (v *viewer) typedRune(r rune) {
 func (v *viewer) copyText() {
 	if v.mode == "text" || v.mode == "md" {
 		v.w.Clipboard().SetContent(string(v.data))
-		v.status.SetText("Copied the whole text to the clipboard")
+		v.status.SetText(tr("Copied the whole text to the clipboard"))
 	}
 }
 
@@ -704,7 +704,7 @@ func (v *viewer) gotoImage(i int) {
 				return
 			}
 			v.path, v.entry, v.data, v.truncated = p, e, data, trunc
-			v.w.SetTitle("View — " + e.Name)
+			v.w.SetTitle(tr("View — ") + e.Name)
 			v.img.Image = im
 			v.applyZoom()
 		})

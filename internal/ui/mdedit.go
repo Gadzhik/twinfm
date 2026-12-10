@@ -216,22 +216,22 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 	status := widget.NewLabel("")
 	status.Truncation = fyne.TextTruncateEllipsis
 	words := func() string {
-		return fmt.Sprintf("%d words · %d lines", len(strings.Fields(ed.Text)), strings.Count(ed.Text, "\n")+1)
+		return fmt.Sprintf(tr("%d words · %d lines"), len(strings.Fields(ed.Text)), strings.Count(ed.Text, "\n")+1)
 	}
 	status.SetText(locDisplay(f, p) + "   " + words())
 
 	closeBtn := widget.NewButtonWithIcon("", theme.CancelIcon(), w.Close)
 	maxBtn := widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), w.toggleMaximize)
-	saveBtn := widget.NewButtonWithIcon("Save", theme.DocumentSaveIcon(), nil)
+	saveBtn := widget.NewButtonWithIcon(tr("Save"), theme.DocumentSaveIcon(), nil)
 	for _, b := range []*widget.Button{closeBtn, maxBtn} {
 		b.Importance = widget.LowImportance
 	}
-	header, title := docHeader("Edit — "+name, saveBtn, maxBtn, closeBtn)
+	header, title := docHeader(tr("Edit — ")+name, saveBtn, maxBtn, closeBtn)
 	setDirty := func() {
 		if ed.Text != saved {
-			title.SetText("Edit — " + name + " *")
+			title.SetText(tr("Edit — ") + name + " *")
 		} else {
-			title.SetText("Edit — " + name)
+			title.SetText(tr("Edit — ") + name)
 		}
 	}
 
@@ -271,7 +271,7 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 		}
 		saved = ed.Text
 		setDirty()
-		status.SetText("Saved: " + locDisplay(f, p) + "   " + words())
+		status.SetText(tr("Saved: ") + locDisplay(f, p) + "   " + words())
 		a.refreshBoth()
 	}
 	saveBtn.OnTapped = save
@@ -279,7 +279,7 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 	// preview frame for the other panel
 	pvClose := widget.NewButtonWithIcon("", theme.CancelIcon(), nil)
 	pvClose.Importance = widget.LowImportance
-	pvHeader, _ := docHeader("Preview — "+name, pvClose)
+	pvHeader, _ := docHeader(tr("Preview — ")+name, pvClose)
 	pvHolder := container.NewStack()
 	pv.SetContent(container.NewBorder(pvHeader, nil, nil, nil, pvHolder))
 
@@ -345,9 +345,9 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 		}
 	}
 	modeBtns = []*widget.Button{
-		widget.NewButtonWithIcon("Edit", theme.DocumentCreateIcon(), func() { setMode("edit") }),
-		widget.NewButtonWithIcon("Split", theme.ViewRestoreIcon(), func() { setMode("split") }),
-		widget.NewButtonWithIcon("Read", theme.VisibilityIcon(), func() { setMode("read") }),
+		widget.NewButtonWithIcon(tr("Edit"), theme.DocumentCreateIcon(), func() { setMode("edit") }),
+		widget.NewButtonWithIcon(tr("Split"), theme.ViewRestoreIcon(), func() { setMode("split") }),
+		widget.NewButtonWithIcon(tr("Read"), theme.VisibilityIcon(), func() { setMode("read") }),
 	}
 
 	// formatting
@@ -423,17 +423,17 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 
 	toolbar := container.NewHBox(
 		tool(nil, "B", bold), tool(nil, "I", italic), tool(nil, "H", heading),
-		tool(nil, "`", code), tool(nil, "```", codeBlock), tool(nil, "Link", link),
+		tool(nil, "`", code), tool(nil, "```", codeBlock), tool(nil, tr("Link"), link),
 		tool(theme.ListIcon(), "", bullets), tool(nil, "1.", numbers),
 		tool(theme.CheckButtonCheckedIcon(), "", tasks), tool(nil, "❝", quote),
 		tool(theme.GridIcon(), "", table), tool(nil, "—", rule),
 	)
 	help := widget.NewButtonWithIcon("", theme.HelpIcon(), func() {
-		message(a.win, "Markdown editor", "Modes: Ctrl+1 edit · Ctrl+2 split (preview in the other panel) · Ctrl+3 read\n"+
-			"Ctrl+B bold · Ctrl+I italic · Ctrl+E code · Ctrl+K link · Ctrl+H heading (cycles #, ##, ###)\n"+
-			"Ctrl+Shift+8 bullets · Ctrl+Shift+7 numbers · Ctrl+Shift+X tasks · Ctrl+Shift+Q quote · Ctrl+Shift+K code block\n"+
-			"Ctrl+S save · Esc close · F11 maximize · Tab (in reading mode) switch panel\n\n"+
-			"The preview follows the cursor. Relative links open other documents.", w.focus)
+		message(a.win, tr("Markdown editor"), tr("Modes: Ctrl+1 edit · Ctrl+2 split (preview in the other panel) · Ctrl+3 read\n")+
+			tr("Ctrl+B bold · Ctrl+I italic · Ctrl+E code · Ctrl+K link · Ctrl+H heading (cycles #, ##, ###)\n")+
+			tr("Ctrl+Shift+8 bullets · Ctrl+Shift+7 numbers · Ctrl+Shift+X tasks · Ctrl+Shift+Q quote · Ctrl+Shift+K code block\n")+
+			tr("Ctrl+S save · Esc close · F11 maximize · Tab (in reading mode) switch panel\n\n")+
+			tr("The preview follows the cursor. Relative links open other documents."), w.focus)
 	})
 	help.Importance = widget.LowImportance
 	modeRow := container.NewBorder(nil, nil, container.NewHBox(modeBtns[0], modeBtns[1], modeBtns[2]), help)
@@ -497,7 +497,7 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 			w.forceClose()
 			return
 		}
-		confirm(a.win, "Unsaved changes", "Discard changes to "+name+"?", "Discard", func(ok bool) {
+		confirm(a.win, tr("Unsaved changes"), tr("Discard changes to ")+name+"?", tr("Discard"), func(ok bool) {
 			if ok {
 				w.forceClose()
 			} else {

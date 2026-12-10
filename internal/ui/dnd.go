@@ -78,7 +78,7 @@ func (a *App) dragStart(p *Panel, index int) bool {
 	}
 	what := items[0].Entry.Name
 	if len(items) > 1 {
-		what = fmt.Sprintf("%d items", len(items))
+		what = fmt.Sprintf(tr("%d items"), len(items))
 	}
 	icon := widget.NewIcon(theme.FileIcon())
 	if len(items) == 1 && items[0].Entry.IsDir {
@@ -244,19 +244,19 @@ func (a *App) askDrop(src vfs.FS, items []ops.Item, tg *dropTarget, pos fyne.Pos
 	}
 	what := items[0].Entry.Name
 	if len(items) > 1 {
-		what = fmt.Sprintf("%d items", len(items))
+		what = fmt.Sprintf(tr("%d items"), len(items))
 	}
 	title := fyne.NewMenuItem(shortenLeft(what, 40)+" → "+shortenLeft(tg.label, 50), nil)
 	title.Disabled = true
 	menu := fyne.NewMenu("",
 		title,
 		fyne.NewMenuItemSeparator(),
-		fyne.NewMenuItem("Copy here", func() { run(false, false) }),
-		fyne.NewMenuItem("Move here", func() { run(true, false) }),
-		fyne.NewMenuItem("Copy in the queue", func() { run(false, true) }),
-		fyne.NewMenuItem("Move in the queue", func() { run(true, true) }),
+		fyne.NewMenuItem(tr("Copy here"), func() { run(false, false) }),
+		fyne.NewMenuItem(tr("Move here"), func() { run(true, false) }),
+		fyne.NewMenuItem(tr("Copy in the queue"), func() { run(false, true) }),
+		fyne.NewMenuItem(tr("Move in the queue"), func() { run(true, true) }),
 		fyne.NewMenuItemSeparator(),
-		fyne.NewMenuItem("Cancel", a.focusActive),
+		fyne.NewMenuItem(tr("Cancel"), a.focusActive),
 	)
 	a.dropMenu = menu
 	widget.ShowPopUpMenuAtPosition(menu, a.win.Canvas(), pos)
@@ -285,7 +285,7 @@ func (a *App) dropFromOutside(pos fyne.Position, uris []fyne.URI) {
 		items = append(items, ops.Item{Path: vp, Entry: e})
 	}
 	if len(skipped) > 0 && len(items) == 0 {
-		a.showError(fmt.Errorf("only local files can be dropped here: %s", strings.Join(skipped, ", ")))
+		a.showError(fmt.Errorf(tr("only local files can be dropped here: %s"), strings.Join(skipped, ", ")))
 		return
 	}
 	if len(items) == 0 {

@@ -8,6 +8,8 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 
 - **Two panels** with **tabs**, **history** (Alt+←/→) and **bookmarks** (Ctrl+D / Ctrl+B)
 - **Jump anywhere** (Ctrl+P): folders you use, ranked by how often and how recently you opened them (type `proj aur` for `~/Projects/aurora`), bookmarks, tabs and paths. **Ctrl+Shift+P** runs any command by name
+- **Cloud storage** (Ctrl+Shift+N): Google Drive, OneDrive, Dropbox, S3 and the other clouds of [rclone](https://rclone.org) open as folders — copy, view, rename and delete as on a disk
+- **English and Russian** interface (View → Language; the system language by default)
 - **Git** in the panels: changed, staged, new and ignored files in colour, the branch in the status line; stage, commit and diff with HEAD from the Git menu
 - **Compare files** (Ctrl+Shift+F3): side by side, changed words marked, copy changes across and save
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space, with the biggest items listed. **Find duplicates** (Ctrl+Shift+D) compares files by content and deletes the extra copies
@@ -129,6 +131,10 @@ Building needs Go (see `go.mod`) and a C compiler, because Fyne and the PDF rend
 ## Settings
 
 TwinFM keeps its settings in `~/.config/twinfm/config.json` (on Windows: `%AppData%\twinfm`). It never saves passwords.
+
+## Translations
+
+The interface texts are in English in the code; `internal/ui/i18n/<language>.json` maps them to another language (`ru.json` is Russian). Plural forms of nouns are entries like `"plural:file": "файл|файла|файлов"` (for 1, 2–4 and 5+). `go test ./internal/ui -run TestTranslations` lists every text without a translation. To add a language, copy `ru.json`, translate it and add the language to `Languages` in `internal/ui/i18n.go`.
 
 ## License
 

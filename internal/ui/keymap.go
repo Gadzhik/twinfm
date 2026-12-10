@@ -105,6 +105,7 @@ func defaultActions() []Action {
 		{"hidden", "Show hidden files", "View", []string{"Ctrl+H"}, (*App).toggleHidden},
 		{"thumbs", "Thumbnails / list", "View", []string{"Ctrl+G"}, (*App).toggleThumbs},
 		{"theme", "Toggle dark / light theme", "View", nil, (*App).toggleTheme},
+		{"language", "Language…", "View", nil, (*App).showLanguage},
 		{"icons", "Toggle system / built-in icons", "View", nil, (*App).toggleIcons},
 		{"sort_name", "Sort by name", "View", []string{"Ctrl+F3"}, func(a *App) { a.activePanel().setSort(vfs.SortName) }},
 		{"sort_ext", "Sort by extension", "View", []string{"Ctrl+F4"}, func(a *App) { a.activePanel().setSort(vfs.SortExt) }},
@@ -315,7 +316,7 @@ func (a *App) groupMenu(group, title string, extra ...*fyne.MenuItem) *fyne.Menu
 		}
 	}
 	items = append(items, extra...)
-	return fyne.NewMenu(title, items...)
+	return fyne.NewMenu(trGroup(title), items...)
 }
 
 func (a *App) buildMenu() *fyne.MainMenu {
@@ -337,7 +338,7 @@ func (a *App) buildMenu() *fyne.MainMenu {
 			}
 			ucItems = append(ucItems, fyne.NewMenuItem(label, func() { a.runAction("user:" + n) }))
 		}
-		sub := fyne.NewMenuItem("User commands", nil)
+		sub := fyne.NewMenuItem(tr("User commands"), nil)
 		sub.ChildMenu = fyne.NewMenu("", ucItems...)
 		cmds.Items = append(cmds.Items, fyne.NewMenuItemSeparator(), sub)
 	}

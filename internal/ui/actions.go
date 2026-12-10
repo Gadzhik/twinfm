@@ -64,7 +64,7 @@ func (a *App) askConflict(ctx context.Context, dst string, src, existing vfs.Ent
 	ch := make(chan ops.Resolution, 1)
 	var dismiss func() // UI thread only
 	uiDo(func() {
-		msg := fmt.Sprintf("%s already exists.\n\nNew:      %s, %s\nExisting: %s, %s", dst,
+		msg := fmt.Sprintf(tr("%s already exists.\n\nNew:      %s, %s\nExisting: %s, %s"), dst,
 			humanSize(src.Size), src.ModTime.Format("2006-01-02 15:04:05"),
 			humanSize(existing.Size), existing.ModTime.Format("2006-01-02 15:04:05"))
 		var d dialog.Dialog
@@ -81,19 +81,19 @@ func (a *App) askConflict(ctx context.Context, dst string, src, existing vfs.Ent
 			}
 		}
 		btns := container.NewGridWithColumns(3,
-			widget.NewButton("Overwrite (O)", answer(ops.Overwrite)),
-			widget.NewButton("Overwrite all (A)", answer(ops.OverwriteAll)),
-			widget.NewButton("Keep both (K)", answer(ops.RenameNew)),
-			widget.NewButton("Skip (S / Enter)", answer(ops.Skip)),
-			widget.NewButton("Skip all (L)", answer(ops.SkipAll)),
-			widget.NewButton("Cancel (Esc)", answer(ops.Cancel)),
+			widget.NewButton(tr("Overwrite (O)"), answer(ops.Overwrite)),
+			widget.NewButton(tr("Overwrite all (A)"), answer(ops.OverwriteAll)),
+			widget.NewButton(tr("Keep both (K)"), answer(ops.RenameNew)),
+			widget.NewButton(tr("Skip (S / Enter)"), answer(ops.Skip)),
+			widget.NewButton(tr("Skip all (L)"), answer(ops.SkipAll)),
+			widget.NewButton(tr("Cancel (Esc)"), answer(ops.Cancel)),
 		)
 		keyed, kc := withKeys(container.NewVBox(widget.NewLabel(msg), btns), answer(ops.Skip), answer(ops.Cancel))
 		kc.runes = map[rune]func(){
 			'o': answer(ops.Overwrite), 'a': answer(ops.OverwriteAll), 'k': answer(ops.RenameNew),
 			's': answer(ops.Skip), 'l': answer(ops.SkipAll),
 		}
-		d = dialog.NewCustomWithoutButtons("File exists", keyed, a.win)
+		d = dialog.NewCustomWithoutButtons(tr("File exists"), keyed, a.win)
 		a.asking++ // keeps the progress dialog from covering the question
 		dismiss = answer(ops.Cancel)
 		d.Show()
@@ -122,11 +122,11 @@ func (a *App) copyOrMove(move bool) {
 		return
 	}
 	st, dt := src.tab(), dst.tab()
-	verb := "Copy"
+	verb := tr("Copy")
 	if move {
-		verb = "Move"
+		verb = tr("Move")
 	}
-	what := fmt.Sprintf("%d items", len(items))
+	what := fmt.Sprintf(tr("%d items"), len(items))
 	if len(items) == 1 {
 		what = items[0].Entry.Name
 	}
@@ -167,18 +167,18 @@ func (a *App) copyOrMove(move bool) {
 	}
 	okBtn := widget.NewButton(verb, func() { run(false) })
 	okBtn.Importance = widget.HighImportance
-	queueBtn := widget.NewButtonWithIcon("Queue (F2)", theme.HistoryIcon(), func() { run(true) })
-	cancelBtn := widget.NewButton("Cancel", func() { d.Hide(); a.focusActive() })
-	note := widget.NewLabel("Enter: " + strings.ToLower(verb) + " now   F2: add to the queue (runs after the queued operations)")
+	queueBtn := widget.NewButtonWithIcon(tr("Queue (F2)"), theme.HistoryIcon(), func() { run(true) })
+	cancelBtn := widget.NewButton(tr("Cancel"), func() { d.Hide(); a.focusActive() })
+	note := widget.NewLabel(tr("Enter: ") + strings.ToLower(verb) + tr(" now   F2: add to the queue (runs after the queued operations)"))
 	note.Importance = widget.LowImportance
 	if r, q := a.jobs.activeCount(); r+q > 0 {
-		note.SetText(fmt.Sprintf("%d operation(s) in progress — F2 puts this one in the queue so they do not compete", r+q))
+		note.SetText(fmt.Sprintf(tr("%d operation(s) in progress — F2 puts this one in the queue so they do not compete"), r+q))
 		note.Importance = widget.WarningImportance
 	}
 	note.Wrapping = fyne.TextWrapWord
-	content := container.NewVBox(widget.NewForm(widget.NewFormItem("To", target)), note,
+	content := container.NewVBox(widget.NewForm(widget.NewFormItem(tr("To"), target)), note,
 		container.NewHBox(layout.NewSpacer(), cancelBtn, queueBtn, okBtn))
-	d = dialog.NewCustomWithoutButtons(fmt.Sprintf("%s %s", verb, what), content, a.win)
+	d = dialog.NewCustomWithoutButtons(fmt.Sprintf(tr("%s %s"), verb, what), content, a.win)
 	target.onEnter = func() { run(false) }
 	target.onEsc = cancelBtn.OnTapped
 	target.keys = map[fyne.KeyName]func(){fyne.KeyF2: func() { run(true) }}
@@ -188,9 +188,9 @@ func (a *App) copyOrMove(move bool) {
 }
 
 func (a *App) doCopy(srcFS vfs.FS, items []ops.Item, dstFS vfs.FS, dstDir, newName string, move, queue bool, after func()) {
-	title := "Copying"
+	title := tr("Copying")
 	if move {
-		title = "Moving"
+		title = tr("Moving")
 	}
 	start := a.runJob
 	if queue {
@@ -218,11 +218,11 @@ func (a *App) clipSet(cut bool) {
 		lines = append(lines, a.displayPath(p.tab().fs, it.Path))
 	}
 	a.fa.Clipboard().SetContent(strings.Join(lines, "\n"))
-	verb := "Copied"
+	verb := tr("Copied")
 	if cut {
-		verb = "Cut"
+		verb = tr("Cut")
 	}
-	p.status.SetText(fmt.Sprintf("%s %d item(s) to clipboard — Ctrl+V to paste", verb, len(items)))
+	p.status.SetText(fmt.Sprintf(tr("%s %d item(s) to clipboard — Ctrl+V to paste"), verb, len(items)))
 }
 
 func (a *App) displayPath(f vfs.FS, p string) string {
@@ -306,13 +306,13 @@ func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after
 	}
 	lp, isLocal := f.(vfs.LocalPather)
 	useTrash := isLocal && !permanent && a.cfg.UseTrash
-	what := fmt.Sprintf("%d items", len(items))
+	what := plural(len(items), "item")
 	if len(items) == 1 {
 		what = "\"" + items[0].Entry.Name + "\""
 	}
-	msg := "Move " + what + " to trash?"
+	msg := fmt.Sprintf(tr("Move %s to trash?"), what)
 	if !useTrash {
-		msg = "PERMANENTLY delete " + what + "?"
+		msg = fmt.Sprintf(tr("PERMANENTLY delete %s?"), what)
 	}
 	done := func(error) {
 		if after != nil {
@@ -321,7 +321,7 @@ func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after
 	}
 	run := func() {
 		if useTrash {
-			a.runJob("Moving to trash", func(ctx context.Context, pr *ops.Progress) error {
+			a.runJob(tr("Moving to trash"), func(ctx context.Context, pr *ops.Progress) error {
 				pr.TotalFiles.Store(int64(len(items)))
 				for _, it := range items {
 					if ctx.Err() != nil {
@@ -337,7 +337,7 @@ func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after
 			}, done)
 			return
 		}
-		a.runJob("Deleting", func(ctx context.Context, pr *ops.Progress) error {
+		a.runJob(tr("Deleting"), func(ctx context.Context, pr *ops.Progress) error {
 			return ops.Delete(ctx, f, items, pr)
 		}, done)
 	}
@@ -345,7 +345,7 @@ func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after
 		run()
 		return
 	}
-	confirm(a.win, "Delete", msg, "Delete", func(ok bool) {
+	confirm(a.win, tr("Delete"), msg, tr("Delete"), func(ok bool) {
 		if ok {
 			run()
 		} else {
@@ -367,7 +367,7 @@ func (a *App) rename() {
 	}
 	entry := newDlgEntry()
 	entry.SetText(e.Name)
-	d := dialog.NewForm("Rename", "Rename", "Cancel", []*widget.FormItem{widget.NewFormItem("New name", entry)}, func(ok bool) {
+	d := dialog.NewForm(tr("Rename"), tr("Rename"), tr("Cancel"), []*widget.FormItem{widget.NewFormItem(tr("New name"), entry)}, func(ok bool) {
 		defer a.focusActive()
 		name := strings.TrimSpace(entry.Text)
 		if !ok || name == "" || name == e.Name || strings.ContainsAny(name, "/\\") {
@@ -375,7 +375,7 @@ func (a *App) rename() {
 		}
 		to := t.fs.Join(t.path, name)
 		if _, err := t.fs.Stat(to); err == nil && !strings.EqualFold(name, e.Name) {
-			a.showError(fmt.Errorf("%s already exists", name))
+			a.showError(fmt.Errorf(tr("%s already exists"), name))
 			return
 		}
 		if err := t.fs.Rename(t.fs.Join(t.path, e.Name), to); err != nil {
@@ -402,8 +402,8 @@ func (a *App) mkdir() {
 		return
 	}
 	entry := newDlgEntry()
-	entry.SetPlaceHolder("name or nested/path")
-	d := dialog.NewForm("New folder", "Create", "Cancel", []*widget.FormItem{widget.NewFormItem("Name", entry)}, func(ok bool) {
+	entry.SetPlaceHolder(tr("name or nested/path"))
+	d := dialog.NewForm(tr("New folder"), tr("Create"), tr("Cancel"), []*widget.FormItem{widget.NewFormItem(tr("Name"), entry)}, func(ok bool) {
 		defer a.focusActive()
 		name := strings.Trim(strings.TrimSpace(strings.ReplaceAll(entry.Text, "\\", "/")), "/")
 		if !ok || name == "" {
@@ -428,7 +428,7 @@ func (a *App) newFile() {
 		return
 	}
 	entry := newDlgEntry()
-	d := dialog.NewForm("New file", "Create", "Cancel", []*widget.FormItem{widget.NewFormItem("Name", entry)}, func(ok bool) {
+	d := dialog.NewForm(tr("New file"), tr("Create"), tr("Cancel"), []*widget.FormItem{widget.NewFormItem(tr("Name"), entry)}, func(ok bool) {
 		name := strings.TrimSpace(entry.Text)
 		if !ok || name == "" {
 			a.focusActive()
@@ -477,8 +477,8 @@ func (a *App) pack() {
 	nameEntry.SetText(name)
 	format := widget.NewSelect([]string{".zip", ".tar.gz"}, nil)
 	format.SetSelected(".zip")
-	d := dialog.NewForm("Pack "+fmt.Sprint(len(items))+" item(s) to "+dt.Display(), "Pack", "Cancel",
-		[]*widget.FormItem{widget.NewFormItem("Archive name", nameEntry), widget.NewFormItem("Format", format)},
+	d := dialog.NewForm(tr("Pack ")+fmt.Sprint(len(items))+tr(" item(s) to ")+dt.Display(), tr("Pack"), tr("Cancel"),
+		[]*widget.FormItem{widget.NewFormItem(tr("Archive name"), nameEntry), widget.NewFormItem(tr("Format"), format)},
 		func(ok bool) {
 			if !ok {
 				a.focusActive()
@@ -486,7 +486,7 @@ func (a *App) pack() {
 			}
 			arch := dt.fs.Join(dt.path, strings.TrimSpace(nameEntry.Text)+format.Selected)
 			srcFS := p.tab().fs
-			a.runJob("Packing", func(ctx context.Context, pr *ops.Progress) error {
+			a.runJob(tr("Packing"), func(ctx context.Context, pr *ops.Progress) error {
 				return ops.Pack(ctx, srcFS, items, dt.fs, arch, pr)
 			}, func(error) { a.refreshBoth() })
 		}, a.win)
@@ -500,12 +500,12 @@ func (a *App) extract() {
 	t := p.tab()
 	e, ok := t.current()
 	if !ok || e.IsDir || !vfs.IsArchive(e.Name) {
-		a.info("Extract", "Put the cursor on an archive: zip, tar, tar.gz, tar.bz2, tar.xz, 7z or rar.")
+		a.info(tr("Extract"), tr("Put the cursor on an archive: zip, tar, tar.gz, tar.bz2, tar.xz, 7z or rar."))
 		return
 	}
 	dt := p.other().tab()
 	full := t.fs.Join(t.path, e.Name)
-	a.runJob("Extracting", func(ctx context.Context, pr *ops.Progress) error {
+	a.runJob(tr("Extracting"), func(ctx context.Context, pr *ops.Progress) error {
 		arch, err := vfs.OpenArchive(t.fs, full)
 		if err != nil {
 			return err
@@ -553,7 +553,7 @@ func (a *App) localCopy(f vfs.FS, p string) (string, error) {
 }
 
 func (a *App) openExternal(f vfs.FS, p string) {
-	a.runQuick("Opening…", func() (func(), error) {
+	a.runQuick(tr("Opening…"), func() (func(), error) {
 		lp, err := a.localCopy(f, p)
 		if err != nil {
 			return nil, err
@@ -646,7 +646,7 @@ func (a *App) calcAllSizes() {
 func (a *App) askMask(title string, on bool) {
 	entry := newDlgEntry()
 	entry.SetText("*.*")
-	d := dialog.NewForm(title, "OK", "Cancel", []*widget.FormItem{widget.NewFormItem("Mask (a;b)", entry)}, func(ok bool) {
+	d := dialog.NewForm(title, tr("OK"), tr("Cancel"), []*widget.FormItem{widget.NewFormItem(tr("Mask (a;b)"), entry)}, func(ok bool) {
 		if ok {
 			a.activePanel().selectMask(entry.Text, on)
 		}
@@ -663,26 +663,26 @@ func (a *App) showContextMenu(p *Panel, pos fyne.Position) {
 	t := p.tab()
 	e, _ := t.current()
 	items := []*fyne.MenuItem{
-		item("Open", func() { p.rowActivated(t.cursor) }),
-		item("Open with default app", a.openDefaultCurrent),
-		item("View (F3)", a.view),
-		item("Edit (F4)", a.edit),
+		item(tr("Open"), func() { p.rowActivated(t.cursor) }),
+		item(tr("Open with default app"), a.openDefaultCurrent),
+		item(tr("View (F3)"), a.view),
+		item(tr("Edit (F4)"), a.edit),
 		fyne.NewMenuItemSeparator(),
-		item("Copy to other panel (F5)", func() { a.copyOrMove(false) }),
-		item("Move to other panel (F6)", func() { a.copyOrMove(true) }),
-		item("Copy (Ctrl+C)", func() { a.clipSet(false) }),
-		item("Cut (Ctrl+X)", func() { a.clipSet(true) }),
-		item("Paste (Ctrl+V)", a.clipPaste),
-		item("Rename (F2)", a.rename),
-		item("Delete (F8)", func() { a.deleteSel(false) }),
+		item(tr("Copy to other panel (F5)"), func() { a.copyOrMove(false) }),
+		item(tr("Move to other panel (F6)"), func() { a.copyOrMove(true) }),
+		item(tr("Copy (Ctrl+C)"), func() { a.clipSet(false) }),
+		item(tr("Cut (Ctrl+X)"), func() { a.clipSet(true) }),
+		item(tr("Paste (Ctrl+V)"), a.clipPaste),
+		item(tr("Rename (F2)"), a.rename),
+		item(tr("Delete (F8)"), func() { a.deleteSel(false) }),
 		fyne.NewMenuItemSeparator(),
-		item("Pack… (Alt+F5)", a.pack),
+		item(tr("Pack… (Alt+F5)"), a.pack),
 	}
 	if vfs.IsArchive(e.Name) && !e.IsDir {
-		items = append(items, item("Extract to other panel (Alt+F9)", a.extract))
+		items = append(items, item(tr("Extract to other panel (Alt+F9)"), a.extract))
 	}
 	if e.IsDir && e.Name != ".." {
-		items = append(items, item("Open in new tab", a.openInNewTab), item("Calculate size", func() { a.calcSize(p, e.Name) }))
+		items = append(items, item(tr("Open in new tab"), a.openInNewTab), item(tr("Calculate size"), func() { a.calcSize(p, e.Name) }))
 	}
 	if g := a.gitMenuItems(p); g != nil {
 		items = append(items, fyne.NewMenuItemSeparator())
@@ -690,10 +690,10 @@ func (a *App) showContextMenu(p *Panel, pos fyne.Position) {
 		items = append(items, fyne.NewMenuItemSeparator())
 	}
 	items = append(items,
-		item("Checksums (Ctrl+K)", a.checksums),
-		item("Copy path", a.copyPaths),
-		item("Terminal show / hide (F9)", func() { a.term.toggleVisible() }),
-		item("Properties (Alt+Enter)", a.properties),
+		item(tr("Checksums (Ctrl+K)"), a.checksums),
+		item(tr("Copy path"), a.copyPaths),
+		item(tr("Terminal show / hide (F9)"), func() { a.term.toggleVisible() }),
+		item(tr("Properties (Alt+Enter)"), a.properties),
 	)
 	widget.ShowPopUpMenuAtPosition(fyne.NewMenu("", items...), a.win.Canvas(), pos)
 }
@@ -706,7 +706,7 @@ func (a *App) showLocationMenu(p *Panel, anchor fyne.CanvasObject) {
 		d := d
 		items = append(items, fyne.NewMenuItem("💽 "+d, func() { p.navigate(a.local, d, nil, ""); p.focus() }))
 	}
-	items = append(items, fyne.NewMenuItem("🏠 Home", func() { p.navigate(a.local, vfs.HomeDir(), nil, ""); p.focus() }))
+	items = append(items, fyne.NewMenuItem(tr("🏠 Home"), func() { p.navigate(a.local, vfs.HomeDir(), nil, ""); p.focus() }))
 	items = append(items, a.cloudMenuItems(p)...)
 	items = append(items, fyne.NewMenuItemSeparator())
 	for _, b := range a.cfg.Bookmarks {
@@ -734,7 +734,7 @@ func (a *App) showLocationMenu(p *Panel, anchor fyne.CanvasObject) {
 			items = append(items, fyne.NewMenuItem("🔌 "+c.Name, func() { a.showConnect(c) }))
 		}
 	}
-	items = append(items, fyne.NewMenuItemSeparator(), fyne.NewMenuItem("Connect…", func() { a.showConnect(vfs.ConnParams{Proto: "sftp"}) }))
+	items = append(items, fyne.NewMenuItemSeparator(), fyne.NewMenuItem(tr("Connect…"), func() { a.showConnect(vfs.ConnParams{Proto: "sftp"}) }))
 	menu := fyne.NewMenu("", items...)
 	var pos fyne.Position
 	if anchor != nil {
@@ -768,20 +768,20 @@ func (a *App) gotoBookmark(p *Panel, path, conn string) {
 			return
 		}
 	}
-	a.showError(fmt.Errorf("connection %q not found", conn))
+	a.showError(fmt.Errorf(tr("connection %q not found"), conn))
 }
 
 func (a *App) addBookmark() {
 	p := a.activePanel()
 	t := p.tab()
 	if len(t.stack) > 0 {
-		a.info("Bookmarks", "Folders inside archives cannot be bookmarked.")
+		a.info(tr("Bookmarks"), tr("Folders inside archives cannot be bookmarked."))
 		return
 	}
 	entry := newDlgEntry()
 	entry.SetText(t.title())
-	d := dialog.NewForm("Add bookmark", "Add", "Cancel", []*widget.FormItem{
-		widget.NewFormItem("Name", entry), widget.NewFormItem("Location", widget.NewLabel(t.Display())),
+	d := dialog.NewForm(tr("Add bookmark"), tr("Add"), tr("Cancel"), []*widget.FormItem{
+		widget.NewFormItem(tr("Name"), entry), widget.NewFormItem(tr("Location"), widget.NewLabel(t.Display())),
 	}, func(ok bool) {
 		defer a.focusActive()
 		if !ok {
@@ -857,5 +857,5 @@ func (a *App) navigateAddress(p *Panel, s string) {
 		}
 		return
 	}
-	a.showError(fmt.Errorf("not found: %s", s))
+	a.showError(fmt.Errorf(tr("not found: %s"), s))
 }

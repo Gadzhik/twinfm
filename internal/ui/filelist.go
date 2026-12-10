@@ -233,8 +233,8 @@ func newFileList(p *Panel) *FileList {
 		b.Alignment = widget.ButtonAlignLeading
 		return b
 	}
-	fl.hdrBtns = []*widget.Button{mk("Name", vfs.SortName), mk("Ext", vfs.SortExt), mk("Size", vfs.SortSize), mk("Date", vfs.SortTime)}
-	permLbl := widget.NewButton("Attr", nil)
+	fl.hdrBtns = []*widget.Button{mk(tr("Name"), vfs.SortName), mk(tr("Ext"), vfs.SortExt), mk(tr("Size"), vfs.SortSize), mk(tr("Date"), vfs.SortTime)}
+	permLbl := widget.NewButton(tr("Attr"), nil)
 	permLbl.Importance = widget.LowImportance
 	bg := canvas.NewRectangle(color.Transparent)
 	icon := canvas.NewRectangle(color.Transparent)
@@ -258,7 +258,7 @@ func (fl *FileList) updateHeader() {
 	if t == nil {
 		return
 	}
-	names := []string{"Name", "Ext", "Size", "Date"}
+	names := []string{tr("Name"), tr("Ext"), tr("Size"), tr("Date")}
 	for i, b := range fl.hdrBtns {
 		txt := names[i]
 		if vfs.SortMode(i) == t.sortMode {
@@ -342,12 +342,12 @@ func (fl *FileList) updateRow(id int, r *fileRow) {
 	size := ""
 	switch {
 	case isUp:
-		size = "<UP>"
+		size = tr("<UP>")
 	case e.IsDir:
 		if s, ok := t.sizes[e.Name]; ok {
 			size = humanSize(s)
 		} else {
-			size = "<DIR>"
+			size = tr("<DIR>")
 		}
 	default:
 		size = humanSize(e.Size)
@@ -385,14 +385,15 @@ func (fl *FileList) updateRow(id int, r *fileRow) {
 func humanSize(n int64) string {
 	const unit = 1024
 	if n < unit {
-		return fmt.Sprintf("%d B", n)
+		return fmt.Sprintf(tr("%d B"), n)
 	}
 	div, exp := int64(unit), 0
 	for m := n / unit; m >= unit; m /= unit {
 		div *= unit
 		exp++
 	}
-	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
+	units := [...]string{tr("KB"), tr("MB"), tr("GB"), tr("TB"), tr("PB"), tr("EB")}
+	return fmt.Sprintf("%.1f %s", float64(n)/float64(div), units[exp])
 }
 
 // system icons (freedesktop theme / Windows shell), cached by icon key

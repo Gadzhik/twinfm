@@ -50,7 +50,7 @@ func (a *App) openPalette(prefix string) {
 	pl := &palette{a: a}
 	a.pal = pl
 	pl.entry = newDlgEntry()
-	pl.entry.SetPlaceHolder("Folder, bookmark, tab or path…   > for commands")
+	pl.entry.SetPlaceHolder(tr("Folder, bookmark, tab or path…   > for commands"))
 	pl.entry.onEsc = pl.close
 	pl.entry.onEnter = func() { pl.runSel(currentModifiers()&fyne.KeyModifierControl != 0) }
 	pl.entry.keys = map[fyne.KeyName]func(){
@@ -115,13 +115,13 @@ func (pl *palette) refresh() {
 	q := pl.entry.Text
 	if strings.HasPrefix(q, ">") {
 		pl.items = pl.a.commandItems(strings.TrimSpace(q[1:]))
-		pl.hint.SetText("Enter: run   ↑/↓: choose   Esc: close   (delete > for folders)")
+		pl.hint.SetText(tr("Enter: run   ↑/↓: choose   Esc: close   (delete > for folders)"))
 	} else {
 		pl.items = pl.a.placeItems(strings.TrimSpace(q))
-		pl.hint.SetText("Enter: open   Ctrl+Enter: open in the other panel   ↑/↓: choose   > : commands   Esc: close")
+		pl.hint.SetText(tr("Enter: open   Ctrl+Enter: open in the other panel   ↑/↓: choose   > : commands   Esc: close"))
 	}
 	if len(pl.items) == 0 && q != "" && q != ">" {
-		pl.items = []palItem{{icon: theme.InfoIcon(), title: "No matches", detail: "type a path, or > for commands"}}
+		pl.items = []palItem{{icon: theme.InfoIcon(), title: tr("No matches"), detail: tr("type a path, or > for commands")}}
 	}
 	pl.sel = 0
 	pl.list.Refresh()
@@ -162,10 +162,10 @@ func (a *App) commandItems(q string) []palItem {
 		if act.ID == "palette" || act.ID == "commands" {
 			continue
 		}
-		add(act.ID, act.Group, act.Title)
+		add(act.ID, trGroup(act.Group), act.Title)
 	}
 	for _, uc := range a.cfg.UserCommands {
-		add("user:"+uc.Name, "User command", uc.Name)
+		add("user:"+uc.Name, tr("User command"), uc.Name)
 	}
 	if q == "" {
 		return items // menu order
@@ -185,7 +185,7 @@ func (a *App) placeItems(q string) []palItem {
 			}
 			if e, err := a.local.Stat(dir); err != nil || !e.IsDir {
 				a.dirs.Forget(dir)
-				a.showError(fmt.Errorf("%s: no longer exists", dir))
+				a.showError(fmt.Errorf(tr("%s: no longer exists"), dir))
 				return
 			}
 			p.navigate(a.local, dir, nil, "")
@@ -194,7 +194,7 @@ func (a *App) placeItems(q string) []palItem {
 	}
 	// a path or address typed in full
 	if looksLikePath(q) {
-		items = append(items, palItem{icon: theme.NavigateNextIcon(), title: "Go to " + q, score: 1 << 20,
+		items = append(items, palItem{icon: theme.NavigateNextIcon(), title: tr("Go to ") + q, score: 1 << 20,
 			run: func(other bool) {
 				p := a.activePanel()
 				if other {
@@ -250,7 +250,7 @@ func (a *App) placeItems(q string) []palItem {
 			if s < 0 {
 				continue
 			}
-			items = append(items, palItem{icon: theme.ViewRestoreIcon(), title: "Tab: " + vfs.Base(t.path), detail: side + " · " + shortHome(label, home), score: s + 100,
+			items = append(items, palItem{icon: theme.ViewRestoreIcon(), title: tr("Tab: ") + vfs.Base(t.path), detail: side + " · " + shortHome(label, home), score: s + 100,
 				run: func(bool) { p.switchTab(i); p.focus() }})
 		}
 	}

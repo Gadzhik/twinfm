@@ -87,13 +87,13 @@ func gitStatusText(st *gitstat.Status) string {
 	}
 	s := "⎇ " + b
 	if st.Ahead > 0 {
-		s += fmt.Sprintf(" ↑%d", st.Ahead)
+		s += fmt.Sprintf(tr(" ↑%d"), st.Ahead)
 	}
 	if st.Behind > 0 {
-		s += fmt.Sprintf(" ↓%d", st.Behind)
+		s += fmt.Sprintf(tr(" ↓%d"), st.Behind)
 	}
 	if st.Changed > 0 {
-		s += fmt.Sprintf(" ●%d", st.Changed)
+		s += fmt.Sprintf(tr(" ●%d"), st.Changed)
 	}
 	return s + "   "
 }
@@ -108,9 +108,9 @@ func (a *App) toggleGit() {
 		p.updateStatus()
 	}
 	if a.cfg.HideGit {
-		a.setStatusNote("Git status hidden")
+		a.setStatusNote(tr("Git status hidden"))
 	} else {
-		a.setStatusNote("Git status shown")
+		a.setStatusNote(tr("Git status shown"))
 	}
 }
 
@@ -121,7 +121,7 @@ func (a *App) gitTargets() (*gitstat.Status, []string, error) {
 	t := p.tab()
 	lp, ok := t.fs.(*vfs.Local)
 	if !ok {
-		return nil, nil, errors.New("git works in local folders")
+		return nil, nil, errors.New(tr("git works in local folders"))
 	}
 	if !gitstat.Available() {
 		return nil, nil, gitstat.ErrNoGit
@@ -131,7 +131,7 @@ func (a *App) gitTargets() (*gitstat.Status, []string, error) {
 		return nil, nil, err
 	}
 	if st == nil {
-		return nil, nil, fmt.Errorf("%s is not in a git repository", t.Display())
+		return nil, nil, fmt.Errorf(tr("%s is not in a git repository"), t.Display())
 	}
 	var paths []string
 	for _, it := range p.selectedItems() {
@@ -177,13 +177,13 @@ func (a *App) gitStage() {
 		}
 	}
 	if allStaged {
-		a.gitRun("Unstaging…", func(ctx context.Context) (string, error) {
-			return "Unstaged " + plural(len(paths), "item"), gitstat.Unstage(ctx, st.Root, paths...)
+		a.gitRun(tr("Unstaging…"), func(ctx context.Context) (string, error) {
+			return tr("Unstaged ") + plural(len(paths), "item"), gitstat.Unstage(ctx, st.Root, paths...)
 		})
 		return
 	}
-	a.gitRun("Staging…", func(ctx context.Context) (string, error) {
-		return "Staged " + plural(len(paths), "item"), gitstat.Stage(ctx, st.Root, paths...)
+	a.gitRun(tr("Staging…"), func(ctx context.Context) (string, error) {
+		return tr("Staged ") + plural(len(paths), "item"), gitstat.Stage(ctx, st.Root, paths...)
 	})
 }
 
@@ -203,19 +203,19 @@ func (a *App) gitDiscard() {
 		}
 	}
 	if len(tracked) == 0 {
-		a.info("Discard changes", "Nothing to discard: put the cursor on a changed file (yellow). New files are removed with Delete; staged changes are unstaged first.")
+		a.info(tr("Discard changes"), tr("Nothing to discard: put the cursor on a changed file (yellow). New files are removed with Delete; staged changes are unstaged first."))
 		return
 	}
 	what := vfs.Base(tracked[0])
 	if len(tracked) > 1 {
 		what = plural(len(tracked), "item")
 	}
-	confirm(a.win, "Discard changes", fmt.Sprintf("Throw away the unstaged changes in %s? This cannot be undone.", what), "Discard", func(ok bool) {
+	confirm(a.win, tr("Discard changes"), fmt.Sprintf(tr("Throw away the unstaged changes in %s? This cannot be undone."), what), tr("Discard"), func(ok bool) {
 		if !ok {
 			return
 		}
-		a.gitRun("Discarding…", func(ctx context.Context) (string, error) {
-			return "Changes discarded", gitstat.Discard(ctx, st.Root, tracked...)
+		a.gitRun(tr("Discarding…"), func(ctx context.Context) (string, error) {
+			return tr("Changes discarded"), gitstat.Discard(ctx, st.Root, tracked...)
 		})
 	})
 }
@@ -235,16 +235,16 @@ func (a *App) gitCommit() {
 	}
 	all := len(staged) == 0
 	if all && st.Changed == 0 {
-		a.info("Commit", "There is nothing to commit: the work tree is clean.")
+		a.info(tr("Commit"), tr("There is nothing to commit: the work tree is clean."))
 		return
 	}
 	var info string
 	if all {
-		info = fmt.Sprintf("Nothing is staged: all %s will be committed (git add -A).", plural(st.Changed, "changed file"))
+		info = fmt.Sprintf(tr("Nothing is staged: all %s will be committed (git add -A)."), plural(st.Changed, "changed file"))
 	} else {
 		show := staged
 		if len(show) > 12 {
-			show = append(append([]string(nil), show[:12]...), fmt.Sprintf("… and %d more", len(staged)-12))
+			show = append(append([]string(nil), show[:12]...), fmt.Sprintf(tr("… and %d more"), len(staged)-12))
 		}
 		info = plural(len(staged), "staged file") + ":\n  " + strings.Join(show, "\n  ")
 	}
@@ -257,27 +257,27 @@ func (a *App) gitCommit() {
 	msg := newDlgEntry()
 	msg.MultiLine = true
 	msg.Wrapping = fyne.TextWrapWord
-	msg.SetPlaceHolder("Commit message (Ctrl+Enter commits)")
+	msg.SetPlaceHolder(tr("Commit message (Ctrl+Enter commits)"))
 	msg.SetMinRowsVisible(4)
 	var d *dialog.ConfirmDialog
 	content := container.NewBorder(lbl, nil, nil, nil, msg)
-	d = dialog.NewCustomConfirm("Commit to "+branch, "Commit", "Cancel", content, func(ok bool) {
+	d = dialog.NewCustomConfirm(tr("Commit to ")+branch, tr("Commit"), tr("Cancel"), content, func(ok bool) {
 		text := strings.TrimSpace(msg.Text)
 		if !ok {
 			return
 		}
 		if text == "" {
-			a.info("Commit", "Write a commit message first.")
+			a.info(tr("Commit"), tr("Write a commit message first."))
 			return
 		}
-		a.gitRun("Committing…", func(ctx context.Context) (string, error) {
+		a.gitRun(tr("Committing…"), func(ctx context.Context) (string, error) {
 			if all {
 				if err := gitstat.StageAll(ctx, st.Root); err != nil {
 					return "", err
 				}
 			}
 			sum, err := gitstat.Commit(ctx, st.Root, text)
-			return "Committed " + sum, err
+			return tr("Committed ") + sum, err
 		})
 	}, a.win)
 	msg.onEsc = func() { d.Dismiss() }
@@ -295,7 +295,7 @@ func (a *App) gitDiff() {
 	t := p.tab()
 	e, ok := t.current()
 	if !ok || e.IsDir || e.Name == ".." {
-		a.info("Diff with HEAD", "Put the cursor on a file.")
+		a.info(tr("Diff with HEAD"), tr("Put the cursor on a file."))
 		return
 	}
 	st, _, err := a.gitTargets()
@@ -306,13 +306,13 @@ func (a *App) gitDiff() {
 	lp := t.fs.(*vfs.Local)
 	path := lp.LocalPath(t.fs.Join(t.path, e.Name))
 	vpath := t.fs.Join(t.path, e.Name)
-	a.runQuick("Reading…", func() (func(), error) {
+	a.runQuick(tr("Reading…"), func() (func(), error) {
 		old, found, err := gitstat.Show(context.Background(), st.Root, "HEAD", path)
 		if err != nil {
 			return nil, err
 		}
 		if isBinary(old) {
-			return nil, fmt.Errorf("%s is not a text file", e.Name)
+			return nil, fmt.Errorf(tr("%s is not a text file"), e.Name)
 		}
 		cur, err := readText(t.fs, vpath)
 		if err != nil {
@@ -342,7 +342,7 @@ func (a *App) gitMenuItems(p *Panel) []*fyne.MenuItem {
 	if t.gitSt == nil {
 		return nil
 	}
-	sub := fyne.NewMenuItem("Git", nil)
+	sub := fyne.NewMenuItem(tr("Git"), nil)
 	sub.ChildMenu = fyne.NewMenu("",
 		a.menuItem("git_diff"),
 		a.menuItem("git_stage"),

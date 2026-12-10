@@ -162,9 +162,9 @@ func confirm(win fyne.Window, title, msg, okText string, cb func(bool)) *dialog.
 	var d *dialog.ConfirmDialog
 	content, k := withKeys(lbl, func() { d.Confirm() }, func() { d.Dismiss() })
 	if okText == "" {
-		okText = "Yes"
+		okText = tr("Yes")
 	}
-	d = dialog.NewCustomConfirm(title, okText, "No", content, cb, win)
+	d = dialog.NewCustomConfirm(title, okText, tr("No"), content, cb, win)
 	if w := lbl.MinSize().Width; w > 420 || strings.Count(msg, "\n") > 0 {
 		d.Resize(fyne.NewSize(480, 0))
 	}
@@ -179,7 +179,7 @@ func message(win fyne.Window, title, msg string, onClosed func()) {
 	lbl.Wrapping = fyne.TextWrapWord
 	var d *dialog.CustomDialog
 	content, k := withKeys(lbl, func() { d.Hide() }, func() { d.Hide() })
-	d = dialog.NewCustom(title, "OK", content, win)
+	d = dialog.NewCustom(title, tr("OK"), content, win)
 	// a wrapping label asks for almost no width: size the dialog by the text
 	d.Resize(fyne.NewSize(messageWidth(msg), 0))
 	if onClosed != nil {
@@ -193,7 +193,7 @@ func showErrorIn(win fyne.Window, err error, onClosed func()) {
 	if err == nil {
 		return
 	}
-	message(win, "Error", err.Error(), onClosed)
+	message(win, tr("Error"), err.Error(), onClosed)
 }
 
 // showCustom shows a dialog with a single close button that Escape closes.

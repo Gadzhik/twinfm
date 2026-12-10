@@ -123,6 +123,11 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	a.jobs = jobManager{a: a}
 	a.dirs = config.LoadDirHistory(cfg.DirHistoryPath())
 	vfs.RclonePath = cfg.RclonePath
+	setLanguage(cfg.Language)
+	actions = defaultActions()
+	for i := range actions {
+		actions[i].Title = tr(actions[i].Title)
+	}
 	a.loadPlugins()
 	a.applyTheme()
 	useSystemIcons = !a.cfg.ClassicIcons
@@ -150,7 +155,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	}
 
 	a.cmdLine = widget.NewEntry()
-	a.cmdLine.SetPlaceHolder("Command line — runs in the current local directory (Enter)")
+	a.cmdLine.SetPlaceHolder(tr("Command line — runs in the current local directory (Enter)"))
 	a.cmdLine.OnSubmitted = a.runCommandLine
 
 	a.term = a.newTermPane()
@@ -256,7 +261,7 @@ func (a *App) saveState() {
 
 func (a *App) quit() {
 	if r, q := a.jobs.activeCount(); r+q > 0 {
-		confirm(a.win, "Operations in progress", fmt.Sprintf("%d running and %d queued operations will be stopped. Quit?", r, q), "Quit", func(ok bool) {
+		confirm(a.win, tr("Operations in progress"), fmt.Sprintf(tr("%d running and %d queued operations will be stopped. Quit?"), r, q), tr("Quit"), func(ok bool) {
 			if ok {
 				for _, j := range a.jobs.list {
 					a.jobs.cancelJob(j)
@@ -270,7 +275,7 @@ func (a *App) quit() {
 		return
 	}
 	if err := a.flushArchives(); err != nil {
-		confirm(a.win, "Archives not saved", err.Error()+"\n\nQuit anyway?", "Quit", func(ok bool) {
+		confirm(a.win, tr("Archives not saved"), err.Error()+tr("\n\nQuit anyway?"), tr("Quit"), func(ok bool) {
 			if ok {
 				a.archs.m = nil
 				a.quit()
@@ -397,7 +402,7 @@ func (a *App) buildToolbar() fyne.CanvasObject {
 
 func (a *App) buildFKeyBar() fyne.CanvasObject {
 	mk := func(label string, f func()) *widget.Button {
-		b := widget.NewButton(label, func() { f() })
+		b := widget.NewButton(tr(label), func() { f() })
 		return b
 	}
 	return container.NewGridWithColumns(9,
@@ -647,7 +652,7 @@ func (a *App) runCommandLine(cmd string) {
 	}
 	dir, ok := p.currentDirLocal()
 	if !ok {
-		a.info("Command line", "Commands run only in local folders.")
+		a.info(tr("Command line"), tr("Commands run only in local folders."))
 		return
 	}
 	a.cmdLine.SetText("")
@@ -670,7 +675,7 @@ func (a *App) showText(title, text string) { a.showTextDoc(title, text, false) }
 
 func (a *App) showHelp() {
 	var sb strings.Builder
-	sb.WriteString(`NAVIGATION (fixed keys)
+	sb.WriteString(tr(`NAVIGATION (fixed keys)
   Enter / double-click   open folder, archive or file
   Backspace / Left       parent folder (clears quick filter first)
   Tab                    switch panel
@@ -680,12 +685,12 @@ func (a *App) showHelp() {
   + / - / *              select by mask / deselect / invert
   type letters           quick filter (Esc clears)
   Esc                    clear filter / compare marks
-`)
+`))
 	group := ""
 	for _, act := range actions {
 		if act.Group != group {
 			group = act.Group
-			sb.WriteString("\n" + strings.ToUpper(group) + "\n")
+			sb.WriteString("\n" + strings.ToUpper(trGroup(group)) + "\n")
 		}
 		keys := strings.Join(a.keysFor(act.ID), " / ")
 		if keys == "" {
@@ -694,7 +699,7 @@ func (a *App) showHelp() {
 		fmt.Fprintf(&sb, "  %-24s %s\n", keys, act.Title)
 	}
 	if len(a.cfg.UserCommands) > 0 {
-		sb.WriteString("\nUSER COMMANDS\n")
+		sb.WriteString("\n" + strings.ToUpper(tr("User commands")) + "\n")
 		for _, uc := range a.cfg.UserCommands {
 			k := uc.Keys
 			if k == "" {
@@ -703,10 +708,10 @@ func (a *App) showHelp() {
 			fmt.Fprintf(&sb, "  %-24s %s\n", k, uc.Name)
 		}
 	}
-	sb.WriteString("\nAll keys can be changed: Commands › Configure hotkeys…")
+	sb.WriteString(tr("\nAll keys can be changed: Commands › Configure hotkeys…"))
 	lbl := widget.NewLabel(sb.String())
 	lbl.TextStyle.Monospace = true
-	showCustom(a.win, "Keyboard shortcuts", "Close", container.NewVScroll(lbl), fyne.NewSize(760, 640), a.focusActive)
+	showCustom(a.win, tr("Keyboard shortcuts"), tr("Close"), container.NewVScroll(lbl), fyne.NewSize(760, 640), a.focusActive)
 }
 
 func (a *App) disconnectCurrent() {

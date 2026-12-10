@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"strings"
@@ -49,14 +50,14 @@ type mediaPane struct {
 func prepareMedia(ctx context.Context, a *App, f vfs.FS, full string, e vfs.Entry) (*mediaPane, error) {
 	kind := media.Kind(e.Name)
 	if kind == "" {
-		return nil, fmt.Errorf("not a media file")
+		return nil, errors.New(tr("not a media file"))
 	}
 	var lp string
 	if l, ok := f.(vfs.LocalPather); ok {
 		lp = l.LocalPath(full)
 	} else {
 		if e.Size > remoteMediaLimit {
-			return nil, fmt.Errorf("%s is too large to preview from %s (%s)", e.Name, f.Scheme(), humanSize(e.Size))
+			return nil, fmt.Errorf(tr("%s is too large to preview from %s (%s)"), e.Name, f.Scheme(), humanSize(e.Size))
 		}
 		var err error
 		if lp, err = a.localCopy(f, full); err != nil {
@@ -64,7 +65,7 @@ func prepareMedia(ctx context.Context, a *App, f vfs.FS, full string, e vfs.Entr
 		}
 	}
 	m := &mediaPane{a: a, kind: kind, path: lp, entry: e}
-	meta := fmt.Sprintf("%s   %s", humanSize(e.Size), e.ModTime.Format("2006-01-02 15:04"))
+	meta := fmt.Sprintf(tr("%s   %s"), humanSize(e.Size), e.ModTime.Format("2006-01-02 15:04"))
 	switch kind {
 	case "pdf":
 		doc, err := media.OpenPDF(lp)
@@ -75,7 +76,7 @@ func prepareMedia(ctx context.Context, a *App, f vfs.FS, full string, e vfs.Entr
 		if doc.Pages() > 0 {
 			m.first, _ = doc.Render(0, 1000)
 		}
-		m.info = fmt.Sprintf("%s   %d pages   %s", strings.ToUpper(e.Ext()), doc.Pages(), meta)
+		m.info = fmt.Sprintf(tr("%s   %d pages   %s"), strings.ToUpper(e.Ext()), doc.Pages(), meta)
 	case "video", "audio":
 		m.av, m.avErr = media.Probe(ctx, lp)
 		var parts []string
@@ -83,7 +84,7 @@ func prepareMedia(ctx context.Context, a *App, f vfs.FS, full string, e vfs.Entr
 			parts = append(parts, media.FormatDuration(m.av.Duration))
 		}
 		if m.av.Width > 0 {
-			parts = append(parts, fmt.Sprintf("%d×%d", m.av.Width, m.av.Height))
+			parts = append(parts, fmt.Sprintf(tr("%d×%d"), m.av.Width, m.av.Height))
 		}
 		if m.av.Video != "" {
 			parts = append(parts, m.av.Video)
@@ -192,12 +193,12 @@ func (m *mediaPane) help() string {
 	case "pdf":
 		return "PgDn/PgUp ←/→: page   ↑/↓: scroll   Home/End   Z: fit page/width   T: text"
 	case "video":
-		return "Enter: play in the system player"
+		return tr("Enter: play in the system player")
 	}
 	if media.CanPlay() {
-		return "Space: play/pause   ←/→: −/+10 s   Enter: system player"
+		return tr("Space: play/pause   ←/→: −/+10 s   Enter: system player")
 	}
-	return "Enter: play in the system player"
+	return tr("Enter: play in the system player")
 }
 
 func (m *mediaPane) play() {
@@ -221,7 +222,7 @@ func (m *mediaPane) pdfText(limit int) string {
 		fmt.Fprintf(&sb, "──── page %d ────\n%s\n", i+1, strings.TrimRight(t, "\n "))
 	}
 	if n > limit {
-		fmt.Fprintf(&sb, "\n(first %d of %d pages)\n", limit, n)
+		fmt.Fprintf(&sb, tr("\n(first %d of %d pages)\n"), limit, n)
 	}
 	return sb.String()
 }
@@ -237,24 +238,24 @@ func (m *mediaPane) videoCard() fyne.CanvasObject {
 		}
 	}
 	if in.Duration > 0 {
-		add("Duration", media.FormatDuration(in.Duration))
+		add(tr("Duration"), media.FormatDuration(in.Duration))
 	}
 	if in.Width > 0 {
-		res := fmt.Sprintf("%d × %d", in.Width, in.Height)
+		res := fmt.Sprintf(tr("%d × %d"), in.Width, in.Height)
 		if in.FPS > 0 {
-			res += fmt.Sprintf(", %.3g fps", in.FPS)
+			res += fmt.Sprintf(tr(", %.3g fps"), in.FPS)
 		}
-		add("Video", in.Video+"  "+res)
+		add(tr("Video"), in.Video+"  "+res)
 	}
-	add("Audio", in.Audio)
-	add("Format", in.Format)
+	add(tr("Audio"), in.Audio)
+	add(tr("Format"), in.Format)
 	if in.Bitrate > 0 {
-		add("Bitrate", fmt.Sprintf("%d kbit/s", in.Bitrate/1000))
+		add(tr("Bitrate"), fmt.Sprintf(tr("%d kbit/s"), in.Bitrate/1000))
 	}
-	add("Title", in.Title)
-	add("Size", humanSize(m.entry.Size))
+	add(tr("Title"), in.Title)
+	add(tr("Size"), humanSize(m.entry.Size))
 	form := infoGrid(rows)
-	play := widget.NewButtonWithIcon("Play", theme.MediaPlayIcon(), m.play)
+	play := widget.NewButtonWithIcon(tr("Play"), theme.MediaPlayIcon(), m.play)
 	play.Importance = widget.HighImportance
 	var top fyne.CanvasObject = container.NewVBox(form, container.NewHBox(play))
 	var body fyne.CanvasObject
@@ -269,7 +270,7 @@ func (m *mediaPane) videoCard() fyne.CanvasObject {
 		}
 		body = grid
 	case m.avErr != nil && !media.HaveFFmpeg():
-		body = widget.NewLabel("Install ffmpeg to see frames and details of videos.")
+		body = widget.NewLabel(tr("Install ffmpeg to see frames and details of videos."))
 	default:
 		body = widget.NewLabel("")
 	}
@@ -349,9 +350,9 @@ func newAudioPlayer(m *mediaPane) *audioPlayer {
 	p.slider.OnChangeEnded = func(v float64) {
 		p.seek(time.Duration(v * float64(time.Second)))
 	}
-	p.btn = widget.NewButtonWithIcon("Play", theme.MediaPlayIcon(), p.toggle)
+	p.btn = widget.NewButtonWithIcon(tr("Play"), theme.MediaPlayIcon(), p.toggle)
 	p.btn.Importance = widget.HighImportance
-	ext := widget.NewButtonWithIcon("System player", theme.ComputerIcon(), func() { p.stop(); m.play() })
+	ext := widget.NewButtonWithIcon(tr("System player"), theme.ComputerIcon(), func() { p.stop(); m.play() })
 	ext.Importance = widget.LowImportance
 	controls := container.NewVBox(
 		container.NewBorder(nil, nil, nil, p.timeLbl, p.slider),
@@ -406,7 +407,7 @@ func (p *audioPlayer) start(at time.Duration) {
 		return
 	}
 	p.pos, p.started, p.playing = at, time.Now(), true
-	p.btn.SetText("Pause")
+	p.btn.SetText(tr("Pause"))
 	p.btn.SetIcon(theme.MediaPauseIcon())
 	p.ticker = time.NewTicker(500 * time.Millisecond)
 	p.stopT = make(chan struct{})
@@ -432,7 +433,7 @@ func (p *audioPlayer) halt() {
 		p.ticker = nil
 	}
 	p.playing = false
-	p.btn.SetText("Play")
+	p.btn.SetText(tr("Play"))
 	p.btn.SetIcon(theme.MediaPlayIcon())
 }
 
@@ -531,10 +532,10 @@ func newPDFView(doc *media.PDF, first image.Image) *pdfView {
 
 func (v *pdfView) updateLabel() {
 	if v.pages == 0 {
-		v.label.SetText("no pages")
+		v.label.SetText(tr("no pages"))
 		return
 	}
-	v.label.SetText(fmt.Sprintf("%d / %d", v.page+1, v.pages))
+	v.label.SetText(fmt.Sprintf(tr("%d / %d"), v.page+1, v.pages))
 }
 
 func (v *pdfView) toggleFit() {

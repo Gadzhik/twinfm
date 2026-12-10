@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	_ "image/gif"
 	_ "image/jpeg"
@@ -88,7 +89,7 @@ func (a *App) openEditor(f vfs.FS, p string) {
 		a.showError(vfs.ErrReadOnly)
 		return
 	}
-	a.runQuick("Loading…", func() (func(), error) {
+	a.runQuick(tr("Loading…"), func() (func(), error) {
 		e, err := f.Stat(p)
 		if err != nil {
 			return nil, err
@@ -97,7 +98,7 @@ func (a *App) openEditor(f vfs.FS, p string) {
 			if _, ok := f.(vfs.LocalPather); ok {
 				return func() { a.openExternal(f, p) }, nil
 			}
-			return nil, fmt.Errorf("file is too large for the built-in editor (%s)", humanSize(e.Size))
+			return nil, fmt.Errorf(tr("file is too large for the built-in editor (%s)"), humanSize(e.Size))
 		}
 		r, err := f.Open(p)
 		if err != nil {
@@ -109,7 +110,7 @@ func (a *App) openEditor(f vfs.FS, p string) {
 			return nil, err
 		}
 		if isBinary(data) {
-			return nil, fmt.Errorf("%s looks like a binary file", vfs.Base(p))
+			return nil, fmt.Errorf(tr("%s looks like a binary file"), vfs.Base(p))
 		}
 		return func() { a.showEditor(f, p, string(data)) }, nil
 	})
@@ -141,27 +142,27 @@ func (a *App) showEditor(f vfs.FS, p string, text string) {
 			return
 		}
 		saved = ed.Text
-		status.SetText("Saved: " + locDisplay(f, p))
+		status.SetText(tr("Saved: ") + locDisplay(f, p))
 		a.refreshBoth()
 	}
 	closeBtn := widget.NewButtonWithIcon("", theme.CancelIcon(), w.Close)
 	maxBtn := widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), w.toggleMaximize)
-	saveBtn := widget.NewButtonWithIcon("Save", theme.DocumentSaveIcon(), save)
+	saveBtn := widget.NewButtonWithIcon(tr("Save"), theme.DocumentSaveIcon(), save)
 	for _, b := range []*widget.Button{closeBtn, maxBtn, saveBtn} {
 		b.Importance = widget.LowImportance
 	}
-	header, title := docHeader("Edit — "+vfs.Base(p), saveBtn, maxBtn, closeBtn)
+	header, title := docHeader(tr("Edit — ")+vfs.Base(p), saveBtn, maxBtn, closeBtn)
 	ed.OnChanged = func(s string) {
 		if s != saved {
-			title.SetText("Edit — " + vfs.Base(p) + " *")
+			title.SetText(tr("Edit — ") + vfs.Base(p) + " *")
 		} else {
-			title.SetText("Edit — " + vfs.Base(p))
+			title.SetText(tr("Edit — ") + vfs.Base(p))
 		}
 	}
 	ed.on(w, "Ctrl+S", save)
 	ed.onEsc = w.Close
 	ed.onF11 = w.toggleMaximize
-	hint := widget.NewLabel("Ctrl+S save · Esc close · F11 maximize")
+	hint := widget.NewLabel(tr("Ctrl+S save · Esc close · F11 maximize"))
 	w.SetContent(container.NewBorder(header, container.NewBorder(nil, nil, nil, hint, status), nil, nil, ed))
 	w.focusObj = ed
 	w.closeIntercept = func() {
@@ -169,7 +170,7 @@ func (a *App) showEditor(f vfs.FS, p string, text string) {
 			w.forceClose()
 			return
 		}
-		confirm(a.win, "Unsaved changes", "Discard changes to "+vfs.Base(p)+"?", "Discard", func(ok bool) {
+		confirm(a.win, tr("Unsaved changes"), tr("Discard changes to ")+vfs.Base(p)+"?", tr("Discard"), func(ok bool) {
 			if ok {
 				w.forceClose()
 			} else {
@@ -196,7 +197,7 @@ func (a *App) checksums() {
 		return
 	}
 	var sb strings.Builder
-	a.runJob("Calculating checksums", func(ctx context.Context, pr *ops.Progress) error {
+	a.runJob(tr("Calculating checksums"), func(ctx context.Context, pr *ops.Progress) error {
 		pr.TotalFiles.Store(int64(len(files)))
 		for _, it := range files {
 			pr.SetCurrent(it.Path)
@@ -215,7 +216,7 @@ func (a *App) checksums() {
 		ent := widget.NewMultiLineEntry()
 		ent.SetText(sb.String())
 		ent.TextStyle.Monospace = true
-		showCustom(a.win, "Checksums", "Close", ent, fyne.NewSize(820, 400), a.focusActive)
+		showCustom(a.win, tr("Checksums"), tr("Close"), ent, fyne.NewSize(820, 400), a.focusActive)
 	})
 }
 
@@ -235,26 +236,26 @@ func (a *App) properties() {
 	}
 	sizeLbl := widget.NewLabel(humanSize(e.Size))
 	if e.IsDir {
-		sizeLbl.SetText("calculating…")
+		sizeLbl.SetText(tr("calculating…"))
 		go func() {
 			s, nf, nd, err := ops.DirSize(context.Background(), t.fs, full)
 			uiDo(func() {
 				if err != nil {
 					sizeLbl.SetText(err.Error())
 				} else {
-					sizeLbl.SetText(fmt.Sprintf("%s (%d bytes), %s, %s", humanSize(s), s, plural(nf, "file"), plural(nd, "folder")))
+					sizeLbl.SetText(fmt.Sprintf(tr("%s (%d bytes), %s, %s"), humanSize(s), s, plural(nf, "file"), plural(nd, "folder")))
 				}
 			})
 		}()
 	} else {
-		sizeLbl.SetText(fmt.Sprintf("%s (%d bytes)", humanSize(e.Size), e.Size))
+		sizeLbl.SetText(fmt.Sprintf(tr("%s (%d bytes)"), humanSize(e.Size), e.Size))
 	}
-	typ := "File"
+	typ := tr("File")
 	switch {
 	case e.IsLink:
-		typ = "Symbolic link"
+		typ = tr("Symbolic link")
 	case e.IsDir:
-		typ = "Folder"
+		typ = tr("Folder")
 	}
 	wrapped := func(s string) *widget.Label { // long names/paths wrap instead of widening the dialog
 		l := widget.NewLabel(s)
@@ -262,16 +263,16 @@ func (a *App) properties() {
 		return l
 	}
 	form := widget.NewForm(
-		widget.NewFormItem("Name", wrapped(e.Name)),
-		widget.NewFormItem("Location", wrapped(locDisplay(t.fs, t.fs.Parent(full)))),
-		widget.NewFormItem("Type", widget.NewLabel(typ)),
-		widget.NewFormItem("Size", sizeLbl),
-		widget.NewFormItem("Modified", widget.NewLabel(e.ModTime.Format("2006-01-02 15:04:05"))),
+		widget.NewFormItem(tr("Name"), wrapped(e.Name)),
+		widget.NewFormItem(tr("Location"), wrapped(locDisplay(t.fs, t.fs.Parent(full)))),
+		widget.NewFormItem(tr("Type"), widget.NewLabel(typ)),
+		widget.NewFormItem(tr("Size"), sizeLbl),
+		widget.NewFormItem(tr("Modified"), widget.NewLabel(e.ModTime.Format("2006-01-02 15:04:05"))),
 	)
 	if e.Attrs != "" {
-		form.Append("Attributes", widget.NewLabel(attrNames(e.Attrs)))
+		form.Append(tr("Attributes"), widget.NewLabel(attrNames(e.Attrs)))
 	} else {
-		form.Append("Mode", widget.NewLabel(e.Mode.String()))
+		form.Append(tr("Mode"), widget.NewLabel(e.Mode.String()))
 	}
 	content := container.NewVBox(form)
 	chm, canChmod := t.fs.(vfs.Chmoder)
@@ -280,15 +281,15 @@ func (a *App) properties() {
 	wasHidden := len(e.Attrs) > 1 && e.Attrs[1] == 'H'
 	local, isLocal := t.fs.(*vfs.Local)
 	if canChmod && !t.fs.ReadOnly() && isLocal && runtime.GOOS == "windows" {
-		readOnly = widget.NewCheck("Read-only", nil)
+		readOnly = widget.NewCheck(tr("Read-only"), nil)
 		readOnly.SetChecked(e.Mode&0o200 == 0)
-		hidden = widget.NewCheck("Hidden", nil)
+		hidden = widget.NewCheck(tr("Hidden"), nil)
 		hidden.SetChecked(wasHidden)
 		content.Add(widget.NewSeparator())
 		content.Add(container.NewHBox(readOnly, hidden))
 	} else if canChmod && !t.fs.ReadOnly() {
-		grid := container.NewGridWithColumns(4, widget.NewLabel(""), widget.NewLabel("Read"), widget.NewLabel("Write"), widget.NewLabel("Exec"))
-		who := []string{"Owner", "Group", "Others"}
+		grid := container.NewGridWithColumns(4, widget.NewLabel(""), widget.NewLabel(tr("Read")), widget.NewLabel(tr("Write")), widget.NewLabel(tr("Exec")))
+		who := []string{tr("Owner"), tr("Group"), tr("Others")}
 		for i := 0; i < 3; i++ {
 			grid.Add(widget.NewLabel(who[i]))
 			for j := 0; j < 3; j++ {
@@ -300,12 +301,12 @@ func (a *App) properties() {
 			}
 		}
 		content.Add(widget.NewSeparator())
-		content.Add(widget.NewLabel("Permissions"))
+		content.Add(widget.NewLabel(tr("Permissions")))
 		content.Add(grid)
 	}
 	var d *dialog.ConfirmDialog
 	keyed, kc := withKeys(content, func() { d.Confirm() }, func() { d.Dismiss() })
-	d = dialog.NewCustomConfirm("Properties", "Apply", "Close", keyed, func(ok bool) {
+	d = dialog.NewCustomConfirm(tr("Properties"), tr("Apply"), tr("Close"), keyed, func(ok bool) {
 		defer a.focusActive()
 		if ok && readOnly != nil {
 			changed := false
@@ -383,7 +384,7 @@ func (a *App) compareDirs() {
 		p.list.refreshItems()
 		p.updateStatus()
 	}
-	a.activePanel().status.SetText("Compared: green = only here, blue = newer, grey = older, purple = size differs. Unique/newer are selected. Esc clears.")
+	a.activePanel().status.SetText(tr("Compared: green = only here, blue = newer, grey = older, purple = size differs. Unique/newer are selected. Esc clears."))
 }
 
 // ---------------------------------------------------------------- batch rename
@@ -404,11 +405,11 @@ func (a *App) batchRename() {
 		entries[i] = it.Entry
 	}
 	mask := newDlgEntry()
-	mask.SetText("[N].[E]")
+	mask.SetText(tr("[N].[E]"))
 	find := newDlgEntry()
 	repl := newDlgEntry()
-	regex := widget.NewCheck("Regular expression", nil)
-	caseSel := widget.NewSelect([]string{"Unchanged", "lower", "UPPER", "Title Case"}, nil)
+	regex := widget.NewCheck(tr("Regular expression"), nil)
+	caseSel := widget.NewSelect([]string{tr("Unchanged"), "lower", "UPPER", tr("Title Case")}, nil)
 	caseSel.SetSelectedIndex(0)
 	start := newDlgEntry()
 	start.SetText("1")
@@ -444,18 +445,18 @@ func (a *App) batchRename() {
 	caseSel.OnChanged = func(string) { update() }
 	update()
 
-	help := widget.NewLabel("[N] name  [E] extension  [C] counter  [D] date (YYYYMMDD)")
+	help := widget.NewLabel(tr("[N] name  [E] extension  [C] counter  [D] date (YYYYMMDD)"))
 	form := widget.NewForm(
-		widget.NewFormItem("Mask", mask),
-		widget.NewFormItem("Find", find),
-		widget.NewFormItem("Replace with", repl),
+		widget.NewFormItem(tr("Mask"), mask),
+		widget.NewFormItem(tr("Find"), find),
+		widget.NewFormItem(tr("Replace with"), repl),
 		widget.NewFormItem("", regex),
-		widget.NewFormItem("Case", caseSel),
-		widget.NewFormItem("Counter start / width", container.NewGridWithColumns(2, start, width)),
+		widget.NewFormItem(tr("Case"), caseSel),
+		widget.NewFormItem(tr("Counter start / width"), container.NewGridWithColumns(2, start, width)),
 	)
 	content := container.NewBorder(container.NewVBox(help, form, errLbl), nil, nil, nil, preview)
 	var d *dialog.ConfirmDialog
-	d = dialog.NewCustomConfirm(fmt.Sprintf("Batch rename %d items", len(entries)), "Rename", "Cancel", content, func(ok bool) {
+	d = dialog.NewCustomConfirm(fmt.Sprintf(tr("Batch rename %d items"), len(entries)), tr("Rename"), tr("Cancel"), content, func(ok bool) {
 		if !ok || previewErr != "" {
 			a.focusActive()
 			return
@@ -464,7 +465,7 @@ func (a *App) batchRename() {
 		seen := map[string]bool{}
 		for _, n := range newNames {
 			if n == "" || seen[n] || strings.ContainsAny(n, "/\\") {
-				a.showError(fmt.Errorf("invalid or duplicate target name: %q", n))
+				a.showError(fmt.Errorf(tr("invalid or duplicate target name: %q"), n))
 				return
 			}
 			seen[n] = true
@@ -476,7 +477,7 @@ func (a *App) batchRename() {
 			if newNames[i] == e.Name {
 				continue
 			}
-			tmp[i] = t.fs.Join(t.path, fmt.Sprintf(".twinfm-ren-%d-%s", i, e.Name))
+			tmp[i] = t.fs.Join(t.path, fmt.Sprintf(tr(".twinfm-ren-%d-%s"), i, e.Name))
 			if err := t.fs.Rename(t.fs.Join(t.path, e.Name), tmp[i]); err != nil {
 				errs = append(errs, err.Error())
 				tmp[i] = ""
@@ -492,7 +493,7 @@ func (a *App) batchRename() {
 			}
 		}
 		if len(errs) > 0 {
-			a.showError(fmt.Errorf("%s", strings.Join(errs, "\n")))
+			a.showError(fmt.Errorf(tr("%s"), strings.Join(errs, "\n")))
 		}
 		t.sel = map[string]bool{}
 		p.reload()
@@ -513,15 +514,15 @@ func (a *App) showSearch() {
 	p := a.activePanel()
 	t := p.tab()
 	f, root, stack := t.fs, t.path, t.stack
-	w := a.fa.NewWindow("Search in " + t.Display())
+	w := a.fa.NewWindow(tr("Search in ") + t.Display())
 	pattern := newDlgEntry()
 	pattern.onEsc = w.Close
-	pattern.SetPlaceHolder("*.go;*.md  or part of a name")
+	pattern.SetPlaceHolder(tr("*.go;*.md  or part of a name"))
 	pattern.SetText("*")
 	contains := newDlgEntry()
 	contains.onEsc = w.Close
-	contains.SetPlaceHolder("text inside files (optional)")
-	icase := widget.NewCheck("Ignore case", nil)
+	contains.SetPlaceHolder(tr("text inside files (optional)"))
+	icase := widget.NewCheck(tr("Ignore case"), nil)
 	icase.SetChecked(true)
 	status := widget.NewLabel("")
 	var results []ops.SearchResult
@@ -543,7 +544,7 @@ func (a *App) showSearch() {
 				l2.SetText("    " + r.Line)
 				l2.Show()
 			} else {
-				l2.SetText(fmt.Sprintf("    %s   %s", humanSize(r.Entry.Size), r.Entry.ModTime.Format("2006-01-02 15:04")))
+				l2.SetText(fmt.Sprintf(tr("    %s   %s"), humanSize(r.Entry.Size), r.Entry.ModTime.Format("2006-01-02 15:04")))
 			}
 		})
 	list.OnSelected = func(i widget.ListItemID) {
@@ -553,8 +554,8 @@ func (a *App) showSearch() {
 		p.focus()
 	}
 	var cancel context.CancelFunc
-	startBtn := widget.NewButton("Search", nil)
-	stopBtn := widget.NewButton("Stop", func() {
+	startBtn := widget.NewButton(tr("Search"), nil)
+	stopBtn := widget.NewButton(tr("Stop"), func() {
 		if cancel != nil {
 			cancel()
 		}
@@ -569,7 +570,7 @@ func (a *App) showSearch() {
 		results = nil
 		list.UnselectAll()
 		list.Refresh()
-		status.SetText("Searching…")
+		status.SetText(tr("Searching…"))
 		out := make(chan ops.SearchResult, 256)
 		q := ops.SearchQuery{Pattern: pattern.Text, Contains: contains.Text, IgnoreCase: icase.Checked}
 		go func() { _ = ops.Search(ctx, f, root, q, out) }()
@@ -583,12 +584,12 @@ func (a *App) showSearch() {
 					list.Refresh()
 					if final {
 						if ctx.Err() != nil {
-							status.SetText(fmt.Sprintf("Stopped. %d found", len(results)))
+							status.SetText(fmt.Sprintf(tr("Stopped. %d found"), len(results)))
 						} else {
-							status.SetText(fmt.Sprintf("Done. %d found", len(results)))
+							status.SetText(fmt.Sprintf(tr("Done. %d found"), len(results)))
 						}
 					} else {
-						status.SetText(fmt.Sprintf("Searching… %d found", len(results)))
+						status.SetText(fmt.Sprintf(tr("Searching… %d found"), len(results)))
 					}
 				})
 			}
@@ -607,13 +608,13 @@ func (a *App) showSearch() {
 	pattern.OnSubmitted = func(string) { run() }
 	contains.OnSubmitted = func(string) { run() }
 	form := widget.NewForm(
-		widget.NewFormItem("Search in", widget.NewLabel(t.Display())),
-		widget.NewFormItem("File name", pattern),
-		widget.NewFormItem("Containing", contains),
+		widget.NewFormItem(tr("Search in"), widget.NewLabel(t.Display())),
+		widget.NewFormItem(tr("File name"), pattern),
+		widget.NewFormItem(tr("Containing"), contains),
 		widget.NewFormItem("", icase),
 	)
 	top := container.NewVBox(form, container.NewHBox(startBtn, stopBtn, status))
-	w.SetContent(container.NewBorder(top, widget.NewLabel("Click a result to jump to it in the panel."), nil, nil, list))
+	w.SetContent(container.NewBorder(top, widget.NewLabel(tr("Click a result to jump to it in the panel.")), nil, nil, list))
 	w.SetOnClosed(func() {
 		if cancel != nil {
 			cancel()
@@ -660,11 +661,11 @@ func parseConnURL(s string) (vfs.ConnParams, error) {
 func (a *App) hostKeyPrompt(host, fp string, changed bool) bool {
 	ch := make(chan bool, 1)
 	uiDo(func() {
-		msg := fmt.Sprintf("The authenticity of host %s can't be established.\nKey fingerprint: %s\n\nTrust this host and remember it?", host, fp)
+		msg := fmt.Sprintf(tr("The authenticity of host %s can't be established.\nKey fingerprint: %s\n\nTrust this host and remember it?"), host, fp)
 		if changed {
-			msg = fmt.Sprintf("WARNING: the host key for %s HAS CHANGED!\nThis could be a man-in-the-middle attack.\nNew fingerprint: %s\n\nConnect anyway (key will NOT be saved)?", host, fp)
+			msg = fmt.Sprintf(tr("WARNING: the host key for %s HAS CHANGED!\nThis could be a man-in-the-middle attack.\nNew fingerprint: %s\n\nConnect anyway (key will NOT be saved)?"), host, fp)
 		}
-		confirm(a.win, "Host key", msg, "Trust", func(ok bool) { ch <- ok })
+		confirm(a.win, tr("Host key"), msg, tr("Trust"), func(ok bool) { ch <- ok })
 	})
 	return <-ch
 }
@@ -678,17 +679,17 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 	proto := widget.NewSelect([]string{"sftp", "ftp", "ftps", "webdav", "webdavs", "smb", "s3"}, nil)
 	share := newDlgEntry()
 	region := newDlgEntry()
-	region.SetPlaceHolder("S3 region, e.g. us-east-1 (optional)")
+	region.SetPlaceHolder(tr("S3 region, e.g. us-east-1 (optional)"))
 	host := newDlgEntry()
 	port := newDlgEntry()
 	user := newDlgEntry()
 	pass := newDlgPassword()
 	key := newDlgEntry()
-	key.SetPlaceHolder("~/.ssh/id_ed25519 (optional; agent and default keys are tried)")
+	key.SetPlaceHolder(tr("~/.ssh/id_ed25519 (optional; agent and default keys are tried)"))
 	dir := newDlgEntry()
-	dir.SetPlaceHolder("start folder (optional)")
+	dir.SetPlaceHolder(tr("start folder (optional)"))
 	name := newDlgEntry()
-	name.SetPlaceHolder("save as… (optional)")
+	name.SetPlaceHolder(tr("save as… (optional)"))
 	fill := func(c vfs.ConnParams) {
 		p := c.Proto
 		if c.TLS && p == "ftp" {
@@ -715,24 +716,24 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 	hints := func(p string) {
 		switch p {
 		case "smb":
-			share.SetPlaceHolder("share name (optional; root lists shares)")
-			user.SetPlaceHolder(`user or DOMAIN\user (empty = guest)`)
+			share.SetPlaceHolder(tr("share name (optional; root lists shares)"))
+			user.SetPlaceHolder(tr(`user or DOMAIN\user (empty = guest)`))
 			port.SetPlaceHolder("445")
 		case "s3":
-			share.SetPlaceHolder("bucket (optional; root lists buckets)")
-			host.SetPlaceHolder("s3.amazonaws.com / minio.local:9000 / <account>.r2.cloudflarestorage.com")
-			user.SetPlaceHolder("access key")
-			pass.SetPlaceHolder("secret key")
+			share.SetPlaceHolder(tr("bucket (optional; root lists buckets)"))
+			host.SetPlaceHolder(tr("s3.amazonaws.com / minio.local:9000 / <account>.r2.cloudflarestorage.com"))
+			user.SetPlaceHolder(tr("access key"))
+			pass.SetPlaceHolder(tr("secret key"))
 			port.SetPlaceHolder("443")
 		case "webdav", "webdavs":
-			share.SetPlaceHolder("server path, e.g. remote.php/dav/files/USER (Nextcloud)")
+			share.SetPlaceHolder(tr("server path, e.g. remote.php/dav/files/USER (Nextcloud)"))
 			port.SetPlaceHolder(map[bool]string{true: "443", false: "80"}[p == "webdavs"])
 		case "ftp", "ftps":
-			share.SetPlaceHolder("(not used)")
-			user.SetPlaceHolder("empty = anonymous")
+			share.SetPlaceHolder(tr("(not used)"))
+			user.SetPlaceHolder(tr("empty = anonymous"))
 			port.SetPlaceHolder("21")
 		default:
-			share.SetPlaceHolder("(not used)")
+			share.SetPlaceHolder(tr("(not used)"))
 			user.SetPlaceHolder("")
 			port.SetPlaceHolder("22")
 		}
@@ -748,19 +749,19 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 	saved.PlaceHolder = "(saved connections)"
 	fill(cp)
 	items := []*widget.FormItem{
-		widget.NewFormItem("Saved", saved),
-		widget.NewFormItem("Protocol", proto),
-		widget.NewFormItem("Host", host),
-		widget.NewFormItem("Port", port),
-		widget.NewFormItem("User", user),
-		widget.NewFormItem("Password", pass),
-		widget.NewFormItem("Key file", key),
-		widget.NewFormItem("Share / bucket / path", share),
-		widget.NewFormItem("Region", region),
-		widget.NewFormItem("Folder", dir),
-		widget.NewFormItem("Save as", name),
+		widget.NewFormItem(tr("Saved"), saved),
+		widget.NewFormItem(tr("Protocol"), proto),
+		widget.NewFormItem(tr("Host"), host),
+		widget.NewFormItem(tr("Port"), port),
+		widget.NewFormItem(tr("User"), user),
+		widget.NewFormItem(tr("Password"), pass),
+		widget.NewFormItem(tr("Key file"), key),
+		widget.NewFormItem(tr("Share / bucket / path"), share),
+		widget.NewFormItem(tr("Region"), region),
+		widget.NewFormItem(tr("Folder"), dir),
+		widget.NewFormItem(tr("Save as"), name),
 	}
-	d := dialog.NewForm("Connect to server", "Connect", "Cancel", items, func(ok bool) {
+	d := dialog.NewForm(tr("Connect to server"), tr("Connect"), tr("Cancel"), items, func(ok bool) {
 		if !ok {
 			a.focusActive()
 			return
@@ -779,7 +780,7 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 			c.KeyFile = vfs.HomeDir() + c.KeyFile[1:]
 		}
 		if c.Host == "" {
-			a.showError(fmt.Errorf("host is required"))
+			a.showError(errors.New(tr("host is required")))
 			return
 		}
 		if c.Name != "" {
@@ -807,7 +808,7 @@ func (a *App) showConnect(cp vfs.ConnParams) {
 
 func (a *App) connect(c vfs.ConnParams) {
 	p := a.activePanel()
-	a.runQuick("Connecting to "+c.Host+"…", func() (func(), error) {
+	a.runQuick(tr("Connecting to ")+c.Host+"…", func() (func(), error) {
 		f, err := vfs.Dial(c, a.hostKeyPrompt)
 		if err != nil {
 			return nil, err
@@ -858,7 +859,7 @@ func (a *App) manageBookmarks() {
 		list.Select(sel)
 		list.Refresh()
 	}
-	del := widget.NewButton("Delete", func() {
+	del := widget.NewButton(tr("Delete"), func() {
 		if sel < 0 || sel >= len(a.cfg.Bookmarks) {
 			return
 		}
@@ -867,8 +868,8 @@ func (a *App) manageBookmarks() {
 		list.UnselectAll()
 		list.Refresh()
 	})
-	up := widget.NewButton("Up", func() { move(-1) })
-	down := widget.NewButton("Down", func() { move(1) })
+	up := widget.NewButton(tr("Up"), func() { move(-1) })
+	down := widget.NewButton(tr("Down"), func() { move(1) })
 	content := container.NewBorder(nil, container.NewHBox(up, down, del), nil, nil, list)
-	showCustom(a.win, "Bookmarks", "Close", content, fyne.NewSize(600, 450), func() { _ = a.cfg.Save(); a.focusActive() })
+	showCustom(a.win, tr("Bookmarks"), tr("Close"), content, fyne.NewSize(600, 450), func() { _ = a.cfg.Save(); a.focusActive() })
 }

@@ -45,7 +45,7 @@ func (a *App) openArchive(f vfs.FS, full string) (*vfs.Archive, error) {
 // archiveSaved refreshes the panels after an archive was rewritten.
 func (a *App) archiveSaved(ar *vfs.Archive, err error) {
 	if err != nil {
-		a.showError(fmt.Errorf("saving %s: %w", ar.Label(), err))
+		a.showError(fmt.Errorf(tr("saving %s: %w"), ar.Label(), err))
 	}
 	for _, p := range a.panels {
 		if p != nil && p.tab() != nil {
@@ -71,7 +71,7 @@ func (a *App) flushArchives() error {
 		}
 	}
 	if len(errs) > 0 {
-		return fmt.Errorf("saving archives: %s", strings.Join(errs, "; "))
+		return fmt.Errorf(tr("saving archives: %s"), strings.Join(errs, "; "))
 	}
 	return nil
 }
@@ -86,6 +86,6 @@ func (a *App) closeArchive(ar *vfs.Archive) {
 	}
 	a.archs.mu.Unlock()
 	if err := ar.Close(); err != nil {
-		a.showError(fmt.Errorf("saving %s: %w", ar.Label(), err))
+		a.showError(fmt.Errorf(tr("saving %s: %w"), ar.Label(), err))
 	}
 }

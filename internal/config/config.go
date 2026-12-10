@@ -52,7 +52,8 @@ type Config struct {
 	ShowHidden    bool              `json:"show_hidden"`
 	HideGit       bool              `json:"hide_git,omitempty"` // no git colours / branch in local folders
 	RclonePath    string            `json:"rclone_path,omitempty"`
-	Theme         string            `json:"theme"` // "dark", "light", "" = system
+	Language      string            `json:"language,omitempty"` // "" = the system's, "en", "ru"
+	Theme         string            `json:"theme"`              // "dark", "light", "" = system
 	UseTrash      bool              `json:"use_trash"`
 	ConfirmDelete bool              `json:"confirm_delete"`
 	WindowW       float32           `json:"window_w"`

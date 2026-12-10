@@ -63,7 +63,7 @@ func (k *keyFilter) Write(b []byte) (int, error) {
 func (k *keyFilter) Close() error { return k.w.Close() }
 
 func (a *App) newTermPane() *termPane {
-	tp := &termPane{app: a, title: widget.NewLabel("Terminal")}
+	tp := &termPane{app: a, title: widget.NewLabel(tr("Terminal"))}
 	tp.title.TextStyle.Bold = true
 	tp.title.Truncation = fyne.TextTruncateEllipsis
 	var names []string
@@ -77,12 +77,12 @@ func (a *App) newTermPane() *termPane {
 	})
 	tp.shellSel.SetSelected(platform.FindShell(a.cfg.TermShell).Name)
 	newBtn := widget.NewButtonWithIcon("", theme.ContentAddIcon(), func() { tp.newSession(tp.shellSel.Selected) })
-	syncBtn := widget.NewButtonWithIcon("Go to panel folder", theme.MailForwardIcon(), func() {
+	syncBtn := widget.NewButtonWithIcon(tr("Go to panel folder"), theme.MailForwardIcon(), func() {
 		if s := tp.current(); s != nil {
 			s.cdToPanel(true)
 		}
 	})
-	toPanelBtn := widget.NewButtonWithIcon("Open in panel", theme.FolderOpenIcon(), func() {
+	toPanelBtn := widget.NewButtonWithIcon(tr("Open in panel"), theme.FolderOpenIcon(), func() {
 		if s := tp.current(); s != nil {
 			if d := s.dir(); d != "" {
 				a.navigateAddress(a.activePanel(), d)
@@ -134,7 +134,7 @@ func (tp *termPane) current() *termSession {
 func (tp *termPane) updateTitle() {
 	s := tp.current()
 	if s == nil {
-		tp.title.SetText("Terminal")
+		tp.title.SetText(tr("Terminal"))
 		return
 	}
 	t := s.title
@@ -230,7 +230,7 @@ func (s *termSession) run(dir string, cfg chan terminal.Config) {
 		s.term.RemoveListener(cfg)
 		s.running = false
 		if err != nil {
-			s.tp.app.showError(fmt.Errorf("%s: %w", s.shell.Name, err))
+			s.tp.app.showError(fmt.Errorf(tr("%s: %w"), s.shell.Name, err))
 		}
 		// the shell exited (e.g. "exit"): close its tab
 		s.tp.removeSession(s, true)
@@ -418,7 +418,7 @@ func (a *App) openExternalTerminal() {
 		}
 		return
 	}
-	a.info("Terminal", "A terminal can only be opened in a local folder.")
+	a.info(tr("Terminal"), tr("A terminal can only be opened in a local folder."))
 }
 
 // smallLayout stretches its children but reports a small minimum size, so the

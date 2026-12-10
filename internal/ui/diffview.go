@@ -105,7 +105,7 @@ func (a *App) compareFiles() {
 	} else {
 		e, ok := t.current()
 		if !ok || e.IsDir {
-			a.info("Compare files", "Put the cursor on a file (or select two files) to compare it with the file under the cursor in the other panel, or with the file of the same name there.")
+			a.info(tr("Compare files"), tr("Put the cursor on a file (or select two files) to compare it with the file under the cursor in the other panel, or with the file of the same name there."))
 			return
 		}
 		o := p.other()
@@ -115,7 +115,7 @@ func (a *App) compareFiles() {
 			name = oe.Name
 		}
 		if _, err := ot.fs.Stat(ot.fs.Join(ot.path, name)); err != nil {
-			a.info("Compare files", fmt.Sprintf("There is no %s in %s to compare with. Put the other panel's cursor on a file, or select two files here.", name, ot.Display()))
+			a.info(tr("Compare files"), fmt.Sprintf(tr("There is no %s in %s to compare with. Put the other panel's cursor on a file, or select two files here."), name, ot.Display()))
 			return
 		}
 		srcs[0].fs, srcs[0].p = t.fs, t.fs.Join(t.path, e.Name)
@@ -124,7 +124,7 @@ func (a *App) compareFiles() {
 			srcs[0], srcs[1] = srcs[1], srcs[0]
 		}
 	}
-	a.runQuick("Reading…", func() (func(), error) {
+	a.runQuick(tr("Reading…"), func() (func(), error) {
 		var out [2]diffSource
 		for i, s := range srcs {
 			b, err := readText(s.fs, s.p)
@@ -149,10 +149,10 @@ func readText(f vfs.FS, p string) ([]byte, error) {
 		return nil, err
 	}
 	if len(b) > diffLimit {
-		return nil, fmt.Errorf("%s is too large to compare (more than %s)", vfs.Base(p), humanSize(diffLimit))
+		return nil, fmt.Errorf(tr("%s is too large to compare (more than %s)"), vfs.Base(p), humanSize(diffLimit))
 	}
 	if isBinary(b) {
-		return nil, fmt.Errorf("%s is not a text file", vfs.Base(p))
+		return nil, fmt.Errorf(tr("%s is not a text file"), vfs.Base(p))
 	}
 	return b, nil
 }
@@ -172,13 +172,13 @@ func (a *App) showDiff(left, right diffSource) *diffView {
 		b.Importance = widget.LowImportance
 		return b
 	}
-	ws := widget.NewCheck("Ignore whitespace", func(on bool) { v.ignWS = on; v.recompute(); f.Unfocus() })
+	ws := widget.NewCheck(tr("Ignore whitespace"), func(on bool) { v.ignWS = on; v.recompute(); f.Unfocus() })
 	header, title := docHeader("",
 		low("", theme.MoveUpIcon(), func() { v.jump(-1) }),
 		low("", theme.MoveDownIcon(), func() { v.jump(1) }),
 		low("", theme.NavigateNextIcon(), func() { v.copyHunk(true) }),
 		low("", theme.NavigateBackIcon(), func() { v.copyHunk(false) }),
-		low("Save", theme.DocumentSaveIcon(), v.save),
+		low(tr("Save"), theme.DocumentSaveIcon(), v.save),
 		ws,
 		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),
 		low("", theme.CancelIcon(), f.Close))
@@ -283,9 +283,9 @@ func (v *diffView) recompute() {
 	v.list.Refresh()
 	v.empty.SetText("")
 	if len(v.hunks) == 0 {
-		v.empty.SetText("The files are identical")
+		v.empty.SetText(tr("The files are identical"))
 		if v.ignWS {
-			v.empty.SetText("The files differ only in whitespace")
+			v.empty.SetText(tr("The files differ only in whitespace"))
 		}
 	}
 	if len(v.rows) > 0 {
@@ -312,11 +312,11 @@ func (v *diffView) updateStatus() {
 		removed += h.a1 - h.a0
 		added += h.b1 - h.b0
 	}
-	s := fmt.Sprintf("%s   −%d +%d lines", plural(len(v.hunks), "change"), removed, added)
+	s := fmt.Sprintf(tr("%s   −%d +%d lines"), plural(len(v.hunks), "change"), removed, added)
 	if h := v.curHunk(); h >= 0 {
-		s = fmt.Sprintf("change %d of %d   ·   ", h+1, len(v.hunks)) + s
+		s = fmt.Sprintf(tr("change %d of %d   ·   "), h+1, len(v.hunks)) + s
 	}
-	s += "   ·   N / P: next / previous change   Alt+→ / Alt+←: copy the change to the right / left   Ctrl+S: save   W: whitespace   Esc: close"
+	s += tr("   ·   N / P: next / previous change   Alt+→ / Alt+←: copy the change to the right / left   Ctrl+S: save   W: whitespace   Esc: close")
 	v.status.SetText(s)
 }
 
@@ -359,7 +359,7 @@ func (v *diffView) jump(dir int) {
 func (v *diffView) copyHunk(toRight bool) {
 	hi := v.curHunk()
 	if hi < 0 {
-		v.a.setStatusNote("Put the cursor on a change first (N / P)")
+		v.a.setStatusNote(tr("Put the cursor on a change first (N / P)"))
 		return
 	}
 	h := v.hunks[hi]
@@ -370,7 +370,7 @@ func (v *diffView) copyHunk(toRight bool) {
 		d0, d1, s0, s1 = h.a0, h.a1, h.b0, h.b1
 	}
 	if !dst.writable {
-		v.a.setStatusNote("That side cannot be changed")
+		v.a.setStatusNote(tr("That side cannot be changed"))
 		return
 	}
 	repl := append([]string(nil), src.lines[s0:s1]...)
@@ -404,7 +404,7 @@ func (v *diffView) save() {
 		s.dirty = false
 	}
 	v.recompute()
-	v.a.setStatusNote("Saved")
+	v.a.setStatusNote(tr("Saved"))
 	v.a.refreshBoth()
 }
 
@@ -414,8 +414,8 @@ func (v *diffView) askClose() {
 		v.frame.forceClose()
 		return
 	}
-	d := dialog.NewCustomConfirm("Unsaved changes", "Save", "Close without saving",
-		widget.NewLabel("Copied changes are not saved yet."), func(save bool) {
+	d := dialog.NewCustomConfirm(tr("Unsaved changes"), tr("Save"), tr("Close without saving"),
+		widget.NewLabel(tr("Copied changes are not saved yet.")), func(save bool) {
 			if save {
 				v.save()
 				if v.l.dirty || v.r.dirty {
@@ -590,7 +590,7 @@ func (r *diffRowW) draw() {
 			rect.Resize(fyne.NewSize(half-1, r.size.Height))
 			objs = append(objs, rect)
 		}
-		num := canvas.NewText(fmt.Sprintf("%5d", li+1), dim)
+		num := canvas.NewText(fmt.Sprintf(tr("%5d"), li+1), dim)
 		num.TextStyle, num.TextSize = mono, ts
 		num.Move(fyne.NewPos(x+2, 2))
 		objs = append(objs, num)
