@@ -36,6 +36,7 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 - Containers (Ctrl+Shift+O, `internal/containers`, `internal/ui/containers.go`) with Docker Desktop: the list, start / stop, the log (Enter), details (F3); a shell (T) in the embedded terminal with PowerShell **and** cmd (the command uses single quotes: may need another form for cmd); no console window flashes on the 3-second refresh. Use a throwaway container (`docker run -d --name twinfm-test nginx`), not real ones
 - [ ] **Windows services** for the Services view (Ctrl+Shift+Y, `internal/ui/services.go`): on Windows it says systemctl is missing. A Windows backend (`Get-Service` / `sc.exe query`, start / stop needing elevation, the event log instead of the journal) behind the same view would fit; `internal/services` would get a second implementation
 - Processes (Ctrl+Shift+E, `internal/procs` with gopsutil): the list and CPU on Windows, the ports column (`:port` filter), Del on a test process (`notepad`), Enter to the program's folder, no console window and acceptable CPU use of TwinFM itself while the view is open
+- Git: blame, stash, staging by parts and merge conflicts on Windows: CRLF files keep their line ends after staging a part (Alt+Shift+G) and after resolving (Alt+Shift+M)
 - Project tasks (Ctrl+Shift+R, `internal/tasks`, `platform.ShellCommand`): a task's output in the panel through cmd.exe, and closing the view stops the task with its children (`taskkill /T`): try `ping -t localhost` in a Makefile or a package.json script; Ctrl+Enter with PowerShell and cmd as the terminal's shell
 - SQLite (F3 on a `.db`, `internal/sqlitedb` with modernc.org/sqlite): a database with a Windows path containing spaces and Cyrillic letters; a database open in another program (a browser's History file); the size of `twinfm.exe` (the driver adds several MB)
 - Commands from plain words (`? task` in the command line, `internal/ui/aicmd.go`): the proposal should be for PowerShell / cmd when that shell is chosen in the terminal; "Run in the terminal" runs it in the embedded terminal in the panel's folder
@@ -53,5 +54,5 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 - Pictures: batch resize / convert, EXIF, rotate
 - Devices: USB drives and disks, mount / eject
 - Linux packages: AppImage, AUR
-- Development and administration (the direction chosen on 2026-12-10, with AI): containers' files as folders (docker cp), images and volumes, SSH commands on a connected server, three-way merge
+- Development and administration (the direction chosen on 2026-12-10, with AI): containers' files as folders (docker cp), images and volumes, SSH commands on a connected server
 - AI next: review of a diff, batch rename by description
