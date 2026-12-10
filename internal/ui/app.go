@@ -172,7 +172,11 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	// panel, if any, else to its file list.
 	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
 		if a.win.Canvas().Overlays().Top() != nil {
-			return // a dialog or menu is open: not for the panels behind it
+			// a dialog or menu is open: not for the panels behind it
+			if ev.Name == fyne.KeyEscape {
+				dismissTop(a.win)
+			}
+			return
 		}
 		if f := a.activeDoc(); f != nil {
 			f.focus() // the frame or its main widget (an editor's text)

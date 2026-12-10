@@ -54,7 +54,7 @@ func (a *App) showAbout() {
 		container.NewVBox(name, ver, desc, links, container.NewHBox(auto, check)))
 	d = dialog.NewCustom(tr("About TwinFM"), tr("Close"), content, a.win)
 	d.SetOnClosed(a.focusActive)
-	d.Show()
+	showDialog(a.win, d)
 }
 
 // autoCheckUpdates looks for a new release at start when the user asked for

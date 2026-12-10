@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -142,7 +143,7 @@ func armForm(win fyne.Window, d *dialog.FormDialog, first fyne.Focusable, entrie
 		e.onEnter = d.Submit
 		e.onEsc = d.Dismiss
 	}
-	d.Show()
+	showDialog(win, d)
 	if first != nil {
 		win.Canvas().Focus(first)
 	}
@@ -168,7 +169,7 @@ func confirm(win fyne.Window, title, msg, okText string, cb func(bool)) *dialog.
 	if w := lbl.MinSize().Width; w > 420 || strings.Count(msg, "\n") > 0 {
 		d.Resize(fyne.NewSize(480, 0))
 	}
-	d.Show()
+	showDialog(win, d)
 	win.Canvas().Focus(k)
 	return d
 }
@@ -185,7 +186,7 @@ func message(win fyne.Window, title, msg string, onClosed func()) {
 	if onClosed != nil {
 		d.SetOnClosed(onClosed)
 	}
-	d.Show()
+	showDialog(win, d)
 	win.Canvas().Focus(k)
 }
 
@@ -207,9 +208,42 @@ func showCustom(win fyne.Window, title, dismiss string, content fyne.CanvasObjec
 	if onClosed != nil {
 		d.SetOnClosed(onClosed)
 	}
-	d.Show()
+	showDialog(win, d)
 	win.Canvas().Focus(k)
 	return d
+}
+
+// escDialogs maps the overlay of each shown dialog to what Escape does to
+// it. Escape normally reaches the dialog through its focused dlgEntry or
+// keyCatcher; when nothing has the focus (nothing was focused yet, or a
+// click dropped it) the window gets the key and closes the top dialog with
+// dismissTop.
+var escDialogs = map[fyne.CanvasObject]func(){}
+
+// showDialog shows d and lets Escape dismiss it even without focus.
+func showDialog(win fyne.Window, d dialog.Dialog) {
+	d.Show()
+	ov := win.Canvas().Overlays()
+	for o := range escDialogs { // forget closed ones
+		if !slices.Contains(ov.List(), o) {
+			delete(escDialogs, o)
+		}
+	}
+	if top := ov.Top(); top != nil {
+		escDialogs[top] = d.Dismiss
+	}
+}
+
+// dismissTop closes the top overlay if it is a dialog shown by showDialog.
+func dismissTop(win fyne.Window) bool {
+	top := win.Canvas().Overlays().Top()
+	f, ok := escDialogs[top]
+	if !ok || top == nil {
+		return false
+	}
+	delete(escDialogs, top)
+	f()
+	return true
 }
 
 // messageWidth picks a dialog width that fits msg's longest line, within limits.

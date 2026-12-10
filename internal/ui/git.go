@@ -260,7 +260,21 @@ func (a *App) gitCommit() {
 	msg.SetPlaceHolder(tr("Commit message (Ctrl+Enter commits)"))
 	msg.SetMinRowsVisible(4)
 	var d *dialog.ConfirmDialog
-	content := container.NewBorder(lbl, nil, nil, nil, msg)
+	content := fyne.CanvasObject(container.NewBorder(lbl, nil, nil, nil, msg))
+	// git refuses to commit without an author: ask for one here rather than
+	// showing git's "Please tell me who you are"
+	var name, email *dlgEntry
+	var global *widget.Check
+	if !gitstat.HasIdentity(context.Background(), st.Root) {
+		name, email = newDlgEntry(), newDlgEntry()
+		name.SetPlaceHolder(tr("Your Name"))
+		email.SetPlaceHolder("you@example.com")
+		global = widget.NewCheck(tr("Use for all repositories (git config --global)"), nil)
+		who := widget.NewLabel(tr("Git does not know who you are yet: the commit needs an author."))
+		who.Wrapping = fyne.TextWrapWord
+		form := widget.NewForm(widget.NewFormItem(tr("Name"), name), widget.NewFormItem(tr("E-mail"), email))
+		content = container.NewBorder(lbl, container.NewVBox(who, form, global), nil, nil, msg)
+	}
 	d = dialog.NewCustomConfirm(tr("Commit to ")+branch, tr("Commit"), tr("Cancel"), content, func(ok bool) {
 		text := strings.TrimSpace(msg.Text)
 		if !ok {
@@ -270,7 +284,21 @@ func (a *App) gitCommit() {
 			a.info(tr("Commit"), tr("Write a commit message first."))
 			return
 		}
+		var who [2]string
+		if name != nil {
+			who = [2]string{strings.TrimSpace(name.Text), strings.TrimSpace(email.Text)}
+			if who[0] == "" || !strings.Contains(who[1], "@") {
+				a.info(tr("Commit"), tr("Enter the author's name and e-mail first."))
+				return
+			}
+		}
+		toAll := global != nil && global.Checked
 		a.gitRun(tr("Committing…"), func(ctx context.Context) (string, error) {
+			if who[0] != "" {
+				if err := gitstat.SetIdentity(ctx, st.Root, who[0], who[1], toAll); err != nil {
+					return "", err
+				}
+			}
 			if all {
 				if err := gitstat.StageAll(ctx, st.Root); err != nil {
 					return "", err
@@ -282,8 +310,14 @@ func (a *App) gitCommit() {
 	}, a.win)
 	msg.onEsc = func() { d.Dismiss() }
 	msg.ctrlEnter = func() { d.Confirm() }
+	if name != nil {
+		for _, e := range []*dlgEntry{name, email} {
+			e.onEsc = func() { d.Dismiss() }
+			e.onEnter = func() { d.Confirm() }
+		}
+	}
 	d.Resize(fyne.NewSize(560, 0))
-	d.Show()
+	showDialog(a.win, d)
 	a.win.Canvas().Focus(msg)
 }
 

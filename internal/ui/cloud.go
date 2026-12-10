@@ -64,7 +64,8 @@ func (a *App) rcloneMissing() {
 	path.onEnter = func() { d.Confirm() }
 	path.onEsc = func() { d.Dismiss() }
 	d.Resize(fyne.NewSize(560, 0))
-	d.Show()
+	showDialog(a.win, d)
+	a.win.Canvas().Focus(path)
 }
 
 // cloudDialog shows the remotes; choosing one opens it.
@@ -99,7 +100,7 @@ func (a *App) cloudDialog(rs []string) {
 	d = dialog.NewCustom(tr("Cloud storage"), tr("Close"), content, a.win)
 	d.SetOnClosed(a.focusActive)
 	d.Resize(fyne.NewSize(420, float32(h)*40+170))
-	d.Show()
+	showDialog(a.win, d)
 	a.win.Canvas().Focus(list)
 }
 

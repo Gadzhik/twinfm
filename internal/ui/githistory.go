@@ -262,7 +262,8 @@ func (a *App) gitBranch() {
 	newName.onEnter = func() { d.Confirm() }
 	newName.onEsc = func() { d.Dismiss() }
 	d.Resize(fyne.NewSize(480, 0))
-	d.Show()
+	showDialog(a.win, d)
+	a.win.Canvas().Focus(newName)
 }
 
 func (a *App) gitPull() {

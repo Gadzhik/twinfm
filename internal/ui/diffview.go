@@ -28,6 +28,7 @@ type diffSource struct {
 	fs       vfs.FS // nil: not a file (e.g. a git revision)
 	path     string
 	title    string
+	short    string // for the header line, if title is a long path
 	data     []byte
 	writable bool
 }
@@ -131,7 +132,13 @@ func (a *App) compareFiles() {
 			if err != nil {
 				return nil, err
 			}
-			out[i] = diffSource{fs: s.fs, path: s.p, title: locDisplay(s.fs, s.p), data: b, writable: !s.fs.ReadOnly()}
+			out[i] = diffSource{fs: s.fs, path: s.p, title: locDisplay(s.fs, s.p), short: vfs.Base(s.p), data: b, writable: !s.fs.ReadOnly()}
+		}
+		if out[0].short == out[1].short { // same name: tell them apart by folder
+			for i := range out {
+				dir := vfs.Base(out[i].fs.Parent(out[i].path))
+				out[i].short = dir + "/" + out[i].short
+			}
 		}
 		return func() { a.showDiff(out[0], out[1]) }, nil
 	})
@@ -291,7 +298,13 @@ func (v *diffView) recompute() {
 	if len(v.rows) > 0 {
 		v.list.Select(v.cur)
 	}
-	title := v.l.title + "  —  " + v.r.title
+	short := func(s diffSource) string {
+		if s.short != "" {
+			return s.short
+		}
+		return s.title
+	}
+	title := short(v.l.diffSource) + "  —  " + short(v.r.diffSource)
 	if v.l.dirty || v.r.dirty {
 		title = "● " + title
 	}
@@ -316,7 +329,7 @@ func (v *diffView) updateStatus() {
 	if h := v.curHunk(); h >= 0 {
 		s = fmt.Sprintf(tr("change %d of %d   ·   "), h+1, len(v.hunks)) + s
 	}
-	s += tr("   ·   N / P: next / previous change   Alt+→ / Alt+←: copy the change to the right / left   Ctrl+S: save   W: whitespace   Esc: close")
+	s += tr("   ·   N / P: next / previous change   Alt+Right / Alt+Left: copy the change to the right / left   Ctrl+S: save   W: whitespace   Esc: close")
 	v.status.SetText(s)
 }
 
@@ -424,7 +437,7 @@ func (v *diffView) askClose() {
 			}
 			v.frame.forceClose()
 		}, v.a.win)
-	d.Show()
+	showDialog(v.a.win, d)
 }
 
 func (v *diffView) key(ev *fyne.KeyEvent) {
@@ -590,7 +603,13 @@ func (r *diffRowW) draw() {
 			rect.Resize(fyne.NewSize(half-1, r.size.Height))
 			objs = append(objs, rect)
 		}
-		num := canvas.NewText(fmt.Sprintf(tr("%5d"), li+1), dim)
+		nc := dim
+		if bg != nil { // the disabled grey vanishes on a coloured line
+			c := color.NRGBAModel.Convert(fg).(color.NRGBA)
+			c.A = 0xb0
+			nc = c
+		}
+		num := canvas.NewText(fmt.Sprintf(tr("%5d"), li+1), nc)
 		num.TextStyle, num.TextSize = mono, ts
 		num.Move(fyne.NewPos(x+2, 2))
 		objs = append(objs, num)

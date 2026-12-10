@@ -353,7 +353,7 @@ func (a *App) properties() {
 		p.reload()
 	}, a.win)
 	d.Resize(fyne.NewSize(560, 420))
-	d.Show()
+	showDialog(a.win, d)
 	a.win.Canvas().Focus(kc)
 }
 
@@ -503,7 +503,7 @@ func (a *App) batchRename() {
 	for _, e := range []*dlgEntry{mask, find, repl, start, width} {
 		e.onEnter, e.onEsc = d.Confirm, d.Dismiss
 	}
-	d.Show()
+	showDialog(a.win, d)
 	a.win.Canvas().Focus(mask)
 	mask.selectRange(0, len([]rune(mask.Text)))
 }

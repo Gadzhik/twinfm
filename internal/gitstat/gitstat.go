@@ -259,6 +259,27 @@ func Commit(ctx context.Context, root, msg string) (string, error) {
 	return strings.TrimSpace(string(sum)), nil
 }
 
+// HasIdentity tells whether git knows who the author of a commit in root
+// is (user.name and user.email, from any config or the environment).
+func HasIdentity(ctx context.Context, root string) bool {
+	_, err := run(ctx, root, "var", "GIT_AUTHOR_IDENT")
+	return err == nil
+}
+
+// SetIdentity stores the author's name and e-mail in the repository's
+// config or, with global, in the user's.
+func SetIdentity(ctx context.Context, root, name, email string, global bool) error {
+	scope := "--local"
+	if global {
+		scope = "--global"
+	}
+	if _, err := run(ctx, root, "config", scope, "user.name", name); err != nil {
+		return err
+	}
+	_, err := run(ctx, root, "config", scope, "user.email", email)
+	return err
+}
+
 // StagedFiles lists the staged paths (slash, relative).
 func StagedFiles(ctx context.Context, root string) ([]string, error) {
 	out, err := run(ctx, root, "diff", "--cached", "--name-only", "-z")

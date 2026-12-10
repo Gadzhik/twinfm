@@ -423,9 +423,19 @@ func (q *quickView) buildDir(ctx context.Context, f vfs.FS, full string, e vfs.E
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].size > items[j].size })
 		var sb strings.Builder
-		fmt.Fprintf(&sb, tr("%s in %s, %s   modified %s"), humanSize(size), plural(files, "file"), plural(dirs, "folder"), e.ModTime.Format("2006-01-02 15:04"))
+		mt := e.ModTime
+		if mt.IsZero() { // "..": the entry carries no date, ask the folder itself
+			if st, err := f.Stat(full); err == nil {
+				mt = st.ModTime
+			}
+		}
+		if mt.IsZero() {
+			fmt.Fprintf(&sb, tr("%s in %s, %s"), humanSize(size), plural(files, "file"), plural(dirs, "folder"))
+		} else {
+			fmt.Fprintf(&sb, tr("%s in %s, %s   modified %s"), humanSize(size), plural(files, "file"), plural(dirs, "folder"), mt.Format("2006-01-02 15:04"))
+		}
 		if len(items) > 1 && size > 0 {
-			sb.WriteString("\nLargest: ")
+			sb.WriteString("\n" + tr("Largest: "))
 			for i, it := range items {
 				if i == 4 {
 					break

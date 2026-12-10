@@ -195,3 +195,53 @@ func TestHistoryAndBranches(t *testing.T) {
 		t.Fatalf("pulled %q", b)
 	}
 }
+
+func TestIdentity(t *testing.T) {
+	if !Available() {
+		t.Skip("no git")
+	}
+	global := filepath.Join(t.TempDir(), "gitconfig") // never the real ~/.gitconfig
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	// no guessing from the user and host names
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "user.useConfigOnly")
+	t.Setenv("GIT_CONFIG_VALUE_0", "true")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"} {
+		t.Setenv(k, "")
+		os.Unsetenv(k)
+	}
+	ctx := context.Background()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	if HasIdentity(ctx, dir) {
+		t.Fatal("identity without any config")
+	}
+	if err := SetIdentity(ctx, dir, "Ann", "a@example.com", false); err != nil {
+		t.Fatal(err)
+	}
+	if !HasIdentity(ctx, dir) {
+		t.Fatal("no identity after setting it in the repository")
+	}
+	if _, err := os.Stat(global); err == nil {
+		t.Fatal("a local identity was written to the global config")
+	}
+	other := t.TempDir()
+	git(t, other, "init", "-q", "-b", "main")
+	if HasIdentity(ctx, other) {
+		t.Fatal("the local identity leaked into another repository")
+	}
+	if err := SetIdentity(ctx, other, "Ann", "a@example.com", true); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(global); !strings.Contains(string(b), "a@example.com") {
+		t.Fatalf("global config: %q", b)
+	}
+	write(t, filepath.Join(other, "f.txt"), "x\n")
+	if err := StageAll(ctx, other); err != nil {
+		t.Fatal(err)
+	}
+	if sum, err := Commit(ctx, other, "first"); err != nil || !strings.HasSuffix(sum, "first") {
+		t.Fatalf("commit: %q %v", sum, err)
+	}
+}
