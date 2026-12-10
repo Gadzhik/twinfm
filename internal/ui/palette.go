@@ -104,6 +104,9 @@ func (pl *palette) runSel(other bool) {
 		return
 	}
 	it := pl.items[pl.sel]
+	if it.run == nil {
+		return
+	}
 	pl.close()
 	it.run(other)
 }
@@ -116,6 +119,9 @@ func (pl *palette) refresh() {
 	} else {
 		pl.items = pl.a.placeItems(strings.TrimSpace(q))
 		pl.hint.SetText("Enter: open   Ctrl+Enter: open in the other panel   ↑/↓: choose   > : commands   Esc: close")
+	}
+	if len(pl.items) == 0 && q != "" && q != ">" {
+		pl.items = []palItem{{icon: theme.InfoIcon(), title: "No matches", detail: "type a path, or > for commands"}}
 	}
 	pl.sel = 0
 	pl.list.Refresh()
@@ -280,7 +286,6 @@ type palRow struct {
 func newPalRow(pl *palette) *palRow {
 	r := &palRow{pl: pl, icon: widget.NewIcon(nil), title: widget.NewLabel(""), detail: widget.NewLabel("")}
 	r.title.Truncation = fyne.TextTruncateEllipsis
-	r.detail.Importance = widget.LowImportance
 	r.detail.Truncation = fyne.TextTruncateEllipsis
 	r.ExtendBaseWidget(r)
 	return r

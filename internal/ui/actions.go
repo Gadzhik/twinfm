@@ -294,11 +294,17 @@ func (a *App) deleteSel(permanent bool) {
 	if len(items) == 0 {
 		return
 	}
-	if t.fs.ReadOnly() {
+	a.deleteItems(t.fs, items, permanent, a.cfg.ConfirmDelete, func() { p.reload() })
+}
+
+// deleteItems moves items to the trash (local files, when enabled) or
+// deletes them, asking first when ask is set; after runs when the job ends.
+func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after func()) {
+	if f.ReadOnly() {
 		a.showError(vfs.ErrReadOnly)
 		return
 	}
-	_, isLocal := t.fs.(vfs.LocalPather)
+	lp, isLocal := f.(vfs.LocalPather)
 	useTrash := isLocal && !permanent && a.cfg.UseTrash
 	what := fmt.Sprintf("%d items", len(items))
 	if len(items) == 1 {
@@ -308,9 +314,13 @@ func (a *App) deleteSel(permanent bool) {
 	if !useTrash {
 		msg = "PERMANENTLY delete " + what + "?"
 	}
+	done := func(error) {
+		if after != nil {
+			after()
+		}
+	}
 	run := func() {
 		if useTrash {
-			lp := t.fs.(vfs.LocalPather)
 			a.runJob("Moving to trash", func(ctx context.Context, pr *ops.Progress) error {
 				pr.TotalFiles.Store(int64(len(items)))
 				for _, it := range items {
@@ -324,14 +334,14 @@ func (a *App) deleteSel(permanent bool) {
 					pr.DoneFiles.Add(1)
 				}
 				return nil
-			}, func(error) { p.reload() })
+			}, done)
 			return
 		}
 		a.runJob("Deleting", func(ctx context.Context, pr *ops.Progress) error {
-			return ops.Delete(ctx, t.fs, items, pr)
-		}, func(error) { p.reload() })
+			return ops.Delete(ctx, f, items, pr)
+		}, done)
 	}
-	if !a.cfg.ConfirmDelete {
+	if !ask {
 		run()
 		return
 	}

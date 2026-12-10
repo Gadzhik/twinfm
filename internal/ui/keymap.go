@@ -73,6 +73,8 @@ func defaultActions() []Action {
 		{"refresh", "Refresh", "Commands", []string{"Ctrl+R"}, (*App).refreshBoth},
 		{"palette", "Go to folder, bookmark or tab…", "Commands", []string{"Ctrl+P"}, (*App).showPalette},
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
+		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
+		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
 		{"hotkeys", "Configure hotkeys…", "Commands", nil, (*App).showHotkeys},
 		{"user_commands", "Edit user commands…", "Commands", nil, (*App).showUserCommands},
 		{"editor_settings", "Editor…", "Commands", nil, (*App).showEditorSettings},

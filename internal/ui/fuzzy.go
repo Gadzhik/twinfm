@@ -62,7 +62,8 @@ func isWordStart(s []rune, i int) bool {
 // dirScore ranks a folder for a jump query, zoxide style: the words must
 // appear in the path in this order and the last one in the folder's own
 // name ("proj aur" → ~/Projects/aurora). Otherwise a fuzzy match on the
-// name still counts, lower. frec is the folder's frecency.
+// name, or the words somewhere in the path, still count, lower. frec is
+// the folder's frecency.
 func dirScore(q, path string, frec float64) int {
 	words := strings.Fields(strings.ToLower(q))
 	if len(words) == 0 {
@@ -71,19 +72,23 @@ func dirScore(q, path string, frec float64) int {
 	lp := strings.ToLower(strings.ReplaceAll(path, "\\", "/"))
 	base := lp[strings.LastIndex(strings.TrimSuffix(lp, "/"), "/")+1:]
 	bonus := int(100 * math.Log1p(frec))
-	pos, ok := 0, true
+	pos, inOrder, inName := 0, true, false
 	for i, w := range words {
 		j := strings.Index(lp[pos:], w)
 		if j < 0 {
-			ok = false
+			inOrder = false
 			break
 		}
 		pos += j + len(w)
-		if i == len(words)-1 && !strings.Contains(base, w) {
-			ok = false
+		if i == len(words)-1 {
+			inName = strings.Contains(base, w)
 		}
 	}
-	if ok {
+	if inOrder && !inName {
+		// "proj" also lists the folders inside Projects, below Projects itself
+		return 600 + bonus
+	}
+	if inOrder {
 		last := words[len(words)-1]
 		s := 1000
 		switch {

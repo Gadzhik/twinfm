@@ -23,8 +23,11 @@ func TestDirScore(t *testing.T) {
 	if aur < 1000 {
 		t.Fatalf("zoxide-style match: %d", aur)
 	}
-	if dirScore("proj aur", "/home/a/aurora/Projects", 1) >= 1000 {
-		t.Error("last word must be in the folder name")
+	if dirScore("proj aur", "/home/a/aurora/Projects", 1) >= 0 {
+		t.Error("words out of order matched")
+	}
+	if in := dirScore("proj", "/home/a/Projects/aurora", 1); in < 0 || in >= dirScore("proj", "/home/a/Projects", 1) {
+		t.Error("folders inside a match rank below it")
 	}
 	// exact name > prefix > elsewhere; frecency breaks ties
 	if dirScore("src", "/x/src", 0) <= dirScore("src", "/x/srcfoo", 0) || dirScore("src", "/x/srcfoo", 0) <= dirScore("src", "/x/mysrc", 0) {

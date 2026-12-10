@@ -103,6 +103,7 @@ type Panel struct {
 	addr      *addrEntry
 	status    *widget.Label
 	free      *widget.Label
+	statusRow *fyne.Container // status + free: laid out again when the texts change
 	root      fyne.CanvasObject
 	activeBar *canvas.Rectangle
 	switching bool
@@ -176,6 +177,7 @@ func newPanel(a *App, side int) *Panel {
 	p.activeBar.SetMinSize(fyne.NewSize(0, 3))
 	header := container.NewVBox(p.activeBar, top, p.docTabs)
 	bottom := container.NewBorder(nil, nil, nil, p.free, p.status)
+	p.statusRow = bottom
 	p.normal = container.NewBorder(header, bottom, nil, nil, p.list)
 	p.qv = newQuickView(a)
 	p.qv.box.Hide()
@@ -421,6 +423,9 @@ func (p *Panel) updateStatus() {
 	} else if t.fs.ReadOnly() {
 		p.free.SetText("read-only")
 	}
+	// the free-space text changes width: without a new layout it would
+	// spill over the status text or the other panel
+	p.statusRow.Refresh()
 }
 
 // ---------------------------------------------------------------- navigation

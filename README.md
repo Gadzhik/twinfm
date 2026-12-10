@@ -7,6 +7,8 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 ## Highlights
 
 - **Two panels** with **tabs**, **history** (Alt+←/→) and **bookmarks** (Ctrl+D / Ctrl+B)
+- **Jump anywhere** (Ctrl+P): folders you use, ranked by how often and how recently you opened them (type `proj aur` for `~/Projects/aurora`), bookmarks, tabs and paths. **Ctrl+Shift+P** runs any command by name
+- **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space, with the biggest items listed. **Find duplicates** (Ctrl+Shift+D) compares files by content and deletes the extra copies
 - **Copy, move and delete between any two places**: local disks, archives, SFTP, FTP/FTPS, WebDAV, SMB and S3. Operations show progress and speed, can be paused and cancelled, and ask how to resolve conflicts (overwrite, skip, keep both, or the same for all)
 - **Operations queue**: press F2 in the copy/move dialog to queue an operation. Queued operations run one after another, and Ctrl+J lists them so you can pause, cancel or reorder
 - **Drag and drop** between panels, onto folders and from other programs, with a copy / move / queue menu (hold Shift to move, Ctrl to copy)
@@ -41,6 +43,12 @@ F1 shows every keyboard shortcut.
 | **Thumbnails** and image preview | **PDF pages** in quick view |
 | ![Operations queue](docs/screenshots/queue.png) | ![CSV preview from a plugin](docs/screenshots/plugin-preview.png) |
 | **Operations queue** (Ctrl+J): pause, cancel, reorder | A **plugin** previews CSV files as a table |
+| ![Jump to a folder](docs/screenshots/palette.png) | ![Duplicates](docs/screenshots/duplicates.png) |
+| **Ctrl+P**: jump to the folders you use | **Duplicates**: mark the extra copies, delete them |
+
+![Disk usage treemap](docs/screenshots/disk-usage.png)
+
+**Disk usage** (Ctrl+Shift+U): every file and folder is a tile sized by the space it takes. Enter opens a folder, Backspace goes back, G shows the item in the file panel.
 
 ## Plugins
 
