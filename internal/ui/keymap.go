@@ -70,6 +70,7 @@ func defaultActions() []Action {
 		{"terminal_new", "New terminal tab", "Commands", []string{"Ctrl+Shift+T"}, func(a *App) { a.term.newSession(a.term.shellSel.Selected) }},
 		{"jobs", "Operations and queue", "Commands", []string{"Ctrl+J"}, (*App).toggleJobs},
 		{"containers", "Containers (Docker / Podman)", "Admin", []string{"Ctrl+Shift+O"}, (*App).showContainers},
+		{"services", "Services (systemd)", "Admin", []string{"Ctrl+Shift+Y"}, (*App).showServices},
 		{"terminal_ext", "External terminal here", "Commands", []string{"Shift+F9"}, (*App).openExternalTerminal},
 		{"focus_cmd", "Focus command line", "Commands", []string{"Ctrl+E"}, func(a *App) { a.win.Canvas().Focus(a.cmdLine) }},
 		{"focus_addr", "Edit address", "Commands", []string{"Ctrl+L"}, func(a *App) { a.win.Canvas().Focus(a.activePanel().addr) }},

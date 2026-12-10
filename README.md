@@ -10,6 +10,7 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 - **Jump anywhere** (Ctrl+P): folders you use, ranked by how often and how recently you opened them (type `proj aur` for `~/Projects/aurora`), bookmarks, tabs and paths. **Ctrl+Shift+P** runs any command by name
 - **Claude (AI)**: ask about files, folders and logs (Ctrl+I) and get the answer in the other panel; type `? task in plain words` in the command line and Claude proposes the command (you see it and decide); Claude writes commit messages from your changes. Uses the Anthropic API with your account, and asks before anything is sent
 - **Containers** (Ctrl+Shift+O): Docker or Podman containers in a panel; start, stop, restart, remove, open a shell inside, follow the log, ask Claude what is wrong
+- **Services** (Ctrl+Shift+Y, Linux): systemd services with a filter; start, stop, restart, enable, the status and the journal live, ask Claude why one failed
 - **Follow logs** (Shift+F3) like `tail -f`, with errors and warnings in colour, a filter and pause
 - **Cloud storage** (Ctrl+Shift+N): Google Drive, OneDrive, Dropbox, S3 and the other clouds of [rclone](https://rclone.org) open as folders — copy, view, rename and delete as on a disk
 - **English and Russian** interface (View → Language; the system language by default)
