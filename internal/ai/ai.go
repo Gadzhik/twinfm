@@ -82,6 +82,8 @@ func (c *Client) Ask(ctx context.Context, system string, turns []Turn, effort st
 		Model:     anthropic.Model(c.Model),
 		MaxTokens: 64000,
 		Messages:  msgs,
+		// follow-up questions resend the files: the cache makes them cheap
+		CacheControl: anthropic.NewBetaCacheControlEphemeralParam(),
 	}
 	if system != "" {
 		p.System = []anthropic.BetaTextBlockParam{{Text: system}}

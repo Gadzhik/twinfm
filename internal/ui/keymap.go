@@ -90,6 +90,7 @@ func defaultActions() []Action {
 		{"git_push", "Push", "Git", nil, (*App).gitPush},
 		{"git_toggle", "Show git status in panels", "Git", nil, (*App).toggleGit},
 		// AI
+		{"ai_ask", "Ask Claude about the selection…", "AI", []string{"Ctrl+I"}, (*App).askClaude},
 		{"ai_settings", "Claude (AI) settings…", "AI", nil, func(a *App) { a.showAISettings(nil, nil) }},
 		// plugins
 		{"plugins", "Manage plugins…", "Plugins", nil, (*App).showPlugins},

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,8 @@ import (
 	"twinfm/internal/ai"
 	"twinfm/internal/ai/aitest"
 	"twinfm/internal/gitstat"
+	"twinfm/internal/ops"
+	"twinfm/internal/vfs"
 )
 
 func TestAICommitMessage(t *testing.T) {
@@ -118,5 +121,100 @@ func TestAICredentials(t *testing.T) {
 	os.MkdirAll(filepath.Join(os.Getenv("HOME"), ".config", "anthropic"), 0o700)
 	if !aiCredentials() {
 		t.Fatal("ant profile not seen")
+	}
+}
+
+func TestAskMaterial(t *testing.T) {
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "app.conf"), []byte("port = 8080\n"))
+	put(t, filepath.Join(dir, "blob.bin"), []byte{0, 1, 2, 0, 0, 3})
+	put(t, filepath.Join(dir, "big.log"), []byte(strings.Repeat("x", askFileMax+10)))
+	put(t, filepath.Join(dir, "src", "main.go"), []byte("package main\n"))
+	f := vfs.NewLocal()
+	item := func(name string) ops.Item {
+		p := filepath.Join(dir, name)
+		e, err := f.Stat(vfs.FromOS(p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ops.Item{Path: vfs.FromOS(p), Entry: e}
+	}
+	text, what, err := askMaterial(context.Background(), f, []ops.Item{item("app.conf"), item("blob.bin"), item("big.log"), item("src")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"port = 8080", "binary file: contents left out", "only its first 262144 bytes", "<folder", "main.go"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("material lacks %q", want)
+		}
+	}
+	if what != "3 files, 1 folder" {
+		t.Errorf("what %q", what)
+	}
+}
+
+func TestAskClaude(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "test")
+	n := 0
+	srv := aitest.New("")
+	srv.Reply = func(aitest.Request) (string, string, int) {
+		n++
+		return fmt.Sprintf("Answer **%d**", n), "", 0
+	}
+	defer srv.Close()
+	ai.TestOptions = srv.Options()
+	defer func() { ai.TestOptions = nil }()
+
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "nginx.conf"), []byte("worker_processes 4;\n"))
+	a := duApp(t, dir)
+	a.cfg.AISendOK = true
+	l := a.panels[0]
+	cursorOn(t, l, "nginx.conf")
+	uiDoWait(a.askClaude)
+	var v *askView
+	waitFor(t, func() bool {
+		uiDoWait(func() {
+			if f := a.panels[1].doc; f != nil {
+				v, _ = f.owner.(*askView)
+			}
+		})
+		return v != nil
+	})
+	say := func(q string) {
+		uiDoWait(func() { v.input.SetText(q); v.ask() })
+		waitFor(t, func() bool {
+			var busy bool
+			uiDoWait(func() { busy = v.busy })
+			return !busy
+		})
+	}
+	say("What does it set?")
+	say("And in Russian?")
+	reqs := srv.Requests()
+	if len(reqs) != 2 {
+		t.Fatalf("%d requests", len(reqs))
+	}
+	if !strings.Contains(reqs[0].Text(), "worker_processes 4;") || !strings.Contains(reqs[0].Text(), "What does it set?") {
+		t.Errorf("first request: %s", reqs[0].Text())
+	}
+	// the follow-up carries the whole conversation, the file once
+	second := reqs[1].Text()
+	if strings.Count(second, "worker_processes") != 1 || !strings.Contains(second, "Answer **1**") || !strings.Contains(second, "And in Russian?") {
+		t.Errorf("second request: %s", second)
+	}
+	if msgs, _ := reqs[1].Body["messages"].([]any); len(msgs) != 3 {
+		t.Errorf("second request has %d messages", len(msgs))
+	}
+	var last string
+	uiDoWait(func() { last = v.last })
+	if last != "Answer **2**" {
+		t.Errorf("last answer %q", last)
+	}
+	// a new conversation sends the file again
+	uiDoWait(v.clear)
+	say("Again?")
+	if r := srv.Requests()[2]; !strings.Contains(r.Text(), "worker_processes") {
+		t.Errorf("after clearing: %s", r.Text())
 	}
 }
