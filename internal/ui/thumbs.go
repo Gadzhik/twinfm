@@ -1,11 +1,13 @@
 package ui
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"image/color"
 	"io"
 	"sync"
+	"twinfm/internal/pics"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -79,10 +81,15 @@ func makeThumb(f vfs.FS, p string, e vfs.Entry) image.Image {
 		return nil
 	}
 	defer r.Close()
-	src, _, err := image.Decode(io.LimitReader(r, thumbMaxSrc))
+	data, err := io.ReadAll(io.LimitReader(r, thumbMaxSrc))
 	if err != nil {
 		return nil
 	}
+	src, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil
+	}
+	orient := pics.Orientation(data) // turned after scaling: less work
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 {
@@ -95,6 +102,9 @@ func makeThumb(f vfs.FS, p string, e vfs.Entry) image.Image {
 	tw, th := max(1, int(float64(w)*scale)), max(1, int(float64(h)*scale))
 	dst := image.NewNRGBA(image.Rect(0, 0, tw, th))
 	xdraw.ApproxBiLinear.Scale(dst, dst.Bounds(), src, b, xdraw.Src, nil)
+	if orient > 1 {
+		return pics.Orient(dst, orient)
+	}
 	return dst
 }
 

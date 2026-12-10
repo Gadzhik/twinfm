@@ -12,6 +12,7 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 - **Containers** (Ctrl+Shift+O): Docker or Podman containers in a panel; start, stop, restart, remove, open a shell inside, follow the log, ask Claude what is wrong
 - **Services** (Ctrl+Shift+Y, Linux): systemd services with a filter; start, stop, restart, enable, the status and the journal live, ask Claude why one failed
 - **Processes** (Ctrl+Shift+E): CPU, memory, listening ports and command lines; filter by `:port` to see who holds it, end or kill, ask Claude what a process is
+- **Pictures**: EXIF orientation respected, EXIF data (I in the viewer), batch resize/convert/rotate (Alt+Shift+P)
 - **Batch rename by description**: tell Claude how to name the files, check the preview, rename
 - **Review by Claude**: of a compared change (Ctrl+I) or of the next commit (Alt+Shift+R)
 - **Container images and volumes**: what uses what, clean up the rest, Claude advises

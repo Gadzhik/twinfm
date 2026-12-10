@@ -1,0 +1,287 @@
+// Package pics converts pictures (size, format, rotation) and reads the
+// EXIF data of JPEG files.
+package pics
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"strings"
+	"time"
+)
+
+// Exif is what a camera or phone wrote into a JPEG.
+type Exif struct {
+	Make, Model    string
+	Taken          time.Time // DateTimeOriginal, else DateTime
+	Orientation    int       // 1 normal … 8; 0 when not given
+	Exposure       string    // "1/125 s"
+	FNumber        float64
+	ISO            int
+	FocalLength    float64 // mm
+	Width, Height  int
+	Lat, Lon       float64
+	HasGPS         bool
+	Software, Lens string
+}
+
+// ErrNoExif is returned for files without EXIF data.
+var ErrNoExif = errors.New("no EXIF data")
+
+// ReadExif reads the EXIF block of a JPEG.
+func ReadExif(r io.Reader) (*Exif, error) {
+	br := &byteReader{r: r}
+	if b, err := br.n(2); err != nil || b[0] != 0xFF || b[1] != 0xD8 {
+		return nil, ErrNoExif
+	}
+	for {
+		m, err := br.n(2)
+		if err != nil || m[0] != 0xFF {
+			return nil, ErrNoExif
+		}
+		if m[1] == 0xDA || m[1] == 0xD9 { // image data: no EXIF before it
+			return nil, ErrNoExif
+		}
+		lb, err := br.n(2)
+		if err != nil {
+			return nil, ErrNoExif
+		}
+		n := int(binary.BigEndian.Uint16(lb)) - 2
+		if n < 0 {
+			return nil, ErrNoExif
+		}
+		seg, err := br.n(n)
+		if err != nil {
+			return nil, ErrNoExif
+		}
+		if m[1] == 0xE1 && len(seg) > 6 && string(seg[:6]) == "Exif\x00\x00" {
+			return parseTIFF(seg[6:])
+		}
+	}
+}
+
+type byteReader struct{ r io.Reader }
+
+func (b *byteReader) n(k int) ([]byte, error) {
+	buf := make([]byte, k)
+	_, err := io.ReadFull(b.r, buf)
+	return buf, err
+}
+
+type tiff struct {
+	b  []byte
+	bo binary.ByteOrder
+}
+
+func (t *tiff) u16(o int) int {
+	if o+2 > len(t.b) || o < 0 {
+		return 0
+	}
+	return int(t.bo.Uint16(t.b[o:]))
+}
+
+func (t *tiff) u32(o int) int {
+	if o+4 > len(t.b) || o < 0 {
+		return 0
+	}
+	return int(t.bo.Uint32(t.b[o:]))
+}
+
+type tag struct {
+	id, typ, count int
+	val            int // offset of the value (inline or pointed to)
+}
+
+var typeSize = map[int]int{1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8}
+
+// ifd reads the entries of the directory at o.
+func (t *tiff) ifd(o int) map[int]tag {
+	tags := map[int]tag{}
+	n := t.u16(o)
+	if n > 1000 {
+		return tags
+	}
+	for i := 0; i < n; i++ {
+		e := o + 2 + 12*i
+		tg := tag{id: t.u16(e), typ: t.u16(e + 2), count: t.u32(e + 4), val: e + 8}
+		if typeSize[tg.typ]*tg.count > 4 {
+			tg.val = t.u32(e + 8)
+		}
+		tags[tg.id] = tg
+	}
+	return tags
+}
+
+func (t *tiff) str(tg tag) string {
+	if tg.typ != 2 || tg.val+tg.count > len(t.b) || tg.val < 0 {
+		return ""
+	}
+	return strings.TrimSpace(strings.TrimRight(string(t.b[tg.val:tg.val+tg.count]), "\x00"))
+}
+
+func (t *tiff) int(tg tag) int {
+	switch tg.typ {
+	case 3:
+		return t.u16(tg.val)
+	case 4, 9:
+		return t.u32(tg.val)
+	}
+	return 0
+}
+
+func (t *tiff) rat(tg tag, i int) (num, den int) {
+	if tg.typ != 5 && tg.typ != 10 {
+		return 0, 0
+	}
+	o := tg.val + 8*i
+	return t.u32(o), t.u32(o + 4)
+}
+
+func (t *tiff) ratf(tg tag, i int) float64 {
+	n, d := t.rat(tg, i)
+	if d == 0 {
+		return 0
+	}
+	return float64(n) / float64(d)
+}
+
+func parseTIFF(b []byte) (*Exif, error) {
+	if len(b) < 8 {
+		return nil, ErrNoExif
+	}
+	t := &tiff{b: b}
+	switch string(b[:2]) {
+	case "II":
+		t.bo = binary.LittleEndian
+	case "MM":
+		t.bo = binary.BigEndian
+	default:
+		return nil, ErrNoExif
+	}
+	ifd0 := t.ifd(t.u32(4))
+	e := &Exif{}
+	if tg, ok := ifd0[0x010F]; ok {
+		e.Make = t.str(tg)
+	}
+	if tg, ok := ifd0[0x0110]; ok {
+		e.Model = t.str(tg)
+	}
+	if tg, ok := ifd0[0x0131]; ok {
+		e.Software = t.str(tg)
+	}
+	if tg, ok := ifd0[0x0112]; ok {
+		e.Orientation = t.int(tg)
+	}
+	date := ""
+	if tg, ok := ifd0[0x0132]; ok {
+		date = t.str(tg)
+	}
+	if tg, ok := ifd0[0x8769]; ok { // Exif sub-IFD
+		sub := t.ifd(t.int(tg))
+		if tg, ok := sub[0x9003]; ok {
+			if s := t.str(tg); s != "" {
+				date = s
+			}
+		}
+		if tg, ok := sub[0x829A]; ok {
+			n, d := t.rat(tg, 0)
+			switch {
+			case d == 0:
+			case n < d && n > 0:
+				e.Exposure = fmt.Sprintf("1/%d s", int(math.Round(float64(d)/float64(n))))
+			default:
+				e.Exposure = fmt.Sprintf("%g s", float64(n)/float64(d))
+			}
+		}
+		if tg, ok := sub[0x829D]; ok {
+			e.FNumber = t.ratf(tg, 0)
+		}
+		if tg, ok := sub[0x8827]; ok {
+			e.ISO = t.int(tg)
+		}
+		if tg, ok := sub[0x920A]; ok {
+			e.FocalLength = t.ratf(tg, 0)
+		}
+		if tg, ok := sub[0xA002]; ok {
+			e.Width = t.int(tg)
+		}
+		if tg, ok := sub[0xA003]; ok {
+			e.Height = t.int(tg)
+		}
+		if tg, ok := sub[0xA434]; ok {
+			e.Lens = t.str(tg)
+		}
+	}
+	if date != "" {
+		if tm, err := time.ParseInLocation("2006:01:02 15:04:05", date, time.Local); err == nil {
+			e.Taken = tm
+		}
+	}
+	if tg, ok := ifd0[0x8825]; ok { // GPS
+		g := t.ifd(t.int(tg))
+		coord := func(ref, val int, neg string) (float64, bool) {
+			r, ok1 := g[ref]
+			v, ok2 := g[val]
+			if !ok1 || !ok2 || v.count < 3 {
+				return 0, false
+			}
+			x := t.ratf(v, 0) + t.ratf(v, 1)/60 + t.ratf(v, 2)/3600
+			if t.str(r) == neg {
+				x = -x
+			}
+			return x, true
+		}
+		lat, ok1 := coord(1, 2, "S")
+		lon, ok2 := coord(3, 4, "W")
+		if ok1 && ok2 {
+			e.Lat, e.Lon, e.HasGPS = lat, lon, true
+		}
+	}
+	return e, nil
+}
+
+// Lines describes the EXIF data for a person, one fact a line.
+func (e *Exif) Lines() []string {
+	var ls []string
+	add := func(k, v string) {
+		if strings.TrimSpace(v) != "" {
+			ls = append(ls, k+": "+v)
+		}
+	}
+	cam := strings.TrimSpace(e.Model)
+	if e.Make != "" && !strings.HasPrefix(strings.ToLower(cam), strings.ToLower(e.Make)) {
+		cam = strings.TrimSpace(e.Make + " " + cam)
+	}
+	add("Camera", cam)
+	add("Lens", e.Lens)
+	if !e.Taken.IsZero() {
+		add("Taken", e.Taken.Format("2006-01-02 15:04:05"))
+	}
+	var shot []string
+	if e.Exposure != "" {
+		shot = append(shot, e.Exposure)
+	}
+	if e.FNumber > 0 {
+		shot = append(shot, fmt.Sprintf("f/%g", math.Round(e.FNumber*10)/10))
+	}
+	if e.ISO > 0 {
+		shot = append(shot, fmt.Sprintf("ISO %d", e.ISO))
+	}
+	if e.FocalLength > 0 {
+		shot = append(shot, fmt.Sprintf("%g mm", math.Round(e.FocalLength*10)/10))
+	}
+	add("Exposure", strings.Join(shot, ", "))
+	if e.Width > 0 && e.Height > 0 {
+		add("Size", fmt.Sprintf("%d × %d", e.Width, e.Height))
+	}
+	if e.Orientation > 1 {
+		add("Orientation", fmt.Sprint(e.Orientation))
+	}
+	if e.HasGPS {
+		add("GPS", fmt.Sprintf("%.6f, %.6f", e.Lat, e.Lon))
+	}
+	add("Software", e.Software)
+	return ls
+}

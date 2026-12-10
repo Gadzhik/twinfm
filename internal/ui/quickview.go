@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"image"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"time"
 	"twinfm/internal/media"
+	"twinfm/internal/pics"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -227,7 +227,7 @@ func (q *quickView) build(ctx context.Context, f vfs.FS, full string, e vfs.Entr
 		return centered(""), ""
 	}
 	meta := fmt.Sprintf(tr("%s   %s   %s"), humanSize(e.Size), e.ModTime.Format("2006-01-02 15:04"), e.Mode)
-	if img, format, err := image.Decode(bytes.NewReader(data)); err == nil {
+	if img, format, err := pics.DecodeOriented(data); err == nil {
 		ci := canvas.NewImageFromImage(img)
 		ci.FillMode = canvas.ImageFillContain
 		ci.ScaleMode = canvas.ImageScaleSmooth

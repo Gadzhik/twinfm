@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"twinfm/internal/media"
+	"twinfm/internal/pics"
 	"twinfm/internal/plugins"
 	"twinfm/internal/sqlitedb"
 
@@ -256,7 +257,7 @@ func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 		v.setMode("media")
 		return
 	}
-	if im, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+	if im, _, err := pics.DecodeOriented(data); err == nil {
 		v.showImage(im)
 		return
 	}
@@ -391,7 +392,7 @@ func (v *viewer) updateTitle() {
 		if !v.fit {
 			zoom = "100%"
 		}
-		v.status.SetText(fmt.Sprintf(tr("%s   %s   ←/→ Space Backspace: previous/next   Z: zoom (%s)   F: full screen   Esc: close"),
+		v.status.SetText(fmt.Sprintf(tr("%s   %s   ←/→ Space Backspace: previous/next   Z: zoom (%s)   F: full screen   I: EXIF   Esc: close"),
 			humanSize(v.entry.Size), v.entry.ModTime.Format("2006-01-02 15:04"), zoom))
 		return
 	}
@@ -588,6 +589,8 @@ func (v *viewer) typedRune(r rune) {
 			v.applyZoom()
 		case 'f', 'F', 'а', 'А':
 			v.w.SetFullScreen(!v.w.FullScreen())
+		case 'i', 'I', 'ш', 'Ш':
+			v.showExif()
 		}
 		return
 	}
@@ -784,7 +787,7 @@ func (v *viewer) gotoImage(i int) {
 		data, trunc, err := readHead(f, p, e)
 		var im image.Image
 		if err == nil {
-			im, _, err = image.Decode(bytes.NewReader(data))
+			im, _, err = pics.DecodeOriented(data)
 		}
 		uiDo(func() {
 			if v.imgIdx != i {

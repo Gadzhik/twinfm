@@ -37,6 +37,7 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 - [ ] **Windows services** for the Services view (Ctrl+Shift+Y, `internal/ui/services.go`): on Windows it says systemctl is missing. A Windows backend (`Get-Service` / `sc.exe query`, start / stop needing elevation, the event log instead of the journal) behind the same view would fit; `internal/services` would get a second implementation
 - Processes (Ctrl+Shift+E, `internal/procs` with gopsutil): the list and CPU on Windows, the ports column (`:port` filter), Del on a test process (`notepad`), Enter to the program's folder, no console window and acceptable CPU use of TwinFM itself while the view is open
 - Container images and volumes (2 / 3 in Ctrl+Shift+O): Docker Desktop and Podman on Windows: the lists, "used by", pull
+- Pictures (Alt+Shift+P, I in the picture viewer): converting into a folder with a non-ASCII name; a phone photo shows upright in the viewer and thumbnails
 - Files of a container (F in Ctrl+Shift+O, `containers.FS`): Docker Desktop on Windows, a Linux container: list, F3, copy both ways with F5
 - Commands on a server (a panel on SFTP, the command line): from Windows to a Linux server, the output and its line ends, closing the view stops `tail -f`
 - Git: blame, stash, staging by parts and merge conflicts on Windows: CRLF files keep their line ends after staging a part (Alt+Shift+G) and after resolving (Alt+Shift+M)

@@ -37,6 +37,7 @@ func defaultActions() []Action {
 		{"move", "Move to other panel", "Files", []string{"F6"}, func(a *App) { a.copyOrMove(true) }},
 		{"rename", "Rename", "Files", []string{"F2", "Shift+F6"}, (*App).rename},
 		{"batch_rename", "Batch rename", "Files", []string{"Ctrl+M"}, (*App).batchRename},
+		{"pictures", "Convert pictures (size, format, rotation)…", "Files", []string{"Alt+Shift+P"}, (*App).convertPictures},
 		{"mkdir", "New folder", "Files", []string{"F7"}, (*App).mkdir},
 		{"delete", "Delete to trash", "Files", []string{"F8", "Delete"}, func(a *App) { a.deleteSel(false) }},
 		{"delete_perm", "Delete permanently", "Files", []string{"Shift+Delete", "Shift+F8"}, func(a *App) { a.deleteSel(true) }},
