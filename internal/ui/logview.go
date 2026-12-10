@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"os/exec"
 	"regexp"
 	"strings"
 	"time"
@@ -39,6 +41,21 @@ var (
 	logDebugRe = regexp.MustCompile(`(?i)\b(debug|trace|verbose)\b`)
 )
 
+// ansiRe matches terminal escape sequences (colours, cursor moves) that
+// programs write into logs.
+var ansiRe = regexp.MustCompile(`\x1b(\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|[@-Z\\-_])`)
+
+// newLogLine cleans a raw line (line end, tabs, terminal colours) and
+// guesses its level.
+func newLogLine(l string) logLine {
+	l = strings.TrimSuffix(l, "\r")
+	if strings.IndexByte(l, 0x1b) >= 0 {
+		l = ansiRe.ReplaceAllString(l, "")
+	}
+	l = strings.ReplaceAll(l, "\t", "    ")
+	return logLine{text: l, level: logLevel(l)}
+}
+
 // logLevel guesses a line's level from its start.
 func logLevel(s string) int {
 	if len(s) > 240 {
@@ -64,8 +81,10 @@ type logLine struct {
 type logView struct {
 	a      *App
 	frame  *docFrame
-	fs     vfs.FS
+	fs     vfs.FS // a file, or
 	path   string
+	title  string // what is followed, for the header and Claude
+	name   string // short form, for the conversation's title
 	every  time.Duration
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -107,11 +126,25 @@ func (a *App) followLog() {
 }
 
 func (a *App) showLog(f vfs.FS, path string) *logView {
-	v := &logView{a: a, fs: f, path: path, follow: true, every: 500 * time.Millisecond}
+	v := &logView{a: a, fs: f, path: path, follow: true, every: 500 * time.Millisecond,
+		title: locDisplay(f, path), name: vfs.Base(path)}
 	if _, local := f.(*vfs.Local); !local {
 		v.every = 2 * time.Second // a server: ask less often
 	}
 	v.ctx, v.cancel = context.WithCancel(context.Background())
+	return a.openLogView(v, v.run)
+}
+
+// showCommandLog follows the output of a command (stdout and stderr),
+// e.g. `docker logs -f`. mk makes the command bound to the view's context:
+// closing the view ends it.
+func (a *App) showCommandLog(title, name string, mk func(ctx context.Context) *exec.Cmd) *logView {
+	v := &logView{a: a, follow: true, title: title, name: name}
+	v.ctx, v.cancel = context.WithCancel(context.Background())
+	return a.openLogView(v, func() { v.runCommand(mk(v.ctx)) })
+}
+
+func (a *App) openLogView(v *logView, run func()) *logView {
 	fr := newDocFrame(a)
 	fr.owner = v
 	v.frame = fr
@@ -124,7 +157,7 @@ func (a *App) showLog(f vfs.FS, path string) *logView {
 	v.pauseB = low(tr("Pause"), theme.MediaPauseIcon(), v.togglePause)
 	askB := widget.NewButtonWithIcon(tr("Ask Claude (Ctrl+I)"), theme.QuestionIcon(), func() { v.askClaude() })
 	askB.Importance = widget.LowImportance
-	header, _ := docHeader(tr("Log — ")+locDisplay(f, path),
+	header, _ := docHeader(tr("Log — ")+v.title,
 		v.pauseB,
 		low(tr("Clear"), theme.ContentClearIcon(), v.clear),
 		askB,
@@ -161,6 +194,7 @@ func (a *App) showLog(f vfs.FS, path string) *logView {
 	v.filterE.keys = map[fyne.KeyName]func(){
 		fyne.KeyPageUp:   func() { v.setFollow(false); v.list.ScrollToOffset(v.list.GetScrollOffset() - v.list.Size().Height*0.9) },
 		fyne.KeyPageDown: func() { v.list.ScrollToOffset(v.list.GetScrollOffset() + v.list.Size().Height*0.9) },
+		fyne.KeyF10:      fr.Close,
 	}
 	reC := widget.NewCheck(tr("Regular expression"), func(on bool) { v.useRe = on; v.compile(); v.refilter(); v.focusFilter() })
 	v.followC = widget.NewCheck(tr("Follow the end"), nil)
@@ -175,8 +209,72 @@ func (a *App) showLog(f vfs.FS, path string) *logView {
 	a.activePanel().other().openDoc(fr)
 	fr.focus()
 	v.updateStatus()
-	go v.run()
+	go run()
 	return v
+}
+
+// runCommand feeds the command's output to the view, a batch every 100 ms.
+func (v *logView) runCommand(cmd *exec.Cmd) {
+	pr, pw := io.Pipe()
+	cmd.Stdout, cmd.Stderr = pw, pw
+	if err := cmd.Start(); err != nil {
+		v.feed([]logLine{{text: "— " + err.Error() + " —", level: logMark}})
+		return
+	}
+	go func() {
+		err := cmd.Wait()
+		msg := tr("the command ended")
+		if err != nil && v.ctx.Err() == nil {
+			msg = tr("the command ended: ") + err.Error()
+		}
+		pw.CloseWithError(errors.New(msg))
+	}()
+	lines := make(chan string, 1024)
+	go func() {
+		sc := bufio.NewScanner(pr)
+		sc.Buffer(make([]byte, 64<<10), 4<<20)
+		for sc.Scan() {
+			lines <- sc.Text()
+		}
+		if err := sc.Err(); err != nil && v.ctx.Err() == nil {
+			lines <- "\x00" + err.Error()
+		}
+		close(lines)
+	}()
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	var batch []logLine
+	for {
+		select {
+		case l, ok := <-lines:
+			if !ok {
+				v.feed(batch)
+				return
+			}
+			if strings.HasPrefix(l, "\x00") {
+				batch = append(batch, logLine{text: "— " + l[1:] + " —", level: logMark})
+				continue
+			}
+			batch = append(batch, newLogLine(l))
+		case <-tick.C:
+			v.feed(batch)
+			batch = nil
+		case <-v.ctx.Done():
+			return
+		}
+	}
+}
+
+// feed hands lines to the UI thread.
+func (v *logView) feed(lines []logLine) {
+	if len(lines) == 0 {
+		return
+	}
+	uiDo(func() {
+		if v.ctx.Err() == nil {
+			v.add(lines)
+		}
+	})
 }
 
 func (v *logView) focusFilter() { v.a.win.Canvas().Focus(v.filterE) }
@@ -394,8 +492,7 @@ func (v *logView) poll(first bool) ([]logLine, error) {
 	parts := strings.Split(text, "\n")
 	v.partial = parts[len(parts)-1] // no line end yet: wait for the rest
 	for _, l := range parts[:len(parts)-1] {
-		l = strings.ReplaceAll(strings.TrimSuffix(l, "\r"), "\t", "    ")
-		out = append(out, logLine{text: l, level: logLevel(l)})
+		out = append(out, newLogLine(l))
 	}
 	return out, nil
 }
@@ -416,7 +513,7 @@ func (v *logView) askClaude() *askView {
 	if v.filter != "" {
 		what = fmt.Sprintf(tr("the last %d lines of the log that match the filter"), len(idx))
 	}
-	fmt.Fprintf(&sb, "<log path=%q lines=\"%d\" errors=\"%d\" warnings=\"%d\"", locDisplay(v.fs, v.path), len(v.lines), v.errs, v.warns)
+	fmt.Fprintf(&sb, "<log source=%q lines=\"%d\" errors=\"%d\" warnings=\"%d\"", v.title, len(v.lines), v.errs, v.warns)
 	if v.filter != "" {
 		fmt.Fprintf(&sb, " filter=%q", v.filter)
 	}
@@ -429,7 +526,7 @@ func (v *logView) askClaude() *askView {
 		sb.WriteByte('\n')
 	}
 	sb.WriteString("</log>\n")
-	ask := v.a.showAsk(vfs.Base(v.path), sb.String(), what)
+	ask := v.a.showAsk(v.name, sb.String(), what)
 	ask.input.SetText(tr("What went wrong here, and how do I fix it?"))
 	return ask
 }

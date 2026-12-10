@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/zalando/go-keyring"
+	"twinfm/internal/containers/containerstest"
 
 	"os"
 	"path/filepath"
@@ -17,6 +18,9 @@ func TestMain(m *testing.M) {
 	keyring.MockInit()             // tests never touch the system keyring
 	// started by TestCloud as "rclone rcd …"
 	if os.Getenv("FAKE_RCLONE_DIR") != "" && rclonetest.Main(os.Args[1:]) {
+		return
+	}
+	if containerstest.Main(os.Args[1:]) { // started as "docker …" by TestContainers
 		return
 	}
 	os.Exit(m.Run())

@@ -96,7 +96,7 @@ func TestFollowLog(t *testing.T) {
 	// the lines go to Claude in a conversation
 	var ask *askView
 	uiDoWait(func() { ask = v.askClaude() })
-	if ask == nil || !strings.Contains(ask.context, "fresh") || !strings.Contains(ask.context, "<log path=") {
+	if ask == nil || !strings.Contains(ask.context, "fresh") || !strings.Contains(ask.context, "<log source=") {
 		t.Fatalf("ask material %+v", ask)
 	}
 
@@ -140,4 +140,20 @@ func TestFollowLogTail(t *testing.T) {
 		}
 		v.frame.Close()
 	})
+}
+
+func TestNewLogLine(t *testing.T) {
+	for in, want := range map[string]string{
+		"\x1b[1mBertModel\x1b[0m LOAD\r": "BertModel LOAD",
+		"\x1b[31mERROR\x1b[0m\tboom":     "ERROR    boom",
+		"plain":                          "plain",
+		"\x1b]0;title\x07after":          "after",
+	} {
+		if got := newLogLine(in).text; got != want {
+			t.Errorf("%q → %q, want %q", in, got, want)
+		}
+	}
+	if newLogLine("\x1b[31mERROR\x1b[0m boom").level != logError {
+		t.Error("coloured error not seen")
+	}
 }
