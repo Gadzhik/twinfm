@@ -105,6 +105,8 @@ func defaultActions() []Action {
 		{"add_bookmark", "Bookmark current folder", "Bookmarks", []string{"Ctrl+B"}, (*App).addBookmark},
 		{"manage_bookmarks", "Manage bookmarks…", "Bookmarks", nil, (*App).manageBookmarks},
 		{"help", "Keyboard shortcuts", "Help", []string{"F1"}, (*App).showHelp},
+		{"check_updates", "Check for updates…", "Help", nil, func(a *App) { a.checkUpdates(true) }},
+		{"about", "About TwinFM", "Help", nil, (*App).showAbout},
 	}
 }
 

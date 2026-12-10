@@ -86,18 +86,26 @@ twinfm.previewer({
 
 ## Download
 
-Builds for Linux and Windows are attached to [Releases](../../releases). Every push to `main` also builds both, and you can download the binaries from the run's artifacts in the [Actions](../../actions) tab.
+Get the latest version from [Releases](../../releases/latest):
+
+- **Linux** (x86-64): `twinfm-…-linux-amd64.tar.gz`. Unpack it and run `./install.sh` to install TwinFM for your user (`~/.local/bin` and an application menu entry; `./install.sh --system` installs for everyone, `--uninstall` removes it). Or simply run `./twinfm`.
+- **Windows** (x86-64): `twinfm-…-windows-amd64.exe` is portable: download and run, nothing to install. The `.zip` has the same program with the license.
+
+`twinfm <folder>` opens that folder in the left panel. **Help → Check for updates** looks for a newer release; **Help → About** can turn on a daily check at start (off by default).
 
 Optional tools:
 
 - `ffmpeg` / `ffprobe` show video frames and media information;
 - `ffplay` plays audio.
 
+Every push to `main` is built too: the binaries are in the run's artifacts on the [Actions](../../actions) tab.
+
 ## Building
 
 ```sh
 make linux        # bin/twinfm
 make windows      # bin/twinfm.exe, cross-compiled with MinGW (mingw-w64-gcc / gcc-mingw-w64)
+make dist         # release archives in dist/ (after both builds)
 make test
 ```
 

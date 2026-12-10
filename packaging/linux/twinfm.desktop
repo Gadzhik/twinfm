@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=TwinFM
+GenericName=File Manager
+Comment=Dual-pane file manager
+Exec=twinfm %F
+Icon=twinfm
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+Keywords=files;folders;manager;explorer;commander;sftp;
+StartupWMClass=io.twinfm.app

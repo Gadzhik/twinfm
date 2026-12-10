@@ -1,3 +1,5 @@
 bin/
-fyne-cross/
+cmd/twinfm/*.syso
+dist/
 *.exe
+fyne-cross/

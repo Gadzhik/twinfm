@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"twinfm/internal/vfs"
 )
@@ -62,6 +63,8 @@ type Config struct {
 	TermShell     string            `json:"term_shell,omitempty"`
 	TermSplit     float64           `json:"term_split"`
 	ClassicIcons  bool              `json:"classic_icons"` // built-in icons instead of the system theme
+	CheckUpdates  bool              `json:"check_updates"` // ask GitHub for a new release at start (once a day)
+	UpdateChecked time.Time         `json:"update_checked,omitempty"`
 
 	mu   sync.Mutex
 	path string

@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags, for the version
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -39,6 +41,8 @@ jobs:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -46,7 +50,7 @@ jobs:
         with:
           msystem: UCRT64
           path-type: inherit
-          install: mingw-w64-ucrt-x86_64-gcc
+          install: mingw-w64-ucrt-x86_64-gcc make
       - name: Test
         env:
           CGO_ENABLED: "1"
@@ -54,7 +58,10 @@ jobs:
       - name: Build
         env:
           CGO_ENABLED: "1"
-        run: go build -ldflags "-s -w -H=windowsgui" -o bin/twinfm.exe ./cmd/twinfm
+        run: |
+          VERSION=$(git describe --tags --always --dirty)
+          make winres WINDRES=windres VERSION=$VERSION
+          go build -ldflags "-s -w -X twinfm/internal/ui.Version=$VERSION -H=windowsgui" -o bin/twinfm.exe ./cmd/twinfm
       - uses: actions/upload-artifact@v4
         with:
           name: twinfm-windows-amd64
@@ -65,16 +72,34 @@ jobs:
     needs: [linux, windows]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          path: dist
+          path: artifacts
+      - name: Package
+        run: |
+          mkdir -p bin
+          cp artifacts/twinfm-linux-amd64/twinfm bin/twinfm && chmod +x bin/twinfm
+          cp artifacts/twinfm-windows-amd64/twinfm.exe bin/twinfm.exe
+          make dist VERSION="$GITHUB_REF_NAME"
+          cp bin/twinfm.exe "dist/twinfm-$GITHUB_REF_NAME-windows-amd64.exe"
+          cd dist && sha256sum *.tar.gz *.zip *.exe > SHA256SUMS
+      - name: Release notes
+        run: |
+          # the CHANGELOG section of this version, up to the next "## "
+          awk -v v="## $GITHUB_REF_NAME" 'index($0, v) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "TwinFM $GITHUB_REF_NAME" > notes.md
+          cat >> notes.md <<'NOTES'
+
+          ### Downloads
+          - **Linux**: `twinfm-…-linux-amd64.tar.gz`. Unpack and run `./install.sh` (installs to `~/.local`, adds a menu entry), or just run `./twinfm`.
+          - **Windows**: `twinfm-…-windows-amd64.exe` (portable, nothing to install) or the `.zip`.
+          - Optional: `ffmpeg` for video frames and media info, `ffplay` for audio.
+          NOTES
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd dist
-          mv twinfm-linux-amd64/twinfm twinfm-linux-amd64.bin && chmod +x twinfm-linux-amd64.bin
-          mv twinfm-windows-amd64/twinfm.exe twinfm-windows-amd64.exe
-          sha256sum twinfm-linux-amd64.bin twinfm-windows-amd64.exe > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
-            twinfm-linux-amd64.bin twinfm-windows-amd64.exe SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "TwinFM $GITHUB_REF_NAME" --notes-file notes.md \
+            dist/*.tar.gz dist/*.zip dist/*.exe dist/SHA256SUMS

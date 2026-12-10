@@ -4,6 +4,9 @@ package ui
 import (
 	"fmt"
 	"image/color"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -13,6 +16,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/assets"
 	"twinfm/internal/config"
 	"twinfm/internal/platform"
 	"twinfm/internal/plugins"
@@ -65,10 +69,44 @@ func (f forcedTheme) Color(n fyne.ThemeColorName, _ fyne.ThemeVariant) color.Col
 
 // Run starts the application.
 func Run() {
-	a := newApp(app.NewWithID("io.twinfm.app"), config.Load())
+	fa := app.NewWithID("io.twinfm.app")
+	fa.SetIcon(assets.Icon)
+	a := newApp(fa, config.Load())
 	a.win.Show()
 	a.panels[0].focus()
+	if len(os.Args) > 1 {
+		a.openArg(os.Args[1])
+	}
+	a.autoCheckUpdates()
 	a.fa.Run()
+}
+
+// openArg shows a folder (or a file's folder, with the cursor on the file)
+// given on the command line, e.g. by the desktop file or "Open with".
+func (a *App) openArg(arg string) {
+	if strings.HasPrefix(arg, "file://") {
+		if u, err := url.Parse(arg); err == nil {
+			arg = u.Path
+			if len(arg) > 2 && arg[0] == '/' && arg[2] == ':' { // file:///C:/dir on Windows
+				arg = arg[1:]
+			}
+		}
+	}
+	abs, err := filepath.Abs(arg)
+	if err != nil {
+		return
+	}
+	vp := vfs.FromOS(abs)
+	e, err := a.local.Stat(vp)
+	if err != nil {
+		return
+	}
+	p := a.panels[0]
+	if e.IsDir {
+		p.navigate(a.local, vp, nil, "")
+	} else {
+		p.navigate(a.local, a.local.Parent(vp), nil, e.Name)
+	}
 }
 
 // newApp builds the window and all widgets without showing it.
@@ -93,6 +131,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 		})
 	})
 	a.win = a.fa.NewWindow("TwinFM")
+	a.win.SetIcon(assets.Icon)
 	a.win.Resize(fyne.NewSize(a.cfg.WindowW, a.cfg.WindowH))
 	a.panels[0] = newPanel(a, 0)
 	a.panels[1] = newPanel(a, 1)

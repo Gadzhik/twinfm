@@ -1,0 +1,41 @@
+// Windows resources: icon, version information, manifest.
+// Built by `make windows` / CI with windres into cmd/twinfm/rsrc_windows_amd64.syso.
+#include <winver.h>
+
+#ifndef VER_MAJOR
+#define VER_MAJOR 0
+#define VER_MINOR 0
+#define VER_PATCH 0
+#endif
+#ifndef VER_STRING
+#define VER_STRING "dev"
+#endif
+
+1 ICON "twinfm.ico"
+1 24 "twinfm.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION VER_MAJOR,VER_MINOR,VER_PATCH,0
+PRODUCTVERSION VER_MAJOR,VER_MINOR,VER_PATCH,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "TwinFM"
+      VALUE "FileDescription", "TwinFM file manager"
+      VALUE "FileVersion", VER_STRING
+      VALUE "InternalName", "twinfm"
+      VALUE "LegalCopyright", "GNU AGPL v3.0"
+      VALUE "OriginalFilename", "twinfm.exe"
+      VALUE "ProductName", "TwinFM"
+      VALUE "ProductVersion", VER_STRING
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
