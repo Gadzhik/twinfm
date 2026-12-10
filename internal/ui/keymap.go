@@ -89,6 +89,8 @@ func defaultActions() []Action {
 		{"git_pull", "Pull", "Git", nil, (*App).gitPull},
 		{"git_push", "Push", "Git", nil, (*App).gitPush},
 		{"git_toggle", "Show git status in panels", "Git", nil, (*App).toggleGit},
+		// AI
+		{"ai_settings", "Claude (AI) settings…", "AI", nil, func(a *App) { a.showAISettings(nil, nil) }},
 		// plugins
 		{"plugins", "Manage plugins…", "Plugins", nil, (*App).showPlugins},
 		{"plugins_reload", "Reload plugins", "Plugins", nil, (*App).reloadPlugins},
@@ -353,6 +355,7 @@ func (a *App) buildMenu() *fyne.MainMenu {
 		a.groupMenu("Tabs", "Tabs"),
 		a.groupMenu("Network", "Network"),
 		a.groupMenu("Git", "Git"),
+		a.groupMenu("AI", "AI"),
 		a.groupMenu("View", "View"),
 		a.groupMenu("Bookmarks", "Bookmarks"),
 		a.pluginMenu(),

@@ -245,3 +245,41 @@ func TestIdentity(t *testing.T) {
 		t.Fatalf("commit: %q %v", sum, err)
 	}
 }
+
+func TestCommitDiff(t *testing.T) {
+	if !Available() {
+		t.Skip("no git")
+	}
+	for k, v := range map[string]string{"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
+		"GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"} {
+		t.Setenv(k, v)
+	}
+	ctx := context.Background()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	write(t, filepath.Join(dir, "a.txt"), "one\n")
+	// before the first commit: everything is new
+	d, err := CommitDiff(ctx, dir, true)
+	if err != nil || !strings.Contains(d, "+one") || !strings.Contains(d, "a.txt") {
+		t.Fatalf("first: %q %v", d, err)
+	}
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "Add a")
+	write(t, filepath.Join(dir, "a.txt"), "two\n")
+	write(t, filepath.Join(dir, "new.txt"), "fresh\n")
+	if d, _ := CommitDiff(ctx, dir, false); d != "" {
+		t.Fatalf("nothing staged, got %q", d)
+	}
+	d, _ = CommitDiff(ctx, dir, true)
+	if !strings.Contains(d, "-one") || !strings.Contains(d, "+two") || !strings.Contains(d, "+fresh") {
+		t.Fatalf("all: %q", d)
+	}
+	git(t, dir, "add", "a.txt")
+	d, _ = CommitDiff(ctx, dir, false)
+	if !strings.Contains(d, "+two") || strings.Contains(d, "fresh") {
+		t.Fatalf("staged: %q", d)
+	}
+	if s := RecentSubjects(ctx, dir, 5); len(s) != 1 || s[0] != "Add a" {
+		t.Fatalf("subjects %q", s)
+	}
+}

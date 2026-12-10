@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/ai"
 	"twinfm/internal/gitstat"
 	"twinfm/internal/vfs"
 )
@@ -260,7 +261,15 @@ func (a *App) gitCommit() {
 	msg.SetPlaceHolder(tr("Commit message (Ctrl+Enter commits)"))
 	msg.SetMinRowsVisible(4)
 	var d *dialog.ConfirmDialog
-	content := fyne.CanvasObject(container.NewBorder(lbl, nil, nil, nil, msg))
+	ctx, cancel := context.WithCancel(context.Background())
+	aiBtn := widget.NewButtonWithIcon(tr("Write with Claude"), theme.DocumentCreateIcon(), nil)
+	aiNote := widget.NewLabel("")
+	aiNote.Importance = widget.LowImportance
+	aiNote.Wrapping = fyne.TextWrapWord
+	aiNote.Hide()
+	aiBtn.OnTapped = func() { a.aiCommitMessage(ctx, st, all, msg, aiBtn, aiNote) }
+	top := container.NewVBox(lbl, container.NewBorder(nil, nil, nil, aiBtn, aiNote))
+	content := fyne.CanvasObject(container.NewBorder(top, nil, nil, nil, msg))
 	// git refuses to commit without an author: ask for one here rather than
 	// showing git's "Please tell me who you are"
 	var name, email *dlgEntry
@@ -273,9 +282,10 @@ func (a *App) gitCommit() {
 		who := widget.NewLabel(tr("Git does not know who you are yet: the commit needs an author."))
 		who.Wrapping = fyne.TextWrapWord
 		form := widget.NewForm(widget.NewFormItem(tr("Name"), name), widget.NewFormItem(tr("E-mail"), email))
-		content = container.NewBorder(lbl, container.NewVBox(who, form, global), nil, nil, msg)
+		content = container.NewBorder(top, container.NewVBox(who, form, global), nil, nil, msg)
 	}
 	d = dialog.NewCustomConfirm(tr("Commit to ")+branch, tr("Commit"), tr("Cancel"), content, func(ok bool) {
+		cancel() // a message still being written stops here
 		text := strings.TrimSpace(msg.Text)
 		if !ok {
 			return
@@ -389,4 +399,103 @@ func (a *App) gitMenuItems(p *Panel) []*fyne.MenuItem {
 		a.menuItem("git_push"),
 	)
 	return []*fyne.MenuItem{sub}
+}
+
+// aiCommitMessage has Claude write the commit message into msg from the
+// changes the commit would record. What the user already typed goes along
+// as notes. The button stays off while the message is being written.
+func (a *App) aiCommitMessage(ctx context.Context, st *gitstat.Status, all bool, msg *dlgEntry, btn *widget.Button, note *widget.Label) {
+	btn.Disable()
+	setNote := func(s string) {
+		note.SetText(s)
+		note.Show()
+	}
+	setNote(tr("Reading the changes…"))
+	notes := strings.TrimSpace(msg.Text)
+	go func() {
+		diff, err := gitstat.CommitDiff(ctx, st.Root, all)
+		subjects := gitstat.RecentSubjects(ctx, st.Root, 15)
+		uiDo(func() {
+			if err != nil || strings.TrimSpace(diff) == "" {
+				btn.Enable()
+				note.Hide()
+				if err == nil {
+					err = errors.New(tr("There are no changes to describe."))
+				}
+				a.showError(err)
+				return
+			}
+			cut := ""
+			if len(diff) > aiMaxDiff {
+				// said in the dialog and in the request, never silently
+				diff = diff[:aiMaxDiff]
+				cut = fmt.Sprintf(tr("The changes are large: Claude sees the first %s of them."), humanSize(aiMaxDiff))
+			}
+			a.withAI(tr("the changes to commit"), len(diff), func(c *ai.Client) {
+				setNote(strings.TrimSpace(tr("Claude is writing…") + "  " + cut))
+				go func() {
+					var sb strings.Builder
+					text, err := c.Ask(ctx, commitSystemPrompt, []ai.Turn{{User: true, Text: commitRequest(st.Branch, subjects, notes, diff, cut != "")}}, "low",
+						func(piece string) {
+							sb.WriteString(piece)
+							s := sb.String()
+							uiDo(func() {
+								if ctx.Err() == nil {
+									msg.SetText(s)
+								}
+							})
+						})
+					uiDo(func() {
+						btn.Enable()
+						if ctx.Err() != nil {
+							return // the dialog was closed
+						}
+						if err != nil {
+							note.Hide()
+							msg.SetText(notes)
+							a.aiError(err)
+							return
+						}
+						msg.SetText(text)
+						setNote(strings.TrimSpace(tr("Written by Claude: check it before committing.") + "  " + cut))
+						a.win.Canvas().Focus(msg)
+					})
+				}()
+			}, func() { btn.Enable(); note.Hide() })
+		})
+	}()
+}
+
+// aiMaxDiff bounds the patch sent for a commit message (about 150k tokens).
+const aiMaxDiff = 600 << 10
+
+const commitSystemPrompt = `You write git commit messages for the change you are shown.
+
+Reply with the commit message only: no code fences, no quotes, no remarks before or after it.
+The first line is a summary of at most 72 characters in the imperative mood ("Add", "Fix", "Remove").
+If the change is more than trivial, follow it with a blank line and a short body that says what changed and why, wrapped at 72 columns; bullet points are fine for separate changes.
+Describe what the change does for the project, not the diff line by line.
+Match the language and style of the repository's recent commit subjects when there are any.
+If the author's notes are given, they say what the change is for: build the message around them.`
+
+func commitRequest(branch string, subjects []string, notes, diff string, cut bool) string {
+	var sb strings.Builder
+	if branch != "" {
+		fmt.Fprintf(&sb, "Branch: %s\n\n", branch)
+	}
+	if len(subjects) > 0 {
+		sb.WriteString("Recent commit subjects in this repository:\n")
+		for _, s := range subjects {
+			sb.WriteString("- " + s + "\n")
+		}
+		sb.WriteString("\n")
+	}
+	if notes != "" {
+		sb.WriteString("The author's notes about the change:\n" + notes + "\n\n")
+	}
+	if cut {
+		sb.WriteString("The change is large; the patch below is cut off before its end.\n\n")
+	}
+	sb.WriteString("The change:\n<patch>\n" + diff + "\n</patch>")
+	return sb.String()
 }

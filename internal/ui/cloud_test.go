@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"github.com/zalando/go-keyring"
+
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,6 +14,7 @@ import (
 
 func TestMain(m *testing.M) {
 	os.Setenv("TWINFM_LANG", "en") // tests compare English texts
+	keyring.MockInit()             // tests never touch the system keyring
 	// started by TestCloud as "rclone rcd …"
 	if os.Getenv("FAKE_RCLONE_DIR") != "" && rclonetest.Main(os.Args[1:]) {
 		return

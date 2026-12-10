@@ -52,8 +52,10 @@ type Config struct {
 	ShowHidden    bool              `json:"show_hidden"`
 	HideGit       bool              `json:"hide_git,omitempty"` // no git colours / branch in local folders
 	RclonePath    string            `json:"rclone_path,omitempty"`
-	Language      string            `json:"language,omitempty"` // "" = the system's, "en", "ru"
-	Theme         string            `json:"theme"`              // "dark", "light", "" = system
+	AIModel       string            `json:"ai_model,omitempty"`   // "" = ai.DefaultModel
+	AISendOK      bool              `json:"ai_send_ok,omitempty"` // do not ask before sending files to Claude
+	Language      string            `json:"language,omitempty"`   // "" = the system's, "en", "ru"
+	Theme         string            `json:"theme"`                // "dark", "light", "" = system
 	UseTrash      bool              `json:"use_trash"`
 	ConfirmDelete bool              `json:"confirm_delete"`
 	WindowW       float32           `json:"window_w"`

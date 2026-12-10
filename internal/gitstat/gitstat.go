@@ -259,6 +259,63 @@ func Commit(ctx context.Context, root, msg string) (string, error) {
 	return strings.TrimSpace(string(sum)), nil
 }
 
+// CommitDiff is the patch the next commit would record: the staged
+// changes, or with all every change, as `git add -A` would stage it (new
+// files are listed by name and shown in full as long as they are text).
+func CommitDiff(ctx context.Context, root string, all bool) (string, error) {
+	if !all {
+		out, err := run(ctx, root, "diff", "--cached", "--no-color", "--no-ext-diff")
+		return string(out), err
+	}
+	var sb strings.Builder
+	base := "HEAD"
+	if _, err := run(ctx, root, "rev-parse", "--verify", "-q", "HEAD"); err != nil {
+		base = "" // no commit yet: everything is new
+	}
+	if base != "" {
+		out, err := run(ctx, root, "diff", base, "--no-color", "--no-ext-diff")
+		if err != nil {
+			return "", err
+		}
+		sb.Write(out)
+	}
+	args := []string{"ls-files", "--others", "--exclude-standard", "-z"}
+	if base == "" {
+		args = []string{"ls-files", "--cached", "--others", "--exclude-standard", "-z"}
+	}
+	out, err := run(ctx, root, args...)
+	if err != nil {
+		return "", err
+	}
+	for _, f := range strings.Split(string(out), "\x00") {
+		if f == "" {
+			continue
+		}
+		// --no-index exits with 1 when the files differ, which they do
+		d, _ := run(ctx, root, "diff", "--no-index", "--no-color", "--", os.DevNull, f)
+		if len(d) == 0 {
+			fmt.Fprintf(&sb, "new file: %s\n", f)
+		}
+		sb.Write(d)
+	}
+	return sb.String(), nil
+}
+
+// RecentSubjects returns the subject lines of the last n commits.
+func RecentSubjects(ctx context.Context, root string, n int) []string {
+	out, err := run(ctx, root, "log", "-n", strconv.Itoa(n), "--format=%s")
+	if err != nil {
+		return nil
+	}
+	var subj []string
+	for _, l := range strings.Split(string(out), "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			subj = append(subj, l)
+		}
+	}
+	return subj
+}
+
 // HasIdentity tells whether git knows who the author of a commit in root
 // is (user.name and user.email, from any config or the environment).
 func HasIdentity(ctx context.Context, root string) bool {
