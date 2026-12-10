@@ -88,7 +88,11 @@ func (t *Tab) title() string {
 		name = t.path
 	}
 	if t.fs.Scheme() != "local" {
-		name = t.fs.Label() + ":" + name
+		label := t.fs.Label()
+		if !strings.HasSuffix(label, ":") { // rclone labels are "remote:" already
+			label += ":"
+		}
+		name = label + name
 	}
 	if len([]rune(name)) > 24 {
 		name = string([]rune(name)[:22]) + "…"

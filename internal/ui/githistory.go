@@ -173,7 +173,12 @@ func (v *historyView) open() {
 		relNow := gitstat.PathAt(ctx, v.root, c.Hash, v.path)
 		newData, _ := gitstat.ShowRel(ctx, v.root, c.Hash, relNow)
 		var oldData []byte
-		oldTitle := v.name + tr(" (did not exist)")
+		// the name the file had in this commit, not today's after a rename
+		oldName := v.name
+		if relNow != "" {
+			oldName = vfs.Base(relNow)
+		}
+		oldTitle := oldName + tr(" (did not exist)")
 		if i+1 < len(v.log) {
 			prev := v.log[i+1]
 			relPrev := gitstat.PathAt(ctx, v.root, prev.Hash, v.path)

@@ -54,8 +54,18 @@ func TestCloud(t *testing.T) {
 		return ok
 	})
 	// into a folder, then read a file through the panel's file system
+	uiDoWait(func() {
+		if got := l.tab().title(); got != "cloud:/" {
+			t.Errorf("tab title %q", got)
+		}
+	})
 	uiDoWait(func() { l.navigate(l.tab().fs, "/Docs", nil, "") })
 	waitLoaded(t, l)
+	uiDoWait(func() {
+		if got := l.tab().title(); got != "cloud:Docs" {
+			t.Errorf("tab title %q", got)
+		}
+	})
 	f := l.tab().fs
 	r, err := f.Open("/Docs/report.txt")
 	if err != nil {

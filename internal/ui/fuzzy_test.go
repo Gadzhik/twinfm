@@ -16,6 +16,13 @@ func TestFuzzyScore(t *testing.T) {
 	if fuzzyScore("new tab", "Tabs › New tab") < 0 {
 		t.Error("spaces in the query")
 	}
+	// the best place of the first letter counts, not the first one
+	if fuzzyScore("dup", "Commands: Find duplicates…") <= fuzzyScore("dup", "Files: Open with default app") {
+		t.Error("dup: duplicates should rank above default app")
+	}
+	if fuzzyScore(" ", "Copy") != 0 || fuzzyScore("ДУБ", "Найти дубликаты") < 0 {
+		t.Error("blank or Cyrillic query")
+	}
 }
 
 func TestDirScore(t *testing.T) {

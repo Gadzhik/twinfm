@@ -16,8 +16,38 @@ func fuzzyScore(q, s string) int {
 	qr := []rune(strings.ToLower(q))
 	sr := []rune(s)
 	lr := []rune(strings.ToLower(s))
+	if len(lr) != len(sr) { // lower case changed the length: compare as is
+		lr = sr
+	}
+	// The match is greedy from where its first character is placed, so try
+	// every place of that character and keep the best: "dup" then finds
+	// "Find duplicates" and not the d of "Commands" followed by a far u.
+	first := 0
+	for first < len(qr) && qr[first] == ' ' {
+		first++
+	}
+	if first == len(qr) {
+		return 0
+	}
+	best := -1
+	for start := range lr {
+		if lr[start] != qr[first] {
+			continue
+		}
+		if sc := fuzzyFrom(qr, sr, lr, start); sc > best {
+			best = sc
+		}
+	}
+	return best
+}
+
+// fuzzyFrom is fuzzyScore with the subsequence search starting at start.
+func fuzzyFrom(qr, sr, lr []rune, start int) int {
 	score, qi, prev := 0, 0, -2
-	for i := 0; i < len(lr) && qi < len(qr); i++ {
+	for qi < len(qr) && qr[qi] == ' ' {
+		qi++
+	}
+	for i := start; i < len(lr) && qi < len(qr); i++ {
 		if qr[qi] == ' ' { // spaces in the query match anything
 			qi++
 			prev = -2
