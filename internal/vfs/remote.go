@@ -430,6 +430,8 @@ func Dial(p ConnParams, prompt HostKeyPrompt) (FS, error) {
 	switch strings.ToLower(p.Proto) {
 	case "webdav", "webdavs", "dav", "davs":
 		return DialWebDAV(p)
+	case "rclone":
+		return DialRclone(p)
 	case "smb", "cifs":
 		return DialSMB(p)
 	case "s3", "s3+http":

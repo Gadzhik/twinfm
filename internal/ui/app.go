@@ -25,32 +25,33 @@ import (
 
 // App is the main application.
 type App struct {
-	fa          fyne.App
-	win         fyne.Window
-	cfg         *config.Config
-	local       *vfs.Local
-	panels      [2]*Panel
-	active      int
-	split       *container.Split
-	conns       map[string]vfs.FS // open remote connections by ID
-	archs       archiveSet        // open archives
-	jobs        jobManager        // operations and their queue
-	drag        *dragState        // files being dragged between panels
-	plugins     *plugins.Manager  // JavaScript plugins
-	pluginsView *pluginsView
-	pal         *palette           // the Ctrl+P palette, when open
-	dirs        *config.DirHistory // folders opened, for Ctrl+P      // the plugin manager, when open
-	dropMenu    *fyne.Menu         // last copy/move menu shown after a drop
-	dragLayer   *fyne.Container    // holds the drag "ghost" above everything
-	clip        clipboard
-	cmdLine     *widget.Entry
-	term        *termPane
-	vsplit      *container.Split
-	center      *fyne.Container
-	bindings    map[string]string   // normalized key -> action id
-	maxSaved    []fyne.CanvasObject // center content while a document is maximized
-	qvTarget    *Panel              // panel showing the quick view, nil when off
-	asking      int                 // questions from running operations on screen (UI thread)
+	fa           fyne.App
+	win          fyne.Window
+	cfg          *config.Config
+	local        *vfs.Local
+	panels       [2]*Panel
+	active       int
+	split        *container.Split
+	conns        map[string]vfs.FS // open remote connections by ID
+	cloudRemotes []string          // rclone remotes, once Cloud storage was opened
+	archs        archiveSet        // open archives
+	jobs         jobManager        // operations and their queue
+	drag         *dragState        // files being dragged between panels
+	plugins      *plugins.Manager  // JavaScript plugins
+	pluginsView  *pluginsView
+	pal          *palette           // the Ctrl+P palette, when open
+	dirs         *config.DirHistory // folders opened, for Ctrl+P      // the plugin manager, when open
+	dropMenu     *fyne.Menu         // last copy/move menu shown after a drop
+	dragLayer    *fyne.Container    // holds the drag "ghost" above everything
+	clip         clipboard
+	cmdLine      *widget.Entry
+	term         *termPane
+	vsplit       *container.Split
+	center       *fyne.Container
+	bindings     map[string]string   // normalized key -> action id
+	maxSaved     []fyne.CanvasObject // center content while a document is maximized
+	qvTarget     *Panel              // panel showing the quick view, nil when off
+	asking       int                 // questions from running operations on screen (UI thread)
 }
 
 type clipboard struct {
@@ -121,6 +122,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	}
 	a.jobs = jobManager{a: a}
 	a.dirs = config.LoadDirHistory(cfg.DirHistoryPath())
+	vfs.RclonePath = cfg.RclonePath
 	a.loadPlugins()
 	a.applyTheme()
 	useSystemIcons = !a.cfg.ClassicIcons
@@ -281,6 +283,7 @@ func (a *App) quit() {
 	for _, c := range a.conns {
 		c.Close()
 	}
+	vfs.StopRclone()
 	a.fa.Quit()
 }
 

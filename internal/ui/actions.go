@@ -707,6 +707,7 @@ func (a *App) showLocationMenu(p *Panel, anchor fyne.CanvasObject) {
 		items = append(items, fyne.NewMenuItem("💽 "+d, func() { p.navigate(a.local, d, nil, ""); p.focus() }))
 	}
 	items = append(items, fyne.NewMenuItem("🏠 Home", func() { p.navigate(a.local, vfs.HomeDir(), nil, ""); p.focus() }))
+	items = append(items, a.cloudMenuItems(p)...)
 	items = append(items, fyne.NewMenuItemSeparator())
 	for _, b := range a.cfg.Bookmarks {
 		b := b
@@ -756,6 +757,9 @@ func (a *App) gotoBookmark(p *Panel, path, conn string) {
 			p.focus()
 			return
 		}
+	}
+	if a.cloudBookmark(p, conn, path) {
+		return
 	}
 	for _, cp := range a.cfg.Connections {
 		if cp.Name == conn {

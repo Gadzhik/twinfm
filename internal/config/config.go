@@ -51,7 +51,8 @@ type Config struct {
 	Right         PanelState        `json:"right"`
 	ShowHidden    bool              `json:"show_hidden"`
 	HideGit       bool              `json:"hide_git,omitempty"` // no git colours / branch in local folders
-	Theme         string            `json:"theme"`              // "dark", "light", "" = system
+	RclonePath    string            `json:"rclone_path,omitempty"`
+	Theme         string            `json:"theme"` // "dark", "light", "" = system
 	UseTrash      bool              `json:"use_trash"`
 	ConfirmDelete bool              `json:"confirm_delete"`
 	WindowW       float32           `json:"window_w"`
