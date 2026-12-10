@@ -30,7 +30,7 @@ type viewer struct {
 	entry     vfs.Entry
 	data      []byte
 	truncated bool
-	mode      string // text, hex, md, image
+	mode      string // text, hex, md, image, tree
 
 	title   *widget.Label
 	status  *widget.Label
@@ -58,6 +58,11 @@ type viewer struct {
 	// PDF / audio / video
 	med     *mediaPane
 	medText string // extracted PDF text for the Text mode
+
+	// JSON / YAML / TOML as a tree
+	treeRoot *tnode
+	tree     *treeView
+	treeErr  error
 
 	// a plugin's preview of the file
 	plug     *plugins.Preview
@@ -191,6 +196,8 @@ func modeKey(label string) string {
 	switch {
 	case strings.HasPrefix(label, tr("Reading")):
 		return "md"
+	case strings.HasPrefix(label, tr("Tree")):
+		return "tree"
 	case strings.HasPrefix(label, tr("Hex")):
 		return "hex"
 	case strings.HasPrefix(label, tr("Image")):
@@ -210,6 +217,8 @@ func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 	v.md.fs, v.md.dir = v.fs, v.fs.Parent(p)
 	v.lang = ""
 	v.medText = ""
+	v.treeRoot, v.tree, v.treeErr = nil, nil, nil
+	v.w.focusObj = nil
 	if v.med != nil && v.med.entry.Name != e.Name {
 		v.med.close()
 		v.med = nil
@@ -250,6 +259,15 @@ func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 		opts = append([]string{tr("Reading")}, opts...)
 		mode = "md"
 	}
+	if kind := structuredKind(e.Name); kind != "" && mode == "text" && !truncated {
+		if root, err := parseStructured(kind, data); err == nil {
+			v.treeRoot = root
+			opts = append([]string{tr("Tree")}, opts...)
+			mode = "tree"
+		} else {
+			v.treeErr = err // shown in the status line of the text
+		}
+	}
 	v.modeSel.Options = opts
 	v.modeSel.Show()
 	v.modeSel.Refresh()
@@ -275,7 +293,16 @@ func (v *viewer) setMode(mode string) {
 	}
 	v.mode = mode
 	v.modeSel.SetSelected(v.labelFor(mode))
+	v.w.focusObj = nil
 	switch mode {
+	case "tree":
+		v.hideFind()
+		if v.tree == nil {
+			v.makeTree()
+		}
+		v.body.Objects = []fyne.CanvasObject{v.tree}
+		v.wrapChk.Hide()
+		v.w.focusObj = v.tree
 	case "media":
 		v.hideFind()
 		v.body.Objects = []fyne.CanvasObject{v.med.make()}
@@ -312,7 +339,33 @@ func (v *viewer) setMode(mode string) {
 		v.runFind()
 	}
 	v.updateTitle()
-	v.w.Unfocus()
+	if v.w.focusObj != nil {
+		v.w.focus()
+	} else {
+		v.w.Unfocus()
+	}
+}
+
+// makeTree builds the tree view of the parsed document.
+func (v *viewer) makeTree() {
+	t := newTreeView(v.treeRoot)
+	t.onKey = v.typedKey
+	t.onRune = v.typedRune
+	t.onShortcut = v.w.TypedShortcut
+	t.onMove = func(*tnode) { v.updateTitle() }
+	t.onCopy = func() {
+		n := t.byID[t.cur]
+		if n == nil {
+			return
+		}
+		p := n.path
+		if p == "" {
+			p = "."
+		}
+		v.w.Clipboard().SetContent(p)
+		v.status.SetText(fmt.Sprintf(tr("Copied the path %s"), p))
+	}
+	v.tree = t
 }
 
 func (v *viewer) updateTitle() {
@@ -352,7 +405,23 @@ func (v *viewer) updateTitle() {
 	if v.truncated {
 		info += fmt.Sprintf(tr("   (first %s shown)"), humanSize(int64(len(v.data))))
 	}
+	if v.treeErr != nil && v.mode == "text" {
+		info += "   " + v.treeErr.Error()
+	}
+	if v.treeRoot != nil && v.mode == "text" {
+		info += tr("   R: tree")
+	}
 	switch v.mode {
+	case "tree":
+		path := ""
+		if n := v.tree.byID[v.tree.cur]; n != nil {
+			path = n.path
+			if path == "" {
+				path = "."
+			}
+		}
+		info = fmt.Sprintf(tr("%s   %d values   %s   ←/→: close / open   E / C: expand / collapse all   Ctrl+C: copy the path   T: text   Esc: close"),
+			humanSize(v.entry.Size), v.tree.count, path)
 	case "md":
 		info = humanSize(v.entry.Size) + tr("   T: source  H: hex   Ctrl+F: find in source   F4: edit   Esc: close")
 	default:
@@ -367,7 +436,7 @@ func (v *viewer) showFind() {
 	if v.mode == "image" {
 		return
 	}
-	if v.mode == "md" {
+	if v.mode == "md" || v.mode == "tree" {
 		v.setMode("text")
 	}
 	v.findBar.Show()
@@ -535,6 +604,18 @@ func (v *viewer) typedRune(r rune) {
 	case 'N', 'Т':
 		v.cv.Next(-1)
 		v.updateFind()
+	case 'r', 'R', 'к', 'К':
+		v.setMode("tree")
+	case 'e', 'E', 'у', 'У':
+		if v.mode == "tree" {
+			v.tree.openAll()
+		}
+	case 'c', 'C', 'с', 'С':
+		if v.mode == "tree" {
+			v.tree.CloseAllBranches()
+			v.tree.OpenBranch("#" + v.treeRoot.path)
+			v.tree.moveTo("#" + v.treeRoot.path)
+		}
 	case 'w', 'W', 'ц', 'Ц':
 		if v.mode == "text" {
 			v.wrapChk.SetChecked(!v.wrapChk.Checked)

@@ -12,6 +12,7 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 - **Containers** (Ctrl+Shift+O): Docker or Podman containers in a panel; start, stop, restart, remove, open a shell inside, follow the log, ask Claude what is wrong
 - **Services** (Ctrl+Shift+Y, Linux): systemd services with a filter; start, stop, restart, enable, the status and the journal live, ask Claude why one failed
 - **Processes** (Ctrl+Shift+E): CPU, memory, listening ports and command lines; filter by `:port` to see who holds it, end or kill, ask Claude what a process is
+- **JSON / YAML / TOML as a tree** in the viewer, with the path of any value to copy
 - **Follow logs** (Shift+F3) like `tail -f`, with errors and warnings in colour, a filter and pause
 - **Cloud storage** (Ctrl+Shift+N): Google Drive, OneDrive, Dropbox, S3 and the other clouds of [rclone](https://rclone.org) open as folders — copy, view, rename and delete as on a disk
 - **English and Russian** interface (View → Language; the system language by default)

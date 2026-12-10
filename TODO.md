@@ -51,5 +51,5 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 - Pictures: batch resize / convert, EXIF, rotate
 - Devices: USB drives and disks, mount / eject
 - Linux packages: AppImage, AUR
-- Development and administration (the direction chosen on 2026-12-10, with AI): containers' files as folders (docker cp), images and volumes, SSH commands on a connected server, JSON / YAML / TOML tree view, SQLite browser, running project tasks (Makefile, npm scripts, go test), git blame / stash / hunks / three-way merge
+- Development and administration (the direction chosen on 2026-12-10, with AI): containers' files as folders (docker cp), images and volumes, SSH commands on a connected server, SQLite browser, running project tasks (Makefile, npm scripts, go test), git blame / stash / hunks / three-way merge
 - AI next: review of a diff, batch rename by description
