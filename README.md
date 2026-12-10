@@ -109,3 +109,7 @@ Building needs Go (see `go.mod`) and a C compiler, because Fyne and the PDF rend
 ## Settings
 
 TwinFM keeps its settings in `~/.config/twinfm/config.json` (on Windows: `%AppData%\twinfm`). It never saves passwords.
+
+## License
+
+TwinFM is free software under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). The PDF preview uses [MuPDF](https://mupdf.com) through [go-fitz](https://github.com/gen2brain/go-fitz), which are licensed under the AGPL as well. Other dependencies use permissive licenses (BSD, MIT, Apache 2.0).
