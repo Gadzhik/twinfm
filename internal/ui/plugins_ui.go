@@ -343,6 +343,12 @@ func pluginObject(res *plugins.Preview, f vfs.FS, dir string) fyne.CanvasObject 
 // showTextDoc shows text or Markdown (command output, plugin results) in
 // the other panel.
 func (a *App) showTextDoc(title, text string, markdown bool) *docFrame {
+	return a.showTextDocAs(title, text, markdown, "")
+}
+
+// showTextDocAs is showTextDoc coloured as the file name says
+// ("x.diff", "x.json"); "" leaves it plain.
+func (a *App) showTextDocAs(title, text string, markdown bool, name string) *docFrame {
 	f := newDocFrame(a)
 	f.title = title
 	var body fyne.CanvasObject
@@ -365,7 +371,7 @@ func (a *App) showTextDoc(title, text string, markdown bool) *docFrame {
 	} else {
 		cv := newCodeView()
 		cv.SetWrap(true)
-		cv.SetText("", text, false)
+		cv.SetText(name, text, name != "")
 		cv.onTap = f.Unfocus
 		body = cv
 		scroll, page = cv.Scroll, cv.Page

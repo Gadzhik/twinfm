@@ -91,6 +91,7 @@ func defaultActions() []Action {
 		{"git_commit", "Commit…", "Git", []string{"Ctrl+Shift+K"}, (*App).gitCommit},
 		{"git_log", "History", "Git", []string{"Ctrl+Shift+L"}, (*App).gitHistory},
 		{"git_blame", "Blame: who changed each line", "Git", []string{"Alt+Shift+B"}, (*App).gitBlame},
+		{"git_stash", "Stashes…", "Git", []string{"Alt+Shift+S"}, (*App).gitStashes},
 		{"git_branch", "Switch branch…", "Git", []string{"Ctrl+Shift+B"}, (*App).gitBranch},
 		{"git_pull", "Pull", "Git", nil, (*App).gitPull},
 		{"git_push", "Push", "Git", nil, (*App).gitPush},

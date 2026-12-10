@@ -12,6 +12,7 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 - **Containers** (Ctrl+Shift+O): Docker or Podman containers in a panel; start, stop, restart, remove, open a shell inside, follow the log, ask Claude what is wrong
 - **Services** (Ctrl+Shift+Y, Linux): systemd services with a filter; start, stop, restart, enable, the status and the journal live, ask Claude why one failed
 - **Processes** (Ctrl+Shift+E): CPU, memory, listening ports and command lines; filter by `:port` to see who holds it, end or kill, ask Claude what a process is
+- **Git stash** (Alt+Shift+S): put changes aside, look into, apply, pop and drop stashes
 - **Git blame** (Alt+Shift+B), and Claude explains why a line was changed
 - **Project tasks** (Ctrl+Shift+R): make, npm / pnpm / yarn scripts, go, cargo, just, Taskfile and compose, run with the output in a panel or in the terminal
 - **SQLite browser** (F3 on a database): tables, a query field, and questions in plain words that Claude turns into SQL; never writes to the file
