@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+
+	"twinfm/internal/vfs"
 )
 
 func TestDefaultKeysUnique(t *testing.T) {
@@ -69,8 +71,8 @@ func TestProcesses(t *testing.T) {
 	exe, _ = filepath.EvalSymlinks(exe)
 	var path string
 	uiDoWait(func() { path = a.panels[0].tab().path })
-	if path != filepath.Dir(exe) {
-		t.Errorf("panel at %s, want %s", path, filepath.Dir(exe))
+	if want := vfs.FromOS(filepath.Dir(exe)); path != want { // panels keep slash paths
+		t.Errorf("panel at %s, want %s", path, want)
 	}
 	// Esc clears the filter, then closes
 	uiDoWait(func() { v.key(&fyne.KeyEvent{Name: fyne.KeyEscape}) })

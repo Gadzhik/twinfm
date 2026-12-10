@@ -63,7 +63,9 @@ func TestServicesView(t *testing.T) {
 		t.Fatalf("after Esc: closed %v, %s", v.frame.closed, shown())
 	}
 	uiDoWait(func() { v.list.Select(0); v.frame.shortcuts["Ctrl+S"]() }) // backup: failed, not running → start
-	waitFor(t, func() bool { return strings.HasPrefix(shown(), "backup:active") || strings.Contains(shown(), ",backup:active") })
+	waitFor(t, func() bool {
+		return strings.HasPrefix(shown(), "backup:active") || strings.Contains(shown(), ",backup:active")
+	})
 
 	// Enter: the journal followed
 	var lv *logView
