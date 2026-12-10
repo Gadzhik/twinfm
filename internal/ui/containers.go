@@ -42,6 +42,11 @@ func (a *App) showContainers() {
 }
 
 func (a *App) openContainers(eng containers.Engine) *ctrView {
+	return a.openContainersIn(eng, a.activePanel().other())
+}
+
+// openContainersIn opens the container list in panel p.
+func (a *App) openContainersIn(eng containers.Engine, p *Panel) *ctrView {
 	v := &ctrView{a: a, eng: eng}
 	v.ctx, v.cancel = context.WithCancel(context.Background())
 	fr := newDocFrame(a)
@@ -60,6 +65,8 @@ func (a *App) openContainers(eng containers.Engine) *ctrView {
 		btn("", theme.ListIcon(), func() { v.logs() }),
 		btn("", theme.ComputerIcon(), v.shell),
 		btn("", theme.FolderOpenIcon(), v.files),
+		btn(tr("Images (2)"), nil, func() { a.openResources(v.eng, "images", fr.panel) }),
+		btn(tr("Volumes (3)"), nil, func() { a.openResources(v.eng, "volumes", fr.panel) }),
 		btn("Claude", theme.QuestionIcon(), func() { v.askClaude() }),
 		btn("", theme.ViewRefreshIcon(), v.refresh),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
@@ -120,13 +127,17 @@ func (a *App) openContainers(eng containers.Engine) *ctrView {
 			v.shell()
 		case 'f', 'F':
 			v.files()
+		case '2':
+			a.openResources(v.eng, "images", fr.panel)
+		case '3':
+			a.openResources(v.eng, "volumes", fr.panel)
 		case 'i', 'I':
 			v.inspect()
 		}
 	}
 	fr.shortcuts["Ctrl+I"] = func() { v.askClaude() }
 	fr.shortcuts["Ctrl+R"] = v.refresh
-	a.activePanel().other().openDoc(fr)
+	p.openDoc(fr)
 	fr.focus()
 	v.updateStatus()
 	go v.poll()
@@ -242,7 +253,7 @@ func (v *ctrView) updateStatus() {
 	if v.busy != "" {
 		s += "   " + v.busy
 	}
-	v.status.SetText(s + "   " + tr("Enter: log   S: start / stop   R: restart   P: pause   T: shell   F: files   F3: details   Del: remove   Ctrl+I: ask Claude"))
+	v.status.SetText(s + "   " + tr("Enter: log   S: start / stop   R: restart   P: pause   T: shell   F: files   2: images   3: volumes   F3: details   Del: remove   Ctrl+I: ask Claude"))
 }
 
 // do runs an action on the current container, then lists them again.

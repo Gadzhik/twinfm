@@ -22,6 +22,21 @@ import (
 type Ctr struct {
 	ID, Name, Image, State, Ports string
 	Log                           []string
+	Volumes                       []string
+}
+
+// Img is a fake image; Vol a fake volume.
+type Img struct{ ID, Repo, Tag, Size string }
+type Vol struct{ Name string }
+
+// SetupImages writes the initial images and volumes.
+func SetupImages(dir string, is []Img, vs []Vol) error {
+	b, _ := json.Marshal(is)
+	if err := os.WriteFile(filepath.Join(dir, "images.json"), b, 0o644); err != nil {
+		return err
+	}
+	b, _ = json.Marshal(vs)
+	return os.WriteFile(filepath.Join(dir, "volumes.json"), b, 0o644)
 }
 
 // Setup writes the initial containers.
@@ -63,9 +78,84 @@ func Main(args []string) bool {
 		b, _ := json.Marshal(cs)
 		os.WriteFile(filepath.Join(dir, "state.json"), b, 0o644)
 	}
+	var imgs []Img
+	var vols []Vol
+	b, _ = os.ReadFile(filepath.Join(dir, "images.json"))
+	json.Unmarshal(b, &imgs)
+	b, _ = os.ReadFile(filepath.Join(dir, "volumes.json"))
+	json.Unmarshal(b, &vols)
+	saveRes := func() {
+		b, _ := json.Marshal(imgs)
+		os.WriteFile(filepath.Join(dir, "images.json"), b, 0o644)
+		b, _ = json.Marshal(vols)
+		os.WriteFile(filepath.Join(dir, "volumes.json"), b, 0o644)
+	}
 	last := args[len(args)-1]
 	switch args[0] {
+	case "images":
+		for _, i := range imgs {
+			j, _ := json.Marshal(map[string]string{"ID": "sha256:" + i.ID + "0000000000", "Repository": i.Repo, "Tag": i.Tag,
+				"Size": i.Size, "CreatedSince": "2 weeks ago"})
+			fmt.Println(string(j))
+		}
+	case "image":
+		switch args[1] {
+		case "rm":
+			for _, c := range cs {
+				if c.Image == last {
+					fmt.Fprintf(os.Stderr, "Error response from daemon: conflict: unable to remove repository reference %q (must force) - container %s is using its referenced image\n", last, c.ID)
+					os.Exit(1)
+				}
+			}
+			var keep []Img
+			for _, i := range imgs {
+				if i.Repo+":"+i.Tag != last && i.ID != last {
+					keep = append(keep, i)
+				}
+			}
+			imgs = keep
+			saveRes()
+			fmt.Println("Untagged: " + last)
+		case "inspect":
+			fmt.Printf("[{\"RepoTags\": [%q]}]\n", last)
+		}
+	case "volume":
+		switch args[1] {
+		case "ls":
+			for _, v := range vols {
+				j, _ := json.Marshal(map[string]string{"Name": v.Name, "Driver": "local", "Mountpoint": "/var/lib/docker/volumes/" + v.Name + "/_data"})
+				fmt.Println(string(j))
+			}
+		case "rm":
+			for _, c := range cs {
+				for _, v := range c.Volumes {
+					if v == last {
+						fmt.Fprintf(os.Stderr, "Error response from daemon: remove %s: volume is in use - [%s]\n", last, c.ID)
+						os.Exit(1)
+					}
+				}
+			}
+			var keep []Vol
+			for _, v := range vols {
+				if v.Name != last {
+					keep = append(keep, v)
+				}
+			}
+			vols = keep
+			saveRes()
+			fmt.Println(last)
+		case "inspect":
+			fmt.Printf("[{\"Name\": %q}]\n", last)
+		}
+	case "pull":
+		fmt.Printf("%s: Pulling from library\nDigest: sha256:abc\nStatus: Image is up to date for %s\n", last, last)
 	case "ps":
+		if len(args) > 1 && args[1] == "-aq" {
+			for _, c := range cs {
+				fmt.Println(c.ID)
+			}
+			break
+		}
 		for _, c := range cs {
 			status := "Up 2 hours"
 			if c.State != "running" {
@@ -101,6 +191,13 @@ func Main(args []string) bool {
 		cs = keep
 		save()
 	case "inspect":
+		if args[1] == "--format" { // the mounts of every container named
+			for _, id := range args[3:] {
+				c := find(id)
+				fmt.Println(strings.TrimSpace("/" + c.Name + " " + strings.Join(c.Volumes, " ")))
+			}
+			break
+		}
 		c := find(last)
 		j, _ := json.MarshalIndent([]map[string]any{{"Id": c.ID, "Name": "/" + c.Name, "Config": map[string]any{"Image": c.Image}, "State": map[string]any{"Status": c.State}}}, "", "    ")
 		fmt.Println(string(j))

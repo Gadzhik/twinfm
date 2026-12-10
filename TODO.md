@@ -36,6 +36,7 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 - Containers (Ctrl+Shift+O, `internal/containers`, `internal/ui/containers.go`) with Docker Desktop: the list, start / stop, the log (Enter), details (F3); a shell (T) in the embedded terminal with PowerShell **and** cmd (the command uses single quotes: may need another form for cmd); no console window flashes on the 3-second refresh. Use a throwaway container (`docker run -d --name twinfm-test nginx`), not real ones
 - [ ] **Windows services** for the Services view (Ctrl+Shift+Y, `internal/ui/services.go`): on Windows it says systemctl is missing. A Windows backend (`Get-Service` / `sc.exe query`, start / stop needing elevation, the event log instead of the journal) behind the same view would fit; `internal/services` would get a second implementation
 - Processes (Ctrl+Shift+E, `internal/procs` with gopsutil): the list and CPU on Windows, the ports column (`:port` filter), Del on a test process (`notepad`), Enter to the program's folder, no console window and acceptable CPU use of TwinFM itself while the view is open
+- Container images and volumes (2 / 3 in Ctrl+Shift+O): Docker Desktop and Podman on Windows: the lists, "used by", pull
 - Files of a container (F in Ctrl+Shift+O, `containers.FS`): Docker Desktop on Windows, a Linux container: list, F3, copy both ways with F5
 - Commands on a server (a panel on SFTP, the command line): from Windows to a Linux server, the output and its line ends, closing the view stops `tail -f`
 - Git: blame, stash, staging by parts and merge conflicts on Windows: CRLF files keep their line ends after staging a part (Alt+Shift+G) and after resolving (Alt+Shift+M)
@@ -56,5 +57,5 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 - Pictures: batch resize / convert, EXIF, rotate
 - Devices: USB drives and disks, mount / eject
 - Linux packages: AppImage, AUR
-- Development and administration (the direction chosen on 2026-12-10, with AI): images and volumes of containers
+- Development and administration (the direction chosen on 2026-12-10, with AI)
 - AI next: review of a diff, batch rename by description
