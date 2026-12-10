@@ -136,7 +136,11 @@ func (a *App) showSync() {
 				}
 				if t%5 == 0 {
 					n, cur := pr.DoneFiles.Load(), pr.Current()
-					uiDo(func() { status.SetText(fmt.Sprintf(tr("Comparing… %d entries   %s"), n, cur)) })
+					uiDo(func() {
+						if ctx.Err() == nil {
+							status.SetText(fmt.Sprintf(tr("Comparing… %d entries   %s"), n, cur))
+						}
+					})
 				}
 				t++
 				select {
@@ -152,6 +156,9 @@ func (a *App) showSync() {
 			res, err := ops.SyncCompare(ctx, lf, lroot, rf, rroot, opts, pr)
 			close(done)
 			uiDo(func() {
+				if ctx.Err() != nil {
+					return // the window was closed meanwhile
+				}
 				if err != nil {
 					status.SetText(tr("Error: ") + err.Error())
 					return
