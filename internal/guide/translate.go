@@ -68,6 +68,7 @@ func (t *Translator) Piece(ctx context.Context, piece, from, to, prev string) (s
 			return "", nil, err
 		}
 		out = cleanReply(out, piece)
+		out = putBackBlocks(piece, out)
 		probs := Check(piece, out, to)
 		if best == "" || len(probs) < len(bestProbs) {
 			best, bestProbs = out, probs
@@ -86,6 +87,78 @@ var (
 	addedCode = regexp.MustCompile("`([^`\n]{1,80})`")
 	preamble  = regexp.MustCompile(`(?i)^(here is the translation|translation|перевод|вот перевод)[^\n]*:\s*\n+`)
 )
+
+// putBackBlocks returns code blocks the model left out: a block that is a
+// token on its own in the source goes back between the same neighbours in
+// the translation. Only when the place is certain; otherwise the check
+// finds the token missing and the piece is translated again.
+func putBackBlocks(src, dst string) string {
+	sb := strings.Split(strings.Trim(src, "\n"), "\n\n")
+	db := strings.Split(strings.Trim(dst, "\n"), "\n\n")
+	in := func(blocks []string) map[string]int {
+		m := map[string]int{}
+		for i, b := range blocks {
+			for _, t := range tokenRe.FindAllString(b, -1) {
+				m[t] = i
+			}
+		}
+		return m
+	}
+	changed := false
+	for i, blk := range sb {
+		t := strings.TrimSpace(blk)
+		if !tokenRe.MatchString(t) || tokenRe.FindString(t) != t {
+			continue
+		}
+		where := in(db)
+		if _, ok := where[t]; ok {
+			continue
+		}
+		// the nearest blocks before and after with a token the
+		// translation has: their places there frame the lost block
+		anchor := func(from, step int) (si, di int) {
+			for j := from; j >= 0 && j < len(sb); j += step {
+				toks := tokenRe.FindAllString(sb[j], -1)
+				if step < 0 {
+					for k, l := 0, len(toks)-1; k < l; k, l = k+1, l-1 {
+						toks[k], toks[l] = toks[l], toks[k]
+					}
+				}
+				for _, x := range toks {
+					if d, ok := where[x]; ok {
+						return j, d
+					}
+				}
+			}
+			if step < 0 {
+				return -1, -1
+			}
+			return len(sb), len(db)
+		}
+		ps, pd := anchor(i-1, -1)
+		ns, nd := anchor(i+1, 1)
+		at := -1
+		switch {
+		case ns-ps == nd-pd+1: // the same blocks between, but this one
+			at = pd + 1 + (i - ps - 1)
+		case i == ps+1 && pd+1 <= len(db):
+			at = pd + 1
+		case i == ns-1 && nd >= 0:
+			at = nd
+		}
+		if at < 0 || at > len(db) {
+			continue
+		}
+		db = append(db[:at], append([]string{blk}, db[at:]...)...)
+		changed = true
+	}
+	if !changed {
+		return dst
+	}
+	lead := dst[:len(dst)-len(strings.TrimLeft(dst, "\n"))]
+	trail := dst[len(strings.TrimRight(dst, "\n")):]
+	return lead + strings.Join(db, "\n\n") + trail
+}
 
 // cleanReply takes away what models wrap a translation in.
 func cleanReply(out, src string) string {

@@ -23,6 +23,7 @@ var (
 	htmlTag    = regexp.MustCompile(`</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>|<!--[\s\S]*?-->`)
 	mathBlock  = regexp.MustCompile(`\$\$[\s\S]+?\$\$`)
 	footRef    = regexp.MustCompile(`\[\^[^\]]+\]`)
+	identifier = regexp.MustCompile(`\b(?:[A-Za-z_]\w+(?:\.[A-Za-z_]\w+)+(?:\(\))?|[A-Za-z][A-Za-z0-9]*[A-Z][a-z][A-Za-z0-9]*|[a-z][a-z0-9]*_[a-z0-9_]*[a-z0-9])\b`)
 )
 
 // Protect replaces what must stay as it is with tokens: code blocks (whole),
@@ -59,6 +60,17 @@ func Protect(md string) Protected {
 			out = append(out, add(l))
 			continue
 		}
+		// mkdocstrings and similar directives ("::: httpx.Client" and
+		// their indented options) are instructions for the site, not text
+		if strings.HasPrefix(l, ":::") {
+			j := i + 1
+			for j < len(lines) && strings.TrimSpace(lines[j]) != "" && (strings.HasPrefix(lines[j], " ") || strings.HasPrefix(lines[j], "\t")) {
+				j++
+			}
+			out = append(out, add(strings.Join(lines[i:j], "\n")))
+			i = j - 1
+			continue
+		}
 		out = append(out, l)
 	}
 	s := strings.Join(out, "\n")
@@ -69,6 +81,10 @@ func Protect(md string) Protected {
 	s = htmlTag.ReplaceAllStringFunc(s, add)
 	s = footRef.ReplaceAllStringFunc(s, add)
 	s = replaceBareURLs(s, add)
+	// names from code written as plain text: TransportError, readTimeout,
+	// httpx.Client, max_connections. Models translate them ("Ошибка
+	// транспорта"), so they are hidden like code.
+	s = identifier.ReplaceAllStringFunc(s, add)
 	p.Text = s
 	return *p
 }
@@ -251,7 +267,7 @@ func Check(src, dst, to string) []string {
 			probs = append(probs, fmt.Sprintf("%s: %d in the source, %d in the translation", c.name, a, b))
 		}
 	}
-	if a, b := numbers(src), numbers(dst); a != b {
+	if a, b := numbers(src), numbers(dst); a != b && !sameNumbers(src, dst) {
 		probs = append(probs, fmt.Sprintf("numbers differ: %s → %s", a, b))
 	}
 	sl, dl := letters(src), letters(dst)
@@ -278,6 +294,61 @@ func numbers(s string) string {
 	m := numberRe.FindAllString(s, -1)
 	sortStrings(m)
 	return strings.Join(m, ",")
+}
+
+// numberWords are how small numbers are written as words ("2 different
+// proxies" → «двум разным прокси»): stems, lower case.
+var numberWords = map[string][]string{
+	"0":  {"zero", "ноль", "нул"},
+	"1":  {"one", "first", "once", "один", "одн", "перв"},
+	"2":  {"two", "second", "twice", "both", "два", "две", "двух", "двум", "двое", "втор", "оба", "обе", "обо"},
+	"3":  {"three", "third", "три", "трёх", "трех", "трём", "трем", "трет"},
+	"4":  {"four", "четыр", "четвёрт", "четверт"},
+	"5":  {"five", "fifth", "пят"},
+	"6":  {"six", "шест"},
+	"7":  {"seven", "сем", "седьм"},
+	"8":  {"eight", "восем", "восьм"},
+	"9":  {"nine", "ninth", "девят"},
+	"10": {"ten", "tenth", "десят"},
+}
+
+// sameNumbers forgives numbers up to ten that one side writes in figures
+// and the other in words.
+func sameNumbers(src, dst string) bool {
+	count := func(s string) map[string]int {
+		m := map[string]int{}
+		for _, n := range numberRe.FindAllString(tokenRe.ReplaceAllString(s, " "), -1) {
+			m[n]++
+		}
+		return m
+	}
+	a, b := count(src), count(dst)
+	has := func(text, n string) bool {
+		low := strings.ToLower(text)
+		for _, w := range numberWords[n] {
+			if strings.Contains(low, w) {
+				return true
+			}
+		}
+		return false
+	}
+	for n := range a {
+		for a[n] > b[n] {
+			if numberWords[n] == nil || !has(dst, n) {
+				return false
+			}
+			a[n]--
+		}
+	}
+	for n := range b {
+		for b[n] > a[n] {
+			if numberWords[n] == nil || !has(src, n) {
+				return false
+			}
+			b[n]--
+		}
+	}
+	return true
 }
 
 func letters(s string) int {

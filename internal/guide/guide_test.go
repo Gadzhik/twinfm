@@ -241,7 +241,7 @@ func TestCheck(t *testing.T) {
 	for name, bad := range map[string]string{
 		"lost item":   "## Установка\n\n1. Скачайте версию 2.4.1 ⟦1⟧\n\n| А | Б |\n| --- | --- |\n| x | y |",
 		"lost token":  strings.Replace(good, "⟦1⟧", "", 1),
-		"number":      strings.Replace(good, "5 минут", "пять минут", 1),
+		"number":      strings.Replace(good, "5 минут", "15 минут", 1),
 		"english":     src,
 		"empty":       " ",
 		"added stuff": good + "\n\nПримечание переводчика: этот текст был переведён автоматически и может содержать неточности, проверьте его, пожалуйста, внимательно ещё раз полностью.",
@@ -249,6 +249,9 @@ func TestCheck(t *testing.T) {
 		if p := Check(src, bad, "ru"); len(p) == 0 {
 			t.Errorf("%s not caught", name)
 		}
+	}
+	if p := Check(src, strings.Replace(good, "5 минут", "пять минут", 1), "ru"); len(p) != 0 {
+		t.Errorf("a number in words flagged: %v", p)
 	}
 	if Lang("Привет, это `code` и Docker") != "ru" || Lang("Hello there") != "en" || Lang("Grüße aus Köln, schöne Straße") != "en" && Lang("Grüße aus Köln, schöne Straße") != "" {
 		t.Error("lang")
@@ -622,5 +625,30 @@ func TestCollectOwnSite(t *testing.T) {
 	own := OwnWeb(root)
 	if p, ok := own("https://example-docs.org/advanced/clients/#pools"); !ok || p != "docs/advanced/clients.md" {
 		t.Errorf("site link: %q %v", p, ok)
+	}
+}
+
+// Names from code written as plain text and site directives are kept from
+// the model; a code block the model left out goes back to its place.
+func TestProtectNamesAndPutBack(t *testing.T) {
+	p := Protect("* TransportError\n    * HTTPStatusError\n\nUse httpx.Client() with max_connections, e.g. 10.\n\n::: httpx.Client\n    :docstring:\n")
+	for _, w := range []string{"TransportError", "HTTPStatusError", "httpx.Client()", "max_connections", ":docstring:"} {
+		if strings.Contains(p.Text, w) {
+			t.Errorf("%s not protected: %q", w, p.Text)
+		}
+	}
+	if !strings.Contains(p.Text, "e.g. 10") {
+		t.Errorf("plain words taken: %q", p.Text)
+	}
+	src := "Send form data:\n\n⟦1⟧\n\nForm data may hold lists.\n\n⟦2⟧\n\nDone."
+	dst := "Отправьте данные формы:\n\nДанные формы могут содержать списки.\n\n⟦2⟧\n\nГотово."
+	want := "Отправьте данные формы:\n\n⟦1⟧\n\nДанные формы могут содержать списки.\n\n⟦2⟧\n\nГотово."
+	if got := putBackBlocks(src, dst); got != want {
+		t.Errorf("put back:\n%s", got)
+	}
+	// the place is not certain (the paragraphs were merged): left alone
+	dst = "Отправьте данные формы. Данные формы могут содержать списки.\n\n⟦2⟧\n\nГотово."
+	if got := putBackBlocks("A\n\nB\n\n⟦1⟧\n\nC\n\n⟦2⟧\n\nD", dst); got != dst {
+		t.Errorf("guessed:\n%s", got)
 	}
 }
