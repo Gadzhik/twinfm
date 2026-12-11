@@ -35,6 +35,7 @@ Rules:
 - Keep the Markdown exactly as it is: the same headings (#), list markers, numbering, tables (|), emphasis (*, **), quotes (>), empty lines and line breaks.
 - Tokens like ⟦12⟧ stand for code, commands, addresses and markup: copy every token unchanged, exactly once, in the matching place.
 - Keep numbers, versions, units, names of programs, commands, options, file names and API identifiers as they are.
+- Add no formatting the text does not have: no new backticks, bold, links or headings.
 - Use natural, correct %s, with the terminology of the field.%s
 Reply with the translation only.`
 
@@ -81,6 +82,7 @@ func (t *Translator) Piece(ctx context.Context, piece, from, to, prev string) (s
 
 var (
 	wrapFence = regexp.MustCompile("^```[a-zA-Z]*\\n([\\s\\S]*)\\n```\\s*$")
+	addedCode = regexp.MustCompile("`([^`\n]{1,80})`")
 	preamble  = regexp.MustCompile(`(?i)^(here is the translation|translation|перевод|вот перевод)[^\n]*:\s*\n+`)
 )
 
@@ -91,6 +93,11 @@ func cleanReply(out, src string) string {
 		out = m[1]
 	}
 	out = preamble.ReplaceAllString(out, "")
+	// the source's inline code is hidden behind tokens: backticks in the
+	// translation are the model's own additions, taken away
+	if !strings.Contains(src, "`") {
+		out = addedCode.ReplaceAllString(out, "$1")
+	}
 	// keep the source's leading and trailing line breaks
 	lead := src[:len(src)-len(strings.TrimLeft(src, "\n"))]
 	trail := src[len(strings.TrimRight(src, "\n")):]

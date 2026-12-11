@@ -20,6 +20,7 @@ const articleHTML = `<!DOCTYPE html><html><head><title>Site — Getting started<
 <nav class="navbar"><a href="/">Home</a> <a href="/blog">Blog</a></nav>
 <div class="sidebar">Popular posts: nothing</div>
 <article>
+<div class="SiteBreadcrumb"><ol><li class="BreadcrumbNav-li"><a href="/doc/">Docs</a></li></ol></div>
 <h1>Getting started with Widgets</h1>
 <p>Widgets are <strong>small</strong> parts. Read the <a href="/docs/intro">introduction</a> first, it takes 5 minutes.</p>
 <h2>Install</h2>
@@ -54,7 +55,7 @@ func TestExtractHTML(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, md)
 		}
 	}
-	for _, not := range []string{"Home", "Popular posts", "Privacy", "© 2026"} {
+	for _, not := range []string{"Home", "Popular posts", "Privacy", "© 2026", "Docs"} {
 		if strings.Contains(md, not) {
 			t.Errorf("boilerplate %q kept:\n%s", not, md)
 		}
@@ -292,6 +293,15 @@ func fakeTranslate(text, to string) string {
 }
 
 var intoRe = regexp.MustCompile(`into (English|Russian)`)
+
+func TestCleanReply(t *testing.T) {
+	if got := cleanReply("Файл `go.mod` и ⟦1⟧.", "The go.mod file and ⟦1⟧."); got != "Файл go.mod и ⟦1⟧." {
+		t.Errorf("added backticks kept: %q", got)
+	}
+	if got := cleanReply("```\nПривет\n```", "Hello"); got != "Привет" {
+		t.Errorf("wrapping fence kept: %q", got)
+	}
+}
 
 func TestTranslatorRetry(t *testing.T) {
 	calls := 0

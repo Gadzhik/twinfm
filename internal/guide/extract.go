@@ -31,6 +31,10 @@ var skipped = map[atom.Atom]bool{
 	atom.Dialog: true, atom.Menu: true,
 }
 
+// boilerplateIn are words that mark such blocks even inside a longer class
+// name ("SiteBreadcrumb", "BreadcrumbNav-li", "cookieBanner")
+var boilerplateIn = regexp.MustCompile(`(?i)(breadcrumb|cookie|navbar|sidebar|newsletter|advert|skip-?link|sr-only|visually-?hidden|share-?buttons|social-?(links|share))`)
+
 // boilerplate marks blocks by class or id that are menus, banners and the like
 var boilerplate = regexp.MustCompile(`(?i)(^|[\s_-])(nav|navbar|menu|sidebar|footer|header-nav|breadcrumbs?|cookie|banner|advert|ads|promo|share|social|comments?|related|subscribe|newsletter|toc-sidebar|skip-link|sr-only|visually-hidden)([\s_-]|$)`)
 
@@ -118,7 +122,15 @@ func isBoilerplate(n *html.Node) bool {
 	if r := attr(n, "role"); r == "navigation" || r == "banner" || r == "contentinfo" || r == "complementary" {
 		return true
 	}
-	return boilerplate.MatchString(attr(n, "class")) || boilerplate.MatchString(attr(n, "id"))
+	if r := strings.ToLower(attr(n, "aria-label")); strings.Contains(r, "breadcrumb") {
+		return true
+	}
+	for _, v := range []string{attr(n, "class"), attr(n, "id")} {
+		if boilerplate.MatchString(v) || boilerplateIn.MatchString(v) {
+			return true
+		}
+	}
+	return false
 }
 
 type mdWriter struct {

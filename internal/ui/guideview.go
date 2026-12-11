@@ -79,6 +79,27 @@ func (a *App) buildGuide() {
 		modelSel.OnChanged = func(string) {}
 		form.Add(widget.NewLabel(tr("Model")))
 		form.Add(modelSel)
+		// the server's models, fresh: the list may not have been asked for yet
+		go func() {
+			if _, err := a.probeLocal(context.Background()); err != nil {
+				return
+			}
+			uiDo(func() {
+				opts, labels := a.guideModels()
+				cur := a.cfg.AIGuideModel
+				if i := modelSel.SelectedIndex(); i > 0 && i < len(modelSel.Options) {
+					cur = strings.SplitN(modelSel.Options[i], " · ", 2)[0]
+				}
+				modelSel.Options = labels
+				modelSel.SetSelectedIndex(0)
+				for i, id := range opts {
+					if id == cur && id != "" {
+						modelSel.SetSelectedIndex(i)
+					}
+				}
+				modelSel.Refresh()
+			})
+		}()
 	}
 	form.Add(layout.NewSpacer())
 	form.Add(pdf)
@@ -351,7 +372,8 @@ func (a *App) startGuide(out string, req guideRequest, items []guide.Item, repoW
 			}
 		}
 		c.SetTemperature(0)
-		c.SetNoThinking(true) // reasoning models would think for thousands of tokens per page
+		// reasoning models would think for thousands of tokens per page
+		c.SetNoThinking(true)
 		c.OnThinking, c.OnDone, c.OnTrim = nil, nil, nil // the job shows its own progress
 		opt := guide.Options{Out: out, Name: req.name, Items: items, PDF: req.pdf, Model: c.Name(), RepoWeb: repoWeb}
 		var res guide.Result
