@@ -35,6 +35,14 @@ func TestPackWithPasswordAndOpen(t *testing.T) {
 	put(t, filepath.Join(src, "secret.txt"), []byte("top secret text"))
 	a := duApp(t, src)
 	a.cfg.UseTrash = false
+	// the panels keep the archives open; Windows cannot delete open files
+	t.Cleanup(func() {
+		uiDoWait(func() {
+			for _, ar := range a.archs.m {
+				a.closeArchive(ar)
+			}
+		})
+	})
 	uiDoWait(func() { a.panels[1].navigate(a.panels[1].tab().fs, vfs.FromOS(dst), nil, "") })
 	waitFor(t, func() bool {
 		ok := false
