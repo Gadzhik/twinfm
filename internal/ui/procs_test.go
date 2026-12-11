@@ -55,11 +55,24 @@ func TestProcesses(t *testing.T) {
 			got = append(got, p.PID)
 		}
 	})
-	if len(got) != 1 || got[0] != me {
-		t.Fatalf("filter by PID: %v", got)
+	// a short PID can also be part of other processes' numbers or names
+	found := false
+	for _, pid := range got {
+		found = found || pid == me
+	}
+	if !found || len(got) > 20 {
+		t.Fatalf("filter by PID %d: %v", me, got)
 	}
 	var text string
-	uiDoWait(func() { p, _ := v.current(); text = v.describe(p) })
+	uiDoWait(func() {
+		for i, p := range v.items {
+			if p.PID == me {
+				v.cur = i
+			}
+		}
+		p, _ := v.current()
+		text = v.describe(p)
+	})
 	if !strings.Contains(text, "PID "+strconv.Itoa(int(me))) || !strings.Contains(text, "Parents:") {
 		t.Errorf("details:\n%s", text)
 	}
