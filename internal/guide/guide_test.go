@@ -694,3 +694,31 @@ func TestTitles(t *testing.T) {
 		t.Error("file titles")
 	}
 }
+
+// A page drawn by JavaScript has no text in its HTML; the same page as
+// Markdown at the address with ".md" is taken instead.
+func TestJSPageMarkdown(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/docs/check", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><html><head><title>Check</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>`)
+	})
+	mux.HandleFunc("/docs/check.md", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/markdown")
+		fmt.Fprint(w, "---\nagent: x\n---\n\n# Perform a check\n\nCall the [API](/api) to check that a user may read a document. "+strings.Repeat("The answer is allowed or not. ", 10)+"\n")
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	ask := func(_ context.Context, sys, user string) (string, error) {
+		return fakeTranslate(strings.SplitN(user, "\n\n---\n", 2)[0], "ru"), nil
+	}
+	res, err := Build(context.Background(), Options{Out: t.TempDir(), Name: "JS", Items: []Item{{Title: "check", Source: srv.URL + "/docs/check", On: true}}, Model: "m"},
+		Deps{Ask: ask})
+	if err != nil || res.Skipped != 0 {
+		t.Fatalf("%v %+v", err, res)
+	}
+	b, _ := os.ReadFile(filepath.Join(res.Dir, "guide.en.md"))
+	if !strings.Contains(string(b), "Perform a check") || !strings.Contains(string(b), srv.URL+"/api") || strings.Contains(string(b), "agent: x") {
+		t.Errorf("guide:\n%s", b)
+	}
+}

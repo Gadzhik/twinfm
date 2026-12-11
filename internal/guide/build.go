@@ -444,6 +444,19 @@ func (b *builder) original(ctx context.Context, c *chapter) error {
 				return err
 			}
 			md, title = p.Markdown, p.Title
+			// pages drawn by JavaScript (Mintlify, Docusaurus and other
+			// documentation sites) are empty here, but most give the same
+			// page as Markdown at the address with ".md"
+			if len(strings.TrimSpace(md)) < 200 && !strings.HasSuffix(srcURL.Path, "/") && path.Ext(srcURL.Path) == "" {
+				alt := *srcURL
+				alt.Path += ".md"
+				alt.RawQuery, alt.Fragment = "", ""
+				if a, err := Fetch(ctx, b.deps.HTTP, alt.String()); err == nil && (a.Kind == "md" || a.Kind == "text") && len(a.Body) > len(md) {
+					md = stripFrontMatter(strings.TrimPrefix(strings.ReplaceAll(string(a.Body), "\r\n", "\n"), "\ufeff"))
+					md = rewriteTargets(md, func(t string, _ bool) string { return absolute(srcURL, t) })
+					_ = os.WriteFile(strings.TrimSuffix(keep, ".html")+".md", a.Body, 0o644)
+				}
+			}
 		case "pdf":
 			if b.deps.PDFText == nil {
 				return errors.New("PDF text is not available here")
