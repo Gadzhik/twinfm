@@ -128,6 +128,7 @@ func TestPackWithPasswordAndOpen(t *testing.T) {
 		answer("pw")
 		p := a.panels[1]
 		waitFor(t, func() bool { ok := false; uiDoWait(func() { ok = p.tab().path == "/" }); return ok })
+		waitLoaded(t, p) // the path is set before the list is read
 		cursorOn(t, p, "secret.txt")
 		var got string
 		uiDoWait(func() {
