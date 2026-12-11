@@ -775,3 +775,31 @@ func TestRecheckMarked(t *testing.T) {
 		t.Fatalf("second run: %v %+v", err, res)
 	}
 }
+
+func TestGithubReadme(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/o/tool/readme":
+			fmt.Fprintf(w, `{"name":"README.md","download_url":%q}`, srv.URL+"/raw/README.md")
+		case "/repos/o/tool/readme/docs":
+			fmt.Fprintf(w, `{"name":"README.md","download_url":%q}`, srv.URL+"/raw/docs/README.md")
+		case "/raw/README.md":
+			fmt.Fprint(w, "# Tool\n\nScans repositories.\n")
+		case "/raw/docs/README.md":
+			fmt.Fprint(w, "# Docs\n")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	old := githubAPI
+	githubAPI = srv.URL
+	defer func() { githubAPI = old }()
+	for addr, want := range map[string]string{"https://github.com/o/tool": "# Tool", "https://github.com/o/tool/tree/main/docs": "# Docs"} {
+		d, err := Fetch(context.Background(), NewHTTP(), addr)
+		if err != nil || d.Kind != "md" || !strings.HasPrefix(string(d.Body), want) {
+			t.Errorf("%s: %v %s %q", addr, err, d.Kind, d.Body)
+		}
+	}
+}

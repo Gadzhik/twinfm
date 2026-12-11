@@ -1,7 +1,9 @@
 package guide
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime"
@@ -67,6 +69,59 @@ func isTextDoc(p string) bool {
 
 // Fetch downloads a document and tells what kind it is.
 func Fetch(ctx context.Context, hc *http.Client, addr string) (Doc, error) {
+	// a GitHub repository's page is its README in the site's frame (files,
+	// stars, branches): the README itself is the article
+	if d, ok := githubReadme(ctx, hc, addr); ok {
+		return d, nil
+	}
+	return fetch(ctx, hc, addr)
+}
+
+// githubAPI is GitHub's API, a variable for tests.
+var githubAPI = "https://api.github.com"
+
+// githubReadme fetches the README of a repository page
+// (github.com/owner/repo, or …/tree/branch/folder).
+func githubReadme(ctx context.Context, hc *http.Client, addr string) (Doc, bool) {
+	u, err := url.Parse(addr)
+	if err != nil || strings.TrimPrefix(u.Host, "www.") != "github.com" {
+		return Doc{}, false
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	api := ""
+	switch {
+	case len(parts) == 2:
+		api = githubAPI + "/repos/" + parts[0] + "/" + parts[1] + "/readme"
+	case len(parts) >= 4 && parts[2] == "tree":
+		api = githubAPI + "/repos/" + parts[0] + "/" + parts[1] + "/readme/" + strings.Join(parts[4:], "/") + "?ref=" + url.QueryEscape(parts[3])
+	default:
+		return Doc{}, false
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, api, nil)
+	if err != nil {
+		return Doc{}, false
+	}
+	req.Header.Set("User-Agent", UserAgent)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	resp, err := hc.Do(req)
+	if err != nil {
+		return Doc{}, false
+	}
+	defer resp.Body.Close()
+	var info struct {
+		DownloadURL string `json:"download_url"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info) != nil || info.DownloadURL == "" {
+		return Doc{}, false
+	}
+	d, err := fetch(ctx, hc, info.DownloadURL)
+	if err != nil || len(bytes.TrimSpace(d.Body)) == 0 {
+		return Doc{}, false
+	}
+	return d, true
+}
+
+func fetch(ctx context.Context, hc *http.Client, addr string) (Doc, error) {
 	addr = RawURL(addr)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr, nil)
 	if err != nil {
