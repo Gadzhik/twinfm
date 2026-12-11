@@ -101,6 +101,22 @@ type builder struct {
 	m     *manifest
 	done  int
 	total int
+	own   func(string) (string, bool)
+}
+
+// ownWeb turns a web address of one of the folder's own documents into
+// its path, when the guide has the folder's documents.
+func (b *builder) ownWeb(u string) (string, bool) {
+	if b.own == nil {
+		b.own = func(string) (string, bool) { return "", false }
+		for _, o := range b.m.Chapters {
+			if src := filepath.ToSlash(o.Source); o.Own && strings.HasSuffix(src, "/"+o.Rel) {
+				b.own = OwnWeb(filepath.FromSlash(strings.TrimSuffix(src, "/"+o.Rel)))
+				break
+			}
+		}
+	}
+	return b.own(u)
 }
 
 // Build makes the guide. It can be stopped and run again with the same
@@ -609,7 +625,20 @@ func (b *builder) localize(ctx context.Context, c *chapter, md string, base *url
 			}
 			return absolute(base, t)
 		}
-		if !c.Own || isWeb(t) || strings.HasPrefix(t, "#") || strings.Contains(strings.SplitN(t, "#", 2)[0], ":") {
+		if isWeb(t) {
+			// the project's own site or repository page of a chapter
+			if rel, ok := b.ownWeb(t); ok {
+				if n, ok := byRel[rel]; ok {
+					anchor := ""
+					if _, a, ok := strings.Cut(t, "#"); ok {
+						anchor = "#" + a
+					}
+					return fmt.Sprintf("chapter:%d%s", n, anchor)
+				}
+			}
+			return t
+		}
+		if !c.Own || strings.HasPrefix(t, "#") || strings.Contains(strings.SplitN(t, "#", 2)[0], ":") {
 			return t
 		}
 		target, anchor, _ := strings.Cut(t, "#")

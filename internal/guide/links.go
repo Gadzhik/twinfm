@@ -114,7 +114,10 @@ func MarkdownLinks(md string) []Link {
 			}
 			found = append(found, pos{start + m[0], Link{plainText(tagRe.ReplaceAllString(inner, "")), clean[m[2]:m[3]]}})
 		}
-		for _, m := range bareURL.FindAllStringSubmatchIndex(clean, -1) {
+		// addresses inside HTML tags are attributes (pictures, alt text),
+		// not links: the tags are blanked, the positions stay
+		bare := tagRe.ReplaceAllStringFunc(clean, func(t string) string { return strings.Repeat(" ", len(t)) })
+		for _, m := range bareURL.FindAllStringSubmatchIndex(bare, -1) {
 			if taken[m[2]] {
 				continue
 			}
@@ -268,6 +271,7 @@ func CollectFolder(root string) ([]Item, error) {
 		have[f] = true
 	}
 	c := &collector{root: root, have: have, seenDoc: map[string]bool{}, seenURL: map[string]bool{}}
+	c.webRoots()
 	readme := findReadme(files)
 	if nav, from := c.tableOfContents(); len(nav) > 0 {
 		if readme != "" && !contains(nav, readme) {
@@ -276,6 +280,11 @@ func CollectFolder(root string) ([]Item, error) {
 		}
 		for _, rel := range nav {
 			c.addDoc(rel, from, true)
+			// the author put it in the contents: ticked even if it is a
+			// LICENSE or a CODE_OF_CONDUCT
+			if n := len(c.items); n > 0 && c.items[n-1].Rel == rel {
+				c.items[n-1].On = true
+			}
 			c.linksOf(rel, false)
 		}
 	} else if readme != "" {
@@ -319,6 +328,123 @@ type collector struct {
 	seenDoc map[string]bool
 	seenURL map[string]bool
 	items   []Item
+	web     []webRoot
+}
+
+// webRoot is where the folder's own documents are on the web: the site
+// built from them (MkDocs site_url) or the repository's pages.
+type webRoot struct {
+	prefix string // without scheme and "www.", with a trailing slash
+	dir    string // the folder of the documents ("docs"), for a site
+	repo   bool
+}
+
+func webKey(u string) string {
+	l := strings.ToLower(strings.SplitN(strings.SplitN(u, "#", 2)[0], "?", 2)[0])
+	l = strings.TrimPrefix(strings.TrimPrefix(l, "https://"), "http://")
+	return strings.TrimPrefix(l, "www.")
+}
+
+// webRoots finds the addresses of the folder's own documents: MkDocs'
+// site_url and repo_url, and the clone's origin.
+func (c *collector) webRoots() {
+	add := func(u, dir string, repo bool) {
+		if !isWeb(u) {
+			return
+		}
+		k := strings.TrimSuffix(strings.TrimSuffix(webKey(u), "/"), ".git") + "/"
+		if strings.Count(k, "/") < 1 || k == "/" {
+			return
+		}
+		c.web = append(c.web, webRoot{prefix: k, dir: dir, repo: repo})
+	}
+	for _, n := range []string{"mkdocs.yml", "mkdocs.yaml"} {
+		b, err := os.ReadFile(filepath.Join(c.root, n))
+		if err != nil {
+			continue
+		}
+		var doc yaml.Node
+		if yaml.Unmarshal(b, &doc) != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+			break
+		}
+		top := doc.Content[0]
+		dir, site, repo := "docs", "", ""
+		for i := 0; i+1 < len(top.Content); i += 2 {
+			switch v := top.Content[i+1].Value; top.Content[i].Value {
+			case "docs_dir":
+				if v != "" {
+					dir = path.Clean(v)
+				}
+			case "site_url":
+				site = v
+			case "repo_url":
+				repo = v
+			}
+		}
+		add(site, dir, false)
+		add(repo, "", true)
+		break
+	}
+	if b, err := os.ReadFile(filepath.Join(c.root, ".git", "config")); err == nil {
+		if m := originURL.FindStringSubmatch(string(b)); m != nil {
+			u := m[1]
+			if g := sshRemote.FindStringSubmatch(u); g != nil {
+				u = "https://" + g[1] + "/" + g[2]
+			}
+			add(u, "", true)
+		}
+	}
+}
+
+var (
+	originURL = regexp.MustCompile(`(?s)\[remote "origin"\][^\[]*?url\s*=\s*(\S+)`)
+	sshRemote = regexp.MustCompile(`^git@([^:]+):(.+)$`)
+	repoPage  = regexp.MustCompile(`^(?:-/)?(?:blob|tree|raw|src)/[^/]+/(.+)$`)
+)
+
+// ownWeb turns a web address of one of the folder's own documents (its
+// site, its repository page) into the document's path.
+func (c *collector) ownWeb(target string) (string, bool) {
+	k := webKey(target)
+	for _, w := range c.web {
+		if !strings.HasPrefix(k+"/", w.prefix) {
+			continue
+		}
+		rest := strings.Trim(strings.TrimPrefix(k+"/", w.prefix), "/")
+		if w.repo {
+			m := repoPage.FindStringSubmatch(rest)
+			if m == nil {
+				continue
+			}
+			rest = m[1]
+		} else {
+			rest = strings.TrimSuffix(rest, ".html")
+			rest = strings.TrimSuffix(rest, "/index")
+			rest = path.Join(w.dir, rest)
+		}
+		// a document, another file of the folder, or a folder (a section
+		// of the site): all are the folder's own, not articles to fetch
+		if p, ok := c.local("", "/"+rest); ok {
+			return p, true
+		}
+		if st, err := os.Stat(filepath.Join(c.root, filepath.FromSlash(rest))); err == nil && st.IsDir() {
+			return path.Clean(rest), true
+		}
+	}
+	return "", false
+}
+
+// OwnWeb gives a function that turns a web address of one of the folder's
+// own documents (its MkDocs site, its repository pages) into the
+// document's path in the folder.
+func OwnWeb(root string) func(string) (string, bool) {
+	have := map[string]bool{}
+	for _, f := range docFiles(root) {
+		have[f] = true
+	}
+	c := &collector{root: root, have: have}
+	c.webRoots()
+	return c.ownWeb
 }
 
 func (c *collector) addDoc(rel, from string, on bool) {
@@ -349,7 +475,11 @@ func (c *collector) follow(rel, from string, top bool) {
 	}
 	c.addDoc(rel, from, true)
 	for _, l := range c.read(rel) {
-		if local, ok := c.local(rel, l.Target); ok {
+		local, ok := c.local(rel, l.Target)
+		if !ok {
+			local, ok = c.ownWeb(l.Target)
+		}
+		if ok {
 			if c.have[local] {
 				c.follow(local, rel, false)
 			}
@@ -366,6 +496,9 @@ func (c *collector) linksOf(rel string, on bool) {
 	for _, l := range c.read(rel) {
 		if _, ok := c.local(rel, l.Target); ok {
 			continue
+		}
+		if _, ok := c.ownWeb(l.Target); ok {
+			continue // the site built from the folder's own documents
 		}
 		if isWeb(l.Target) && IsArticle(l.Target) {
 			c.addURL(l.Target, l.Text, rel, on)

@@ -591,3 +591,36 @@ func TestBuildSmallContext(t *testing.T) {
 		t.Error("no introduction")
 	}
 }
+
+// A project whose site is built from its own documents: README's links to
+// the site and to the repository's files are the documents themselves, not
+// web articles; addresses in HTML attributes are not links.
+func TestCollectOwnSite(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		"mkdocs.yml":               "site_url: https://www.example-docs.org/\nrepo_url: https://github.com/acme/tool/\nnav:\n  - Home: index.md\n  - Quick start: quickstart.md\n  - Advanced:\n    - advanced/clients.md\n",
+		"README.md":                "# Tool\n\n<img src=\"x.png\" alt='tool http://httpbin.org/json'>\n\nSee the [QuickStart](https://www.example-docs.org/quickstart/), [Advanced](https://example-docs.org/advanced/), [clients](https://www.example-docs.org/advanced/clients/#pools), [BSD](https://github.com/acme/tool/blob/master/LICENSE.md) and [requests](https://requests.readthedocs.io/).\n",
+		"LICENSE.md":               "BSD",
+		"docs/index.md":            "# Home\n",
+		"docs/quickstart.md":       "# Quick start\n",
+		"docs/advanced/clients.md": "# Clients\n",
+	})
+	items, err := CollectFolder(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var on []string
+	for _, it := range items {
+		if it.On {
+			on = append(on, it.Title)
+		}
+	}
+	want := []string{"README.md", "requests", "docs/index.md", "docs/quickstart.md", "docs/advanced/clients.md"}
+	if strings.Join(on, "|") != strings.Join(want, "|") {
+		t.Errorf("ticked %q, want %q", on, want)
+	}
+	own := OwnWeb(root)
+	if p, ok := own("https://example-docs.org/advanced/clients/#pools"); !ok || p != "docs/advanced/clients.md" {
+		t.Errorf("site link: %q %v", p, ok)
+	}
+}
