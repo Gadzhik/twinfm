@@ -147,7 +147,14 @@ func TestLiveBuild(t *testing.T) {
 	c := ai.NewLocal(ai.LocalConfig{URL: srv, Model: model, Context: 16384})
 	c.SetTemperature(0)
 	c.SetNoThinking(true)
-	opt := Options{Out: out, Name: filepath.Base(strings.TrimSuffix(repo, "/")), Items: items, Model: model, RepoWeb: web, Budget: c.InputBudget()}
+	if w := os.Getenv("TWINFM_LIVE_WEB"); w != "" {
+		web = w // a local clone of this repository
+	}
+	name := os.Getenv("TWINFM_LIVE_NAME")
+	if name == "" {
+		name = filepath.Base(strings.TrimSuffix(firstNonEmpty(web, repo), "/"))
+	}
+	opt := Options{Out: out, Name: name, Items: items, Model: model, RepoWeb: web, Budget: c.InputBudget()}
 	if n, err := strconv.Atoi(os.Getenv("TWINFM_LIVE_PARALLEL")); err == nil {
 		opt.Parallel = n
 	}

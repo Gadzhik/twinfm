@@ -1145,8 +1145,20 @@ func (b *builder) compose(l string) string {
 			ok = append(ok, c)
 		}
 	}
+	// the folder's documents at the top, the articles they link to under
+	// them: the guide's structure is the repository's
+	ownChapter := map[string]bool{}
+	for _, c := range ok {
+		if c.Own {
+			ownChapter[c.Rel] = true
+		}
+	}
 	for i, c := range ok {
-		fmt.Fprintf(&sb, "%d. [%s](#ch-%02d)\n", i+1, escapeTitle(b.title(c, l)), c.N)
+		indent := ""
+		if !c.Own && ownChapter[c.From] {
+			indent = "    "
+		}
+		fmt.Fprintf(&sb, "%s- %d\\. [%s](#ch-%02d)\n", indent, i+1, escapeTitle(b.title(c, l)), c.N)
 	}
 	sb.WriteString("\n")
 	leadOf := map[int]string{}
