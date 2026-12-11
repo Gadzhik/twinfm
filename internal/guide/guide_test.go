@@ -498,3 +498,17 @@ func TestPrintPDF(t *testing.T) {
 		t.Errorf("not a PDF: %q", b[:min(len(b), 20)])
 	}
 }
+
+// Links to chapters whose words are the chapter's title get its title in
+// the guide's language; other words stay.
+func TestRelabel(t *testing.T) {
+	b := &builder{m: &manifest{Chapters: []*chapter{
+		{N: 1, Slug: "readme", Title: "Garden planner", Titles: map[string]string{"en": "Garden planner", "ru": "Планировщик сада"}},
+		{N: 2, Slug: "setup", Title: "Setup", Titles: map[string]string{"en": "Setup", "ru": "Настройка"}},
+	}}}
+	in := "1. Начните с [Setup](02-setup.ru.md).\n2. [см. настройку](02-setup.ru.md#beds)\n3. [Setup](https://example.com/setup)\n```\n[Setup](02-setup.ru.md)\n```\n"
+	want := "1. Начните с [Настройка](02-setup.ru.md).\n2. [см. настройку](02-setup.ru.md#beds)\n3. [Setup](https://example.com/setup)\n```\n[Setup](02-setup.ru.md)\n```\n"
+	if got := b.relabel(in, "ru"); got != want {
+		t.Errorf("got\n%s", got)
+	}
+}

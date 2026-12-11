@@ -34,6 +34,7 @@ Rules:
 - Translate EVERYTHING: every heading, sentence, list item, table cell and caption. Leave nothing out, do not shorten, do not summarise, add nothing (no notes, no explanations, no "Here is the translation").
 - Keep the Markdown exactly as it is: the same headings (#), list markers, numbering, tables (|), emphasis (*, **), quotes (>), empty lines and line breaks.
 - Tokens like ⟦12⟧ stand for code, commands, addresses and markup: copy every token unchanged, exactly once, in the matching place.
+- Translate the words of a link like any other words: in [Setup](⟦3⟧) the word Setup is translated, the token stays.
 - Keep numbers, versions, units, names of programs, commands, options, file names and API identifiers as they are.
 - Add no formatting the text does not have: no new backticks, bold, links or headings.
 - Use natural, correct %s, with the terminology of the field.%s

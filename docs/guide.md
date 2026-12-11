@@ -171,6 +171,13 @@ The result is a folder `Guide-<title>` in the current folder:
 
 PDF is printed by Edge, Chrome or Chromium without a window and with its own empty profile (your browser is not touched); without one, only Markdown is made. A local model translates some 20–40 words a second on an 8 GB graphics card: an article of 5,000 words takes several minutes.
 
+**Which model**: tried on one tutorial (about 1,000 words) on an RTX 3070 Ti with 8 GB:
+- **Gemma 4 26B A4B** (QAT, mixture of experts, partly on the processor): about 100 s, the most exact and natural Russian. The best choice if it fits in memory (some 16 GB of RAM and video memory together).
+- **Qwen3.5 9B**: about 45 s, correct but a little looser (headings as nouns, "Hello, world" translated).
+- **Gemma 4 31B**: as good as 26B but about 2.5 words a second on 8 GB, far too slow.
+
+Models that think before answering (Gemma 4, Qwen3) are asked not to: a guide does not need it, and thinking took thousands of tokens per page.
+
 ## 11. Tools
 
 All tools open in a panel, filter as you type, and close with Esc. **Ctrl+I** asks the AI about the item under the cursor.

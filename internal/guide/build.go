@@ -522,6 +522,52 @@ func absolute(base *url.URL, t string) string {
 // known: chapter:NN#anchor
 var chapterLink = regexp.MustCompile(`^chapter:(\d+)(#.*)?$`)
 
+// relabel gives links to other chapters the title of the chapter in
+// language l when their words are that chapter's title in some language:
+// models keep "[Setup](...)" as a name, the reader of the Russian chapter
+// wants «Настройка». Other words of a link are left as translated.
+func (b *builder) relabel(md string, l string) string {
+	lines := strings.Split(md, "\n")
+	inFence := false
+	for i, line := range lines {
+		if fenceLine.MatchString(line) {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		lines[i] = mdLink.ReplaceAllStringFunc(line, func(m string) string {
+			sm := mdLink.FindStringSubmatchIndex(m)
+			if m[sm[2]:sm[3]] == "!" {
+				return m
+			}
+			label, t := m[sm[4]:sm[5]], m[sm[6]:sm[7]]
+			for _, o := range b.m.Chapters {
+				if t != b.chapterFile(o, l) && !strings.HasPrefix(t, b.chapterFile(o, l)+"#") {
+					continue
+				}
+				want := b.title(o, l)
+				if want == "" || label == escapeTitle(want) {
+					return m
+				}
+				names := []string{o.Title}
+				for _, v := range o.Titles {
+					names = append(names, v)
+				}
+				for _, n := range names {
+					if n != "" && strings.EqualFold(strings.TrimSpace(label), strings.TrimSpace(escapeTitle(n))) {
+						return m[:sm[4]] + escapeTitle(want) + m[sm[5]:]
+					}
+				}
+				return m
+			}
+			return m
+		})
+	}
+	return strings.Join(lines, "\n")
+}
+
 func rewriteChapterLinks(md string, file func(n int) string) string {
 	return rewriteTargets(md, func(t string, image bool) string {
 		m := chapterLink.FindStringSubmatch(t)
@@ -865,8 +911,12 @@ func (b *builder) compose(l string) string {
 		}
 	}
 	for i, c := range ok {
-		raw, _ := os.ReadFile(filepath.Join(b.dir, "chapters", b.chapterFile(c, l)))
-		body := string(raw)
+		cf := filepath.Join(b.dir, "chapters", b.chapterFile(c, l))
+		raw, _ := os.ReadFile(cf)
+		body := b.relabel(string(raw), l)
+		if body != string(raw) {
+			_ = os.WriteFile(cf, []byte(body), 0o644)
+		}
 		// the chapter file starts with its source line: keep it under the title
 		head, rest, _ := strings.Cut(body, "\n\n")
 		rest = dropFirstH1(rest)

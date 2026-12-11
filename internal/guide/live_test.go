@@ -26,7 +26,13 @@ func TestLiveTranslate(t *testing.T) {
 		addr = "https://go.dev/doc/tutorial/getting-started"
 	}
 	ctx := context.Background()
-	d, err := Fetch(ctx, NewHTTP(), addr)
+	var d Doc
+	var err error
+	if b, e := os.ReadFile(addr); e == nil {
+		d = Doc{URL: addr, Kind: "md", Body: b}
+	} else {
+		d, err = Fetch(ctx, NewHTTP(), addr)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
