@@ -104,7 +104,8 @@ func (a *App) showSemSearch(f vfs.FS, dir, root string, c *ai.Client) *semView {
 		func() fyne.CanvasObject {
 			// one rich text per hit: name and score on the first line, the
 			// snippet right under it (two labels left a wide gap)
-			rt := widget.NewRichText()
+			// made with both lines so the list gives each row their height
+			rt := widget.NewRichText(hitSegments(semindex.Hit{Rel: "x", Snippet: "x"}, nil)...)
 			rt.Truncation = fyne.TextTruncateEllipsis
 			return rt
 		},
