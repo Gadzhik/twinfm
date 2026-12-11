@@ -77,6 +77,12 @@ F1 shows every keyboard shortcut.
 | **Ctrl+P**: jump to the folders you use | **Duplicates**: mark the extra copies, delete them |
 | ![Git status in the panel](docs/screenshots/git.png) | ![Diff with HEAD](docs/screenshots/diff.png) |
 | **Git**: changed (yellow), staged (blue), new (green), ignored (dim) | **Diff with HEAD** (Ctrl+Shift+G) / **compare files** (Ctrl+Shift+F3) |
+| ![Local model settings](docs/screenshots/local-ai-settings.png) | ![A local model's answer](docs/screenshots/local-ai-answer.png) |
+| **Local models**: LM Studio or Ollama, the downloaded models listed, Test | **Ctrl+I** answered by Qwen3.5 9B in LM Studio, nothing sent anywhere |
+| ![Windows services](docs/screenshots/services-windows.png) | ![Processes](docs/screenshots/processes.png) |
+| **Services** on Windows, filtered as you type | **Processes**: CPU, memory, ports, command lines |
+| ![Devices on Windows](docs/screenshots/devices-windows.png) | ![Virtual machines and WSL](docs/screenshots/virtual-machines.png) |
+| **Devices**: disks and their drives, safely remove | **Virtual machines**: WSL, Hyper-V, VirtualBox, libvirt |
 
 ![Disk usage treemap](docs/screenshots/disk-usage.png)
 
