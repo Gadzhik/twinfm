@@ -722,3 +722,21 @@ func TestJSPageMarkdown(t *testing.T) {
 		t.Errorf("guide:\n%s", b)
 	}
 }
+
+func TestFetchTooManyRequests(t *testing.T) {
+	var n atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if n.Add(1) == 1 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.Header().Set("Content-Type", "text/markdown")
+		fmt.Fprint(w, "# Article 6\n")
+	}))
+	defer srv.Close()
+	d, err := Fetch(context.Background(), NewHTTP(), srv.URL+"/a.md")
+	if err != nil || !strings.Contains(string(d.Body), "Article 6") || n.Load() != 2 {
+		t.Fatalf("%v %q %d", err, d.Body, n.Load())
+	}
+}

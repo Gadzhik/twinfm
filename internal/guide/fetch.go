@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -73,9 +74,26 @@ func Fetch(ctx context.Context, hc *http.Client, addr string) (Doc, error) {
 	}
 	req.Header.Set("User-Agent", UserAgent)
 	req.Header.Set("Accept", "text/html,text/markdown,text/plain,application/pdf;q=0.9,*/*;q=0.5")
-	resp, err := hc.Do(req)
-	if err != nil {
-		return Doc{}, err
+	var resp *http.Response
+	// a site that says "too many requests" is asked again after a pause
+	for try := 0; ; try++ {
+		resp, err = hc.Do(req)
+		if err != nil {
+			return Doc{}, err
+		}
+		if resp.StatusCode != http.StatusTooManyRequests || try == 3 {
+			break
+		}
+		resp.Body.Close()
+		wait := time.Duration(5<<try) * time.Second
+		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 && s <= 120 {
+			wait = time.Duration(s) * time.Second
+		}
+		select {
+		case <-ctx.Done():
+			return Doc{}, ctx.Err()
+		case <-time.After(wait):
+		}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
