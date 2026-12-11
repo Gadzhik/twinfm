@@ -118,12 +118,20 @@ func (c *Client) SetContext(n int) { c.context = n }
 // "none").
 func (c *Client) SetNoThinking(on bool) {
 	if c.local != nil {
-		c.local.noThinking = on
+		c.local.noThinking.Store(on)
 	}
 }
 
 // SetMaxTokens limits a local model's answer (0: no limit), so a model
 // that repeats itself stops.
+// WithMaxTokens limits the answer of the requests made with ctx, for
+// clients shared by goroutines (SetMaxTokens is the client's own limit).
+func WithMaxTokens(ctx context.Context, n int) context.Context {
+	return context.WithValue(ctx, maxTokensKey{}, n)
+}
+
+type maxTokensKey struct{}
+
 func (c *Client) SetMaxTokens(n int) {
 	if c.local != nil {
 		c.local.maxTokens = n

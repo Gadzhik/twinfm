@@ -383,12 +383,10 @@ func (a *App) startGuide(out string, req guideRequest, items []guide.Item, repoW
 		a.runJob(fmt.Sprintf(tr("Guide: %s"), req.name), func(ctx context.Context, pr *ops.Progress) error {
 			deps := guide.Deps{
 				Ask: func(ctx context.Context, system, user string) (string, error) {
-					c.SetMaxTokens(guide.ReplyLimit(user))
-					return c.Ask(ctx, system, []ai.Turn{{User: true, Text: user}}, "medium", nil)
+					return c.Ask(ai.WithMaxTokens(ctx, guide.ReplyLimit(user)), system, []ai.Turn{{User: true, Text: user}}, "medium", nil)
 				},
 				AskJSON: func(ctx context.Context, system, user string, schema map[string]any, out any) error {
-					c.SetMaxTokens(4096)
-					return c.AskJSON(ctx, system, []ai.Turn{{User: true, Text: user}}, "medium", schema, out)
+					return c.AskJSON(ai.WithMaxTokens(ctx, 4096), system, []ai.Turn{{User: true, Text: user}}, "medium", schema, out)
 				},
 				PDFText: guidePDFText,
 				Progress: func(s string, done, total int) {

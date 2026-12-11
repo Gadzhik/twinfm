@@ -575,7 +575,7 @@ func TestBuildSmallContext(t *testing.T) {
 		b, _ := json.Marshal(v)
 		return json.Unmarshal(b, out)
 	}
-	res, err := Build(context.Background(), Options{Out: t.TempDir(), Name: "Book", Items: items, Model: "m", Budget: budget},
+	res, err := Build(context.Background(), Options{Out: t.TempDir(), Name: "Book", Items: items, Model: "m", Budget: budget, Parallel: 4},
 		Deps{Ask: ask, AskJSON: askJSON})
 	if err != nil {
 		t.Fatal(err)

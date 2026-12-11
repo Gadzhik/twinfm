@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 )
@@ -28,6 +29,10 @@ type Options struct {
 	Model     string // the model's name, for the notes in the files
 	RepoWeb   string // a cloned repository's address: links to its other files point there
 	PieceSize int    // characters per translated piece (default 2400, less for a small context)
+	// Parallel is how many chapters are translated at once (default 1): a
+	// server with several slots (LM Studio, Ollama's OLLAMA_NUM_PARALLEL)
+	// answers them together, faster in all.
+	Parallel int
 	// Budget is how many characters of material one request may carry
 	// (ai.Client.InputBudget: the model's context less the reply and the
 	// instructions); 0 means 9,000. Glossary and frame requests are cut to
@@ -102,6 +107,7 @@ type builder struct {
 	done  int
 	total int
 	own   func(string) (string, bool)
+	mu    sync.Mutex // the manifest and the counters, when chapters are translated at once
 }
 
 // ownWeb turns a web address of one of the folder's own documents into
@@ -179,20 +185,56 @@ func Build(ctx context.Context, opt Options, deps Deps) (Result, error) {
 	if err := b.glossaries(ctx); err != nil && ctx.Err() != nil {
 		return Result{}, ctx.Err()
 	}
-	// 3. the translations, piece by piece
+	// 3. the translations, piece by piece; with Parallel, several
+	// chapters at once (each chapter's pieces stay in order)
 	b.total = b.done + b.piecesLeft()
+	type job struct {
+		c  *chapter
+		to string
+	}
+	var jobs []job
 	for _, c := range b.m.Chapters {
 		if c.Err != "" {
 			continue
 		}
 		for _, to := range Langs {
-			if to == c.Lang {
-				continue
-			}
-			if err := b.translate(ctx, c, to); err != nil {
-				return Result{}, err
+			if to != c.Lang && !c.Done[to] {
+				jobs = append(jobs, job{c, to})
 			}
 		}
+	}
+	tctx, stop := context.WithCancel(ctx)
+	var (
+		wg       sync.WaitGroup
+		errOnce  sync.Once
+		firstErr error
+		next     = make(chan job)
+	)
+	for range max(1, b.opt.Parallel) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range next {
+				if err := b.translate(tctx, j.c, j.to); err != nil {
+					errOnce.Do(func() { firstErr = err; stop() })
+				}
+			}
+		}()
+	}
+	for _, j := range jobs {
+		if tctx.Err() != nil {
+			break
+		}
+		next <- j
+	}
+	close(next)
+	wg.Wait()
+	stop()
+	if firstErr != nil {
+		if ctx.Err() != nil {
+			return Result{}, ctx.Err()
+		}
+		return Result{}, firstErr
 	}
 	// 4. the frame: an introduction and a line before each chapter
 	b.progress("introduction")
@@ -318,6 +360,12 @@ func (m *manifest) init() {
 }
 
 func (b *builder) save() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.saveLocked()
+}
+
+func (b *builder) saveLocked() {
 	raw, _ := json.MarshalIndent(b.m, "", "  ")
 	_ = os.WriteFile(filepath.Join(b.dir, "manifest.json"), raw, 0o644)
 }
@@ -348,7 +396,10 @@ func (b *builder) chapterFile(c *chapter, l string) string {
 func (b *builder) original(ctx context.Context, c *chapter) error {
 	var md, title, base string
 	var srcURL *url.URL
-	if c.Own {
+	if root, ok := strings.CutPrefix(c.Source, repoFilesScheme); ok {
+		md = repoFiles(root)
+		base = filepath.Join(root, "x") // pictures are relative to the top
+	} else if c.Own {
 		raw, err := os.ReadFile(c.Source)
 		if err != nil {
 			return err
@@ -456,7 +507,12 @@ func (b *builder) chapterHead(c *chapter, l, from string) string {
 		w = headWords["en"]
 	}
 	src := c.Source
-	if c.Own {
+	if strings.HasPrefix(c.Source, repoFilesScheme) {
+		src = "the repository"
+		if b.opt.RepoWeb != "" {
+			src = "<" + b.opt.RepoWeb + ">"
+		}
+	} else if c.Own {
 		src = c.Rel
 		if b.opt.RepoWeb != "" {
 			src = "[" + c.Rel + "](" + strings.TrimSuffix(b.opt.RepoWeb, "/") + "/blob/HEAD/" + c.Rel + ")"
@@ -818,7 +874,9 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		b.mu.Lock()
 		b.progress(fmt.Sprintf("%d/%d %s → %s: %s, %d/%d", c.N, len(b.m.Chapters), langFile(c.Lang), to, c.Title, i+1, len(pieces)))
+		b.mu.Unlock()
 		prev := ""
 		if i > 0 {
 			prev = tail(w.Pieces[i-1], 600)
@@ -833,7 +891,9 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 		if err := os.WriteFile(wp, raw, 0o644); err != nil {
 			return err
 		}
+		b.mu.Lock()
 		b.done++
+		b.mu.Unlock()
 	}
 	var sb strings.Builder
 	var list []probl
@@ -859,23 +919,34 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 	if !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
+	title := ""
 	if h := firstHeading(body); h != "" && firstHeading(b.readSrc(c)) != "" {
-		c.Titles[to] = h
-	} else if c.Titles[to] == "" && c.Title != "" {
+		title = h
+	} else if c.Title != "" {
 		// the title came from the contents or the file name: translated
 		// on its own
-		tr := &Translator{Ask: b.deps.Ask, Glossary: b.m.Glossary[langFile(c.Lang)+"-"+to]}
-		if t, probs, err := tr.Piece(ctx, c.Title, c.Lang, to, ""); err == nil && len(probs) == 0 {
-			c.Titles[to] = strings.TrimSpace(strings.SplitN(t, "\n", 2)[0])
-		} else if ctx.Err() != nil {
-			return ctx.Err()
+		b.mu.Lock()
+		title = c.Titles[to]
+		b.mu.Unlock()
+		if title == "" {
+			tr := &Translator{Ask: b.deps.Ask, Glossary: b.m.Glossary[langFile(c.Lang)+"-"+to]}
+			if t, probs, err := tr.Piece(ctx, c.Title, c.Lang, to, ""); err == nil && len(probs) == 0 {
+				title = strings.TrimSpace(strings.SplitN(t, "\n", 2)[0])
+			} else if ctx.Err() != nil {
+				return ctx.Err()
+			}
 		}
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if title != "" {
+		c.Titles[to] = title
 	}
 	b.m.Problems[b.chapterFile(c, to)] = list
 	if err := b.writeChapter(c, to, body, c.Lang); err != nil {
 		return err
 	}
-	b.save()
+	b.saveLocked()
 	return nil
 }
 

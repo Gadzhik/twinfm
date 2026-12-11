@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -52,7 +53,7 @@ type localBackend struct {
 	// (reasoning_effort "none"): translation needs no thoughts, and some
 	// models think for thousands of tokens over a page. Dropped if the
 	// server refuses it.
-	noThinking bool
+	noThinking atomic.Bool
 	maxTokens  int // 0: no limit
 }
 
@@ -223,10 +224,12 @@ func (b *localBackend) chat(ctx context.Context, model string, msgs []chatMsg, s
 	if b.temperature >= 0 {
 		body["temperature"] = b.temperature
 	}
-	if b.noThinking {
+	if b.noThinking.Load() {
 		body["reasoning_effort"] = "none"
 	}
-	if b.maxTokens > 0 {
+	if n, ok := ctx.Value(maxTokensKey{}).(int); ok && n > 0 {
+		body["max_tokens"] = n
+	} else if b.maxTokens > 0 {
 		body["max_tokens"] = b.maxTokens
 	}
 	if schema != nil {
@@ -245,8 +248,8 @@ func (b *localBackend) chat(ctx context.Context, model string, msgs []chatMsg, s
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		if resp.StatusCode == http.StatusBadRequest && b.noThinking && strings.Contains(strings.ToLower(string(raw)), "reasoning") {
-			b.noThinking = false // this server does not know it: ask as usual
+		if resp.StatusCode == http.StatusBadRequest && b.noThinking.Load() && strings.Contains(strings.ToLower(string(raw)), "reasoning") {
+			b.noThinking.Store(false) // this server does not know it: ask as usual
 			return b.chat(ctx, model, msgs, schema, mode, onText, onThinking)
 		}
 		return "", &statusErr{resp.StatusCode, apiError(resp.StatusCode, raw, model)}

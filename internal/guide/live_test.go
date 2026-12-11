@@ -5,11 +5,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"twinfm/internal/ai"
+	"twinfm/internal/media"
 )
 
 // TestLiveTranslate translates the start of a real article with a real
@@ -131,6 +133,14 @@ func TestLiveBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// TWINFM_LIVE_ALL=1: every link of every document is a chapter, and so
+	// are the repository's other files
+	if os.Getenv("TWINFM_LIVE_ALL") != "" {
+		for i := range items {
+			items[i].On = true
+		}
+		items = append(items, RepoFilesItem(dir))
+	}
 	for i, it := range items {
 		t.Logf("%2d %v %s (%s)", i+1, it.On, it.Title, it.Source)
 	}
@@ -138,6 +148,9 @@ func TestLiveBuild(t *testing.T) {
 	c.SetTemperature(0)
 	c.SetNoThinking(true)
 	opt := Options{Out: out, Name: filepath.Base(strings.TrimSuffix(repo, "/")), Items: items, Model: model, RepoWeb: web, Budget: c.InputBudget()}
+	if n, err := strconv.Atoi(os.Getenv("TWINFM_LIVE_PARALLEL")); err == nil {
+		opt.Parallel = n
+	}
 	if os.Getenv("TWINFM_LIVE_PDF") != "" {
 		opt.PDF = true
 	}
@@ -145,12 +158,24 @@ func TestLiveBuild(t *testing.T) {
 	last := ""
 	deps := Deps{
 		Ask: func(ctx context.Context, system, user string) (string, error) {
-			c.SetMaxTokens(ReplyLimit(user))
-			return c.Ask(ctx, system, []ai.Turn{{User: true, Text: user}}, "medium", nil)
+			return c.Ask(ai.WithMaxTokens(ctx, ReplyLimit(user)), system, []ai.Turn{{User: true, Text: user}}, "medium", nil)
 		},
 		AskJSON: func(ctx context.Context, system, user string, schema map[string]any, out any) error {
-			c.SetMaxTokens(4096)
-			return c.AskJSON(ctx, system, []ai.Turn{{User: true, Text: user}}, "medium", schema, out)
+			return c.AskJSON(ai.WithMaxTokens(ctx, 4096), system, []ai.Turn{{User: true, Text: user}}, "medium", schema, out)
+		},
+		PDFText: func(p string) (string, error) {
+			doc, err := media.OpenPDF(p)
+			if err != nil {
+				return "", err
+			}
+			defer doc.Close()
+			var sb strings.Builder
+			for i := 0; i < doc.Pages(); i++ {
+				if t, err := doc.Text(i); err == nil {
+					sb.WriteString(t + "\n\n")
+				}
+			}
+			return sb.String(), nil
 		},
 		Progress: func(s string, done, total int) {
 			if s != last {
