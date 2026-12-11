@@ -290,23 +290,36 @@ func (a *App) gitCommit() {
 		content = container.NewBorder(top, container.NewVBox(who, form, global), nil, nil, msg)
 	}
 	d = dialog.NewCustomConfirm(tr("Commit to ")+branch, tr("Commit"), tr("Cancel"), content, func(ok bool) {
-		cancel() // a message still being written stops here
 		text := strings.TrimSpace(msg.Text)
 		if !ok {
+			cancel() // a message still being written stops here
 			return
 		}
+		// something missing: say what, then the same dialog again, with what
+		// was typed (it used to be lost with the dialog)
+		again := func(m string, at fyne.Focusable) {
+			message(a.win, tr("Commit"), m, func() {
+				showDialog(a.win, d)
+				a.win.Canvas().Focus(at)
+			})
+		}
 		if text == "" {
-			a.info(tr("Commit"), tr("Write a commit message first."))
+			again(tr("Write a commit message first."), msg)
 			return
 		}
 		var who [2]string
 		if name != nil {
 			who = [2]string{strings.TrimSpace(name.Text), strings.TrimSpace(email.Text)}
 			if who[0] == "" || !strings.Contains(who[1], "@") {
-				a.info(tr("Commit"), tr("Enter the author's name and e-mail first."))
+				at := name
+				if who[0] != "" {
+					at = email
+				}
+				again(tr("Enter the author's name and e-mail first."), at)
 				return
 			}
 		}
+		cancel()
 		toAll := global != nil && global.Checked
 		a.gitRun(tr("Committing…"), func(ctx context.Context) (string, error) {
 			if who[0] != "" {
