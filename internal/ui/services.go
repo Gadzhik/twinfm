@@ -305,10 +305,10 @@ func (v *svcView) updateStatus() {
 		s += "   " + v.busy
 	}
 	if v.mgr.Windows() {
-		v.status.SetText(s + "   " + tr("type to filter   Enter: event log   F3: status   Ctrl+S: start / stop   Ctrl+R: restart   Ctrl+E: automatic / manual start   Ctrl+I: ask Claude"))
+		v.status.SetText(s + "   " + trAI("type to filter   Enter: event log   F3: status   Ctrl+S: start / stop   Ctrl+R: restart   Ctrl+E: automatic / manual start   Ctrl+I: ask Claude"))
 		return
 	}
-	v.status.SetText(s + "   " + tr("type to filter   Enter: journal   F3: status   Ctrl+S: start / stop   Ctrl+R: restart   Ctrl+E: enable / disable   Ctrl+I: ask Claude"))
+	v.status.SetText(s + "   " + trAI("type to filter   Enter: journal   F3: status   Ctrl+S: start / stop   Ctrl+R: restart   Ctrl+E: enable / disable   Ctrl+I: ask Claude"))
 }
 
 func (v *svcView) do(verb string) {

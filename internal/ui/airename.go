@@ -82,13 +82,13 @@ func applyAIRename(entries []vfs.Entry, ans aiRename) []string {
 // the names (nil on failure or when the user backed out).
 func (a *App) askAIRename(entries []vfs.Entry, desc string, done func(names []string, note string)) {
 	if len(entries) > aiRenameMax {
-		a.info(tr("Batch rename"), fmt.Sprintf(tr("Claude renames at most %d items at a time."), aiRenameMax))
+		a.info(tr("Batch rename"), fmt.Sprintf(trAI("Claude renames at most %d items at a time."), aiRenameMax))
 		done(nil, "")
 		return
 	}
 	req := aiRenameMaterial(entries, desc)
 	a.withAI(fmt.Sprintf(tr("the description and %d names with sizes and dates"), len(entries)), len(req), func(c *ai.Client) {
-		a.runQuick(tr("Claude is thinking…"), func() (func(), error) {
+		a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {
 			var out aiRename
 			if err := c.AskJSON(context.Background(), aiRenamePrompt, []ai.Turn{{User: true, Text: req}}, "medium", aiRenameSchema, &out); err != nil {
 				return func() { a.aiError(err); done(nil, "") }, nil

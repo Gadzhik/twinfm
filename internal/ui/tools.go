@@ -461,7 +461,7 @@ func (a *App) batchRename() {
 
 	describe := newDlgEntry()
 	describe.SetPlaceHolder(tr("…or describe the new names in words, e.g. “photos as 2024-05-01 Trip 01.jpg by date”"))
-	aiBtn := widget.NewButtonWithIcon(tr("Claude (Ctrl+I)"), theme.QuestionIcon(), nil)
+	aiBtn := widget.NewButtonWithIcon(trAI("Claude (Ctrl+I)"), theme.QuestionIcon(), nil)
 	askAI := func() {
 		desc := strings.TrimSpace(describe.Text)
 		if desc == "" {
@@ -476,7 +476,7 @@ func (a *App) batchRename() {
 			}
 			aiNames = names
 			previewErr = ""
-			errLbl.SetText(strings.TrimSpace(tr("Names by Claude: check them below. Changing the mask goes back to the rules.") + "\n" + note))
+			errLbl.SetText(strings.TrimSpace(trAI("Names by Claude: check them below. Changing the mask goes back to the rules.") + "\n" + note))
 			update()
 			a.win.Canvas().Focus(describe)
 		})

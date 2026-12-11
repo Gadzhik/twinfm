@@ -129,7 +129,7 @@ func (a *App) showConflicts(root, path string, file *merge.File) *conflictView {
 	v.result.TextStyle.Monospace = true
 	v.result.onEsc = f.focus
 	v.result.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyS: v.save, fyne.KeyI: func() { v.askClaude() }}
-	v.result.SetPlaceHolder(tr("Not resolved: O, T or B takes a side, Ctrl+I asks Claude, or type the result here"))
+	v.result.SetPlaceHolder(trAI("Not resolved: O, T or B takes a side, Ctrl+I asks Claude, or type the result here"))
 	v.result.OnChanged = func(s string) {
 		if v.setting || v.cur >= len(v.cs) {
 			return
@@ -143,7 +143,7 @@ func (a *App) showConflicts(root, path string, file *merge.File) *conflictView {
 	resBox := container.NewBorder(container.NewVBox(resLabel, v.before), v.after, nil, nil, v.result)
 	split := container.NewVSplit(v.cols, resBox)
 	split.Offset = 0.5
-	v.status = widget.NewLabel(tr("O: ours   T: theirs   B: both   R: back to the markers   N / P: next / previous   Ctrl+I: Claude   Ctrl+S: save (and stage when all are resolved)   Esc: close"))
+	v.status = widget.NewLabel(trAI("O: ours   T: theirs   B: both   R: back to the markers   N / P: next / previous   Ctrl+I: Claude   Ctrl+S: save (and stage when all are resolved)   Esc: close"))
 	v.status.Truncation = fyne.TextTruncateEllipsis
 	f.SetContent(container.NewBorder(container.NewVBox(header, v.info), v.status, nil, nil, split))
 	f.onKey = v.key
@@ -371,7 +371,7 @@ func (v *conflictView) askClaude() {
 	}
 	a := v.a
 	a.withAI(fmt.Sprintf(tr("conflict %d of %s and the file around it"), v.cur+1, v.name), len(req), func(cl *ai.Client) {
-		a.runQuick(tr("Claude is thinking…"), func() (func(), error) {
+		a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {
 			var out conflictAnswer
 			if err := cl.AskJSON(context.Background(), fmt.Sprintf(conflictPrompt, lang), []ai.Turn{{User: true, Text: req}}, "high", conflictSchema, &out); err != nil {
 				return func() { a.aiError(err) }, nil

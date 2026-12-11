@@ -241,9 +241,9 @@ func (v *devView) updateStatus() {
 			s += "   ·   "
 		}
 		if devices.CanMount() {
-			s += tr("Enter: open (mounts first)   M: mount   U: unmount   E: eject   Ctrl+I: ask Claude   Esc: close")
+			s += trAI("Enter: open (mounts first)   M: mount   U: unmount   E: eject   Ctrl+I: ask Claude   Esc: close")
 		} else {
-			s += tr("Enter: open   E: safely remove   Ctrl+I: ask Claude   Esc: close")
+			s += trAI("Enter: open   E: safely remove   Ctrl+I: ask Claude   Esc: close")
 		}
 	}
 	v.status.SetText(s)

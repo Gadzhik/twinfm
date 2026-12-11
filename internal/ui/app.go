@@ -2,6 +2,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"fyne.io/fyne/v2/dialog"
 	"image/color"
@@ -137,9 +138,13 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	a.dirs = config.LoadDirHistory(cfg.DirHistoryPath())
 	vfs.RclonePath = cfg.RclonePath
 	setLanguage(cfg.Language)
+	a.setAIName()
+	if a.aiLocal() {
+		go a.probeLocal(context.Background())
+	}
 	actions = defaultActions()
 	for i := range actions {
-		actions[i].Title = tr(actions[i].Title)
+		actions[i].Title = trAI(actions[i].Title)
 	}
 	a.loadPlugins()
 	a.applyTheme()
@@ -168,7 +173,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	}
 
 	a.cmdLine = widget.NewEntry()
-	a.cmdLine.SetPlaceHolder(tr("Command line — runs in the current local directory (Enter); ? and a task in plain words: Claude writes the command"))
+	a.cmdLine.SetPlaceHolder(trAI("Command line — runs in the current local directory (Enter); ? and a task in plain words: Claude writes the command"))
 	a.cmdLine.OnSubmitted = a.runCommandLine
 
 	a.term = a.newTermPane()

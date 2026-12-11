@@ -77,7 +77,7 @@ func (a *App) aiCommandLine(task string) {
 	sb.WriteString("\nTask: " + task)
 	req := sb.String()
 	a.withAI(tr("your task, the folder's path and the selected names"), len(req), func(c *ai.Client) {
-		a.runQuick(tr("Claude is thinking…"), func() (func(), error) {
+		a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {
 			var out aiCommand
 			if err := c.AskJSON(context.Background(), aiCommandPrompt, []ai.Turn{{User: true, Text: req}}, "medium", aiCommandSchema, &out); err != nil {
 				return func() { a.aiError(err) }, nil
@@ -169,7 +169,7 @@ func (a *App) showAICommand(task string, c aiCommand, runRemote func(string)) *a
 		put.Disable()
 		copyB.Disable()
 		if c.Note == "" {
-			note.SetText(tr("Claude did not find a command for this."))
+			note.SetText(trAI("Claude did not find a command for this."))
 			note.Show()
 		}
 	}
@@ -183,7 +183,7 @@ func (a *App) showAICommand(task string, c aiCommand, runRemote func(string)) *a
 		cmd.ctrlEnter = nil // only the button, on purpose
 		hint.SetText(fmt.Sprintf(tr("Nothing runs until you press “%s”.   Esc: cancel"), runLabel))
 	}
-	d = dialog.NewCustomWithoutButtons(tr("Command from Claude"), content, a.win)
+	d = dialog.NewCustomWithoutButtons(trAI("Command from Claude"), content, a.win)
 	d.SetOnClosed(a.focusActive)
 	d.Resize(fyne.NewSize(680, 0))
 	showDialog(a.win, d)

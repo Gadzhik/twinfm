@@ -52,7 +52,7 @@ func (a *App) showSQLite(db *sqlitedb.DB, objs []sqlitedb.Object, name string) *
 	}
 	header, _ := docHeader(fmt.Sprintf(tr("SQLite — %s (read-only)"), name),
 		btn(tr("Run (Ctrl+Enter)"), theme.MediaPlayIcon(), v.run),
-		btn(tr("Claude writes SQL (Ctrl+I)"), theme.QuestionIcon(), v.askSQL),
+		btn(trAI("Claude writes SQL (Ctrl+I)"), theme.QuestionIcon(), v.askSQL),
 		btn("", theme.DocumentIcon(), v.showSchema),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		btn("", theme.CancelIcon(), fr.Close))
@@ -248,7 +248,7 @@ func (v *sqlView) setResult(res *sqlitedb.Result, note string) {
 		return
 	}
 	v.status.SetText(fmt.Sprintf("%s · %s   %s", s, res.Elapsed.Round(time.Millisecond),
-		tr("Enter: open table   type: SQL   Ctrl+Enter: run   Ctrl+I: Claude writes SQL   Ctrl+C: copy rows   F3: schema   Esc: close")))
+		trAI("Enter: open table   type: SQL   Ctrl+Enter: run   Ctrl+I: Claude writes SQL   Ctrl+C: copy rows   F3: schema   Esc: close")))
 }
 
 // copyResult copies the rows shown as tab-separated text.
@@ -312,7 +312,7 @@ func (v *sqlView) askSQL() {
 	}
 	req := "<schema>\n" + schema + "</schema>\n\nQuestion: " + q
 	v.a.withAI(tr("the database's schema (no rows) and your question"), len(req), func(c *ai.Client) {
-		v.status.SetText(tr("Claude is writing the query…"))
+		v.status.SetText(trAI("Claude is writing the query…"))
 		go func() {
 			var out aiSQL
 			err := c.AskJSON(v.ctx, sqlSystemPrompt, []ai.Turn{{User: true, Text: req}}, "medium", sqlSchemaJSON, &out)

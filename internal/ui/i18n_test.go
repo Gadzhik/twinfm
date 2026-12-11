@@ -60,7 +60,7 @@ func TestTranslations(t *testing.T) {
 				return true
 			}
 			id, ok := c.Fun.(*ast.Ident)
-			if !ok || (id.Name != "tr" && id.Name != "plural") {
+			if !ok || (id.Name != "tr" && id.Name != "trAI" && id.Name != "plural") {
 				return true
 			}
 			arg := c.Args[len(c.Args)-1]

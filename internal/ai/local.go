@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Errors of local servers.
@@ -543,4 +544,43 @@ func (b *localBackend) embed(ctx context.Context, model string, texts []string) 
 		out[idx] = d.Embedding
 	}
 	return out, nil
+}
+
+// trimNote marks where material was left out to fit the context.
+const trimNote = "\n…\n(%d characters are left out here: they do not fit into the model's context)\n…\n"
+
+// fit shortens the longest turn (the material, as a rule) when the
+// conversation does not fit into a local model's context, keeping its
+// beginning and its end (where the question is). It returns how many
+// characters were left out.
+func (c *Client) fit(system string, turns []Turn) ([]Turn, int) {
+	budget := c.InputBudget() - len(system)
+	total, big := 0, 0
+	for i, t := range turns {
+		total += len(t.Text)
+		if len(t.Text) > len(turns[big].Text) {
+			big = i
+		}
+	}
+	over := total - budget
+	if over <= 0 || len(turns) == 0 {
+		return turns, 0
+	}
+	s := turns[big].Text
+	tail := min(2000, len(s)/4)
+	head := len(s) - tail - over - len(trimNote) - 10
+	if head < 0 {
+		head = 0
+	}
+	for head > 0 && !utf8.RuneStart(s[head]) {
+		head--
+	}
+	cutEnd := len(s) - tail
+	for cutEnd < len(s) && !utf8.RuneStart(s[cutEnd]) {
+		cutEnd++
+	}
+	dropped := cutEnd - head
+	out := append([]Turn(nil), turns...)
+	out[big].Text = s[:head] + fmt.Sprintf(trimNote, dropped) + s[cutEnd:]
+	return out, dropped
 }

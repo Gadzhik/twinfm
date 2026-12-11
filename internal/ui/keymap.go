@@ -104,7 +104,7 @@ func defaultActions() []Action {
 		{"git_toggle", "Show git status in panels", "Git", nil, (*App).toggleGit},
 		// AI
 		{"ai_ask", "Ask Claude about the selection…", "AI", []string{"Ctrl+I"}, (*App).askClaude},
-		{"ai_settings", "Claude (AI) settings…", "AI", nil, func(a *App) { a.showAISettings(nil, nil) }},
+		{"ai_settings", "AI settings (Claude or a local model)…", "AI", nil, func(a *App) { a.showAISettings(nil, nil) }},
 		// plugins
 		{"plugins", "Manage plugins…", "Plugins", nil, (*App).showPlugins},
 		{"plugins_reload", "Reload plugins", "Plugins", nil, (*App).reloadPlugins},

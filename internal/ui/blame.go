@@ -131,7 +131,7 @@ func (v *blameView) updateStatus() {
 		s = fmt.Sprintf("%s  %s  %s  «%s»", l.Short(), l.Date.Format("2006-01-02 15:04"), l.Author, l.Summary)
 	}
 	v.status.SetText(fmt.Sprintf(tr("line %d"), l.Num) + ":  " + s + "   " +
-		tr("Enter: what the commit changed   Ctrl+I: ask Claude why   Esc: close"))
+		trAI("Enter: what the commit changed   Ctrl+I: ask Claude why   Esc: close"))
 }
 
 func (v *blameView) goRow(i int) {

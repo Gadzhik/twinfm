@@ -53,6 +53,9 @@ type Client struct {
 	// OnThinking (may be nil) is told when a model starts reasoning
 	// before it answers (local reasoning models think for a while).
 	OnThinking func()
+	// OnTrim (may be nil) is told how many characters were left out to
+	// fit a local model's context.
+	OnTrim func(dropped int)
 }
 
 // Local tells whether the client talks to a local server.
@@ -88,6 +91,14 @@ func (c *Client) InputBudget() int {
 	// instructions and the chat template
 	b := (n*3/4 - 1000) * 3
 	return max(b, 2000)
+}
+
+func (c *Client) fitted(system string, turns []Turn) []Turn {
+	turns, dropped := c.fit(system, turns)
+	if dropped > 0 && c.OnTrim != nil {
+		c.OnTrim(dropped)
+	}
+	return turns
 }
 
 // SetContext sets the local model's context in tokens (0 unknown).
@@ -131,7 +142,7 @@ func (c *Client) Ask(ctx context.Context, system string, turns []Turn, effort st
 // outputs) and decodes it into out.
 func (c *Client) AskJSON(ctx context.Context, system string, turns []Turn, effort string, schema map[string]any, out any) error {
 	if c.local != nil {
-		return c.local.askJSON(ctx, c.Model, system, turns, schema, out, c.OnThinking)
+		return c.local.askJSON(ctx, c.Model, system, c.fitted(system, turns), schema, out, c.OnThinking)
 	}
 	text, err := c.ask(ctx, system, turns, effort, schema, nil)
 	if err != nil {
@@ -145,7 +156,7 @@ func (c *Client) AskJSON(ctx context.Context, system string, turns []Turn, effor
 
 func (c *Client) ask(ctx context.Context, system string, turns []Turn, effort string, schema map[string]any, onText func(string)) (string, error) {
 	if c.local != nil {
-		return c.local.ask(ctx, c.Model, system, turns, onText, c.OnThinking)
+		return c.local.ask(ctx, c.Model, system, c.fitted(system, turns), onText, c.OnThinking)
 	}
 	msgs := make([]anthropic.BetaMessageParam, 0, len(turns))
 	for _, t := range turns {

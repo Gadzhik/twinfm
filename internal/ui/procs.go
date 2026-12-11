@@ -377,7 +377,7 @@ func (v *procView) updateStatus() {
 	if v.mine {
 		s += " · " + tr("only mine")
 	}
-	v.status.SetText(s + "   " + tr("type to filter (name, command, user, PID, :port)   Enter: the program's folder   F3: details   Del: end   Shift+Del: kill   Ctrl+I: ask Claude"))
+	v.status.SetText(s + "   " + trAI("type to filter (name, command, user, PID, :port)   Enter: the program's folder   F3: details   Del: end   Shift+Del: kill   Ctrl+I: ask Claude"))
 }
 
 // end asks, then ends the process: politely, or at once with force.

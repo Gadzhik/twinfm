@@ -204,7 +204,7 @@ func (a *App) openLogView(v *logView, run func()) *logView {
 		return b
 	}
 	v.pauseB = low(tr("Pause"), theme.MediaPauseIcon(), v.togglePause)
-	askB := widget.NewButtonWithIcon(tr("Ask Claude (Ctrl+I)"), theme.QuestionIcon(), func() { v.askClaude() })
+	askB := widget.NewButtonWithIcon(trAI("Ask Claude (Ctrl+I)"), theme.QuestionIcon(), func() { v.askClaude() })
 	askB.Importance = widget.LowImportance
 	header, _ := docHeader(tr("Log — ")+v.title,
 		v.pauseB,
@@ -478,7 +478,7 @@ func (v *logView) updateStatus() {
 	if v.paused {
 		s += "   ·   " + fmt.Sprintf(tr("paused: %d new lines wait"), len(v.pending))
 	}
-	v.status.SetText(s + "   ·   " + tr("Ctrl+End: follow the end   Ctrl+I: ask Claude   Esc: close"))
+	v.status.SetText(s + "   ·   " + trAI("Ctrl+End: follow the end   Ctrl+I: ask Claude   Esc: close"))
 }
 
 // run reads the end of the files, then what is added to them.
@@ -611,7 +611,7 @@ func (v *logView) askClaude() *askView {
 		idx = idx[len(idx)-logAskLines:]
 	}
 	if len(idx) == 0 {
-		v.a.info(tr("Ask Claude"), tr("There are no lines to send."))
+		v.a.info(trAI("Ask Claude"), tr("There are no lines to send."))
 		return nil
 	}
 	var sb strings.Builder

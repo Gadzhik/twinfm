@@ -258,11 +258,11 @@ func (a *App) gitCommit() {
 	msg := newDlgEntry()
 	msg.MultiLine = true
 	msg.Wrapping = fyne.TextWrapWord
-	msg.SetPlaceHolder(tr("Commit message (Ctrl+Enter commits, Ctrl+I: Claude writes it)"))
+	msg.SetPlaceHolder(trAI("Commit message (Ctrl+Enter commits, Ctrl+I: Claude writes it)"))
 	msg.SetMinRowsVisible(4)
 	var d *dialog.ConfirmDialog
 	ctx, cancel := context.WithCancel(context.Background())
-	aiBtn := widget.NewButtonWithIcon(tr("Write with Claude (Ctrl+I)"), theme.DocumentCreateIcon(), nil)
+	aiBtn := widget.NewButtonWithIcon(trAI("Write with Claude (Ctrl+I)"), theme.DocumentCreateIcon(), nil)
 	aiNote := widget.NewLabel("")
 	aiNote.Wrapping = fyne.TextWrapWord
 	aiNote.Hide()
@@ -447,10 +447,10 @@ func (a *App) aiCommitMessage(ctx context.Context, st *gitstat.Status, all bool,
 			if len(diff) > aiMaxDiff {
 				// said in the dialog and in the request, never silently
 				diff = diff[:aiMaxDiff]
-				cut = fmt.Sprintf(tr("The changes are large: Claude sees the first %s of them."), humanSize(aiMaxDiff))
+				cut = fmt.Sprintf(trAI("The changes are large: Claude sees the first %s of them."), humanSize(aiMaxDiff))
 			}
 			a.withAI(tr("the changes to commit"), len(diff), func(c *ai.Client) {
-				setNote(strings.TrimSpace(tr("Claude is writing…") + "  " + cut))
+				setNote(strings.TrimSpace(trAI("Claude is writing…") + "  " + cut))
 				go func() {
 					var sb strings.Builder
 					text, err := c.Ask(ctx, commitSystemPrompt, []ai.Turn{{User: true, Text: commitRequest(st.Branch, subjects, notes, diff, cut != "")}}, "low",
@@ -475,7 +475,7 @@ func (a *App) aiCommitMessage(ctx context.Context, st *gitstat.Status, all bool,
 							return
 						}
 						msg.SetText(text)
-						setNote(strings.TrimSpace(tr("Written by Claude: check it before committing.") + "  " + cut))
+						setNote(strings.TrimSpace(trAI("Written by Claude: check it before committing.") + "  " + cut))
 						a.win.Canvas().Focus(msg)
 					})
 				}()

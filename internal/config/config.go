@@ -43,33 +43,40 @@ type PanelState struct {
 
 // Config is the full settings file.
 type Config struct {
-	Bookmarks     []Bookmark        `json:"bookmarks"`
-	Hotkeys       map[string]string `json:"hotkeys,omitempty"` // action id -> "Ctrl+T, F5" (overrides)
-	UserCommands  []UserCommand     `json:"user_commands,omitempty"`
-	Connections   []vfs.ConnParams  `json:"connections"`
-	Left          PanelState        `json:"left"`
-	Right         PanelState        `json:"right"`
-	ShowHidden    bool              `json:"show_hidden"`
-	HideGit       bool              `json:"hide_git,omitempty"` // no git colours / branch in local folders
-	RclonePath    string            `json:"rclone_path,omitempty"`
-	AIModel       string            `json:"ai_model,omitempty"`   // "" = ai.DefaultModel
-	AISendOK      bool              `json:"ai_send_ok,omitempty"` // do not ask before sending files to Claude
-	Language      string            `json:"language,omitempty"`   // "" = English, "ru", "system" = the system's
-	Theme         string            `json:"theme"`                // "dark", "light", "" = system
-	UseTrash      bool              `json:"use_trash"`
-	ConfirmDelete bool              `json:"confirm_delete"`
-	WindowW       float32           `json:"window_w"`
-	WindowH       float32           `json:"window_h"`
-	Split         float64           `json:"split"`
-	MDMode        string            `json:"md_mode,omitempty"`          // edit, split, read
-	Editor        string            `json:"editor,omitempty"`           // external editor command; "" = built-in
-	EditorMode    string            `json:"editor_mode,omitempty"`      // auto, panel (embedded terminal), window
-	PluginsOff    []string          `json:"plugins_disabled,omitempty"` // plugin file names (without .js) that are not run
-	TermShell     string            `json:"term_shell,omitempty"`
-	TermSplit     float64           `json:"term_split"`
-	ClassicIcons  bool              `json:"classic_icons"` // built-in icons instead of the system theme
-	CheckUpdates  bool              `json:"check_updates"` // ask GitHub for a new release at start (once a day)
-	UpdateChecked time.Time         `json:"update_checked,omitempty"`
+	Bookmarks    []Bookmark        `json:"bookmarks"`
+	Hotkeys      map[string]string `json:"hotkeys,omitempty"` // action id -> "Ctrl+T, F5" (overrides)
+	UserCommands []UserCommand     `json:"user_commands,omitempty"`
+	Connections  []vfs.ConnParams  `json:"connections"`
+	Left         PanelState        `json:"left"`
+	Right        PanelState        `json:"right"`
+	ShowHidden   bool              `json:"show_hidden"`
+	HideGit      bool              `json:"hide_git,omitempty"` // no git colours / branch in local folders
+	RclonePath   string            `json:"rclone_path,omitempty"`
+	AIModel      string            `json:"ai_model,omitempty"`   // "" = ai.DefaultModel
+	AISendOK     bool              `json:"ai_send_ok,omitempty"` // do not ask before sending files to Claude
+	// a local model server (LM Studio, Ollama…) instead of Claude
+	AIProvider     string    `json:"ai_provider,omitempty"`      // "" = Claude, "local"
+	AILocalURL     string    `json:"ai_local_url,omitempty"`     // "" = LM Studio's
+	AILocalModel   string    `json:"ai_local_model,omitempty"`   // "" = the loaded one
+	AILocalVision  string    `json:"ai_local_vision,omitempty"`  // for pictures; "" = AILocalModel
+	AILocalEmbed   string    `json:"ai_local_embed,omitempty"`   // for search by meaning; "" = the first embedding model
+	AILocalContext int       `json:"ai_local_context,omitempty"` // tokens; 0 = as the server says
+	Language       string    `json:"language,omitempty"`         // "" = English, "ru", "system" = the system's
+	Theme          string    `json:"theme"`                      // "dark", "light", "" = system
+	UseTrash       bool      `json:"use_trash"`
+	ConfirmDelete  bool      `json:"confirm_delete"`
+	WindowW        float32   `json:"window_w"`
+	WindowH        float32   `json:"window_h"`
+	Split          float64   `json:"split"`
+	MDMode         string    `json:"md_mode,omitempty"`          // edit, split, read
+	Editor         string    `json:"editor,omitempty"`           // external editor command; "" = built-in
+	EditorMode     string    `json:"editor_mode,omitempty"`      // auto, panel (embedded terminal), window
+	PluginsOff     []string  `json:"plugins_disabled,omitempty"` // plugin file names (without .js) that are not run
+	TermShell      string    `json:"term_shell,omitempty"`
+	TermSplit      float64   `json:"term_split"`
+	ClassicIcons   bool      `json:"classic_icons"` // built-in icons instead of the system theme
+	CheckUpdates   bool      `json:"check_updates"` // ask GitHub for a new release at start (once a day)
+	UpdateChecked  time.Time `json:"update_checked,omitempty"`
 
 	mu   sync.Mutex
 	path string

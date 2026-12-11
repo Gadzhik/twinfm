@@ -51,6 +51,9 @@ type askView struct {
 	send   *widget.Button
 	status *widget.Label
 	last   string // the last answer, for Copy
+	// trimmed: characters of the material a local model's context had
+	// no room for
+	trimmed int
 }
 
 // askClaude opens a conversation about the selection, or the file under
@@ -194,7 +197,7 @@ func (a *App) showAsk(title, material, what string) *askView {
 		b.Importance = widget.LowImportance
 		return b
 	}
-	header, _ := docHeader(tr("Claude — ")+title,
+	header, _ := docHeader(trAI("Claude — ")+title,
 		low(tr("Copy answer"), theme.ContentCopyIcon(), func() {
 			if v.last != "" {
 				a.win.Clipboard().SetContent(v.last)
@@ -235,6 +238,9 @@ func (v *askView) focusInput() { v.a.win.Canvas().Focus(v.input) }
 
 func (v *askView) setStatus(extra string) {
 	s := fmt.Sprintf(tr("%s (%s) go along with the first question · %s"), v.what, humanSize(int64(v.size)), v.a.aiModel())
+	if v.trimmed > 0 {
+		s += "   ·   " + fmt.Sprintf(tr("%s left out to fit the context"), humanSize(int64(v.trimmed)))
+	}
 	if extra != "" {
 		s = extra + "   ·   " + s
 	}
@@ -277,12 +283,35 @@ func (v *askView) ask() {
 			text = "<material>\n" + v.context + "</material>\n\n" + q
 		}
 		turns := append(append([]ai.Turn(nil), v.turns...), ai.Turn{User: true, Text: text})
-		v.setStatus(tr("Claude is writing…"))
+		v.setStatus(trAI("Claude is writing…"))
 		ctx := v.ctx
+		c.OnThinking = func() {
+			uiDo(func() {
+				if ctx.Err() == nil {
+					v.setStatus(fmt.Sprintf(tr("%s is thinking…"), c.Name()))
+				}
+			})
+		}
+		c.OnTrim = func(n int) {
+			uiDo(func() {
+				if ctx.Err() == nil {
+					v.trimmed = n
+				}
+			})
+		}
 		go func() {
 			var sb strings.Builder
 			var shown time.Time
+			writing := false
 			reply, err := c.Ask(ctx, askSystemPrompt, turns, "medium", func(piece string) {
+				if !writing {
+					writing = true
+					uiDo(func() {
+						if ctx.Err() == nil {
+							v.setStatus(trAI("Claude is writing…"))
+						}
+					})
+				}
 				sb.WriteString(piece)
 				if time.Since(shown) < 80*time.Millisecond {
 					return // markdown is parsed again for each update: not too often

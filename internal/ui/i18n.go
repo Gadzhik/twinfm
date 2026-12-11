@@ -67,6 +67,19 @@ func tr(s string) string {
 	return s
 }
 
+// aiName is what the AI is called in the interface: Claude, or the local
+// model's name.
+var aiName = "Claude"
+
+// trAI translates s and names the AI in use where it says Claude.
+func trAI(s string) string {
+	t := tr(s)
+	if aiName == "Claude" {
+		return t
+	}
+	return strings.ReplaceAll(t, "Claude", aiName)
+}
+
 // trGroup translates the name of a command group (a menu): "View" the
 // menu and "View" the command (F3) are different words in Russian.
 func trGroup(g string) string {

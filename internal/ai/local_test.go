@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"twinfm/internal/ai/aitest"
 )
@@ -214,5 +215,27 @@ func TestLiveLocal(t *testing.T) {
 		} else {
 			t.Logf("embed: %v", err)
 		}
+	}
+}
+
+func TestLocalFit(t *testing.T) {
+	srv := aitest.NewLocal("ok")
+	defer srv.Close()
+	c := NewLocal(LocalConfig{URL: srv.API(), Model: "m", Context: 4096})
+	dropped := 0
+	c.OnTrim = func(n int) { dropped = n }
+	material := "<material>" + strings.Repeat("строка файла\n", 3000) + "</material>\n\nWHAT IS THIS?"
+	if _, err := c.Ask(context.Background(), "sys", []Turn{{User: true, Text: material}}, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	sent := srv.Requests()[0].Text()
+	if dropped == 0 || len(sent) > c.InputBudget()+500 || !strings.HasSuffix(strings.TrimSpace(sent), "WHAT IS THIS?") ||
+		!strings.HasPrefix(sent, "<material>строка") || !strings.Contains(sent, "do not fit into the model's context") || !utf8.ValidString(sent) {
+		t.Fatalf("dropped %d, sent %d chars (budget %d): %q…%q", dropped, len(sent), c.InputBudget(), sent[:40], sent[len(sent)-40:])
+	}
+	// small requests are left alone
+	dropped = 0
+	if _, err := c.Ask(context.Background(), "sys", []Turn{{User: true, Text: "hi"}}, "", nil); err != nil || dropped != 0 {
+		t.Fatal(err, dropped)
 	}
 }

@@ -25,6 +25,14 @@ func (r Request) Text() string {
 	var sb strings.Builder
 	msgs, _ := r.Body["messages"].([]any)
 	for _, m := range msgs {
+		if r, _ := m.(map[string]any)["role"].(string); r == "system" {
+			continue
+		}
+		if t, ok := m.(map[string]any)["content"].(string); ok { // the OpenAI form
+			sb.WriteString(t)
+			sb.WriteString("\n")
+			continue
+		}
 		blocks, _ := m.(map[string]any)["content"].([]any)
 		for _, b := range blocks {
 			if t, ok := b.(map[string]any)["text"].(string); ok {

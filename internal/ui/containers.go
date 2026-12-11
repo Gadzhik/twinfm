@@ -253,7 +253,7 @@ func (v *ctrView) updateStatus() {
 	if v.busy != "" {
 		s += "   " + v.busy
 	}
-	v.status.SetText(s + "   " + tr("Enter: log   S: start / stop   R: restart   P: pause   T: shell   F: files   2: images   3: volumes   F3: details   Del: remove   Ctrl+I: ask Claude"))
+	v.status.SetText(s + "   " + trAI("Enter: log   S: start / stop   R: restart   P: pause   T: shell   F: files   2: images   3: volumes   F3: details   Del: remove   Ctrl+I: ask Claude"))
 }
 
 // do runs an action on the current container, then lists them again.

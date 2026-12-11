@@ -193,7 +193,7 @@ func (v *resView) updateStatus() {
 			}
 		}
 		s = fmt.Sprintf(tr("%d images, %d not used by any container"), len(v.images), unused)
-		keys = tr("1: containers   3: volumes   U: pull again   F3: details   Del: remove   Ctrl+I: ask Claude what to clean up")
+		keys = trAI("1: containers   3: volumes   U: pull again   F3: details   Del: remove   Ctrl+I: ask Claude what to clean up")
 	} else {
 		for _, vol := range v.vols {
 			if len(vol.Users) == 0 {
@@ -201,7 +201,7 @@ func (v *resView) updateStatus() {
 			}
 		}
 		s = fmt.Sprintf(tr("%d volumes, %d not mounted by any container"), len(v.vols), unused)
-		keys = tr("1: containers   2: images   F3: details   Del: remove   Ctrl+I: ask Claude what to clean up")
+		keys = trAI("1: containers   2: images   F3: details   Del: remove   Ctrl+I: ask Claude what to clean up")
 	}
 	if v.busy != "" {
 		s += "   " + v.busy
