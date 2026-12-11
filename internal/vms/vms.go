@@ -96,7 +96,7 @@ func List(ctx context.Context) (list []VM, errs map[string]error) {
 }
 
 // ErrNeedsAdmin is Hyper-V refusing a user without the rights.
-var ErrNeedsAdmin = errors.New("Hyper-V lists machines only for administrators and the Hyper-V Administrators group")
+var ErrNeedsAdmin = errors.New("machines are listed only for administrators and the Hyper-V Administrators group")
 
 func errHyperV(err error) error {
 	s := strings.ToLower(err.Error())

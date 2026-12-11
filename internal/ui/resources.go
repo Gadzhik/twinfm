@@ -55,7 +55,7 @@ func (a *App) openResources(eng containers.Engine, kind string, p *Panel) *resVi
 		buttons = append(buttons, btn(tr("Images (2)"), nil, func() { a.openResources(eng, "images", fr.panel) }))
 	}
 	buttons = append(buttons, btn("", theme.DeleteIcon(), v.remove),
-		btn("Claude", theme.QuestionIcon(), func() { v.askClaude() }),
+		btn(aiName, theme.QuestionIcon(), func() { v.askClaude() }),
 		btn("", theme.ViewRefreshIcon(), v.refresh),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		btn("", theme.CancelIcon(), fr.Close))

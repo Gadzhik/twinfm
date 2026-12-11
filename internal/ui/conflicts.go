@@ -95,7 +95,7 @@ func (a *App) showConflicts(root, path string, file *merge.File) *conflictView {
 		low(tr("Ours (O)"), nil, func() { v.choose(merge.Ours) }),
 		low(tr("Theirs (T)"), nil, func() { v.choose(merge.Theirs) }),
 		low(tr("Both (B)"), nil, func() { v.choose(merge.Both) }),
-		low("Claude", theme.QuestionIcon(), func() { v.askClaude() }),
+		low(aiName, theme.QuestionIcon(), func() { v.askClaude() }),
 		low(tr("Save"), theme.DocumentSaveIcon(), v.save),
 		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),
 		low("", theme.CancelIcon(), f.Close))

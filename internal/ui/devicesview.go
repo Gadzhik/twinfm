@@ -60,7 +60,7 @@ func (a *App) showDevices() *devView {
 		mountB,
 		unmountB,
 		btn(tr("Eject (E)"), theme.UploadIcon(), v.eject),
-		btn("Claude", theme.QuestionIcon(), func() { v.askClaude() }),
+		btn(aiName, theme.QuestionIcon(), func() { v.askClaude() }),
 		btn("", theme.ViewRefreshIcon(), func() { go v.load() }),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		btn("", theme.CancelIcon(), fr.Close))

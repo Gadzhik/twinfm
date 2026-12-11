@@ -69,7 +69,7 @@ func (a *App) openServices(mgr services.Manager) *svcView {
 		btn("", theme.MediaPlayIcon(), v.startStop),
 		btn("", theme.MediaReplayIcon(), func() { v.do("restart") }),
 		btn("", theme.ListIcon(), func() { v.journal() }),
-		btn("Claude", theme.QuestionIcon(), func() { v.askClaude() }),
+		btn(aiName, theme.QuestionIcon(), func() { v.askClaude() }),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		btn("", theme.CancelIcon(), fr.Close))
 	v.title = title

@@ -456,3 +456,18 @@ func TestSlowHint(t *testing.T) {
 		t.Errorf("hint for a model not loaded: %q", h)
 	}
 }
+
+// With a local model the AI buttons and titles carry its name, but the
+// settings item still names both choices.
+func TestLocalNames(t *testing.T) {
+	defer func() { aiName = "Claude" }()
+	aiName = "qwen3.5-9b"
+	if s := trAI("Ask Claude about the selection…"); !strings.Contains(s, "qwen3.5-9b") {
+		t.Error(s)
+	}
+	for _, act := range defaultActions() {
+		if act.ID == "ai_settings" && !strings.Contains(tr(act.Title), "Claude") {
+			t.Error("settings title")
+		}
+	}
+}

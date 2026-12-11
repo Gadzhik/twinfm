@@ -491,7 +491,7 @@ func (a *App) batchRename() {
 		widget.NewFormItem("", regex),
 		widget.NewFormItem(tr("Case"), caseSel),
 		widget.NewFormItem(tr("Counter start / width"), container.NewGridWithColumns(2, start, width)),
-		widget.NewFormItem("Claude", container.NewBorder(nil, nil, nil, aiBtn, describe)),
+		widget.NewFormItem(aiName, container.NewBorder(nil, nil, nil, aiBtn, describe)),
 	)
 	content := container.NewBorder(container.NewVBox(help, form, errLbl), nil, nil, nil, preview)
 	var d *dialog.ConfirmDialog

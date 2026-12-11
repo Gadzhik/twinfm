@@ -121,7 +121,7 @@ func (a *App) openProcesses() *procView {
 		mineB,
 		btn("", theme.DeleteIcon(), func() { v.end(false) }),
 		btn("", theme.InfoIcon(), v.details),
-		btn("Claude", theme.QuestionIcon(), func() { v.askClaude() }),
+		btn(aiName, theme.QuestionIcon(), func() { v.askClaude() }),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		btn("", theme.CancelIcon(), fr.Close))
 	names := []string{tr("PID"), tr("Name"), tr("User"), tr("CPU"), tr("Memory"), tr("Ports"), tr("Command line")}

@@ -65,7 +65,7 @@ func (a *App) showBlame(root, path string, ls []gitstat.BlameLine) *blameView {
 	}
 	header, _ := docHeader(tr("Blame — ")+v.name,
 		low(tr("Changes"), theme.DocumentIcon(), v.open),
-		low("Claude", theme.QuestionIcon(), func() { v.askClaude() }),
+		low(aiName, theme.QuestionIcon(), func() { v.askClaude() }),
 		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),
 		low("", theme.CancelIcon(), f.Close))
 	width := len(strconv.Itoa(len(ls)))

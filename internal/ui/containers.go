@@ -67,7 +67,7 @@ func (a *App) openContainersIn(eng containers.Engine, p *Panel) *ctrView {
 		btn("", theme.FolderOpenIcon(), v.files),
 		btn(tr("Images (2)"), nil, func() { a.openResources(v.eng, "images", fr.panel) }),
 		btn(tr("Volumes (3)"), nil, func() { a.openResources(v.eng, "volumes", fr.panel) }),
-		btn("Claude", theme.QuestionIcon(), func() { v.askClaude() }),
+		btn(aiName, theme.QuestionIcon(), func() { v.askClaude() }),
 		btn("", theme.ViewRefreshIcon(), v.refresh),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		btn("", theme.CancelIcon(), fr.Close))

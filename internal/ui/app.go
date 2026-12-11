@@ -144,6 +144,10 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	}
 	actions = defaultActions()
 	for i := range actions {
+		if actions[i].ID == "ai_settings" { // names both choices
+			actions[i].Title = tr(actions[i].Title)
+			continue
+		}
 		actions[i].Title = trAI(actions[i].Title)
 	}
 	a.loadPlugins()
