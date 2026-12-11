@@ -1,0 +1,296 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"runtime"
+	"strings"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+
+	"twinfm/internal/ai"
+	"twinfm/internal/vfs"
+)
+
+// Write a script (Alt+Shift+W): a task in words becomes a script file in
+// the current folder. It runs only when the user says so.
+
+type scriptLang struct {
+	Name, Ext string
+	// run is the command line running file name in the terminal (or on
+	// a server).
+	run func(name string) string
+}
+
+var scriptLangs = []scriptLang{
+	{"PowerShell", ".ps1", func(n string) string {
+		return "powershell -NoProfile -ExecutionPolicy Bypass -File " + quoteArg(n)
+	}},
+	{"Python", ".py", func(n string) string {
+		if runtime.GOOS == "windows" {
+			return "python " + quoteArg(n)
+		}
+		return "python3 " + quoteArg(n)
+	}},
+	{"Bash", ".sh", func(n string) string { return "bash " + quoteArg(n) }},
+	{"cmd (batch)", ".cmd", func(n string) string { return "cmd /c " + quoteArg(n) }},
+}
+
+// quoteArg quotes a file name for the shells the terminal runs.
+func quoteArg(n string) string {
+	if !strings.ContainsAny(n, " &()[]{};'\"$`!^%") {
+		return n
+	}
+	return `"` + n + `"`
+}
+
+type aiScript struct {
+	FileName    string `json:"file_name"`
+	Script      string `json:"script"`
+	Explanation string `json:"explanation"`
+	Risk        string `json:"risk"`
+	Note        string `json:"note"`
+}
+
+var aiScriptSchema = map[string]any{
+	"type": "object",
+	"properties": map[string]any{
+		"file_name":   map[string]any{"type": "string", "description": "A short file name for the script with its extension, no folders"},
+		"script":      map[string]any{"type": "string", "description": "The whole script, with short comments; empty when the task cannot be done"},
+		"explanation": map[string]any{"type": "string", "description": "What the script does, in a few lines, in the user's language"},
+		"risk":        map[string]any{"type": "string", "enum": []string{"read_only", "changes", "dangerous"}},
+		"note":        map[string]any{"type": "string", "description": "What to check or change before running it (paths, parameters), or why there is no script; empty if nothing"},
+	},
+	"required":             []string{"file_name", "script", "explanation", "risk", "note"},
+	"additionalProperties": false,
+}
+
+const aiScriptPrompt = `You write a script for a task the user describes, in the language given, for the operating system given. The script will be saved in the user's current folder and run from there.
+
+Write a complete, working script that does exactly the task: no more. Use what comes with the language and the system, or very common tools. Quote paths safely. Put the values the user may want to change (folders, patterns, limits) as clearly named variables at the top. Print what the script does as it goes. Stop on errors instead of going on. For anything that deletes or overwrites, make the script show what it would do first, or ask before doing it, unless the task says otherwise.
+risk: read_only when the script only reads or reports; changes when it creates, moves or changes files in an ordinary way; dangerous when its effect is hard to undo or reaches beyond the folder.
+If the task is unclear or cannot be done, leave script empty and say why in note. Write the explanation, the note and the comments in the language of the task.`
+
+func defaultScriptLang() int {
+	if runtime.GOOS == "windows" {
+		return 0
+	}
+	return 2
+}
+
+// writeScript asks for the task and the language.
+func (a *App) writeScript() {
+	p := a.activePanel()
+	t := p.tab()
+	if t.fs.ReadOnly() {
+		a.showError(vfs.ErrReadOnly)
+		return
+	}
+	task := newDlgEntry()
+	task.MultiLine = true
+	task.Wrapping = fyne.TextWrapWord
+	task.SetMinRowsVisible(4)
+	task.SetPlaceHolder(tr("What should the script do? For example: copy the photos of each month into a folder named like 2024-05"))
+	var names []string
+	for _, l := range scriptLangs {
+		names = append(names, l.Name)
+	}
+	lang := widget.NewSelect(names, nil)
+	lang.SetSelectedIndex(defaultScriptLang())
+	where := widget.NewLabel(fmt.Sprintf(tr("Saved in %s"), t.Display()))
+	where.Truncation = fyne.TextTruncateEllipsis
+	var d *dialog.ConfirmDialog
+	d = dialog.NewCustomConfirm(tr("Write a script"), tr("Write"), tr("Cancel"),
+		container.NewVBox(widget.NewForm(widget.NewFormItem(tr("Task"), task), widget.NewFormItem(tr("Language"), lang)), where),
+		func(ok bool) {
+			if !ok || strings.TrimSpace(task.Text) == "" {
+				a.focusActive()
+				return
+			}
+			a.askScript(strings.TrimSpace(task.Text), scriptLangs[lang.SelectedIndex()])
+		}, a.win)
+	task.ctrlEnter = func() { d.Confirm() }
+	task.onEsc = func() { d.Dismiss() }
+	d.Resize(fyne.NewSize(640, 0))
+	showDialog(a.win, d)
+	a.win.Canvas().Focus(task)
+}
+
+func (a *App) askScript(task string, lang scriptLang) {
+	p := a.activePanel()
+	t := p.tab()
+	f, dir := t.fs, t.path
+	osName := runtime.GOOS
+	if _, remote := f.(vfs.Runner); remote {
+		osName = "the server's (most likely Linux)"
+	}
+	var sel []string
+	for _, it := range p.selectedItems() {
+		sel = append(sel, it.Entry.Name)
+		if len(sel) == 50 {
+			break
+		}
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "Operating system: %s\nLanguage: %s (%s)\nCurrent folder: %s\n", osName, lang.Name, lang.Ext, locDisplay(f, dir))
+	if len(sel) > 0 {
+		sb.WriteString("Selected (or under the cursor): " + strings.Join(sel, ", ") + "\n")
+	}
+	sb.WriteString("\nTask: " + task)
+	req := sb.String()
+	a.withAI(tr("your task, the folder's path and the selected names"), len(req), func(c *ai.Client) {
+		a.runQuick(trAI("Claude is writing the script…"), func() (func(), error) {
+			var out aiScript
+			if err := c.AskJSON(context.Background(), aiScriptPrompt, []ai.Turn{{User: true, Text: req}}, "high", aiScriptSchema, &out); err != nil {
+				return func() { a.aiError(err) }, nil
+			}
+			return func() { a.showScript(task, lang, f, dir, out) }, nil
+		})
+	}, a.focusActive)
+}
+
+// scriptDialog is the proposed script's dialog (its parts, for tests).
+type scriptDialog struct {
+	d          *dialog.CustomDialog
+	name, body *dlgEntry
+	save, run  *widget.Button
+}
+
+// showScript shows the script to edit, save, and run if wanted.
+func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s aiScript) *scriptDialog {
+	name := newDlgEntry()
+	fn := strings.TrimSpace(vfs.Base(strings.ReplaceAll(s.FileName, `\`, "/")))
+	if fn == "" || fn == "." || fn == "/" {
+		fn = "script" + lang.Ext
+	}
+	if !strings.HasSuffix(strings.ToLower(fn), lang.Ext) {
+		fn += lang.Ext
+	}
+	name.SetText(fn)
+	body := newDlgEntry()
+	body.MultiLine = true
+	body.TextStyle.Monospace = true
+	body.SetText(s.Script)
+	body.SetMinRowsVisible(14)
+	taskL := widget.NewLabel(task)
+	taskL.TextStyle.Italic = true
+	taskL.Wrapping = fyne.TextWrapWord
+	expl := widget.NewLabel(s.Explanation)
+	expl.Wrapping = fyne.TextWrapWord
+	risk := widget.NewLabel("")
+	risk.Wrapping = fyne.TextWrapWord
+	switch s.Risk {
+	case "read_only":
+		risk.SetText(tr("Only reads: changes nothing."))
+		risk.Importance = widget.SuccessImportance
+	case "dangerous":
+		risk.SetText(tr("Dangerous: what it does is hard or impossible to undo. Read it before running."))
+		risk.Importance = widget.DangerImportance
+	default:
+		risk.SetText(tr("Changes files or settings."))
+		risk.Importance = widget.WarningImportance
+	}
+	note := widget.NewLabel(s.Note)
+	note.Wrapping = fyne.TextWrapWord
+	if s.Note == "" {
+		note.Hide()
+	}
+	_, remote := f.(vfs.Runner)
+	_, local := f.(vfs.LocalPather)
+	var d *dialog.CustomDialog
+	write := func() (string, bool) {
+		n := strings.TrimSpace(name.Text)
+		if n == "" || strings.ContainsAny(n, `/\`) {
+			a.info(tr("Write a script"), tr("Give the script a file name (without folders)."))
+			return "", false
+		}
+		full := f.Join(dir, n)
+		if _, err := f.Stat(full); err == nil {
+			a.info(tr("Write a script"), fmt.Sprintf(tr("%s already exists: give the script another name."), n))
+			return "", false
+		}
+		text := body.Text
+		if lang.Ext == ".ps1" || lang.Ext == ".cmd" {
+			text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", "\r\n")
+		}
+		w, err := f.Create(full)
+		if err == nil {
+			_, err = w.Write([]byte(text))
+			if cerr := w.Close(); err == nil {
+				err = cerr
+			}
+		}
+		if err == nil && lang.Ext == ".sh" {
+			if ch, ok := f.(vfs.Chmoder); ok {
+				_ = ch.Chmod(full, 0o755)
+			}
+		}
+		if err != nil {
+			a.showError(err)
+			return "", false
+		}
+		d.Hide()
+		p := a.activePanel()
+		if p.tab().fs == f && p.tab().path == dir {
+			p.load(p.tab(), n)
+		}
+		return n, true
+	}
+	save := widget.NewButtonWithIcon(tr("Save"), theme.DocumentSaveIcon(), func() { write() })
+	edit := widget.NewButtonWithIcon(tr("Save and edit"), theme.DocumentCreateIcon(), func() {
+		if n, ok := write(); ok {
+			a.editPath(f, f.Join(dir, n))
+		}
+	})
+	runLabel := tr("Save and run in the terminal")
+	if remote {
+		runLabel = tr("Save and run on the server")
+	}
+	run := widget.NewButtonWithIcon(runLabel, theme.MediaPlayIcon(), func() {
+		n, ok := write()
+		if !ok {
+			return
+		}
+		cmd := lang.run(n)
+		if r, isRemote := f.(vfs.Runner); isRemote {
+			a.showRemoteLog(r, dir, cmd, a.activePanel().reload)
+			return
+		}
+		a.runInTerminal(f.(vfs.LocalPather).LocalPath(dir), cmd)
+	})
+	run.Importance = widget.HighImportance
+	if s.Risk == "dangerous" {
+		run.Importance = widget.DangerImportance
+	}
+	if !remote && !local {
+		run.Disable() // an archive, a cloud: nowhere to run it
+	}
+	cancel := widget.NewButton(tr("Cancel"), func() { d.Hide() })
+	if strings.TrimSpace(s.Script) == "" {
+		save.Disable()
+		edit.Disable()
+		run.Disable()
+		if s.Note == "" {
+			note.SetText(trAI("Claude did not write a script for this."))
+			note.Show()
+		}
+	}
+	hint := widget.NewLabel(tr("Nothing runs until you press the button. Esc: cancel"))
+	top := container.NewVBox(taskL, widget.NewForm(widget.NewFormItem(tr("File"), name)))
+	bottom := container.NewVBox(expl, risk, note, hint, container.NewHBox(layout.NewSpacer(), cancel, save, edit, run))
+	content := container.NewBorder(top, bottom, nil, nil, body)
+	for _, e := range []*dlgEntry{name, body} {
+		e.onEsc = func() { d.Hide() }
+	}
+	d = dialog.NewCustomWithoutButtons(fmt.Sprintf(trAI("Script from Claude (%s)"), lang.Name), content, a.win)
+	d.SetOnClosed(a.focusActive)
+	d.Resize(fyne.NewSize(820, 640))
+	showDialog(a.win, d)
+	a.win.Canvas().Focus(body)
+	return &scriptDialog{d: d, name: name, body: body, save: save, run: run}
+}

@@ -65,20 +65,26 @@ func (a *App) taskList(ts []tasks.Task, dir, q string) []palItem {
 	return sortItems(items)
 }
 
+// runInTerminal runs a command in the terminal, in the local folder dir
+// (an OS path), whichever shell the terminal has.
+func (a *App) runInTerminal(dir, command string) {
+	sh := platform.FindShell(a.term.shellSel.Selected)
+	if s := a.term.current(); s != nil {
+		sh = s.shell
+	}
+	sep := "; "
+	if sh.Kind() == "cmd" {
+		sep = " & "
+	}
+	a.term.runCommand(strings.TrimSpace(sh.CdCommand(dir)) + sep + command)
+}
+
 // runTask runs a task: in the terminal, or with its output followed in
 // the other panel (closing it stops the task and what it started).
 func (a *App) runTask(t tasks.Task, terminal bool) *logView {
 	a.lastTask = &t
 	if terminal {
-		sh := platform.FindShell(a.term.shellSel.Selected)
-		if s := a.term.current(); s != nil {
-			sh = s.shell
-		}
-		sep := "; "
-		if sh.Kind() == "cmd" {
-			sep = " & "
-		}
-		a.term.runCommand(strings.TrimSpace(sh.CdCommand(t.Dir)) + sep + t.Command)
+		a.runInTerminal(t.Dir, t.Command)
 		return nil
 	}
 	return a.showCommandLog(t.Command+"   ("+t.Dir+")", t.Source+" "+t.Name,

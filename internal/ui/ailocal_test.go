@@ -3,10 +3,12 @@ package ui
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -179,5 +181,121 @@ func TestLocalModelSummary(t *testing.T) {
 	}
 	if prompt := srv.Requests()[0].Body["messages"].([]any)[0].(map[string]any)["content"]; !strings.Contains(fmt.Sprint(prompt), "Reply in English") {
 		t.Errorf("system %v", prompt)
+	}
+}
+
+// A script written from a task is saved in the folder only when asked,
+// never over an existing file.
+func TestWriteScript(t *testing.T) {
+	srv := aitest.NewLocal(`{"file_name":"sort-photos.ps1","script":"$src = '.'\nWrite-Host 'sorting'\n","explanation":"Sorts photos.","risk":"changes","note":""}`)
+	defer srv.Close()
+	srv.LMStudio = true
+	dir := t.TempDir()
+	a := duApp(t, dir)
+	a.cfg.AIProvider, a.cfg.AILocalURL = "local", srv.API()
+	defer func() { aiName = "Claude" }()
+	var sd *scriptDialog
+	uiDoWait(func() { a.askScript("sort my photos by month", scriptLangs[0]) })
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() { ok = len(a.win.Canvas().Overlays().List()) == 1 })
+		return ok
+	})
+	if !strings.Contains(srv.Requests()[0].Text(), "Language: PowerShell (.ps1)") {
+		t.Errorf("request %q", srv.Requests()[0].Text())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sort-photos.ps1")); err == nil {
+		t.Fatal("saved before asked")
+	}
+	// the dialog again, to press its buttons
+	uiDoWait(func() {
+		dismissTop(a.win)
+		sd = a.showScript("sort", scriptLangs[0], a.local, vfs.FromOS(dir), aiScript{FileName: "sort-photos.ps1", Script: "$src = '.'\nWrite-Host 'sorting'\n", Risk: "changes"})
+	})
+	uiDoWait(func() { sd.save.OnTapped() })
+	b, err := os.ReadFile(filepath.Join(dir, "sort-photos.ps1"))
+	if err != nil || string(b) != "$src = '.'\r\nWrite-Host 'sorting'\r\n" {
+		t.Fatalf("saved %q %v", b, err)
+	}
+	// the same name again: refused, the file stays
+	uiDoWait(func() {
+		sd = a.showScript("sort", scriptLangs[0], a.local, vfs.FromOS(dir), aiScript{FileName: "sort-photos.ps1", Script: "other", Risk: "changes"})
+		sd.save.OnTapped()
+	})
+	if b2, _ := os.ReadFile(filepath.Join(dir, "sort-photos.ps1")); string(b2) != string(b) {
+		t.Error("an existing file was overwritten")
+	}
+	if got := scriptLangs[1].run("my script.py"); !strings.HasSuffix(got, `"my script.py"`) {
+		t.Errorf("run %q", got)
+	}
+}
+
+func TestCheckPlan(t *testing.T) {
+	have := map[string]bool{"a.jpg": true, "b.jpg": true, "old": true, "old/x.txt": true, "keep.txt": true}
+	ops := checkPlan([]orgOp{
+		{Op: "mkdir", To: "2024"},
+		{Op: "move", From: "a.jpg", To: "2024/a.jpg"},
+		{Op: "move", From: "b.jpg", To: "2025/b.jpg"},     // folder not made
+		{Op: "move", From: "../secret", To: "s"},          // outside
+		{Op: "copy", From: "keep.txt", To: "old/x.txt"},   // overwrite
+		{Op: "rename", From: "keep.txt", To: "old/k.txt"}, // rename across folders
+		{Op: "rename", From: "keep.txt", To: "kept.txt"},
+		{Op: "trash", From: "old", To: ""},
+		{Op: "move", From: "old/x.txt", To: "x.txt"}, // went to the trash
+		{Op: "move", From: "C:/Windows/notepad.exe", To: "n"},
+		{Op: "format", From: "", To: "c"},
+	}, have, true)
+	want := []bool{true, true, false, false, false, false, true, true, false, false, false}
+	for i, o := range ops {
+		if (o.problem == "") != want[i] {
+			t.Errorf("%d %s %s→%s: problem %q", i, o.Op, o.From, o.To, o.problem)
+		}
+	}
+	if ops := checkPlan([]orgOp{{Op: "trash", From: "a.jpg"}}, have, false); ops[0].problem == "" {
+		t.Error("trash allowed off local disk")
+	}
+}
+
+// A plan is shown with the bad operations unticked and done only on the
+// button; the result is on disk.
+func TestOrganize(t *testing.T) {
+	plan := `{"operations":[{"op":"mkdir","from":"","to":"2024","why":"year"},{"op":"move","from":"a.jpg","to":"2024/a.jpg","why":"2024"},{"op":"move","from":"b.jpg","to":"../b.jpg","why":"bad"}],"summary":"By year.","note":""}`
+	srv := aitest.NewLocal(plan)
+	defer srv.Close()
+	srv.LMStudio = true
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "a.jpg"), []byte("a"))
+	put(t, filepath.Join(dir, "b.jpg"), []byte("b"))
+	a := duApp(t, dir)
+	a.cfg.AIProvider, a.cfg.AILocalURL = "local", srv.API()
+	defer func() { aiName = "Claude" }()
+	uiDoWait(func() { a.askOrganize(a.local, vfs.FromOS(dir), "photos by year") })
+	waitFor(t, func() bool {
+		var n int
+		uiDoWait(func() { n = len(a.win.Canvas().Overlays().List()) })
+		return n == 1 && len(srv.Requests()) == 1
+	})
+	if !strings.Contains(srv.Requests()[0].Text(), "a.jpg\t1\t") {
+		t.Errorf("listing %q", srv.Requests()[0].Text())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "2024")); err == nil {
+		t.Fatal("done before asked")
+	}
+	var od *orgDialog
+	uiDoWait(func() {
+		dismissTop(a.win)
+		var p orgPlan
+		_ = json.Unmarshal([]byte(plan), &p)
+		od = a.showOrganize(a.local, vfs.FromOS(dir), "photos by year", p, map[string]bool{"a.jpg": true, "b.jpg": true})
+	})
+	uiDoWait(func() {
+		if od.checks[2].Checked || !od.checks[2].Disabled() {
+			t.Error("the bad move is ticked")
+		}
+		od.do.OnTapped()
+	})
+	waitFor(t, func() bool { _, err := os.Stat(filepath.Join(dir, "2024", "a.jpg")); return err == nil })
+	if _, err := os.Stat(filepath.Join(dir, "b.jpg")); err != nil {
+		t.Error("b.jpg moved")
 	}
 }
