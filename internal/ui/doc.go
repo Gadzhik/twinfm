@@ -223,6 +223,16 @@ func (p *Panel) openDoc(f *docFrame) {
 	p.docBox.Refresh()
 }
 
+// showFiles closes the view that covers p's file list, so that a folder
+// opened in p from a view in the other panel (a process's program, a disk
+// usage or duplicate entry, a container's files) is seen, not hidden behind
+// it. A view with unsaved changes asks first.
+func (p *Panel) showFiles() {
+	if p.doc != nil && !p.doc.closed {
+		p.doc.Close()
+	}
+}
+
 // closeDoc puts the file list back.
 func (p *Panel) closeDoc(f *docFrame) {
 	if p.doc != f {

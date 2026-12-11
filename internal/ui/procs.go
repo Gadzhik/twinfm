@@ -21,16 +21,49 @@ import (
 // procCols are the columns' shares of the row's width.
 var procCols = []float32{0.07, 0.14, 0.12, 0.07, 0.09, 0.1, 0.41}
 
+// procColMin is the text each column must fit whatever the panel's width
+// (PID, CPU, memory); "" for none.
+var procColMin = []string{"9999999", "", "", "100.0", "999.9 MB", "", ""}
+
 // colsLayout places objects side by side, each with its share of the width.
-type colsLayout struct{ shares []float32 }
+// A column with a minimum text keeps at least its width; the others share
+// what is left. In a half-window panel at 150 % a share alone cut PIDs to
+// "43…".
+type colsLayout struct {
+	shares []float32
+	mins   []string
+}
+
+func (l colsLayout) widths(total float32) []float32 {
+	ws := make([]float32, len(l.shares))
+	fixed, rest := float32(0), float32(0)
+	for i, sh := range l.shares {
+		ws[i] = total * sh
+		if i < len(l.mins) && l.mins[i] != "" {
+			m := fyne.MeasureText(l.mins[i], theme.TextSize(), fyne.TextStyle{Monospace: true}).Width + 2*theme.InnerPadding()
+			ws[i] = max(ws[i], m)
+			fixed += ws[i]
+		} else {
+			rest += sh
+		}
+	}
+	if left := total - fixed; rest > 0 && left > 0 {
+		for i, sh := range l.shares {
+			if i >= len(l.mins) || l.mins[i] == "" {
+				ws[i] = left * sh / rest
+			}
+		}
+	}
+	return ws
+}
 
 func (l colsLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	ws := l.widths(size.Width)
 	x := float32(0)
 	for i, o := range objs {
-		w := size.Width * l.shares[i]
 		o.Move(fyne.NewPos(x, 0))
-		o.Resize(fyne.NewSize(w, size.Height))
-		x += w
+		o.Resize(fyne.NewSize(ws[i], size.Height))
+		x += ws[i]
 	}
 }
 
@@ -122,7 +155,7 @@ func (a *App) openProcesses() *procView {
 				}
 				cells = append(cells, l)
 			}
-			return container.New(colsLayout{procCols}, cells...)
+			return container.New(colsLayout{procCols, procColMin}, cells...)
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if i >= len(v.items) {
@@ -152,7 +185,7 @@ func (a *App) openProcesses() *procView {
 	v.filterL.Hide()
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
-	v.body = container.NewBorder(container.NewVBox(header, v.filterL, container.New(colsLayout{procCols}, headObjs...)),
+	v.body = container.NewBorder(container.NewVBox(header, v.filterL, container.New(colsLayout{procCols, procColMin}, headObjs...)),
 		v.status, nil, nil, v.list)
 	fr.SetContent(v.body)
 	fr.onKey = v.key
@@ -384,6 +417,7 @@ func (v *procView) goToProgram() {
 	if pn == nil || pn == v.frame.panel {
 		pn = v.frame.panel.other()
 	}
+	pn.showFiles()
 	v.a.navigateAddress(pn, filepath.Dir(p.Exe))
 	pn.focus()
 }

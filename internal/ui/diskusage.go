@@ -216,6 +216,7 @@ func (v *duView) reveal() {
 	}
 	full := c.Path(v.root, v.fs.Join)
 	p := v.frame.panel.other()
+	p.showFiles()
 	p.navigate(v.fs, v.fs.Parent(full), v.stack, c.Name)
 	p.focus()
 }

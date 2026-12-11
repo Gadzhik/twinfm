@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/theme"
 
 	"twinfm/internal/vfs"
 )
@@ -65,8 +66,16 @@ func TestProcesses(t *testing.T) {
 	if !strings.Contains(text, "tcp "+port) && runtime.GOOS == "linux" { // Linux reads its own sockets
 		t.Errorf("own port %s not in details:\n%s", port, text)
 	}
-	// Enter: the program's folder in the panel it was opened from
+	// Enter: the program's folder in the panel it was opened from; a view
+	// covering that panel is closed, else the folder opened unseen behind it
+	var cover *docFrame
+	uiDoWait(func() { cover = newDocFrame(a); a.panels[0].openDoc(cover) })
 	uiDoWait(func() { v.key(&fyne.KeyEvent{Name: fyne.KeyReturn}) })
+	uiDoWait(func() {
+		if !cover.closed || a.panels[0].doc != nil {
+			t.Error("the program's folder opened behind a view")
+		}
+	})
 	exe, _ := os.Executable()
 	exe, _ = filepath.EvalSymlinks(exe)
 	var path string
@@ -90,5 +99,31 @@ func TestProcesses(t *testing.T) {
 	})
 	if v.ctx.Err() == nil {
 		t.Error("still sampling after close")
+	}
+}
+
+// In a narrow panel the PID, CPU and memory columns still fit their text,
+// and the columns together fill the width exactly.
+func TestProcColumnWidths(t *testing.T) {
+	duApp(t, t.TempDir()) // a theme for MeasureText
+	l := colsLayout{procCols, procColMin}
+	for _, total := range []float32{450, 700, 1600} {
+		ws := l.widths(total)
+		sum := float32(0)
+		for _, w := range ws {
+			sum += w
+		}
+		if sum < total-0.5 || sum > total+0.5 {
+			t.Errorf("%v: widths add up to %v", total, sum)
+		}
+		for i, m := range procColMin {
+			if m == "" {
+				continue
+			}
+			need := fyne.MeasureText(m, theme.TextSize(), fyne.TextStyle{Monospace: true}).Width
+			if ws[i] < need {
+				t.Errorf("%v: column %d is %v wide, %q needs %v", total, i, ws[i], m, need)
+			}
+		}
 	}
 }

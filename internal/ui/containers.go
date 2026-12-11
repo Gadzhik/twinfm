@@ -376,6 +376,7 @@ func (v *ctrView) files() {
 		return
 	}
 	p := v.frame.panel.other()
+	p.showFiles()
 	p.navigate(v.eng.Files(c), "/", nil, "")
 	v.a.setActive(p)
 	p.focus()

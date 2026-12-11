@@ -272,6 +272,7 @@ func (v *devView) open() {
 
 func (v *devView) openAt(dir string) {
 	p := v.frame.panel.other()
+	p.showFiles()
 	p.navigate(v.a.local, vfs.FromOS(dir), nil, "")
 	v.a.setActive(p)
 	p.focus()

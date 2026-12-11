@@ -303,6 +303,7 @@ func (v *dupView) reveal() {
 		return
 	}
 	p := v.frame.panel.other()
+	p.showFiles()
 	p.navigate(v.fs, v.fs.Parent(f.Path), v.stack, f.Entry.Name)
 	p.focus()
 }
