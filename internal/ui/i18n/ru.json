@@ -1069,5 +1069,6 @@
  "— every feature explained, in the panel": "— описание всех возможностей, откроется в панели",
  "%s is not installed": "%s не установлен",
  "no container %s": "нет контейнера %s",
- "the container %s is not running: start it first (Containers, Ctrl+S)": "контейнер %s не запущен: сначала запустите его (Контейнеры, Ctrl+S)"
+ "the container %s is not running: start it first (Containers, Ctrl+S)": "контейнер %s не запущен: сначала запустите его (Контейнеры, Ctrl+S)",
+ "%.0f%% of the model is in main memory, not on the graphics card, which makes it slow. Its context is %d tokens: lower the context length in the server's settings (Ollama: Settings → Context length), or pick a smaller model.": "%.0f%% модели находится в оперативной памяти, а не на видеокарте, поэтому она работает медленно. Её контекст — %d токенов: уменьшите длину контекста в настройках сервера (Ollama: Settings → Context length) или выберите модель поменьше."
 }

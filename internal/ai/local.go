@@ -382,6 +382,9 @@ type ModelInfo struct {
 	Kind    string // "llm", "vlm" (sees pictures), "embeddings"; "" unknown
 	Loaded  bool
 	Context int // the context it is loaded with, or its maximum; 0 unknown
+	// InRAM is the share of a loaded model kept in main memory instead
+	// of the graphics card's (Ollama says it): much of it makes it slow.
+	InRAM float64
 }
 
 // ListModels asks the server which models it has: LM Studio's and
@@ -414,8 +417,8 @@ func ListModels(ctx context.Context, base, key string) ([]ModelInfo, error) {
 		mi := ModelInfo{ID: m.ID}
 		if ollama != nil {
 			b.ollamaShow(ctx, &mi)
-			if n, ok := ollama[m.ID]; ok {
-				mi.Loaded, mi.Context = true, n
+			if l, ok := ollama[m.ID]; ok {
+				mi.Loaded, mi.Context, mi.InRAM = true, l.context, l.inRAM
 			}
 		}
 		if mi.Kind == "" && strings.Contains(strings.ToLower(m.ID), "embed") {
@@ -462,21 +465,32 @@ func (b *localBackend) lmStudioModels(ctx context.Context) ([]ModelInfo, error) 
 	return out, nil
 }
 
-// ollamaLoaded returns Ollama's loaded models with their context, or nil
-// when the server is not Ollama.
-func (b *localBackend) ollamaLoaded(ctx context.Context) map[string]int {
+type ollamaModel struct {
+	context int
+	inRAM   float64
+}
+
+// ollamaLoaded returns Ollama's loaded models with their context and how
+// much of each is in main memory, or nil when the server is not Ollama.
+func (b *localBackend) ollamaLoaded(ctx context.Context) map[string]ollamaModel {
 	var r struct {
 		Models []struct {
 			Name    string `json:"name"`
+			Size    int64  `json:"size"`
+			VRAM    int64  `json:"size_vram"`
 			Context int    `json:"context_length"`
 		} `json:"models"`
 	}
 	if b.getJSON(ctx, b.root()+"/api/ps", &r) != nil {
 		return nil
 	}
-	m := map[string]int{}
+	m := map[string]ollamaModel{}
 	for _, x := range r.Models {
-		m[x.Name] = x.Context
+		l := ollamaModel{context: x.Context}
+		if x.Size > 0 && x.VRAM < x.Size {
+			l.inRAM = float64(x.Size-x.VRAM) / float64(x.Size)
+		}
+		m[x.Name] = l
 	}
 	return m
 }

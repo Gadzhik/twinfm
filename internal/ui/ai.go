@@ -478,13 +478,19 @@ func (a *App) showAISettings(then, cancelled func()) {
 		go func() {
 			start := time.Now()
 			c := ai.NewLocal(ai.LocalConfig{URL: u, Model: m, Key: k})
+			// a thinking model can think for a minute before its first word
+			c.OnThinking = func() { uiDo(func() { result.SetText(fmt.Sprintf(tr("%s is thinking…"), m)) }) }
 			reply, err := c.Ask(context.Background(), "Reply with one short sentence.", []ai.Turn{{User: true, Text: "Say hello to the user of TwinFM, a file manager."}}, "", nil)
+			hint := ""
+			if err == nil {
+				hint = slowHint(u, k, m)
+			}
 			uiDo(func() {
 				if err != nil {
 					result.SetText(err.Error())
 					return
 				}
-				result.SetText(fmt.Sprintf(tr("%s answered in %.1f s: %s"), m, time.Since(start).Seconds(), reply))
+				result.SetText(fmt.Sprintf(tr("%s answered in %.1f s: %s"), m, time.Since(start).Seconds(), reply) + hint)
 			})
 		}()
 	}
@@ -587,4 +593,22 @@ func (a *App) showAISettings(then, cancelled func()) {
 	} else {
 		a.win.Canvas().Focus(key)
 	}
+}
+
+// slowHint says when much of the model sits in main memory instead of the
+// graphics card's (Ollama tells it), which makes it many times slower:
+// usually its context is set too large for the card.
+func slowHint(url, key, model string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ms, err := ai.ListModels(ctx, url, key)
+	if err != nil {
+		return ""
+	}
+	for _, x := range ms {
+		if x.ID == model && x.InRAM > 0.25 {
+			return "\n\n" + fmt.Sprintf(tr("%.0f%% of the model is in main memory, not on the graphics card, which makes it slow. Its context is %d tokens: lower the context length in the server's settings (Ollama: Settings → Context length), or pick a smaller model."), x.InRAM*100, x.Context)
+		}
+	}
+	return ""
 }

@@ -76,7 +76,7 @@ func (s *Local) serve(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"models": []any{map[string]any{"name": "qwen/qwen3.5-9b", "context_length": 4096}}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"models": []any{map[string]any{"name": "qwen/qwen3.5-9b", "context_length": 4096, "size": 10 << 30, "size_vram": 2 << 30}}})
 		return
 	case "/api/show":
 		if !s.Ollama {

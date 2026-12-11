@@ -442,3 +442,17 @@ func TestContainerAddressStopped(t *testing.T) {
 		t.Error("opened a stopped container")
 	}
 }
+
+// When Ollama keeps most of the model in main memory the settings' Test
+// says why it is slow.
+func TestSlowHint(t *testing.T) {
+	srv := aitest.NewLocal("hi")
+	defer srv.Close()
+	srv.Ollama = true
+	if h := slowHint(srv.API(), "", "qwen/qwen3.5-9b"); !strings.Contains(h, "80%") || !strings.Contains(h, "4096") {
+		t.Errorf("hint %q", h)
+	}
+	if h := slowHint(srv.API(), "", "other"); h != "" {
+		t.Errorf("hint for a model not loaded: %q", h)
+	}
+}
