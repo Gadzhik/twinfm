@@ -83,6 +83,18 @@ func TestPackWithPasswordAndOpen(t *testing.T) {
 		}
 
 		// entering it asks for the password: a wrong one, then the right one
+		waitFor(t, func() bool { // the panel reloads after the job
+			ok := false
+			uiDoWait(func() {
+				for _, e := range a.panels[1].tab().items {
+					ok = ok || e.Name == "box"+ext
+				}
+			})
+			if !ok {
+				uiDoWait(a.panels[1].reload)
+			}
+			return ok
+		})
 		cursorOn(t, a.panels[1], "box"+ext)
 		uiDoWait(func() { a.setActive(a.panels[1]); a.panels[1].rowActivated(a.panels[1].tab().cursor) })
 		answer := func(pw string) {
