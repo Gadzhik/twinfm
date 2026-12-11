@@ -189,3 +189,49 @@ func (m Manager) Journal(ctx context.Context, unit string, lines int) (string, e
 func (m Manager) FollowJournal(ctx context.Context, unit string, lines int) *exec.Cmd {
 	return m.command(ctx, m.journal, m.journalArgs(unit, lines, true)...)
 }
+
+// JournalQuery picks lines of the whole journal.
+type JournalQuery struct {
+	Unit     string // "" for every unit
+	Priority string // "" for all, "warning" or "err": that and worse
+	Since    string // journalctl --since ("1 hour ago", "today"); "" for none
+	Boot     bool   // this boot only
+	Kernel   bool   // kernel messages only
+	Lines    int    // the last lines to start with
+}
+
+// JournalArgs are journalctl's arguments for q, following when follow.
+func (m Manager) JournalArgs(q JournalQuery, follow bool) []string {
+	a := []string{"--no-pager", "-o", "short-iso", "-n", fmt.Sprint(max(1, q.Lines))}
+	if m.User {
+		a = append(a, "--user")
+	}
+	if q.Unit != "" {
+		unit := q.Unit
+		if !strings.Contains(unit, ".") {
+			unit += ".service"
+		}
+		a = append(a, "-u", unit)
+	}
+	if q.Priority != "" {
+		a = append(a, "-p", q.Priority)
+	}
+	if q.Since != "" {
+		a = append(a, "--since", q.Since)
+	}
+	if q.Boot {
+		a = append(a, "-b")
+	}
+	if q.Kernel {
+		a = append(a, "-k")
+	}
+	if follow {
+		a = append(a, "-f")
+	}
+	return a
+}
+
+// FollowSystemJournal is `journalctl -f` for q; the caller runs it.
+func (m Manager) FollowSystemJournal(ctx context.Context, q JournalQuery) *exec.Cmd {
+	return m.command(ctx, m.journal, m.JournalArgs(q, true)...)
+}

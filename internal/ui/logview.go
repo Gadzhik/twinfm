@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -81,10 +82,9 @@ type logLine struct {
 type logView struct {
 	a      *App
 	frame  *docFrame
-	fs     vfs.FS // a file, or
-	path   string
-	title  string // what is followed, for the header and Claude
-	name   string // short form, for the conversation's title
+	srcs   []*logSrc // files followed, or none for a command
+	title  string    // what is followed, for the header and Claude
+	name   string    // short form, for the conversation's title
 	every  time.Duration
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -95,16 +95,13 @@ type logView struct {
 	filter  string
 	re      *regexp.Regexp
 	useRe   bool
+	level   int // the least level shown: logNormal shows all
 	follow  bool
 	paused  bool
 	pending []logLine // read while paused
 	errs    int
 	warns   int
 	dropped int
-
-	// owned by the reader goroutine
-	off     int64
-	partial string
 
 	list    *widget.List
 	status  *widget.Label
@@ -113,21 +110,52 @@ type logView struct {
 	followC *widget.Check
 }
 
-// followLog opens the file under the cursor in the log view.
+// logSrc is one followed file; owned by the reader goroutine.
+type logSrc struct {
+	fs      vfs.FS
+	path    string
+	prefix  string // "name: " when several files are followed
+	off     int64
+	partial string
+	id      os.FileInfo // a local file's identity, to see it replaced
+}
+
+// followLog follows the selected files, or the file under the cursor.
 func (a *App) followLog() {
 	p := a.activePanel()
 	t := p.tab()
-	e, ok := t.current()
-	if !ok || e.IsDir {
+	var paths []string
+	for _, it := range p.selectedItems() {
+		if !it.Entry.IsDir {
+			paths = append(paths, t.fs.Join(t.path, it.Entry.Name))
+		}
+	}
+	if len(paths) == 0 {
 		a.info(tr("Follow log"), tr("Put the cursor on a file."))
 		return
 	}
-	a.showLog(t.fs, t.fs.Join(t.path, e.Name))
+	a.showLog(t.fs, paths...)
 }
 
-func (a *App) showLog(f vfs.FS, path string) *logView {
-	v := &logView{a: a, fs: f, path: path, follow: true, every: 500 * time.Millisecond,
-		title: locDisplay(f, path), name: vfs.Base(path)}
+// showLog follows the files; lines of several files get their names.
+func (a *App) showLog(f vfs.FS, paths ...string) *logView {
+	v := &logView{a: a, follow: true, every: 500 * time.Millisecond,
+		title: locDisplay(f, paths[0]), name: vfs.Base(paths[0])}
+	for _, p := range paths {
+		s := &logSrc{fs: f, path: p}
+		if len(paths) > 1 {
+			s.prefix = vfs.Base(p) + ": "
+		}
+		v.srcs = append(v.srcs, s)
+	}
+	if len(paths) > 1 {
+		names := make([]string, len(paths))
+		for i, p := range paths {
+			names[i] = vfs.Base(p)
+		}
+		v.title = locDisplay(f, f.Parent(paths[0])) + ": " + strings.Join(names, ", ")
+		v.name = fmt.Sprintf(tr("%d logs"), len(paths))
+	}
 	if _, local := f.(*vfs.Local); !local {
 		v.every = 2 * time.Second // a server: ask less often
 	}
@@ -218,12 +246,19 @@ func (a *App) openLogView(v *logView, run func()) *logView {
 		fyne.KeyF10:      fr.Close,
 	}
 	reC := widget.NewCheck(tr("Regular expression"), func(on bool) { v.useRe = on; v.compile(); v.refilter(); v.focusFilter() })
+	levelS := widget.NewSelect([]string{tr("All lines"), tr("Warnings and errors"), tr("Errors only")}, nil)
+	levelS.SetSelectedIndex(0)
+	levelS.OnChanged = func(string) {
+		v.level = []int{logNormal, logWarn, logError}[max(0, levelS.SelectedIndex())]
+		v.refilter()
+		v.focusFilter()
+	}
 	v.followC = widget.NewCheck(tr("Follow the end"), nil)
 	v.followC.SetChecked(true) // before the callback: the widgets are not shown yet
 	v.followC.OnChanged = func(on bool) { v.setFollow(on); v.focusFilter() }
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
-	top := container.NewBorder(nil, nil, nil, container.NewHBox(reC, v.followC), v.filterE)
+	top := container.NewBorder(nil, nil, nil, container.NewHBox(levelS, reC, v.followC), v.filterE)
 	fr.SetContent(container.NewBorder(container.NewVBox(header, top), v.status, nil, nil, v.list))
 	fr.focusObj = v.filterE
 	fr.shortcuts["Ctrl+End"] = func() { v.setFollow(true) }
@@ -362,6 +397,11 @@ func (v *logView) compile() {
 	}
 }
 
+// keep tells whether a line passes the level and the filter.
+func (v *logView) keep(l logLine) bool {
+	return l.level == logMark || (l.level >= v.level && v.match(l.text))
+}
+
 func (v *logView) match(s string) bool {
 	switch {
 	case v.filter == "":
@@ -375,7 +415,7 @@ func (v *logView) match(s string) bool {
 func (v *logView) refilter() {
 	v.shown = v.shown[:0]
 	for i, l := range v.lines {
-		if l.level == logMark || v.match(l.text) {
+		if v.keep(l) {
 			v.shown = append(v.shown, i)
 		}
 	}
@@ -405,7 +445,7 @@ func (v *logView) add(lines []logLine) {
 			v.warns++
 		}
 		v.lines = append(v.lines, l)
-		if l.level == logMark || v.match(l.text) {
+		if v.keep(l) {
 			v.shown = append(v.shown, len(v.lines)-1)
 		}
 	}
@@ -425,7 +465,7 @@ func (v *logView) add(lines []logLine) {
 
 func (v *logView) updateStatus() {
 	s := fmt.Sprintf(tr("%d lines"), len(v.lines))
-	if v.filter != "" {
+	if v.filter != "" || v.level != logNormal {
 		s = fmt.Sprintf(tr("%d of %d lines"), len(v.shown), len(v.lines))
 		if v.useRe && v.re == nil {
 			s += "  " + tr("(not a valid regular expression)")
@@ -441,21 +481,34 @@ func (v *logView) updateStatus() {
 	v.status.SetText(s + "   ·   " + tr("Ctrl+End: follow the end   Ctrl+I: ask Claude   Esc: close"))
 }
 
-// run reads the end of the file, then what is added to it.
+// run reads the end of the files, then what is added to them.
 func (v *logView) run() {
 	first := true
 	for {
-		lines, err := v.poll(first)
+		var lines []logLine
+		for _, s := range v.srcs {
+			got, err := s.poll(first)
+			if err != nil {
+				msg := err.Error()
+				if errors.Is(err, errLogGone) {
+					msg = tr("the file is gone; waiting for it to come back")
+				}
+				got = append(got, logLine{text: "— " + msg + " —", level: logMark})
+			}
+			for _, l := range got {
+				if s.prefix != "" {
+					if l.level == logMark {
+						l.text = "— " + s.prefix + strings.TrimPrefix(l.text, "— ")
+					} else {
+						l.text = s.prefix + l.text
+					}
+				}
+				lines = append(lines, l)
+			}
+		}
 		first = false
 		if v.ctx.Err() != nil {
 			return
-		}
-		if err != nil {
-			msg := err.Error()
-			if errors.Is(err, errLogGone) {
-				msg = tr("the file is gone; waiting for it to come back")
-			}
-			lines = append(lines, logLine{text: "— " + msg + " —", level: logMark})
 		}
 		if len(lines) > 0 {
 			uiDo(func() {
@@ -476,7 +529,7 @@ var errLogGone = errors.New("the file is gone; waiting for it to come back")
 
 // poll reads what was added since the last call. The first call starts
 // logTail bytes before the end.
-func (v *logView) poll(first bool) ([]logLine, error) {
+func (v *logSrc) poll(first bool) ([]logLine, error) {
 	e, err := v.fs.Stat(v.path)
 	if err != nil {
 		if v.off == -1 {
@@ -486,6 +539,13 @@ func (v *logView) poll(first bool) ([]logLine, error) {
 		return nil, errLogGone
 	}
 	var out []logLine
+	replaced := false
+	if _, local := v.fs.(*vfs.Local); local {
+		if id, err := os.Stat(v.path); err == nil {
+			replaced = v.id != nil && !os.SameFile(v.id, id)
+			v.id = id
+		}
+	}
 	switch {
 	case first:
 		v.off = max(0, e.Size-logTail)
@@ -495,6 +555,9 @@ func (v *logView) poll(first bool) ([]logLine, error) {
 	case v.off == -1:
 		v.off = 0
 		out = append(out, logLine{text: tr("— the file is back —"), level: logMark})
+	case replaced && v.off > 0:
+		v.off, v.partial = 0, ""
+		out = append(out, logLine{text: tr("— a new file in its place (rotated): reading it from the start —"), level: logMark})
 	case e.Size < v.off:
 		v.off, v.partial = 0, ""
 		out = append(out, logLine{text: tr("— the file was truncated or rotated: reading it from the start —"), level: logMark})

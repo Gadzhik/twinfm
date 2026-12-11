@@ -94,8 +94,16 @@ func Main(args []string) bool {
 			}
 			follow = follow || a == "-f"
 		}
-		for _, l := range find(unit).Journal {
-			fmt.Println(l)
+		if unit == "" { // the whole journal
+			for _, u := range us {
+				for _, l := range u.Journal {
+					fmt.Println(u.Unit + ": " + l)
+				}
+			}
+		} else {
+			for _, l := range find(unit).Journal {
+				fmt.Println(l)
+			}
 		}
 		for i := 1; follow; i++ {
 			time.Sleep(100 * time.Millisecond)
