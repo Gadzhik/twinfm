@@ -542,6 +542,10 @@ func (v *logSrc) poll(first bool) ([]logLine, error) {
 	replaced := false
 	if _, local := v.fs.(*vfs.Local); local {
 		if id, err := os.Stat(v.path); err == nil {
+			// On Windows Stat reads the file's id only when SameFile first
+			// needs it, by path: kept lazy, the old id would be read from the
+			// new file of the same name and a rotation never seen. Load it now.
+			os.SameFile(id, id)
 			replaced = v.id != nil && !os.SameFile(v.id, id)
 			v.id = id
 		}
