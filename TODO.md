@@ -7,7 +7,7 @@ other side sees it after `git pull`.
 
 ## In progress
 
-(nothing)
+- kraens (Windows laptop): Windows checks of "Done since the last check"; Windows backends for Devices and Services
 
 ## Checked on Windows (kraens, Windows 11 26300, 150 % display, 2026-12-10)
 
