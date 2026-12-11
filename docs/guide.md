@@ -147,6 +147,8 @@ TwinFM's AI features work with Claude, Anthropic's AI, through the Anthropic API
 3. In TwinFM, AI → AI settings → **Local model**; press **LM Studio** or **Ollama** to fill in the address, then **Refresh**. The lists show the downloaded models, loaded ones first; leave "the loaded model" to use whatever the server has loaded, or pick one (LM Studio loads it when asked). Pick a model for **pictures** and one for **search by meaning** if you have them. **Test** asks the model for one sentence.
 4. **Context, tokens**: how much text the model takes at once. Left empty, TwinFM uses what the server loaded the model with; longer material is shortened, and the status bar says so.
 
+**Ollama on a graphics card with 8 GB**: Ollama's own context setting is often large (up to 256k), and then the model no longer fits the card and runs mostly on the processor, many times slower; TwinFM's Test says so. Set Ollama → Settings → Context length to 16k (on Linux: `OLLAMA_CONTEXT_LENGTH=16384` in the service's environment), and add the environment variables `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` (half the memory for the context) and `OLLAMA_MAX_LOADED_MODELS=1`, then restart Ollama. `ollama ps` should then say "100% GPU".
+
 Models that think before answering (Qwen3, for example) show "… is thinking" in the status bar; their thoughts are not shown in the answer. Answers in JSON (commands, renames, plans) are asked for with a schema when the server supports it, and checked. A key is only needed when the server asks for one.
 
 ## 11. Tools
