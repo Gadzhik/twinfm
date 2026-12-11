@@ -58,8 +58,22 @@ func TestFollowSeveralLogs(t *testing.T) {
 	// when it is already longer than the old one was read
 	os.Rename(a1, a1+".1")
 	put(t, a1, []byte("INFO a new file with a longer first line than before\nsecond\n"))
-	waitLogLines(t, v, "— a.log: a new file in its place (rotated): reading it from the start —",
-		"a.log: INFO a new file with a longer first line than before", "a.log: second")
+	// a poll between the rename and the new file sees the file gone and
+	// back (slow file systems, Windows); either way it is read from its start
+	rotated := []string{"— a.log: a new file in its place (rotated): reading it from the start —",
+		"a.log: INFO a new file with a longer first line than before", "a.log: second"}
+	goneBack := []string{"— a.log: the file is gone; waiting for it to come back —", "— a.log: the file is back —",
+		"a.log: INFO a new file with a longer first line than before", "a.log: second"}
+	deadline := time.Now().Add(3 * time.Second)
+	for got := ""; ; time.Sleep(20 * time.Millisecond) {
+		got = strings.Join(logTexts(v), "|")
+		if got == strings.Join(rotated, "|") || got == strings.Join(goneBack, "|") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("lines %q, want %q or %q", logTexts(v), rotated, goneBack)
+		}
+	}
 	uiDoWait(v.frame.Close)
 }
 
