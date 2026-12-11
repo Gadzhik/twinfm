@@ -651,7 +651,7 @@
  "Search": "Поиск",
  "Search in": "Где искать",
  "Search in ": "Поиск в ",
- "Searching…": "Поиск…",
+ "Searching…": "Ищу…",
  "Searching… %d found": "Поиск… найдено: %d",
  "Select": "Выделение",
  "Select all": "Выделить всё",
@@ -1040,5 +1040,15 @@
  "%d of %d operations were done.": "Выполнено операций: %d из %d.",
  "Organized: %d operations done": "Разобрано: выполнено операций %d",
  "folders are moved, not copied, by a plan": "по плану папки перемещаются, а не копируются",
- "Organize files by description…": "Разобрать файлы по описанию…"
+ "Organize files by description…": "Разобрать файлы по описанию…",
+ "Search by meaning works in local folders.": "Поиск по смыслу работает в локальных папках.",
+ "the folder's files, to the embedding model": "файлы папки — модели эмбеддингов",
+ "Search by meaning — %s": "Поиск по смыслу — %s",
+ "Describe what you are looking for, in your words (Enter searches)": "Опишите своими словами, что ищете (Enter — искать)",
+ "Indexing with %s…": "Индексирую с помощью %s…",
+ "Indexing with %s: %d of %d files (once; then only what changes)": "Индексирую с помощью %s: %d из %d файлов (один раз; потом только изменения)",
+ "Ready: %s, model %s. Enter searches.": "Готово: %s, модель %s. Enter — искать.",
+ "Still indexing: the search runs when it is done.": "Индексация ещё идёт: поиск выполнится, когда она закончится.",
+ "%d closest files. Enter or a click shows one in the panel.": "Ближайших файлов: %d. Enter или щелчок покажет файл в панели.",
+ "Search by meaning…": "Поиск по смыслу…"
 }

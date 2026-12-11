@@ -107,6 +107,7 @@ func defaultActions() []Action {
 		{"ai_summary", "Summary of the file under the cursor (quick view)", "AI", []string{"Alt+Shift+I"}, (*App).summarize},
 		{"ai_script", "Write a script…", "AI", []string{"Alt+Shift+W"}, (*App).writeScript},
 		{"ai_organize", "Organize files by description…", "AI", []string{"Alt+Shift+O"}, (*App).organize},
+		{"ai_search", "Search by meaning…", "AI", []string{"Alt+Shift+F"}, (*App).searchByMeaning},
 		{"ai_settings", "AI settings (Claude or a local model)…", "AI", nil, func(a *App) { a.showAISettings(nil, nil) }},
 		// plugins
 		{"plugins", "Manage plugins…", "Plugins", nil, (*App).showPlugins},

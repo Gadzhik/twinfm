@@ -299,3 +299,63 @@ func TestOrganize(t *testing.T) {
 		t.Error("b.jpg moved")
 	}
 }
+
+// Search by meaning indexes the folder with the embedding model and finds
+// the closest file; Enter on a result shows it in the panel.
+func TestSearchByMeaning(t *testing.T) {
+	cache := t.TempDir()
+	t.Setenv("LOCALAPPDATA", cache) // the user cache dir on Windows
+	t.Setenv("XDG_CACHE_HOME", cache)
+	srv := aitest.NewLocal("")
+	defer srv.Close()
+	srv.LMStudio = true
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "zoo.txt"), []byte("zebra zoo buzz"))
+	put(t, filepath.Join(dir, "fruit.md"), []byte("apple banana"))
+	a := duApp(t, dir)
+	a.cfg.AIProvider, a.cfg.AILocalURL = "local", srv.API()
+	defer func() { aiName = "Claude" }()
+	uiDoWait(a.searchByMeaning)
+	var v *semView
+	waitFor(t, func() bool {
+		uiDoWait(func() {
+			if d := a.panels[1].doc; d != nil {
+				v, _ = d.owner.(*semView)
+			}
+		})
+		return v != nil
+	})
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() { ok = v.ready })
+		return ok
+	})
+	if r := srv.Requests()[0]; r.Body["model"] != "text-embedding-nomic" || !strings.Contains(fmt.Sprint(r.Body["input"]), "search_document: File: ") {
+		t.Errorf("embedding request %v", r.Body)
+	}
+	uiDoWait(func() { v.query.SetText("zzz zebra"); v.search() })
+	waitFor(t, func() bool {
+		var h []string
+		uiDoWait(func() {
+			for _, x := range v.hits {
+				h = append(h, x.Rel)
+			}
+		})
+		return len(h) == 2 && h[0] == "zoo.txt"
+	})
+	if matches, _ := filepath.Glob(filepath.Join(cache, "*", "semindex", "*.gob")); len(matches) == 0 {
+		if m2, _ := filepath.Glob(filepath.Join(cache, "twinfm", "semindex", "*.gob")); len(m2) == 0 {
+			t.Error("index not kept in the cache")
+		}
+	}
+	uiDoWait(func() { v.open(0) })
+	waitFor(t, func() bool {
+		var n string
+		uiDoWait(func() {
+			if e, ok := a.panels[0].tab().current(); ok {
+				n = e.Name
+			}
+		})
+		return n == "zoo.txt"
+	})
+}
