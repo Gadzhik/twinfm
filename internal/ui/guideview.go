@@ -351,15 +351,18 @@ func (a *App) startGuide(out string, req guideRequest, items []guide.Item, repoW
 			}
 		}
 		c.SetTemperature(0)
+		c.SetNoThinking(true) // reasoning models would think for thousands of tokens per page
 		c.OnThinking, c.OnDone, c.OnTrim = nil, nil, nil // the job shows its own progress
 		opt := guide.Options{Out: out, Name: req.name, Items: items, PDF: req.pdf, Model: c.Name(), RepoWeb: repoWeb}
 		var res guide.Result
 		a.runJob(fmt.Sprintf(tr("Guide: %s"), req.name), func(ctx context.Context, pr *ops.Progress) error {
 			deps := guide.Deps{
 				Ask: func(ctx context.Context, system, user string) (string, error) {
+					c.SetMaxTokens(guide.ReplyLimit(user))
 					return c.Ask(ctx, system, []ai.Turn{{User: true, Text: user}}, "medium", nil)
 				},
 				AskJSON: func(ctx context.Context, system, user string, schema map[string]any, out any) error {
+					c.SetMaxTokens(4096)
 					return c.AskJSON(ctx, system, []ai.Turn{{User: true, Text: user}}, "medium", schema, out)
 				},
 				PDFText: guidePDFText,

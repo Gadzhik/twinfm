@@ -113,6 +113,23 @@ func (c *Client) fitted(system string, turns []Turn) []Turn {
 // SetContext sets the local model's context in tokens (0 unknown).
 func (c *Client) SetContext(n int) { c.context = n }
 
+// SetNoThinking asks a local reasoning model to answer without thinking
+// first, where the server supports it (LM Studio, Ollama: reasoning_effort
+// "none").
+func (c *Client) SetNoThinking(on bool) {
+	if c.local != nil {
+		c.local.noThinking = on
+	}
+}
+
+// SetMaxTokens limits a local model's answer (0: no limit), so a model
+// that repeats itself stops.
+func (c *Client) SetMaxTokens(n int) {
+	if c.local != nil {
+		c.local.maxTokens = n
+	}
+}
+
 // SetTemperature fixes a local model's sampling temperature (0: the most
 // likely words, as translation wants); the Claude backend keeps its own.
 func (c *Client) SetTemperature(t float64) {

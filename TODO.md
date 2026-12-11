@@ -68,6 +68,11 @@ machines, built and checked on Windows. Each item below is the Linux side of
 it: check it, and where it says "add", write the Linux part. Take items into
 "In progress" as usual.
 
+### Guides from links on Linux
+- [ ] **PDF through Chromium**: `guide.FindBrowser` looks for `chromium`, `chromium-browser`, `google-chrome(-stable)`, `microsoft-edge(-stable)`, `brave-browser` on PATH. Check printing (`TWINFM_TEST_PDF=1 go test -run TestPrintPDF ./internal/guide`) with the distribution's Chromium, also the snap one (snap Chromium may not read files outside home: then write the page into the user cache folder instead of the guide's folder, **add** that fallback in `internal/guide/pdf.go`), and Cyrillic fonts (Noto/DejaVu must be installed, else boxes: say so in the report)
+- [ ] **git clone** of a repository with the system git; cache in `~/.cache/twinfm/guide-repos`
+- [ ] A guide from a local docs folder (`/usr/share/doc/<package>`, a project in home) and from a repository; live translation with Ollama: `TWINFM_LIVE_LOCAL=http://127.0.0.1:11434/v1 TWINFM_LIVE_MODEL=<model> TWINFM_LIVE_PIECES=3 go test -run TestLiveTranslate -v ./internal/guide`
+
 ### Local models on Linux
 - [ ] **Ollama as a systemd service**: TwinFM's settings → Local model → Ollama → Refresh / Test with the `ollama` service (`/v1`, `/api/ps`, `/api/show`); qwen3 thinking ("… is thinking", no thoughts in the answer)
 - [ ] **add**: the "model is in main memory" hint (`slowHint` in `internal/ui/ai.go`) says "Ollama: Settings → Context length", which is the Windows/macOS app. On Linux say how: `sudo systemctl edit ollama` → `Environment="OLLAMA_CONTEXT_LENGTH=16384"`, plus `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` (what fixed it on the Windows laptop: qwen3:4b went from 43 GB / 86 % CPU to 4 GB / 100 % GPU, a script from >8 min to 73 s). Same for a user-run `ollama serve`

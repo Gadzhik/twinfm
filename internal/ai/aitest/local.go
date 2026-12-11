@@ -115,7 +115,8 @@ func (s *Local) serve(w http.ResponseWriter, r *http.Request) {
 	content, reasoning, status := reply(req)
 	if status != 0 && status != http.StatusOK {
 		w.WriteHeader(status)
-		fmt.Fprintf(w, `{"error":{"message":"fake %d"}}`, status)
+		msg, _ := json.Marshal(strings.TrimSpace(fmt.Sprintf("fake %d %s", status, content)))
+		fmt.Fprintf(w, `{"error":{"message":%s}}`, msg)
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")

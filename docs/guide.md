@@ -137,6 +137,7 @@ TwinFM's AI features work with Claude, Anthropic's AI, through the Anthropic API
 - **Write a script** (Alt+Shift+W): a task in words and a language (PowerShell, Python, Bash, cmd) give a script you read and edit. It is saved in the current folder only when you press Save (never over a file), and runs only when you press Run, in the terminal or on the SFTP server; how risky it is is said, as for commands.
 - **Organize files** (Alt+Shift+O): describe what to do with the folder ("put the photos into folders by year"). The model proposes new folders, moves, copies, renames and moves to the trash; TwinFM checks each one (nothing outside the folder, nothing overwritten, folders made before use) and shows them ticked. Only the ticked ones are done; nothing is deleted for good.
 - **Search by meaning** (Alt+Shift+F, local models only): describe what you are looking for in your words, and the files closest in meaning come first, even without the same words: text, Markdown, code, Word and OpenDocument, PDF, and other files by their name. The folder is indexed once by an embedding model (nomic-embed comes with LM Studio) and then only what changed; the index is kept in the user cache folder.
+- **Build a guide from links** (Alt+Shift+L): links to articles, `.md` or `.pdf` files, a git repository, or nothing (then the documentation of the folder in the panel) become one guide in **English and Russian**, as Markdown and PDF. Each article is kept **whole**; next to it goes its translation into the other language. See below.
 - **Batch rename by description** (Ctrl+M) can look at the pictures themselves when a model sees them ("name the photos by what is in them").
 - The model also writes **commit messages**, **reviews** changes, explains **why a line was changed** (blame), resolves **merge conflicts**, turns questions into **SQL**, and in the tools explains what a process, a service, a virtual machine or a container's problem is.
 
@@ -150,6 +151,25 @@ TwinFM's AI features work with Claude, Anthropic's AI, through the Anthropic API
 **Ollama on a graphics card with 8 GB**: Ollama's own context setting is often large (up to 256k), and then the model no longer fits the card and runs mostly on the processor, many times slower; TwinFM's Test says so. Set Ollama → Settings → Context length to 16k (on Linux: `OLLAMA_CONTEXT_LENGTH=16384` in the service's environment), and add the environment variables `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` (half the memory for the context) and `OLLAMA_MAX_LOADED_MODELS=1`, then restart Ollama. `ollama ps` should then say "100% GPU".
 
 Models that think before answering (Qwen3, for example) show "… is thinking" in the status bar; their thoughts are not shown in the answer. Answers in JSON (commands, renames, plans) are asked for with a schema when the server supports it, and checked. A key is only needed when the server asks for one.
+
+### Guides from links
+
+AI → **Build a guide from links…** (Alt+Shift+L) collects articles into a guide or a book:
+
+1. **Sources**: one per line — web pages, links to `.md` or `.pdf` files, a git repository (`https://github.com/owner/repo`, also `…/tree/branch`, GitLab, Codeberg; it is cloned with `git clone --depth 1` into the cache), a folder or a file on disk. Leave it empty to use the documentation of the folder in the panel. Choose the **model** (a larger one translates better; it is remembered) and whether to make **PDF** too.
+2. **Chapters**: TwinFM lists the chapters in the order the sources give, before anything is downloaded. For a repository or a folder: its table of contents when it has one (`SUMMARY.md` of mdBook/GitBook, the `nav` of `mkdocs.yml`, docsify's `_sidebar.md`), otherwise the README and then what it links to, in order, the folder's own documents followed the same way; then its other documentation files, with numbers as numbers (2 before 10). Web links from the README and the table of contents are ticked; links found in other documents are listed unticked under the document. The folder's **own documentation files are kept too** and become chapters. Untick what you do not want; the arrows change the order.
+3. **Build the guide** runs as an operation (Ctrl+J shows it) and can be stopped; building again with the same chapters goes on where it stopped.
+
+**Accuracy**: the text of an article is taken by TwinFM itself, not retold by the model: a web page without its menus, footers and sidebars, the text of a PDF, a Markdown file as it is. The model only **translates**, at temperature 0, a few paragraphs at a time; code, commands, addresses, links and markup are hidden from it and put back unchanged, and a glossary made from all the chapters keeps every term translated the same way. TwinFM checks each piece: the same headings, list items, table rows, numbers, code and links, a sensible length, the right language; a piece that fails is translated again, and if it still fails it is marked `<!-- TwinFM: check the translation… -->` and listed in `report.md`. The introduction and the one line before each chapter are the only text the model writes; the guide says so.
+
+The result is a folder `Guide-<title>` in the current folder:
+
+- `guide.en.md`, `guide.ru.md` (and `.pdf`): the title, the contents and the chapters in order, each with its source;
+- `chapters/`: each article whole and its translation side by side (`01-name.en.md`, `01-name.ru.md`);
+- `sources/`: what was downloaded and copies of the folder's own documents; `assets/`: the pictures;
+- `report.md`: what could not be read and what to check; `manifest.json`: for going on.
+
+PDF is printed by Edge, Chrome or Chromium without a window and with its own empty profile (your browser is not touched); without one, only Markdown is made. A local model translates some 20–40 words a second on an 8 GB graphics card: an article of 5,000 words takes several minutes.
 
 ## 11. Tools
 

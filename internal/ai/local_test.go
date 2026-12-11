@@ -244,3 +244,27 @@ func TestLocalFit(t *testing.T) {
 		t.Fatal(err, dropped)
 	}
 }
+
+// A translation asks for no thinking and a limit; a server that does not
+// know reasoning_effort is asked again without it.
+func TestLocalNoThinking(t *testing.T) {
+	srv := aitest.NewLocal("")
+	defer srv.Close()
+	srv.Reply = func(r aitest.Request) (string, string, int) {
+		if r.Body["reasoning_effort"] != nil {
+			return "unknown field: reasoning_effort", "", 400
+		}
+		return "Привет", "", 0
+	}
+	c := NewLocal(LocalConfig{URL: srv.API(), Model: "m"})
+	c.SetNoThinking(true)
+	c.SetMaxTokens(500)
+	got, err := c.Ask(context.Background(), "", []Turn{{User: true, Text: "Hello"}}, "", nil)
+	if err != nil || got != "Привет" {
+		t.Fatalf("%q %v", got, err)
+	}
+	rs := srv.Requests()
+	if len(rs) != 2 || rs[0].Body["reasoning_effort"] != "none" || rs[0].Body["max_tokens"] != float64(500) || rs[1].Body["reasoning_effort"] != nil {
+		t.Errorf("requests %v", rs)
+	}
+}

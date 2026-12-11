@@ -48,6 +48,12 @@ type localBackend struct {
 	// temperature, when set (>= 0), goes into every chat request: 0 for
 	// translation, where the same text must give the same words
 	temperature float64
+	// noThinking asks reasoning models to answer at once
+	// (reasoning_effort "none"): translation needs no thoughts, and some
+	// models think for thousands of tokens over a page. Dropped if the
+	// server refuses it.
+	noThinking bool
+	maxTokens  int // 0: no limit
 }
 
 // NewLocal makes a client for a local server.
@@ -217,6 +223,12 @@ func (b *localBackend) chat(ctx context.Context, model string, msgs []chatMsg, s
 	if b.temperature >= 0 {
 		body["temperature"] = b.temperature
 	}
+	if b.noThinking {
+		body["reasoning_effort"] = "none"
+	}
+	if b.maxTokens > 0 {
+		body["max_tokens"] = b.maxTokens
+	}
 	if schema != nil {
 		switch mode {
 		case fmtSchema:
@@ -233,6 +245,10 @@ func (b *localBackend) chat(ctx context.Context, model string, msgs []chatMsg, s
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if resp.StatusCode == http.StatusBadRequest && b.noThinking && strings.Contains(strings.ToLower(string(raw)), "reasoning") {
+			b.noThinking = false // this server does not know it: ask as usual
+			return b.chat(ctx, model, msgs, schema, mode, onText, onThinking)
+		}
 		return "", &statusErr{resp.StatusCode, apiError(resp.StatusCode, raw, model)}
 	}
 	var raw strings.Builder

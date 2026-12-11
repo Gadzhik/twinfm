@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // Asker sends a system prompt and one user message to a model.
@@ -36,6 +37,11 @@ Rules:
 - Keep numbers, versions, units, names of programs, commands, options, file names and API identifiers as they are.
 - Use natural, correct %s, with the terminology of the field.%s
 Reply with the translation only.`
+
+// ReplyLimit is the most tokens a translation of text may take: about the
+// text's length in characters and room to spare. A model that starts to
+// repeat itself is stopped there.
+func ReplyLimit(text string) int { return utf8.RuneCountInString(text) + 1024 }
 
 // Piece translates one piece; prev is the end of the previous piece's
 // translation, for context. It returns the best translation and what the
