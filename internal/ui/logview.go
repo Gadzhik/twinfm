@@ -103,7 +103,7 @@ type logView struct {
 	warns   int
 	dropped int
 
-	list    *widget.List
+	list    *docList
 	status  *widget.Label
 	filterE *dlgEntry
 	pauseB  *widget.Button
@@ -212,7 +212,7 @@ func (a *App) openLogView(v *logView, run func()) *logView {
 		askB,
 		low("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		low("", theme.CancelIcon(), fr.Close))
-	v.list = widget.NewList(func() int { return len(v.shown) },
+	v.list = newDocList(v.frame, func() int { return len(v.shown) },
 		func() fyne.CanvasObject {
 			l := widget.NewLabel("")
 			l.TextStyle.Monospace = true

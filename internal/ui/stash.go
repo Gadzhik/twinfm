@@ -21,7 +21,7 @@ type stashView struct {
 	root   string
 	list   []gitstat.StashEntry
 	frame  *docFrame
-	view   *widget.List
+	view   *docList
 	status *widget.Label
 	cur    int
 }
@@ -53,7 +53,7 @@ func (a *App) openStashes(root string) *stashView {
 		low("", theme.DeleteIcon(), v.drop),
 		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),
 		low("", theme.CancelIcon(), f.Close))
-	v.view = widget.NewList(func() int { return len(v.list) },
+	v.view = newDocList(v.frame, func() int { return len(v.list) },
 		func() fyne.CanvasObject {
 			ref := widget.NewLabel("stash@{00}")
 			ref.TextStyle.Monospace = true

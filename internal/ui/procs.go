@@ -46,7 +46,7 @@ func (l colsLayout) MinSize(objs []fyne.CanvasObject) fyne.Size {
 type procView struct {
 	a       *App
 	frame   *docFrame
-	list    *widget.List
+	list    *docList
 	filterL *widget.Label
 	status  *widget.Label
 	body    *fyne.Container
@@ -106,7 +106,7 @@ func (a *App) openProcesses() *procView {
 		headObjs = append(headObjs, b)
 	}
 	v.markSort()
-	v.list = widget.NewList(func() int { return len(v.items) },
+	v.list = newDocList(v.frame, func() int { return len(v.items) },
 		func() fyne.CanvasObject {
 			var cells []fyne.CanvasObject
 			for i := range procCols {

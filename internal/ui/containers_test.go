@@ -146,3 +146,33 @@ func TestContainerFiles(t *testing.T) {
 		t.Fatalf("%q", b)
 	}
 }
+
+// A tap on a row, even the selected one, focuses the list; the keys of the
+// view must still work (Esc closed nothing on Windows before docList).
+func TestContainersKeysAfterRowTap(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("FAKE_DOCKER_DIR", dir)
+	exe, _ := os.Executable()
+	containers.TestPath = exe
+	defer func() { containers.TestPath = "" }()
+	if err := containerstest.Setup(dir, []containerstest.Ctr{{ID: "aaa111", Name: "web", Image: "nginx", State: "running"}}); err != nil {
+		t.Fatal(err)
+	}
+	a := duApp(t, t.TempDir())
+	eng, _ := containers.Detect()
+	var v *ctrView
+	uiDoWait(func() { v = a.openContainers(eng) })
+	waitFor(t, func() bool { n := 0; uiDoWait(func() { n = len(v.items) }); return n == 1 })
+	uiDoWait(func() {
+		a.win.Canvas().Focus(v.list) // what the list does when a row is tapped
+		if f := a.win.Canvas().Focused(); f != v.frame {
+			t.Errorf("focused %T, want the view", f)
+		}
+	})
+	key(a, fyne.KeyEscape)
+	uiDoWait(func() {
+		if !v.frame.closed {
+			t.Error("Esc after a row tap did not close the view")
+		}
+	})
+}

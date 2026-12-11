@@ -34,7 +34,7 @@ type dupView struct {
 	cancel context.CancelFunc
 
 	body    *fyne.Container
-	list    *widget.List
+	list    *docList
 	summary *widget.Label
 	minSel  *widget.Select
 }
@@ -171,7 +171,7 @@ func (v *dupView) showResults() {
 		return
 	}
 	if v.list == nil {
-		v.list = widget.NewList(
+		v.list = newDocList(v.frame,
 			func() int { return len(v.rows) },
 			func() fyne.CanvasObject { return newDupRow(v) },
 			func(i widget.ListItemID, o fyne.CanvasObject) { o.(*dupRow).set(i) },

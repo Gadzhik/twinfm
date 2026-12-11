@@ -244,3 +244,22 @@ func docHeader(title string, buttons ...fyne.CanvasObject) (fyne.CanvasObject, *
 	bar.SetMinSize(fyne.NewSize(0, 2))
 	return container.NewVBox(bar, container.NewBorder(nil, nil, nil, container.NewHBox(buttons...), l)), l
 }
+
+// docList is the list of a view (containers, processes, history…). A tap on
+// a row, also on the row already selected, focuses a widget.List itself; it
+// knows only the arrows and Space, so Enter, F3, Esc, Del and the letter
+// commands of the view were lost until another row was chosen. docList
+// passes the focus on to its view.
+type docList struct {
+	widget.List
+	frame *docFrame
+}
+
+func newDocList(f *docFrame, length func() int, create func() fyne.CanvasObject, update func(widget.ListItemID, fyne.CanvasObject)) *docList {
+	l := &docList{frame: f}
+	l.Length, l.CreateItem, l.UpdateItem = length, create, update
+	l.ExtendBaseWidget(l)
+	return l
+}
+
+func (l *docList) FocusGained() { l.frame.focus() }

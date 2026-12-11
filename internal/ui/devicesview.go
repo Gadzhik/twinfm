@@ -27,7 +27,7 @@ type devView struct {
 	cur    int
 	err    error
 	busy   string // the action running, for the status line
-	list   *widget.List
+	list   *docList
 	status *widget.Label
 }
 
@@ -58,7 +58,7 @@ func (a *App) showDevices() *devView {
 		btn("", theme.ViewRefreshIcon(), func() { go v.load() }),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		btn("", theme.CancelIcon(), fr.Close))
-	v.list = widget.NewList(func() int { return len(v.items) },
+	v.list = newDocList(v.frame, func() int { return len(v.items) },
 		func() fyne.CanvasObject {
 			lbl := func(bold bool) *widget.Label {
 				l := widget.NewLabel("")

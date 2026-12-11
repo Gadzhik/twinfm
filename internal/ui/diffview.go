@@ -83,7 +83,7 @@ type diffView struct {
 	ignWS  bool
 	inline map[int][2][]diff.Span
 
-	list   *widget.List
+	list   *docList
 	status *widget.Label
 	title  *widget.Label
 	empty  *widget.Label
@@ -196,7 +196,7 @@ func (a *App) showDiff(left, right diffSource) *diffView {
 	names := container.NewGridWithColumns(2, sideLabel(v.l.title), sideLabel(v.r.title))
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
-	v.list = widget.NewList(
+	v.list = newDocList(v.frame,
 		func() int { return len(v.rows) },
 		func() fyne.CanvasObject { return newDiffRowW(v) },
 		func(i widget.ListItemID, o fyne.CanvasObject) { o.(*diffRowW).set(i) },

@@ -22,7 +22,7 @@ type svcView struct {
 	mgr     services.Manager
 	frame   *docFrame
 	title   *widget.Label
-	list    *widget.List
+	list    *docList
 	filterL *widget.Label
 	body    *fyne.Container
 	status  *widget.Label
@@ -71,7 +71,7 @@ func (a *App) openServices(mgr services.Manager) *svcView {
 		btn("", theme.CancelIcon(), fr.Close))
 	v.title = title
 	v.setTitle()
-	v.list = widget.NewList(func() int { return len(v.items) },
+	v.list = newDocList(v.frame, func() int { return len(v.items) },
 		func() fyne.CanvasObject {
 			dot := widget.NewLabel("●")
 			name := widget.NewLabel("")

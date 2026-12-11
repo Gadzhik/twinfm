@@ -24,7 +24,7 @@ type blameView struct {
 	name   string
 	lines  []gitstat.BlameLine
 	frame  *docFrame
-	list   *widget.List
+	list   *docList
 	status *widget.Label
 	cur    int
 }
@@ -69,7 +69,7 @@ func (a *App) showBlame(root, path string, ls []gitstat.BlameLine) *blameView {
 		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),
 		low("", theme.CancelIcon(), f.Close))
 	width := len(strconv.Itoa(len(ls)))
-	v.list = widget.NewList(func() int { return len(v.lines) },
+	v.list = newDocList(v.frame, func() int { return len(v.lines) },
 		func() fyne.CanvasObject {
 			who := widget.NewLabel("00000000 2006-01-02 Somebody Long")
 			who.TextStyle.Monospace = true

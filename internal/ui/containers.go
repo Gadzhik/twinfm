@@ -21,7 +21,7 @@ type ctrView struct {
 	a      *App
 	eng    containers.Engine
 	frame  *docFrame
-	list   *widget.List
+	list   *docList
 	status *widget.Label
 	items  []containers.Container
 	cur    int
@@ -71,7 +71,7 @@ func (a *App) openContainersIn(eng containers.Engine, p *Panel) *ctrView {
 		btn("", theme.ViewRefreshIcon(), v.refresh),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		btn("", theme.CancelIcon(), fr.Close))
-	v.list = widget.NewList(func() int { return len(v.items) },
+	v.list = newDocList(v.frame, func() int { return len(v.items) },
 		func() fyne.CanvasObject {
 			state := widget.NewLabel("●")
 			name := widget.NewLabel("")

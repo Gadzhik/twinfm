@@ -28,7 +28,7 @@ type historyView struct {
 	isDir  bool
 	name   string
 	log    []gitstat.LogEntry
-	list   *widget.List
+	list   *docList
 	status *widget.Label
 	cur    int
 }
@@ -76,7 +76,7 @@ func (a *App) showHistory(root, path, name string, isDir bool, log []gitstat.Log
 		low(tr("Commit"), theme.InfoIcon(), v.showCommit),
 		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),
 		low("", theme.CancelIcon(), f.Close))
-	v.list = widget.NewList(func() int { return len(v.log) },
+	v.list = newDocList(v.frame, func() int { return len(v.log) },
 		func() fyne.CanvasObject {
 			hash := widget.NewLabel("0000000")
 			hash.TextStyle.Monospace = true

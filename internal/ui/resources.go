@@ -21,7 +21,7 @@ type resView struct {
 	eng    containers.Engine
 	kind   string // "images" or "volumes"
 	frame  *docFrame
-	list   *widget.List
+	list   *docList
 	status *widget.Label
 	images []containers.Image
 	vols   []containers.Volume
@@ -60,7 +60,7 @@ func (a *App) openResources(eng containers.Engine, kind string, p *Panel) *resVi
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		btn("", theme.CancelIcon(), fr.Close))
 	header, _ := docHeader(fr.title, buttons...)
-	v.list = widget.NewList(v.count,
+	v.list = newDocList(v.frame, v.count,
 		func() fyne.CanvasObject {
 			name := widget.NewLabel("")
 			name.TextStyle.Bold = true

@@ -36,7 +36,7 @@ type duView struct {
 	status *widget.Label
 	body   *fyne.Container
 	tm     *treemap
-	list   *widget.List
+	list   *docList
 }
 
 func (a *App) showDiskUsage() {
@@ -142,7 +142,7 @@ func (v *duView) show(n, focus *du.Node) {
 	}
 	if v.tm == nil {
 		v.tm = newTreemap(v)
-		v.list = widget.NewList(
+		v.list = newDocList(v.frame,
 			func() int { return len(v.cur.Children) },
 			func() fyne.CanvasObject { return newDuRow() },
 			func(i widget.ListItemID, o fyne.CanvasObject) { o.(*duRow).set(v.cur.Children[i], v.cur.Size) },
