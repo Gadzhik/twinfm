@@ -346,6 +346,9 @@ func (g *guideChapters) move(i, by int) {
 
 func chapterLine(it guide.Item) string {
 	if it.Own {
+		if it.Label != "" {
+			return it.Label + " — " + it.Rel
+		}
 		return it.Rel
 	}
 	if it.Title != "" && it.Title != it.Source {

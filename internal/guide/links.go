@@ -26,6 +26,9 @@ type Item struct {
 	Rel    string `json:"rel"`    // for own files: the path inside the folder (slashes)
 	From   string `json:"from"`   // where the link was found
 	On     bool   `json:"on"`     // ticked in the checklist
+	// Label is the document's name in the table of contents (MkDocs nav,
+	// SUMMARY.md), the chapter's title when the document has no heading
+	Label string `json:"label,omitempty"`
 }
 
 // Link is a link in a text, in the order it appears.
@@ -299,6 +302,20 @@ func CollectFolder(root string) ([]Item, error) {
 	return c.items, nil
 }
 
+// label keeps the name the table of contents gives a document.
+func (c *collector) label(rel, name string) {
+	name = strings.TrimSpace(name)
+	if name == "" || name == rel || isWeb(name) {
+		return
+	}
+	if c.labels == nil {
+		c.labels = map[string]string{}
+	}
+	if c.labels[rel] == "" {
+		c.labels[rel] = name
+	}
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {
@@ -329,6 +346,7 @@ type collector struct {
 	seenURL map[string]bool
 	items   []Item
 	web     []webRoot
+	labels  map[string]string // the names the table of contents gives
 }
 
 // webRoot is where the folder's own documents are on the web: the site
@@ -462,7 +480,7 @@ func (c *collector) addDoc(rel, from string, on bool) {
 		return
 	}
 	c.seenDoc[rel] = true
-	c.items = append(c.items, Item{Title: rel, Source: filepath.Join(c.root, filepath.FromSlash(rel)), Own: true, Rel: rel, From: from, On: on && !notDocs.MatchString(path.Base(rel))})
+	c.items = append(c.items, Item{Title: rel, Source: filepath.Join(c.root, filepath.FromSlash(rel)), Own: true, Rel: rel, From: from, On: on && !notDocs.MatchString(path.Base(rel)), Label: c.labels[rel]})
 }
 
 func (c *collector) addURL(u, title, from string, on bool) {
@@ -589,6 +607,7 @@ func (c *collector) tableOfContents() ([]string, string) {
 			if p, ok := c.local(f, l.Target); ok && c.have[p] && !seen[p] {
 				seen[p] = true
 				nav = append(nav, p)
+				c.label(p, l.Text)
 			}
 		}
 		if len(nav) > 0 {
@@ -634,8 +653,8 @@ func (c *collector) mkdocsNav() []string {
 	}
 	var out []string
 	seen := map[string]bool{}
-	var rec func(n *yaml.Node)
-	rec = func(n *yaml.Node) {
+	var rec func(n *yaml.Node, label string)
+	rec = func(n *yaml.Node, label string) {
 		switch n.Kind {
 		case yaml.ScalarNode:
 			t := n.Value
@@ -655,18 +674,19 @@ func (c *collector) mkdocsNav() []string {
 			if c.have[p] && !seen[p] {
 				seen[p] = true
 				out = append(out, p)
+				c.label(p, label)
 			}
 		case yaml.SequenceNode:
 			for _, x := range n.Content {
-				rec(x)
+				rec(x, "")
 			}
 		case yaml.MappingNode: // "Title: page.md" or "Section: [...]"
 			for i := 1; i < len(n.Content); i += 2 {
-				rec(n.Content[i])
+				rec(n.Content[i], n.Content[i-1].Value)
 			}
 		}
 	}
-	rec(nav)
+	rec(nav, "")
 	return out
 }
 

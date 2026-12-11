@@ -415,6 +415,12 @@ func (b *builder) original(ctx context.Context, c *chapter) error {
 		title = h
 	}
 	if title == "" {
+		title = c.Label
+	}
+	if title == "" && c.Own {
+		title = b.fileTitle(c.Rel)
+	}
+	if title == "" {
 		title = c.Title
 	}
 	c.Title = strings.TrimSpace(title)
@@ -853,8 +859,17 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 	if !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
-	if h := firstHeading(body); h != "" {
+	if h := firstHeading(body); h != "" && firstHeading(b.readSrc(c)) != "" {
 		c.Titles[to] = h
+	} else if c.Titles[to] == "" && c.Title != "" {
+		// the title came from the contents or the file name: translated
+		// on its own
+		tr := &Translator{Ask: b.deps.Ask, Glossary: b.m.Glossary[langFile(c.Lang)+"-"+to]}
+		if t, probs, err := tr.Piece(ctx, c.Title, c.Lang, to, ""); err == nil && len(probs) == 0 {
+			c.Titles[to] = strings.TrimSpace(strings.SplitN(t, "\n", 2)[0])
+		} else if ctx.Err() != nil {
+			return ctx.Err()
+		}
 	}
 	b.m.Problems[b.chapterFile(c, to)] = list
 	if err := b.writeChapter(c, to, body, c.Lang); err != nil {
@@ -862,6 +877,27 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 	}
 	b.save()
 	return nil
+}
+
+// fileTitle names a document that has no heading and no name in the
+// contents by its file: "advanced/event-hooks.md" → "Event hooks"; a
+// README or index at the top is the guide itself.
+func (b *builder) fileTitle(rel string) string {
+	base := strings.TrimSuffix(path.Base(rel), path.Ext(rel))
+	switch strings.ToLower(base) {
+	case "readme", "index":
+		if d := path.Dir(rel); d != "." {
+			base = path.Base(d)
+		} else {
+			return b.m.Name
+		}
+	}
+	base = strings.TrimSpace(strings.NewReplacer("-", " ", "_", " ").Replace(base))
+	if base == "" {
+		return ""
+	}
+	r := []rune(base)
+	return strings.ToUpper(string(r[0])) + string(r[1:])
 }
 
 func tail(s string, n int) string {

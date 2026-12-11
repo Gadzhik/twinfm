@@ -512,9 +512,16 @@ func tidy(s string) string {
 	return strings.TrimSpace(s) + "\n"
 }
 
+// firstHeading is the text's first level-one heading, outside code blocks
+// (where "# " starts a comment).
 func firstHeading(md string) string {
+	inFence := false
 	for _, l := range strings.Split(md, "\n") {
-		if strings.HasPrefix(l, "# ") {
+		if fenceLine.MatchString(l) {
+			inFence = !inFence
+			continue
+		}
+		if !inFence && strings.HasPrefix(l, "# ") {
 			return strings.TrimSpace(l[2:])
 		}
 	}

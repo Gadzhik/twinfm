@@ -664,3 +664,33 @@ func TestMendTokens(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// Chapter titles: a "# comment" in code is no heading; a document without
+// a heading is named by the contents, else by its file.
+func TestTitles(t *testing.T) {
+	if h := firstHeading("Intro.\n\n```python\n# Using the top-level API:\n```\n\n# Real\n"); h != "Real" {
+		t.Errorf("heading %q", h)
+	}
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		"mkdocs.yml":                   "nav:\n  - Introduction: index.md\n  - Advanced:\n    - Clients: advanced/clients.md\n    - advanced/event-hooks.md\n",
+		"docs/index.md":                "Plain text.\n",
+		"docs/advanced/clients.md":     "Text.\n",
+		"docs/advanced/event-hooks.md": "Text.\n",
+	})
+	items, err := CollectFolder(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, it := range items {
+		got = append(got, it.Label)
+	}
+	if strings.Join(got, "|") != "Introduction|Clients|" {
+		t.Errorf("labels %q", got)
+	}
+	b := &builder{m: &manifest{Name: "tool"}}
+	if b.fileTitle("docs/advanced/event-hooks.md") != "Event hooks" || b.fileTitle("README.md") != "tool" || b.fileTitle("docs/api/index.md") != "Api" {
+		t.Error("file titles")
+	}
+}
