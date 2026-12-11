@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
@@ -10,6 +11,8 @@ import (
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+
+	"twinfm/internal/vfs"
 )
 
 // Dialogs in Fyne do not react to Enter / Escape on their own and the plain
@@ -201,7 +204,14 @@ func showErrorIn(win fyne.Window, err error, onClosed func()) {
 	if err == nil {
 		return
 	}
-	message(win, tr("Error"), err.Error(), onClosed)
+	msg := err.Error()
+	switch {
+	case errors.Is(err, vfs.ErrNeedPassword):
+		msg = tr("The archive is protected by a password: open it again (go up and Enter) to give the password.")
+	case errors.Is(err, vfs.ErrBadPassword):
+		msg = tr("The password of the archive is wrong.")
+	}
+	message(win, tr("Error"), msg, onClosed)
 }
 
 // showCustom shows a dialog with a single close button that Escape closes.

@@ -11,6 +11,7 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"hash"
 	"io"
@@ -19,7 +20,9 @@ import (
 	"strings"
 	"time"
 
+	"twinfm/internal/sevenz"
 	"twinfm/internal/vfs"
+	"twinfm/internal/zipcrypt"
 )
 
 // Delete removes items recursively, reporting progress.
@@ -99,10 +102,116 @@ func Hashes(ctx context.Context, f vfs.FS, p string) (map[string]string, error) 
 	return out, nil
 }
 
-// Pack writes items into a new archive (zip or tar.gz chosen by extension).
+// PackOptions are the choices of PackWith.
+type PackOptions struct {
+	// Password encrypts the archive: AES-256 for zip (WinZip's format)
+	// and 7z; tar.gz has no encryption and refuses one.
+	Password string
+}
+
+// Pack writes items into a new archive (zip, 7z or tar.gz by extension).
 func Pack(ctx context.Context, src vfs.FS, items []Item, dst vfs.FS, archivePath string, p *Progress) error {
+	return PackWith(ctx, src, items, dst, archivePath, p, PackOptions{})
+}
+
+// archiveSink is one archive format being written.
+type archiveSink interface {
+	dir(name string, e vfs.Entry) error
+	file(name string, e vfs.Entry) (io.Writer, error)
+	close() error
+}
+
+type zipSink struct {
+	zw       *zip.Writer
+	password string
+	last     io.WriteCloser // the open encrypted entry
+}
+
+func (z *zipSink) endLast() error {
+	if z.last == nil {
+		return nil
+	}
+	err := z.last.Close()
+	z.last = nil
+	return err
+}
+
+func (z *zipSink) dir(name string, e vfs.Entry) error {
+	if err := z.endLast(); err != nil {
+		return err
+	}
+	h := &zip.FileHeader{Name: name + "/", Method: zip.Store, Modified: e.ModTime}
+	h.SetMode(e.Mode)
+	_, err := z.zw.CreateHeader(h)
+	return err
+}
+
+func (z *zipSink) file(name string, e vfs.Entry) (io.Writer, error) {
+	if err := z.endLast(); err != nil {
+		return nil, err
+	}
+	h := &zip.FileHeader{Name: name, Method: zip.Deflate, Modified: e.ModTime}
+	h.SetMode(e.Mode)
+	if z.password == "" {
+		return z.zw.CreateHeader(h)
+	}
+	w, err := zipcrypt.Create(z.zw, h, z.password)
+	z.last = w
+	return w, err
+}
+
+func (z *zipSink) close() error {
+	if err := z.endLast(); err != nil {
+		return err
+	}
+	return z.zw.Close()
+}
+
+type tarSink struct {
+	tw *tar.Writer
+	gz *gzip.Writer
+}
+
+func (t *tarSink) dir(name string, e vfs.Entry) error {
+	return t.tw.WriteHeader(&tar.Header{Name: name + "/", Mode: int64(e.Mode.Perm()), ModTime: e.ModTime, Typeflag: tar.TypeDir})
+}
+
+func (t *tarSink) file(name string, e vfs.Entry) (io.Writer, error) {
+	h := &tar.Header{Name: name, Mode: int64(e.Mode.Perm()), ModTime: e.ModTime, Size: e.Size, Typeflag: tar.TypeReg}
+	return t.tw, t.tw.WriteHeader(h)
+}
+
+func (t *tarSink) close() error {
+	err := t.tw.Close()
+	if cerr := t.gz.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+type sevenSink struct{ w *sevenz.Writer }
+
+func (s sevenSink) dir(name string, e vfs.Entry) error {
+	return s.w.Mkdir(name, e.Mode, e.ModTime)
+}
+
+func (s sevenSink) file(name string, e vfs.Entry) (io.Writer, error) {
+	return s.w.Create(name, e.Mode, e.ModTime)
+}
+
+func (s sevenSink) close() error { return s.w.Close() }
+
+// PackWith writes items into a new archive (zip, 7z or tar.gz by
+// extension), encrypted when opts has a password.
+func PackWith(ctx context.Context, src vfs.FS, items []Item, dst vfs.FS, archivePath string, p *Progress, opts PackOptions) error {
 	if p == nil {
 		p = &Progress{}
+	}
+	lower := strings.ToLower(archivePath)
+	is7z := strings.HasSuffix(lower, ".7z")
+	isZip := strings.HasSuffix(lower, ".zip")
+	if opts.Password != "" && !is7z && !isZip {
+		return errors.New("only zip and 7z archives can have a password")
 	}
 	p.Start()
 	tb, tf := Measure(ctx, src, items)
@@ -113,50 +222,30 @@ func Pack(ctx context.Context, src vfs.FS, items []Item, dst vfs.FS, archivePath
 		return err
 	}
 	bw := bufio.NewWriterSize(out, 1<<20)
-	lower := strings.ToLower(archivePath)
-	isZip := strings.HasSuffix(lower, ".zip")
-
-	var zw *zip.Writer
-	var tw *tar.Writer
-	var gz *gzip.Writer
-	if isZip {
-		zw = zip.NewWriter(bw)
-	} else {
-		gz = gzip.NewWriter(bw)
-		tw = tar.NewWriter(gz)
+	var sink archiveSink
+	switch {
+	case isZip:
+		sink = &zipSink{zw: zip.NewWriter(bw), password: opts.Password}
+	case is7z:
+		w, err := sevenz.NewWriter(bw, opts.Password)
+		if err != nil {
+			out.Close()
+			_ = dst.Remove(archivePath)
+			return err
+		}
+		sink = sevenSink{w}
+	default:
+		gz := gzip.NewWriter(bw)
+		sink = &tarSink{tw: tar.NewWriter(gz), gz: gz}
 	}
 
 	addFile := func(fp, name string, e vfs.Entry) error {
 		p.SetCurrent(fp)
-		if isZip {
-			h := &zip.FileHeader{Name: name, Method: zip.Deflate, Modified: e.ModTime}
-			h.SetMode(e.Mode)
-			if e.IsDir {
-				h.Name += "/"
-				h.Method = zip.Store
-				_, err := zw.CreateHeader(h)
-				return err
-			}
-			w, err := zw.CreateHeader(h)
-			if err != nil {
-				return err
-			}
-			r, err := src.Open(fp)
-			if err != nil {
-				return err
-			}
-			defer r.Close()
-			_, err = io.Copy(w, ctxReader{ctx, r, p})
-			p.DoneFiles.Add(1)
-			return err
-		}
-		h := &tar.Header{Name: name, Mode: int64(e.Mode.Perm()), ModTime: e.ModTime, Size: e.Size, Typeflag: tar.TypeReg}
 		if e.IsDir {
-			h.Name += "/"
-			h.Typeflag, h.Size = tar.TypeDir, 0
-			return tw.WriteHeader(h)
+			return sink.dir(name, e)
 		}
-		if err := tw.WriteHeader(h); err != nil {
+		w, err := sink.file(name, e)
+		if err != nil {
 			return err
 		}
 		r, err := src.Open(fp)
@@ -164,7 +253,7 @@ func Pack(ctx context.Context, src vfs.FS, items []Item, dst vfs.FS, archivePath
 			return err
 		}
 		defer r.Close()
-		_, err = io.Copy(tw, ctxReader{ctx, r, p})
+		_, err = io.Copy(w, ctxReader{ctx, r, p})
 		p.DoneFiles.Add(1)
 		return err
 	}
@@ -186,17 +275,8 @@ func Pack(ctx context.Context, src vfs.FS, items []Item, dst vfs.FS, archivePath
 			}
 		}
 	}
-	if isZip {
-		if cerr := zw.Close(); err == nil {
-			err = cerr
-		}
-	} else {
-		if cerr := tw.Close(); err == nil {
-			err = cerr
-		}
-		if cerr := gz.Close(); err == nil {
-			err = cerr
-		}
+	if cerr := sink.close(); err == nil {
+		err = cerr
 	}
 	if ferr := bw.Flush(); err == nil {
 		err = ferr

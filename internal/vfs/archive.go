@@ -8,6 +8,7 @@ import (
 	"compress/gzip"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"io/fs"
 	"os"
@@ -20,6 +21,8 @@ import (
 	"github.com/bodgit/sevenzip"
 	"github.com/nwaples/rardecode/v2"
 	"github.com/ulikunitz/xz"
+
+	"twinfm/internal/zipcrypt"
 )
 
 // IsArchive reports whether the file name looks like a supported archive.
@@ -74,6 +77,9 @@ type Archive struct {
 	sz       *sevenzip.ReadCloser
 	root     *archNode
 
+	password  string // for encrypted entries ("" when not given)
+	encrypted bool   // some entries need a password
+
 	stageDir string      // where written files wait until Flush
 	dirty    bool        // there are unsaved changes
 	busy     int         // open readers and writers (Flush waits)
@@ -82,13 +88,27 @@ type Archive struct {
 	OnFlush func(err error)
 }
 
+// ErrNeedPassword and ErrBadPassword are returned for archives (or files
+// in them) protected by a password, when it is not given or wrong.
+var (
+	ErrNeedPassword = errors.New("the archive is protected by a password")
+	ErrBadPassword  = errors.New("wrong password for the archive")
+)
+
 // OpenArchive opens the archive at p within the parent file system.
-func OpenArchive(parent FS, p string) (*Archive, error) {
+func OpenArchive(parent FS, p string) (*Archive, error) { return OpenArchivePassword(parent, p, "") }
+
+// OpenArchivePassword opens the archive with a password for its
+// encrypted entries; ErrBadPassword when it does not fit. An archive
+// whose list itself is encrypted (7z, rar) fails with ErrNeedPassword
+// without one; one with only encrypted files opens, and NeedsPassword
+// tells.
+func OpenArchivePassword(parent FS, p, password string) (*Archive, error) {
 	kind := archiveKind(p)
 	if kind == "" {
 		return nil, errors.New("unsupported archive type")
 	}
-	a := &Archive{kind: kind, parent: parent, parentID: parent.ID(), srcPath: p}
+	a := &Archive{kind: kind, parent: parent, parentID: parent.ID(), srcPath: p, password: password}
 	if lp, ok := parent.(LocalPather); ok {
 		a.local = lp.LocalPath(p)
 	} else {
@@ -116,6 +136,23 @@ func OpenArchive(parent FS, p string) (*Archive, error) {
 		return nil, err
 	}
 	return a, nil
+}
+
+// NeedsPassword tells whether some files need a password not given yet.
+func (a *Archive) NeedsPassword() bool { return a.encrypted && a.password == "" }
+
+// Encrypted tells whether some files are protected by a password.
+func (a *Archive) Encrypted() bool { return a.encrypted }
+
+// Password is the password the archive was opened with.
+func (a *Archive) Password() string { return a.password }
+
+// passwordErr says what is wrong with the password for a failed read.
+func (a *Archive) passwordErr() error {
+	if a.password == "" {
+		return ErrNeedPassword
+	}
+	return ErrBadPassword
 }
 
 // index reads the archive's table of contents.
@@ -170,13 +207,38 @@ func (a *Archive) add(name string, e Entry) *archNode {
 	return n
 }
 
-func (a *Archive) indexZip() error {
+// checkZipPassword tries the password on the first encrypted entry.
+func (a *Archive) checkZipPassword() error {
+	for _, f := range a.zr.File {
+		if zipcrypt.Encrypted(f) {
+			ok, err := zipcrypt.Check(f, a.password)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return ErrBadPassword
+			}
+			return nil
+		}
+	}
+	return nil
+}
+
+func (a *Archive) indexZip() (err error) {
 	zr, err := zip.OpenReader(a.local)
 	if err != nil {
 		return err
 	}
 	a.zr = zr
+	defer func() {
+		if err == nil && a.encrypted && a.password != "" {
+			err = a.checkZipPassword()
+		}
+	}()
 	for _, f := range zr.File {
+		if zipcrypt.Encrypted(f) {
+			a.encrypted = true
+		}
 		isDir := strings.HasSuffix(f.Name, "/")
 		e := Entry{Size: int64(f.UncompressedSize64), Mode: f.Mode(), ModTime: f.Modified, IsDir: isDir}
 		if isDir {
@@ -194,11 +256,39 @@ func (a *Archive) indexZip() error {
 }
 
 func (a *Archive) index7z() error {
-	rc, err := sevenzip.OpenReader(a.local)
+	var rc *sevenzip.ReadCloser
+	var err error
+	if a.password == "" {
+		rc, err = sevenzip.OpenReader(a.local)
+		if err != nil && strings.Contains(err.Error(), "password") {
+			return ErrNeedPassword
+		}
+	} else {
+		// sevenzip computes the key on first use and, doing so, writes
+		// over the IV in the archive's parsed properties: every later
+		// read of that instance decrypts its first block wrongly. Once
+		// the key is in its cache it does not; so a first instance only
+		// computes the key.
+		if warm, err := sevenzip.OpenReaderWithPassword(a.local, a.password); err == nil {
+			perr := probeRead(warm, 1<<20)
+			warm.Close()
+			if perr != nil && isDataErr(perr) {
+				return ErrBadPassword // the files are encrypted, the names not
+			}
+		}
+		rc, err = sevenzip.OpenReaderWithPassword(a.local, a.password)
+		if err != nil {
+			if isDataErr(err) {
+				return ErrBadPassword // the list itself is encrypted
+			}
+			return err
+		}
+	}
 	if err != nil {
 		return err
 	}
 	a.sz = rc
+	defer a.probe7z()
 	for _, f := range rc.File {
 		mode := f.Mode()
 		isDir := mode.IsDir() || strings.HasSuffix(f.Name, "/")
@@ -211,12 +301,31 @@ func (a *Archive) index7z() error {
 	return nil
 }
 
+func (a *Archive) rarOpts() []rardecode.Option {
+	if a.password == "" {
+		return nil
+	}
+	return []rardecode.Option{rardecode.Password(a.password)}
+}
+
 func (a *Archive) indexRar() error {
-	files, err := rardecode.List(a.local)
-	if err != nil {
+	files, err := rardecode.List(a.local, a.rarOpts()...)
+	switch {
+	case errors.Is(err, rardecode.ErrArchiveEncrypted):
+		return ErrNeedPassword
+	case errors.Is(err, rardecode.ErrBadPassword):
+		return ErrBadPassword
+	case err != nil:
 		return err
 	}
+	var first *rardecode.File
 	for _, f := range files {
+		if f.Encrypted {
+			a.encrypted = true
+			if first == nil && !f.IsDir {
+				first = f
+			}
+		}
 		e := Entry{Size: f.UnPackedSize, Mode: f.Mode(), ModTime: f.ModificationTime, IsDir: f.IsDir}
 		n := a.add(f.Name, e)
 		n.tarName = f.Name
@@ -224,12 +333,80 @@ func (a *Archive) indexRar() error {
 			n.rarFile = f
 		}
 	}
+	if first != nil && a.password != "" && !first.Solid {
+		r, err := first.Open()
+		if err != nil {
+			if errors.Is(err, rardecode.ErrBadPassword) {
+				return ErrBadPassword
+			}
+			return err
+		}
+		_, err = r.Read(make([]byte, 1))
+		r.Close()
+		if errors.Is(err, rardecode.ErrBadPassword) {
+			return ErrBadPassword
+		}
+	}
 	return nil
+}
+
+// isDataErr tells a decoding failure (what a wrong password gives).
+func isDataErr(err error) bool {
+	s := strings.ToLower(err.Error())
+	for _, w := range []string{"checksum", "crc", "corrupt", "unexpected", "invalid", "data", "incomplete", "lzma", "password"} {
+		if strings.Contains(s, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// encrypted7z tells a read error of encrypted data.
+func encrypted7z(err error) bool {
+	var re *sevenzip.ReadError
+	return (errors.As(err, &re) && re.Encrypted) || strings.Contains(err.Error(), "password")
+}
+
+// probeRead reads up to limit bytes of the first file with data; a file
+// read to its end has its CRC checked, which a wrong password fails.
+func probeRead(rc *sevenzip.ReadCloser, limit int64) error {
+	for _, f := range rc.File {
+		if f.Mode().IsDir() || f.UncompressedSize == 0 {
+			continue
+		}
+		r, err := f.Open()
+		if err != nil {
+			return err
+		}
+		h := crc32.NewIEEE()
+		_, err = io.CopyN(h, r, limit)
+		r.Close()
+		if err == io.EOF {
+			err = nil
+			if f.CRC32 != 0 && h.Sum32() != f.CRC32 {
+				err = errors.New("sevenzip: checksum error")
+			}
+		}
+		return err
+	}
+	return nil
+}
+
+// probe7z reads the start of the first file: an archive with plain names
+// but encrypted files is found out only so.
+func (a *Archive) probe7z() {
+	if a.password != "" {
+		a.encrypted = true // the key is warm: a probe here is harmless, but needless
+		return
+	}
+	if err := probeRead(a.sz, 1); err != nil && encrypted7z(err) {
+		a.encrypted = true
+	}
 }
 
 // openRarSequential reads a solid archive from the start up to the wanted file.
 func (a *Archive) openRarSequential(name string) (io.ReadCloser, error) {
-	rc, err := rardecode.OpenReader(a.local)
+	rc, err := rardecode.OpenReader(a.local, a.rarOpts()...)
 	if err != nil {
 		return nil, err
 	}
@@ -401,14 +578,38 @@ func (a *Archive) open(p string) (io.ReadCloser, error) {
 func (a *Archive) openOriginal(n *archNode) (io.ReadCloser, error) {
 	switch a.kind {
 	case "zip":
-		return n.zipFile.Open()
-	case "7z":
-		return n.szFile.Open()
-	case "rar":
-		if n.rarFile != nil && !n.rarFile.Solid {
-			return n.rarFile.Open()
+		if zipcrypt.Encrypted(n.zipFile) && a.password == "" {
+			return nil, ErrNeedPassword
 		}
-		return a.openRarSequential(n.tarName)
+		r, err := zipcrypt.Open(n.zipFile, a.password)
+		if errors.Is(err, zipcrypt.ErrPassword) {
+			return nil, ErrBadPassword
+		}
+		return r, err
+	case "7z":
+		if a.encrypted && a.password == "" {
+			return nil, ErrNeedPassword
+		}
+		r, err := n.szFile.Open()
+		if err != nil && encrypted7z(err) {
+			return nil, a.passwordErr()
+		}
+		return r, err
+	case "rar":
+		var r io.ReadCloser
+		var err error
+		if n.rarFile != nil && !n.rarFile.Solid {
+			r, err = n.rarFile.Open()
+		} else {
+			r, err = a.openRarSequential(n.tarName)
+		}
+		if errors.Is(err, rardecode.ErrArchivedFileEncrypted) || errors.Is(err, rardecode.ErrArchiveEncrypted) {
+			return nil, ErrNeedPassword
+		}
+		if errors.Is(err, rardecode.ErrBadPassword) {
+			return nil, ErrBadPassword
+		}
+		return r, err
 	}
 	tr, c, err := a.tarReader()
 	if err != nil {

@@ -1,9 +1,14 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/vfs"
 )
@@ -13,6 +18,86 @@ import (
 type archiveSet struct {
 	mu sync.Mutex
 	m  map[string]*vfs.Archive
+	pw map[string]string // passwords that opened archives, this session only
+}
+
+// openArchiveAsk opens an archive, asking for its password when it has
+// one; off the UI thread. Cancelled for an archive whose names are
+// readable, it opens without one (its files then do not open).
+func (a *App) openArchiveAsk(f vfs.FS, full string) (*vfs.Archive, error) {
+	id := f.ID() + "!" + full
+	a.archs.mu.Lock()
+	pw := a.archs.pw[id]
+	a.archs.mu.Unlock()
+	ar, err := vfs.OpenArchivePassword(f, full, pw)
+	for {
+		wrong := errors.Is(err, vfs.ErrBadPassword)
+		if !wrong && !errors.Is(err, vfs.ErrNeedPassword) && (err != nil || !ar.NeedsPassword()) {
+			break
+		}
+		var ok bool
+		pw, ok = a.askArchivePassword(vfs.Base(full), wrong)
+		if !ok {
+			if err == nil {
+				return ar, nil // the names only
+			}
+			return nil, err
+		}
+		if ar != nil {
+			ar.Close()
+		}
+		ar, err = vfs.OpenArchivePassword(f, full, pw)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if pw != "" {
+		a.archs.mu.Lock()
+		if a.archs.pw == nil {
+			a.archs.pw = map[string]string{}
+		}
+		a.archs.pw[id] = pw
+		a.archs.mu.Unlock()
+	}
+	return ar, nil
+}
+
+// askArchivePassword asks for an archive's password; off the UI thread.
+func (a *App) askArchivePassword(name string, wrong bool) (string, bool) {
+	ch := make(chan string, 1)
+	uiDo(func() {
+		a.prompting++ // a progress must not cover the question
+		if a.quickDlg != nil {
+			a.quickDlg.Hide()
+		}
+		pw := newDlgPassword()
+		msg := fmt.Sprintf(tr("%s is protected by a password."), name)
+		if wrong {
+			msg = tr("The password is wrong. Try again:")
+		}
+		answered := false
+		d := dialog.NewForm(tr("Archive password"), tr("Open"), tr("Cancel"),
+			[]*widget.FormItem{widget.NewFormItem("", widget.NewLabel(msg)), widget.NewFormItem(tr("Password"), pw)},
+			func(ok bool) {
+				if answered {
+					return
+				}
+				answered = true
+				a.prompting--
+				if ok && pw.Text != "" {
+					ch <- pw.Text
+				} else {
+					ch <- "\x00"
+				}
+			}, a.win)
+		d.Resize(fyne.NewSize(420, 0))
+		armForm(a.win, d, pw, pw)
+	})
+	s := <-ch
+	if s == "\x00" {
+		return "", false
+	}
+	return s, true
 }
 
 // openArchive opens (or reuses) the archive at full; safe off the UI thread.
@@ -24,7 +109,7 @@ func (a *App) openArchive(f vfs.FS, full string) (*vfs.Archive, error) {
 		return ar, nil
 	}
 	a.archs.mu.Unlock()
-	ar, err := vfs.OpenArchive(f, full)
+	ar, err := a.openArchiveAsk(f, full)
 	if err != nil {
 		return nil, err
 	}

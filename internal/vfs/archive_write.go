@@ -1,6 +1,8 @@
 package vfs
 
 import (
+	"twinfm/internal/zipcrypt"
+
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
@@ -411,6 +413,20 @@ func (a *Archive) writeZip(out io.Writer, nodes []walked) error {
 		case n.staged != "":
 			h := &zip.FileHeader{Name: w.path, Method: zip.Deflate, Modified: n.entry.ModTime}
 			h.SetMode(0o644)
+			if a.password != "" { // an encrypted archive: new files too
+				var ew io.WriteCloser
+				if err := copyStaged(n.staged, func() (io.Writer, error) {
+					var err error
+					ew, err = zipcrypt.Create(zw, h, a.password)
+					return ew, err
+				}); err != nil {
+					return err
+				}
+				if err := ew.Close(); err != nil {
+					return err
+				}
+				continue
+			}
 			if err := copyStaged(n.staged, func() (io.Writer, error) { return zw.CreateHeader(h) }); err != nil {
 				return err
 			}

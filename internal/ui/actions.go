@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -487,23 +488,48 @@ func (a *App) pack() {
 	}
 	nameEntry := newDlgEntry()
 	nameEntry.SetText(name)
-	format := widget.NewSelect([]string{".zip", ".tar.gz"}, nil)
+	pw, pw2 := newDlgPassword(), newDlgPassword()
+	pw.SetPlaceHolder(tr("none"))
+	pw2.SetPlaceHolder(tr("the same again"))
+	note := widget.NewLabel("")
+	note.Wrapping = fyne.TextWrapWord
+	format := widget.NewSelect([]string{".zip", ".7z", ".tar.gz"}, nil)
+	format.OnChanged = func(s string) {
+		if s == ".tar.gz" {
+			pw.SetText("")
+			pw2.SetText("")
+			pw.Disable()
+			pw2.Disable()
+			note.SetText(tr("tar.gz has no password."))
+			return
+		}
+		pw.Enable()
+		pw2.Enable()
+		note.SetText(tr("With a password the files are encrypted with AES-256 (zip: WinZip's format, opened by 7-Zip, WinRAR and most programs). File names stay readable."))
+	}
 	format.SetSelected(".zip")
-	d := dialog.NewForm(tr("Pack ")+fmt.Sprint(len(items))+tr(" item(s) to ")+dt.Display(), tr("Pack"), tr("Cancel"),
-		[]*widget.FormItem{widget.NewFormItem(tr("Archive name"), nameEntry), widget.NewFormItem(tr("Format"), format)},
+	var d *dialog.FormDialog
+	d = dialog.NewForm(tr("Pack ")+fmt.Sprint(len(items))+tr(" item(s) to ")+dt.Display(), tr("Pack"), tr("Cancel"),
+		[]*widget.FormItem{widget.NewFormItem(tr("Archive name"), nameEntry), widget.NewFormItem(tr("Format"), format),
+			widget.NewFormItem(tr("Password"), pw), widget.NewFormItem(tr("Repeat"), pw2), widget.NewFormItem("", note)},
 		func(ok bool) {
 			if !ok {
 				a.focusActive()
 				return
 			}
+			if pw.Text != pw2.Text {
+				a.showError(errors.New(tr("The two passwords differ: the archive was not made.")))
+				return
+			}
 			arch := dt.fs.Join(dt.path, strings.TrimSpace(nameEntry.Text)+format.Selected)
 			srcFS := p.tab().fs
+			opts := ops.PackOptions{Password: pw.Text}
 			a.runJob(tr("Packing"), func(ctx context.Context, pr *ops.Progress) error {
-				return ops.Pack(ctx, srcFS, items, dt.fs, arch, pr)
+				return ops.PackWith(ctx, srcFS, items, dt.fs, arch, pr, opts)
 			}, func(error) { a.refreshBoth() })
 		}, a.win)
-	d.Resize(fyne.NewSize(520, 200))
-	armForm(a.win, d, nameEntry, nameEntry)
+	d.Resize(fyne.NewSize(560, 0))
+	armForm(a.win, d, nameEntry, nameEntry, pw, pw2)
 	nameEntry.selectRange(0, len([]rune(name)))
 }
 
@@ -517,23 +543,31 @@ func (a *App) extract() {
 	}
 	dt := p.other().tab()
 	full := t.fs.Join(t.path, e.Name)
-	a.runJob(tr("Extracting"), func(ctx context.Context, pr *ops.Progress) error {
-		arch, err := vfs.OpenArchive(t.fs, full)
+	a.runQuick(tr("Opening archive…"), func() (func(), error) {
+		arch, err := a.openArchiveAsk(t.fs, full)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		defer arch.Close()
-		top, err := arch.List("/")
-		if err != nil {
-			return err
+		if arch.NeedsPassword() {
+			arch.Close()
+			return nil, vfs.ErrNeedPassword
 		}
-		var items []ops.Item
-		for _, c := range top {
-			items = append(items, ops.Item{Path: arch.Join("/", c.Name), Entry: c})
-		}
-		c := &ops.Copier{Src: arch, Dst: dt.fs, OnConflict: a.conflictAsker(ctx), Progress: pr}
-		return c.Run(ctx, items, dt.path, "")
-	}, func(error) { p.other().reload() })
+		return func() {
+			a.runJob(tr("Extracting"), func(ctx context.Context, pr *ops.Progress) error {
+				defer arch.Close()
+				top, err := arch.List("/")
+				if err != nil {
+					return err
+				}
+				var items []ops.Item
+				for _, c := range top {
+					items = append(items, ops.Item{Path: arch.Join("/", c.Name), Entry: c})
+				}
+				c := &ops.Copier{Src: arch, Dst: dt.fs, OnConflict: a.conflictAsker(ctx), Progress: pr}
+				return c.Run(ctx, items, dt.path, "")
+			}, func(error) { p.other().reload() })
+		}, nil
+	})
 }
 
 // ---------------------------------------------------------------- open / view / edit

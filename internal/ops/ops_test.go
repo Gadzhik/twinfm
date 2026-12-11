@@ -86,13 +86,25 @@ func TestConflictSkipAndKeepBoth(t *testing.T) {
 }
 
 func TestPackAndReadArchives(t *testing.T) {
-	for _, ext := range []string{".zip", ".tar.gz"} {
+	for _, cs := range []struct{ ext, pw string }{{".zip", ""}, {".tar.gz", ""}, {".7z", ""}, {".zip", "pw"}, {".7z", "pw"}} {
+		ext := cs.ext
 		root, l := mkTree(t)
 		arch := root + "/dst/out" + ext
-		if err := Pack(context.Background(), l, []Item{item(t, l, root+"/src")}, l, arch, nil); err != nil {
+		if err := PackWith(context.Background(), l, []Item{item(t, l, root+"/src")}, l, arch, nil, PackOptions{Password: cs.pw}); err != nil {
 			t.Fatal(err)
 		}
-		a, err := vfs.OpenArchive(l, arch)
+		if cs.pw != "" {
+			raw, _ := os.ReadFile(filepath.FromSlash(arch))
+			if strings.Contains(string(raw), "hello") {
+				t.Fatalf("%s: plain text in an encrypted archive", ext)
+			}
+			if ext == ".zip" {
+				if _, err := vfs.OpenArchivePassword(l, arch, "wrong"); err == nil {
+					t.Errorf("%s: a wrong password opened it", ext)
+				}
+			}
+		}
+		a, err := vfs.OpenArchivePassword(l, arch, cs.pw)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,13 +121,17 @@ func TestPackAndReadArchives(t *testing.T) {
 		}
 		os.MkdirAll(filepath.FromSlash(root+"/x"), 0o755)
 		if err := c.Run(context.Background(), items, root+"/x", ""); err != nil {
-			t.Fatal(err)
+			t.Fatal(ext, cs.pw, err)
 		}
 		b, _ := os.ReadFile(filepath.FromSlash(root + "/x/src/a.txt"))
 		if !strings.HasPrefix(string(b), "hello") {
 			t.Fatalf("%s extract content %q", ext, b)
 		}
 		a.Close()
+	}
+	root, l := mkTree(t)
+	if err := PackWith(context.Background(), l, []Item{item(t, l, root+"/src")}, l, root+"/dst/x.tar.gz", nil, PackOptions{Password: "pw"}); err == nil {
+		t.Error("tar.gz took a password")
 	}
 }
 

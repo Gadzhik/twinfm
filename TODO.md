@@ -38,6 +38,7 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 - [ ] **Windows services** for the Services view (Ctrl+Shift+Y, `internal/ui/services.go`): on Windows it says systemctl is missing. A Windows backend (`Get-Service` / `sc.exe query`, start / stop needing elevation, the event log instead of the journal) behind the same view would fit; `internal/services` would get a second implementation
 - Processes (Ctrl+Shift+E, `internal/procs` with gopsutil): the list and CPU on Windows, the ports column (`:port` filter), Del on a test process (`notepad`), Enter to the program's folder, no console window and acceptable CPU use of TwinFM itself while the view is open
 - Container images and volumes (2 / 3 in Ctrl+Shift+O): Docker Desktop and Podman on Windows: the lists, "used by", pull
+- Archives with a password (Alt+F5, `internal/zipcrypt`, `internal/sevenz`): a zip and a 7z made by TwinFM with a password open in **7-Zip** (and the zip in WinRAR if it is there) with that password, and refuse a wrong one; a 7z / zip with a password made by 7-Zip opens in TwinFM (Enter asks for the password; Alt+F9 extracts). Windows Explorer cannot open AES zips: it should say so, not show garbage
 - Pictures (Alt+Shift+P, I in the picture viewer): converting into a folder with a non-ASCII name; a phone photo shows upright in the viewer and thumbnails
 - Logs (Shift+F3 on several selected files): two growing files at once; the level filter; a log replaced by a new file (renamed away, a new one written) is read from its start (Windows may refuse to rename a file that is open: then nothing to check). Alt+Shift+J on an SFTP panel connected to a Linux server follows its journal
 - Files of a container (F in Ctrl+Shift+O, `containers.FS`): Docker Desktop on Windows, a Linux container: list, F3, copy both ways with F5
@@ -56,5 +57,4 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 
 ## Later (ideas, not started)
 
-- Archives: zip with a password (AES), creating 7z
 - Linux packages: AppImage, AUR
