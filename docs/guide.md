@@ -126,22 +126,37 @@ In a git repository the panels colour changed, staged, new and ignored files, an
 
 Pull and push are in the **Git** menu. When git does not know your name and e-mail yet, the commit dialog asks for them and saves them for that repository (or for all, if you tick the box).
 
-## 10. Claude (AI)
+## 10. AI: Claude or a local model
 
-TwinFM can ask Claude, Anthropic's AI, about your files. It uses the Anthropic API with **your own account**, and **asks before anything is sent**, showing what and how much.
+TwinFM's AI features work with Claude, Anthropic's AI, through the Anthropic API with **your own account**, or with a **local model** running on your computer in LM Studio, Ollama or any other OpenAI-compatible server. With Claude, or a model on another computer, TwinFM **asks before anything is sent**, showing what and how much; with a model on this computer nothing leaves it, so it does not ask.
 
-- **AI → Claude (AI) settings**: the API key (kept in the system keyring: Credential Manager on Windows, Secret Service on Linux) and the model. TwinFM also uses `ANTHROPIC_API_KEY` or the sign-in of `ant auth login`.
-- **Ctrl+I** asks about the file, the selection or the folder (for a folder only its list of files is sent). The answer opens in the other panel; you can ask follow-up questions.
-- In the **command line**, type `?` and a task in plain words, for example `? find big log files`. Claude proposes a command; you see it and decide whether to run it.
-- Claude also writes **commit messages**, **reviews** changes, explains **why a line was changed** (blame), resolves **merge conflicts**, proposes **file names**, turns questions into **SQL**, and in the tools explains what a process, a service or a container's problem is.
+- **AI → AI settings**: choose Claude or Local model. For Claude: the API key (kept in the system keyring: Credential Manager on Windows, Secret Service on Linux) and the model; TwinFM also uses `ANTHROPIC_API_KEY` or the sign-in of `ant auth login`. For a local model, see below.
+- **Ctrl+I** asks about the file, the selection or the folder (for a folder only its list of files is sent). Pictures go along as pictures, for a model that sees them. The answer opens in the other panel; you can ask follow-up questions.
+- In the **command line**, type `?` and a task in plain words, for example `? find big log files`. The model proposes a command; you see it and decide whether to run it.
+- **Summary in quick view** (Ctrl+Q, then Alt+Shift+I or the button in its header): a few lines on what the file under the cursor is, also for pictures and folders. Once on, it follows the cursor; summaries are kept for the session.
+- **Write a script** (Alt+Shift+W): a task in words and a language (PowerShell, Python, Bash, cmd) give a script you read and edit. It is saved in the current folder only when you press Save (never over a file), and runs only when you press Run, in the terminal or on the SFTP server; how risky it is is said, as for commands.
+- **Organize files** (Alt+Shift+O): describe what to do with the folder ("put the photos into folders by year"). The model proposes new folders, moves, copies, renames and moves to the trash; TwinFM checks each one (nothing outside the folder, nothing overwritten, folders made before use) and shows them ticked. Only the ticked ones are done; nothing is deleted for good.
+- **Search by meaning** (Alt+Shift+F, local models only): describe what you are looking for in your words, and the files closest in meaning come first, even without the same words: text, Markdown, code, Word and OpenDocument, PDF, and other files by their name. The folder is indexed once by an embedding model (nomic-embed comes with LM Studio) and then only what changed; the index is kept in the user cache folder.
+- **Batch rename by description** (Ctrl+M) can look at the pictures themselves when a model sees them ("name the photos by what is in them").
+- The model also writes **commit messages**, **reviews** changes, explains **why a line was changed** (blame), resolves **merge conflicts**, turns questions into **SQL**, and in the tools explains what a process, a service, a virtual machine or a container's problem is.
+
+### Local models
+
+1. Install [LM Studio](https://lmstudio.ai) (or [Ollama](https://ollama.com)) and download a model. On a graphics card with 8 GB, models of 3–9 billion parameters work well: for example Qwen3.5 9B (also sees pictures), Ministral 3B (fast), Qwen3-VL 8B (pictures); for search by meaning, nomic-embed-text, which LM Studio has already.
+2. Start the server: in LM Studio, Developer → Start server, or `lms server start`; Ollama runs it by itself.
+3. In TwinFM, AI → AI settings → **Local model**; press **LM Studio** or **Ollama** to fill in the address, then **Refresh**. The lists show the downloaded models, loaded ones first; leave "the loaded model" to use whatever the server has loaded, or pick one (LM Studio loads it when asked). Pick a model for **pictures** and one for **search by meaning** if you have them. **Test** asks the model for one sentence.
+4. **Context, tokens**: how much text the model takes at once. Left empty, TwinFM uses what the server loaded the model with; longer material is shortened, and the status bar says so.
+
+Models that think before answering (Qwen3, for example) show "… is thinking" in the status bar; their thoughts are not shown in the answer. Answers in JSON (commands, renames, plans) are asked for with a schema when the server supports it, and checked. A key is only needed when the server asks for one.
 
 ## 11. Tools
 
-All tools open in a panel, filter as you type, and close with Esc. **Ctrl+I** asks Claude about the item under the cursor.
+All tools open in a panel, filter as you type, and close with Esc. **Ctrl+I** asks the AI about the item under the cursor.
 
 - **Containers** (Ctrl+Shift+O), Docker or Podman: Enter log, S start / stop, R restart, P pause, T shell inside, F the container's files as a folder, 2 images, 3 volumes, Del remove.
 - **Services** (Ctrl+Shift+Y), systemd on Linux and Windows services: Enter journal (on Windows the service's events), F3 status, Ctrl+S start / stop, Ctrl+R restart, Ctrl+E enable or disable (on Windows automatic or manual start). Starting and stopping system services needs an administrator: Windows shows its UAC prompt, Linux asks for the password.
 - **Processes** (Ctrl+Shift+E): CPU, memory, ports and command lines. Type `:8080` to see who listens on a port. Enter opens the program's folder, Del ends a process, Shift+Del kills it.
+- **Virtual machines** (Alt+Shift+V): WSL distributions, Hyper-V, VirtualBox and libvirt machines. Enter connects (WSL: a shell in the terminal), Ctrl+S starts or stops, Ctrl+P saves the state, Ctrl+O shows a WSL distribution's files. Hyper-V lists machines only for administrators: Ctrl+H lists them after Windows asks.
 - **Devices** (Alt+Shift+D): disks and USB drives. On Linux M mounts, U unmounts, E ejects; on Windows E safely removes a USB drive, a disc image or a CD.
 - **System journal** (Alt+Shift+J): `journalctl -f` here or on an SFTP server.
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space. G shows an item in the panel.

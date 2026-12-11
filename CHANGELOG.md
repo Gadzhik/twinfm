@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Local models** (AI → AI settings → Local model): every AI feature also works with a model on your computer in LM Studio, Ollama or another OpenAI-compatible server (llama.cpp, vLLM, Jan…): free, private, offline. Presets for LM Studio and Ollama, the downloaded models listed (loaded first, which see pictures, which make embeddings), a Test button, the context size taken from the server; nothing is asked before sending to a model on this computer. Thinking models show "… is thinking" while they think and their thoughts stay out of the answer; JSON answers use the server's schema support with fallbacks and are checked; long material is shortened to the model's context
+- **Pictures for models that see**: Ctrl+I on pictures sends them (downscaled to 1024 px), and batch rename by description looks at the photos themselves
+- **Summary in quick view** (Alt+Shift+I): a few lines on the file under the cursor, pictures and folders too, following the cursor
+- **Search by meaning** (Alt+Shift+F, local embedding model): a question in words finds the closest files of the folder (text, code, Markdown, Word/OpenDocument, PDF, other files by name); the index is kept in the cache and updated for what changed
+- **Write a script** (Alt+Shift+W): PowerShell, Python, Bash or cmd from a task in words; saved only on Save, never over a file; run in the terminal or on the SFTP server only on the button
+- **Organize files** (Alt+Shift+O): "photos into folders by year" becomes a checked list of new folders, moves, copies, renames and moves to the trash inside the folder; only the ticked ones are done, nothing is overwritten or deleted for good
+- **Virtual machines** (Alt+Shift+V): WSL distributions, Hyper-V (listed as administrator with Ctrl+H), VirtualBox and libvirt machines; start, stop, save, connect (a WSL shell in the terminal, vmconnect, virt-viewer), a WSL distribution's files in the panel, ask the AI
+- `docker://name/path` and `podman://name/path` in the address bar open a running container's files
+- F1 has a User guide button
 - **User guide** in English and Russian ([docs/guide.md](docs/guide.md), [docs/guide.ru.md](docs/guide.ru.md)), also built into the program: Help → User guide opens it in the interface's language. A Russian README ([README.ru.md](README.ru.md))
 - **English by default**: the interface no longer follows the system language unless you choose View → Language → System
 - **Claude (AI)**, through the Anthropic API. Nothing is sent before you agree; sign in with `ant auth login`, set `ANTHROPIC_API_KEY`, or enter an API key in AI → Claude (AI) settings (kept in the system keyring, not in the config file). Opus 5.5 by default; Sonnet or Haiku in the settings

@@ -19,7 +19,7 @@ Fixed on the way: db46ca0, 4439a75, c31a46b, 85294c6, b6f5fc7 (and the flaky tes
 - Containers with Docker Desktop: list, log, F3, files (list, F3, copy both ways), images (used by, pull), volumes; no console flashes
   - fixed: the shell (T) command used single quotes, which cmd.exe does not know; the command typed into PowerShell lost its first letter (ESC + letter read as Alt+letter)
   - fixed: after a tap on a row, the views (containers, processes, services, devices, logs, SQLite tables…) lost their keys (Esc did nothing)
-  - not fixed: typing `docker://ID/path` in the address bar opens the "Connect to server" dialog
+  - fixed (3e38c8d): typing `docker://ID/path` in the address bar opened the "Connect to server" dialog; it opens the running container's files now
 - Processes: list, CPU (TwinFM 0.23 s CPU per 10 s with the view open), filter, `:port`, Del on notepad, Enter
   - fixed: PID / CPU / memory columns cut to "43…" in a half window at 150 %; Enter (and G in disk usage / duplicates, F in containers, Enter in devices) opened the folder behind a view covering the other panel
 - SQLite: a database in a folder with spaces and Cyrillic, Cyrillic tables and columns
@@ -81,6 +81,11 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 - Commands from plain words (`? task` in the command line, `internal/ui/aicmd.go`): the proposal should be for PowerShell / cmd when that shell is chosen in the terminal; "Run in the terminal" runs it in the embedded terminal in the panel's folder
 - Follow a log (Shift+F3), `internal/ui/logview.go`: a log another program keeps open and writes to (e.g. `powershell -c "while(1){Add-Content x.log (Get-Date); sleep 1}"`), CRLF line ends, a file deleted and created again, a file emptied (truncate); errors / warnings coloured, filter, pause, Ctrl+I
 - Escape in dialogs without focus (branch dialog, cloud dialog); the commit dialog with no git identity asks for name and e-mail (with "for all repositories" it writes the global config: use a test user or put it back)
+
+- Round 3 (2026-12-11): local models and the features built on them
+  - checked live with LM Studio on this laptop (RTX 3070 Ti 8 GB): qwen/qwen3.5-9b answers (`TestLiveLocal`: chat, JSON command, thinking), nomic-embed-text-v1.5 embeddings (768) and search by meaning (`semindex.TestLive`: Russian and English questions find the right files). The settings dialog's Test answered in 28 s (the first answer loads the model)
+  - *not checked in the GUI yet* (the screen was in use): summary in quick view, pictures with a vision model, write a script, organize files, search by meaning, virtual machines; and anything with Ollama (qwen3:4b, llama3.2:3b are there). Tests cover each with a fake OpenAI-compatible server
+  - Hyper-V: `Get-VM` refuses this user (not in Hyper-V Administrators): the view says so and Ctrl+H lists as administrator through UAC (not tried: nobody to answer UAC). No Hyper-V machine exists here; WSL distributions are listed (read only; none started or stopped by me)
 
 ### Distribution
 - [x] **Scoop**: `bucket/twinfm.json` (portable exe as `twinfm.exe`, Start menu shortcut, `checkver` on GitHub releases, `autoupdate` with the hash from `SHA256SUMS`). Valid against Scoop's schema; the release job rewrites it for each `v*` tag (`packaging/scoop/update.py`), so `scoop bucket add twinfm https://github.com/Gadzhik/twinfm` + `scoop install twinfm` stays current. Not installed with Scoop yet (Scoop is not on this laptop)
