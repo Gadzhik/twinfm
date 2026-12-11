@@ -145,7 +145,7 @@ func (a *App) askOrganize(f vfs.FS, dir, task string) {
 		if err != nil {
 			return nil, err
 		}
-		req := "Folder listing (path, size in bytes, modified):\n" + listing + "\nTask: " + task
+		req := "Folder listing (path, size in bytes, modified):\n" + listing + "\nTask: " + task + "\n\n" + textLang()
 		return func() {
 			a.withAI(tr("your task and the folder's listing (names, sizes, dates)"), len(req), func(c *ai.Client) {
 				a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {

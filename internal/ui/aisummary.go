@@ -239,6 +239,12 @@ func summaryMaterial(ctx context.Context, f vfs.FS, full string, e vfs.Entry) (a
 }
 
 // langName is the interface language, for the model's replies.
+// textLang tells a model which language to write its texts in: small
+// local models otherwise pick one at random.
+func textLang() string {
+	return "Write the text fields in the language of the task; if unsure, in " + langName() + "."
+}
+
 func langName() string {
 	if curLang == "ru" {
 		return "Russian"
