@@ -7,7 +7,27 @@ other side sees it after `git pull`.
 
 ## In progress
 
-- kraens (Windows laptop): Windows checks of "Done since the last check"; Windows backends for Devices and Services
+
+## Checked on Windows, round 2 (kraens, 2026-12-11)
+
+Fixed on the way: db46ca0, 4439a75, c31a46b, 85294c6, b6f5fc7 (and the flaky tests 2b1d3b8, 8e36d4b, 9bbfada).
+
+- Windows backends, done (fee90ae):
+  - **Services** (Ctrl+Shift+Y): the Service Control Manager through its API (no process per refresh, 2 ms), failed ones first; start / stop / restart, Ctrl+E automatic / manual; elevation through UAC when Windows refuses; F3 the configuration; Enter follows the service's events from the System and Application logs. *Not checked live*: start / stop (they would change this machine's services or bring up UAC with nobody at the screen); the API path and the elevation script are in the code, `TestWindowsServices` covers the list, status and event log
+  - **Devices** (Alt+Shift+D): disks with model and bus, their letters with label, file system, size and free space (10 ms); no M / U on Windows; E detached a mounted ISO (checked), opens a CD tray, and ejects a USB disk through `CM_Request_Device_Eject` on its USB parent. *Not checked*: a real USB drive (none at hand) — please try one, with a file open on it too (Windows' veto should be reported)
+- Claude (AI) with a fake Messages API (`ANTHROPIC_BASE_URL`): the key is stored in the Credential Manager (`TwinFM:anthropic-api-key`, not in config.json) and sent; "Remove the stored key" deletes it; Ctrl+I on a file with the consent dialog; Markdown (heading, list, code, table, Cyrillic) fine at 150 %; `? task` asks consent and proposes a command. *Not checked*: Ctrl+I on a folder / a selection, in the commit dialog
+- Containers with Docker Desktop: list, log, F3, files (list, F3, copy both ways), images (used by, pull), volumes; no console flashes
+  - fixed: the shell (T) command used single quotes, which cmd.exe does not know; the command typed into PowerShell lost its first letter (ESC + letter read as Alt+letter)
+  - fixed: after a tap on a row, the views (containers, processes, services, devices, logs, SQLite tables…) lost their keys (Esc did nothing)
+  - not fixed: typing `docker://ID/path` in the address bar opens the "Connect to server" dialog
+- Processes: list, CPU (TwinFM 0.23 s CPU per 10 s with the view open), filter, `:port`, Del on notepad, Enter
+  - fixed: PID / CPU / memory columns cut to "43…" in a half window at 150 %; Enter (and G in disk usage / duplicates, F in containers, Enter in devices) opened the folder behind a view covering the other panel
+- SQLite: a database in a folder with spaces and Cyrillic, Cyrillic tables and columns
+  - fixed: a database locked by another program fell back to the hex view; it is read from a copy now (with its journal rolled back) and the status says so
+- Logs (Shift+F3): two files, one written by another program holding it open (FileShare.Read), CRLF, Cyrillic, levels coloured, truncate / delete / recreate reported
+- Project tasks: npm scripts through cmd.exe with Cyrillic output; closing the view stops `npm → cmd → ping -t` (no ping left); Ctrl+Enter runs it in the terminal (cmd)
+- Git: CRLF files keep CRLF when staging a part and after resolving conflicts, with and without core.autocrlf (tests 07deec4)
+- Still to check on Windows: archives with a password in 7-Zip (7-Zip is not installed here, and running a downloaded 7-Zip was refused by this session's safety rules: needs the owner); pictures (non-ASCII folder, EXIF orientation); SFTP commands and journal (no Linux server at hand); Esc in the branch / cloud dialogs; the commit dialog without a git identity; Ctrl+Enter with PowerShell as the terminal's shell after the c31a46b fix was checked with `docker`, not with a task
 
 ## Checked on Windows (kraens, Windows 11 26300, 150 % display, 2026-12-10)
 
@@ -34,8 +54,8 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 ### Done since the last check (please check on Windows too)
 - Claude (AI), `internal/ai`, `internal/ui/ai.go`, `aiask.go`: **without a real key** start TwinFM with `ANTHROPIC_BASE_URL` pointing at a fake Messages API (the tests use `internal/ai/aitest`; a small script that streams SSE works too) and `ANTHROPIC_API_KEY=fake`. Check: AI → Claude (AI) settings stores a key in the **Windows Credential Manager** (`cmdkey /list` shows `TwinFM`), "Remove the stored key" deletes it; Ctrl+I on a file, a folder and a selection; the consent dialog; Markdown answers at 150 %; Ctrl+I in the commit dialog. Do not spend money on the real API without asking the owner
 - Containers (Ctrl+Shift+O, `internal/containers`, `internal/ui/containers.go`) with Docker Desktop: the list, start / stop, the log (Enter), details (F3); a shell (T) in the embedded terminal with PowerShell **and** cmd (the command uses single quotes: may need another form for cmd); no console window flashes on the 3-second refresh. Use a throwaway container (`docker run -d --name twinfm-test nginx`), not real ones
-- [ ] **Windows devices** for the Devices view (Alt+Shift+D, `internal/devices`, `internal/ui/devicesview.go`): on Windows it says lsblk is missing. Volumes with letters, labels, file systems and free space (`GetLogicalDrives` / `GetVolumeInformation`, or `Get-Volume`), Enter opens the drive, E "safely removes" a USB drive (`CM_Request_Device_Eject` or the Shell's Eject verb)
-- [ ] **Windows services** for the Services view (Ctrl+Shift+Y, `internal/ui/services.go`): on Windows it says systemctl is missing. A Windows backend (`Get-Service` / `sc.exe query`, start / stop needing elevation, the event log instead of the journal) behind the same view would fit; `internal/services` would get a second implementation
+- [x] **Windows devices** for the Devices view (Alt+Shift+D, `internal/devices`, `internal/ui/devicesview.go`): on Windows it says lsblk is missing. Volumes with letters, labels, file systems and free space (`GetLogicalDrives` / `GetVolumeInformation`, or `Get-Volume`), Enter opens the drive, E "safely removes" a USB drive (`CM_Request_Device_Eject` or the Shell's Eject verb)
+- [x] **Windows services** for the Services view (Ctrl+Shift+Y, `internal/ui/services.go`): on Windows it says systemctl is missing. A Windows backend (`Get-Service` / `sc.exe query`, start / stop needing elevation, the event log instead of the journal) behind the same view would fit; `internal/services` would get a second implementation
 - Processes (Ctrl+Shift+E, `internal/procs` with gopsutil): the list and CPU on Windows, the ports column (`:port` filter), Del on a test process (`notepad`), Enter to the program's folder, no console window and acceptable CPU use of TwinFM itself while the view is open
 - Container images and volumes (2 / 3 in Ctrl+Shift+O): Docker Desktop and Podman on Windows: the lists, "used by", pull
 - Archives with a password (Alt+F5, `internal/zipcrypt`, `internal/sevenz`): a zip and a 7z made by TwinFM with a password open in **7-Zip** (and the zip in WinRAR if it is there) with that password, and refuse a wrong one; a 7z / zip with a password made by 7-Zip opens in TwinFM (Enter asks for the password; Alt+F9 extracts). Windows Explorer cannot open AES zips: it should say so, not show garbage
