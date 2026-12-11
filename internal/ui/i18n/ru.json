@@ -1050,5 +1050,20 @@
  "Ready: %s, model %s. Enter searches.": "Готово: %s, модель %s. Enter — искать.",
  "Still indexing: the search runs when it is done.": "Индексация ещё идёт: поиск выполнится, когда она закончится.",
  "%d closest files. Enter or a click shows one in the panel.": "Ближайших файлов: %d. Enter или щелчок покажет файл в панели.",
- "Search by meaning…": "Поиск по смыслу…"
+ "Search by meaning…": "Поиск по смыслу…",
+ "Virtual machines": "Виртуальные машины",
+ "Virtual machines and WSL": "Виртуальные машины и WSL",
+ "(default)": "(по умолчанию)",
+ "%d machines, %d running": "Машин: %d, запущено: %d",
+ "(Ctrl+H lists them as administrator)": "(Ctrl+H — показать с правами администратора)",
+ "No virtual machines found: Hyper-V, WSL, VirtualBox and libvirt are looked for.": "Виртуальных машин не найдено: ищутся Hyper-V, WSL, VirtualBox и libvirt.",
+ "type to filter   Enter: connect (WSL: shell in the terminal)   Ctrl+S: start / stop   Ctrl+P: save state   Ctrl+O: files   Ctrl+H: Hyper-V as administrator   Ctrl+I: ask Claude": "набор текста — фильтр   Enter: подключиться (WSL: оболочка в терминале)   Ctrl+S: запустить / остановить   Ctrl+P: сохранить состояние   Ctrl+O: файлы   Ctrl+H: Hyper-V от администратора   Ctrl+I: спросить Claude",
+ "Shut down %s? Programs running in it are closed.": "Выключить %s? Запущенные в ней программы будут закрыты.",
+ "Stop %s? Everything running in it, terminals included, ends at once.": "Остановить %s? Всё, что в нём запущено, включая терминалы, сразу завершится.",
+ "Stop the machine": "Остановка машины",
+ "WSL keeps no saved state: Ctrl+S stops it": "WSL не сохраняет состояние: Ctrl+S останавливает",
+ "Files are shown for WSL distributions": "Файлы показываются для дистрибутивов WSL",
+ "Hyper-V: waiting for the administrator's permission…": "Hyper-V: жду разрешения администратора…",
+ "the list of virtual machines and WSL distributions (names and states)": "список виртуальных машин и дистрибутивов WSL (имена и состояния)",
+ "Tell me about %s: what it is, how to use it, what to look out for.": "Расскажи о %s: что это, как этим пользоваться, на что обратить внимание."
 }

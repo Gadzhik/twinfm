@@ -335,6 +335,13 @@ func elevated(ctx context.Context, verb, name string) error {
 	default:
 		return errors.New("unknown service action " + verb)
 	}
+	return Elevated(ctx, do)
+}
+
+// Elevated runs a PowerShell script in a PowerShell started as
+// administrator: Windows asks the user first (UAC). The script's error, if
+// any, is returned.
+func Elevated(ctx context.Context, do string) error {
 	errFile := filepath.Join(os.TempDir(), fmt.Sprintf("twinfm-svc-%d-%d.txt", os.Getpid(), time.Now().UnixNano()))
 	defer os.Remove(errFile)
 	inner := fmt.Sprintf("$ErrorActionPreference = 'Stop'; try { %s } catch { Set-Content -LiteralPath %s -Value $_.Exception.Message -Encoding UTF8; exit 1 }",

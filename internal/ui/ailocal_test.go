@@ -17,6 +17,7 @@ import (
 	"twinfm/internal/ai/aitest"
 	"twinfm/internal/ops"
 	"twinfm/internal/vfs"
+	"twinfm/internal/vms"
 )
 
 // A local model on this computer: no consent dialog, the answer streams
@@ -358,4 +359,42 @@ func TestSearchByMeaning(t *testing.T) {
 		})
 		return n == "zoo.txt"
 	})
+}
+
+// The virtual machines view lists, filters as you type and asks before
+// stopping.
+func TestVMsView(t *testing.T) {
+	old := vmList
+	defer func() { vmList = old }()
+	vmList = func(context.Context) ([]vms.VM, map[string]error) {
+		return []vms.VM{{Kind: vms.WSL, Name: "kali-linux", State: "Running", Info: "WSL 2"}, {Kind: vms.WSL, Name: "Ubuntu", State: "Stopped", Default: true}},
+			map[string]error{vms.HyperV: vms.ErrNeedsAdmin}
+	}
+	a := duApp(t, t.TempDir())
+	var v *vmView
+	uiDoWait(func() { v = a.showVMs() })
+	waitFor(t, func() bool {
+		var n int
+		uiDoWait(func() { n = len(v.items) })
+		return n == 2
+	})
+	uiDoWait(func() {
+		if !strings.Contains(v.status.Text, "Ctrl+H") {
+			t.Errorf("status %q", v.status.Text)
+		}
+		for _, r := range "ubu" {
+			v.frame.onRune(r)
+		}
+		if len(v.items) != 1 || v.items[0].Name != "Ubuntu" {
+			t.Errorf("filter %+v", v.items)
+		}
+		v.setFilter("kali")
+		v.startStop() // running: asks first
+	})
+	var n int
+	uiDoWait(func() { n = len(a.win.Canvas().Overlays().List()); dismissTop(a.win) })
+	if n != 1 {
+		t.Error("stopped without asking")
+	}
+	uiDoWait(func() { v.frame.Close() })
 }

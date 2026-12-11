@@ -1,0 +1,407 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+
+	"twinfm/internal/vms"
+)
+
+// vmView lists virtual machines and WSL distributions in a panel. Letters
+// typed filter the list; the actions are on Ctrl keys.
+type vmView struct {
+	a       *App
+	frame   *docFrame
+	list    *docList
+	filterL *widget.Label
+	body    *fyne.Container
+	status  *widget.Label
+	all     []vms.VM
+	items   []vms.VM
+	hyperV  []vms.VM // listed as administrator (Ctrl+H)
+	errs    map[string]error
+	filter  string
+	cur     int
+	busy    string
+	ctx     context.Context
+	cancel  context.CancelFunc
+}
+
+// vmList is what the view lists; tests replace it.
+var vmList = vms.List
+
+func (a *App) openVMs() { a.showVMs() }
+
+func (a *App) showVMs() *vmView {
+	v := &vmView{a: a}
+	v.ctx, v.cancel = context.WithCancel(context.Background())
+	fr := newDocFrame(a)
+	fr.owner = v
+	fr.title = tr("Virtual machines")
+	v.frame = fr
+	fr.onClosed = v.cancel
+	btn := func(label string, icon fyne.Resource, fn func()) *widget.Button {
+		b := widget.NewButtonWithIcon(label, icon, func() { fn(); fr.focus() })
+		b.Importance = widget.LowImportance
+		return b
+	}
+	header, title := docHeader("",
+		btn("", theme.MediaPlayIcon(), v.startStop),
+		btn("", theme.ComputerIcon(), v.connect),
+		btn("", theme.FolderOpenIcon(), v.files),
+		btn(aiName, theme.QuestionIcon(), v.askAI),
+		btn("", theme.ViewFullScreenIcon(), fr.toggleMaximize),
+		btn("", theme.CancelIcon(), fr.Close))
+	title.SetText(tr("Virtual machines and WSL"))
+	v.list = newDocList(fr, func() int { return len(v.items) },
+		func() fyne.CanvasObject {
+			dot := widget.NewLabel("●")
+			name := widget.NewLabel("")
+			name.TextStyle.Bold = true
+			name.Truncation = fyne.TextTruncateEllipsis
+			kind := widget.NewLabel("")
+			state := widget.NewLabel("")
+			info := widget.NewLabel("")
+			info.Truncation = fyne.TextTruncateEllipsis
+			info.Importance = widget.LowImportance
+			return container.NewBorder(nil, nil, dot, nil,
+				container.NewGridWithColumns(2, name, container.NewGridWithColumns(3, kind, state, info)))
+		},
+		func(i widget.ListItemID, o fyne.CanvasObject) {
+			if i >= len(v.items) {
+				return
+			}
+			m := v.items[i]
+			b := o.(*fyne.Container)
+			grid := b.Objects[0].(*fyne.Container)
+			right := grid.Objects[1].(*fyne.Container)
+			dot := b.Objects[1].(*widget.Label)
+			if m.Running() {
+				dot.Importance = widget.SuccessImportance
+			} else {
+				dot.Importance = widget.LowImportance
+			}
+			dot.Refresh()
+			name := m.Name
+			if m.Default {
+				name += "  " + tr("(default)")
+			}
+			grid.Objects[0].(*widget.Label).SetText(name)
+			right.Objects[0].(*widget.Label).SetText(m.Kind)
+			right.Objects[1].(*widget.Label).SetText(m.State)
+			right.Objects[2].(*widget.Label).SetText(m.Info)
+		})
+	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focus() }
+	v.filterL = widget.NewLabel("")
+	v.filterL.Hide()
+	v.status = widget.NewLabel("")
+	v.status.Wrapping = fyne.TextWrapWord
+	v.body = container.NewBorder(container.NewVBox(header, v.filterL), v.status, nil, nil, v.list)
+	fr.SetContent(v.body)
+	fr.onKey = v.key
+	fr.onRune = func(r rune) {
+		if r == ' ' && v.filter == "" {
+			return
+		}
+		v.setFilter(v.filter + string(r))
+	}
+	fr.shortcuts["Ctrl+S"] = v.startStop
+	fr.shortcuts["Ctrl+P"] = v.save
+	fr.shortcuts["Ctrl+O"] = v.files
+	fr.shortcuts["Ctrl+H"] = v.hyperVAdmin
+	fr.shortcuts["Ctrl+I"] = v.askAI
+	a.activePanel().other().openDoc(fr)
+	fr.focus()
+	v.updateStatus()
+	go v.poll()
+	return v
+}
+
+func (v *vmView) key(ev *fyne.KeyEvent) {
+	move := func(to int) {
+		if len(v.items) > 0 {
+			v.list.Select(max(0, min(to, len(v.items)-1)))
+		}
+	}
+	switch ev.Name {
+	case fyne.KeyUp:
+		move(v.cur - 1)
+	case fyne.KeyDown:
+		move(v.cur + 1)
+	case fyne.KeyHome:
+		move(0)
+	case fyne.KeyEnd:
+		move(len(v.items) - 1)
+	case fyne.KeyReturn, fyne.KeyEnter:
+		v.connect()
+	case fyne.KeyBackspace:
+		if r := []rune(v.filter); len(r) > 0 {
+			v.setFilter(string(r[:len(r)-1]))
+		}
+	case fyne.KeyEscape:
+		if v.filter != "" {
+			v.setFilter("")
+			return
+		}
+		v.frame.Close()
+	case fyne.KeyF10:
+		v.frame.Close()
+	}
+}
+
+func (v *vmView) setFilter(f string) {
+	v.filter = f
+	if f == "" {
+		v.filterL.Hide()
+	} else {
+		v.filterL.SetText(tr("Filter: ") + f + "   " + tr("(Esc clears)"))
+		v.filterL.Show()
+	}
+	v.body.Refresh()
+	v.apply()
+}
+
+func (v *vmView) apply() {
+	key := ""
+	if m, ok := v.current(); ok {
+		key = m.Kind + "/" + m.Name
+	}
+	f := strings.ToLower(v.filter)
+	v.items = v.items[:0:0]
+	for _, m := range v.all {
+		if f == "" || strings.Contains(strings.ToLower(m.Name+" "+m.Kind+" "+m.State), f) {
+			v.items = append(v.items, m)
+		}
+	}
+	v.cur = min(v.cur, max(0, len(v.items)-1))
+	for i, m := range v.items {
+		if m.Kind+"/"+m.Name == key {
+			v.cur = i
+		}
+	}
+	v.list.Refresh()
+	if len(v.items) > 0 {
+		v.list.Select(v.cur)
+	} else {
+		v.list.UnselectAll()
+	}
+	v.updateStatus()
+}
+
+func (v *vmView) poll() {
+	for {
+		v.load()
+		select {
+		case <-v.ctx.Done():
+			return
+		case <-time.After(5 * time.Second):
+		}
+	}
+}
+
+func (v *vmView) load() {
+	ctx, cancel := context.WithTimeout(v.ctx, 30*time.Second)
+	list, errs := vmList(ctx)
+	cancel()
+	uiDo(func() {
+		if v.ctx.Err() != nil {
+			return
+		}
+		if errs[vms.HyperV] != nil && v.hyperV != nil {
+			list = append(list, v.hyperV...) // as listed by the administrator
+		}
+		v.all, v.errs = list, errs
+		v.apply()
+	})
+}
+
+func (v *vmView) current() (vms.VM, bool) {
+	if v.cur < 0 || v.cur >= len(v.items) {
+		return vms.VM{}, false
+	}
+	return v.items[v.cur], true
+}
+
+func (v *vmView) updateStatus() {
+	running := 0
+	for _, m := range v.all {
+		if m.Running() {
+			running++
+		}
+	}
+	s := fmt.Sprintf(tr("%d machines, %d running"), len(v.all), running)
+	if v.filter != "" {
+		s = fmt.Sprintf(tr("%d of %d"), len(v.items), len(v.all)) + " · " + s
+	}
+	if v.busy != "" {
+		s += "   " + v.busy
+	}
+	for kind, err := range v.errs {
+		if kind == vms.HyperV && v.hyperV != nil {
+			continue
+		}
+		s += "\n" + kind + ": " + err.Error()
+		if kind == vms.HyperV {
+			s += " " + tr("(Ctrl+H lists them as administrator)")
+		}
+	}
+	if len(v.all) == 0 && len(v.errs) == 0 {
+		s += "\n" + tr("No virtual machines found: Hyper-V, WSL, VirtualBox and libvirt are looked for.")
+	}
+	v.status.SetText(s + "\n" + trAI("type to filter   Enter: connect (WSL: shell in the terminal)   Ctrl+S: start / stop   Ctrl+P: save state   Ctrl+O: files   Ctrl+H: Hyper-V as administrator   Ctrl+I: ask Claude"))
+}
+
+func (v *vmView) do(verb string) {
+	m, ok := v.current()
+	if !ok {
+		return
+	}
+	v.busy = fmt.Sprintf(tr("%s: %s…"), m.Name, verb)
+	v.updateStatus()
+	go func() {
+		ctx, cancel := context.WithTimeout(v.ctx, 3*time.Minute)
+		err := vms.Do(ctx, m, verb)
+		cancel()
+		uiDo(func() {
+			v.busy = ""
+			if err != nil && v.ctx.Err() == nil {
+				v.a.showError(err)
+			}
+			v.updateStatus()
+		})
+		v.load()
+	}()
+}
+
+func (v *vmView) startStop() {
+	m, ok := v.current()
+	if !ok {
+		return
+	}
+	if !m.Running() {
+		v.do("start")
+		return
+	}
+	msg := fmt.Sprintf(tr("Shut down %s? Programs running in it are closed."), m.Name)
+	if m.Kind == vms.WSL {
+		msg = fmt.Sprintf(tr("Stop %s? Everything running in it, terminals included, ends at once."), m.Name)
+	}
+	confirm(v.a.win, tr("Stop the machine"), msg, tr("Stop"), func(ok bool) {
+		if ok {
+			v.do("stop")
+		}
+		v.frame.focus()
+	})
+}
+
+func (v *vmView) save() {
+	m, ok := v.current()
+	if !ok || !m.Running() {
+		return
+	}
+	if !vms.CanSave(m.Kind) {
+		v.a.setStatusNote(tr("WSL keeps no saved state: Ctrl+S stops it"))
+		return
+	}
+	v.do("save")
+}
+
+// connect opens the machine: a WSL shell in the terminal, the Hyper-V
+// console, the VirtualBox window or virt-viewer.
+func (v *vmView) connect() {
+	m, ok := v.current()
+	if !ok {
+		return
+	}
+	switch m.Kind {
+	case vms.WSL:
+		home, _ := os.UserHomeDir()
+		v.a.runInTerminal(home, "wsl.exe -d "+shellArg(m.Name))
+	case vms.HyperV:
+		v.start("vmconnect.exe", "localhost", m.Name)
+	case vms.VBox:
+		v.do("start")
+	case vms.Libvirt:
+		v.start("virt-viewer", m.Name)
+	}
+}
+
+func (v *vmView) start(name string, args ...string) {
+	cmd := exec.Command(name, args...)
+	if err := cmd.Start(); err != nil {
+		v.a.showError(err)
+		return
+	}
+	go cmd.Wait()
+}
+
+// files shows a WSL distribution's files in the panel next to the list.
+func (v *vmView) files() {
+	m, ok := v.current()
+	if !ok || m.Kind != vms.WSL {
+		v.a.setStatusNote(tr("Files are shown for WSL distributions"))
+		return
+	}
+	p := v.frame.panel.other()
+	p.showFiles()
+	p.navigate(v.a.local, `\\wsl.localhost\`+m.Name+`\`, nil, "")
+	p.focus()
+}
+
+func (v *vmView) hyperVAdmin() {
+	v.busy = tr("Hyper-V: waiting for the administrator's permission…")
+	v.updateStatus()
+	go func() {
+		ctx, cancel := context.WithTimeout(v.ctx, 3*time.Minute)
+		list, err := vms.ListHyperVElevated(ctx)
+		cancel()
+		uiDo(func() {
+			v.busy = ""
+			if err != nil {
+				if v.ctx.Err() == nil {
+					v.a.showError(err)
+				}
+				v.updateStatus()
+				return
+			}
+			if list == nil {
+				list = []vms.VM{}
+			}
+			v.hyperV = list
+		})
+		v.load()
+	}()
+}
+
+func (v *vmView) askAI() {
+	var sb strings.Builder
+	sb.WriteString("<virtual_machines>\n")
+	for _, m := range v.all {
+		fmt.Fprintf(&sb, "%s\t%s\t%s\t%s\tdefault=%v\n", m.Kind, m.Name, m.State, m.Info, m.Default)
+	}
+	for kind, err := range v.errs {
+		fmt.Fprintf(&sb, "error listing %s: %v\n", kind, err)
+	}
+	sb.WriteString("</virtual_machines>\n")
+	ask := v.a.showAsk(tr("Virtual machines"), sb.String(), tr("the list of virtual machines and WSL distributions (names and states)"))
+	if m, ok := v.current(); ok {
+		ask.input.SetText(fmt.Sprintf(tr("Tell me about %s: what it is, how to use it, what to look out for."), m.Name))
+	}
+}
+
+// shellArg quotes a name for the terminal's shell when it needs it.
+func shellArg(s string) string {
+	if strings.ContainsAny(s, " '\"&;|") {
+		return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+	}
+	return s
+}

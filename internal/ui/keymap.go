@@ -71,6 +71,7 @@ func defaultActions() []Action {
 		{"terminal_new", "New terminal tab", "Commands", []string{"Ctrl+Shift+T"}, func(a *App) { a.term.newSession(a.term.shellSel.Selected) }},
 		{"jobs", "Operations and queue", "Commands", []string{"Ctrl+J"}, (*App).toggleJobs},
 		{"containers", "Containers (Docker / Podman)", "Admin", []string{"Ctrl+Shift+O"}, (*App).showContainers},
+		{"vms", "Virtual machines and WSL", "Admin", []string{"Alt+Shift+V"}, (*App).openVMs},
 		{"services", "Services (systemd, Windows)", "Admin", []string{"Ctrl+Shift+Y"}, (*App).showServices},
 		{"journal", "System journal (journalctl -f)…", "Admin", []string{"Alt+Shift+J"}, (*App).showJournal},
 		{"devices", "Devices: disks, USB drives (mount, eject)", "Admin", []string{"Alt+Shift+D"}, func(a *App) { a.showDevices() }},
