@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -241,8 +242,32 @@ func summaryMaterial(ctx context.Context, f vfs.FS, full string, e vfs.Entry) (a
 // langName is the interface language, for the model's replies.
 // textLang tells a model which language to write its texts in: small
 // local models otherwise pick one at random.
-func textLang() string {
-	return "Write the text fields in the language of the task; if unsure, in " + langName() + "."
+func textLang(task string) string {
+	return "Write the text fields (explanations, comments, summaries) in " + taskLang(task) + "."
+}
+
+// taskLang names the language a task is written in, as far as its letters
+// tell: Cyrillic is Russian, plain Latin letters are English; otherwise the
+// interface language.
+func taskLang(task string) string {
+	latin, cyr, other := 0, 0, 0
+	for _, r := range task {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z':
+			latin++
+		case r >= 0x0400 && r <= 0x04FF:
+			cyr++
+		case unicode.IsLetter(r):
+			other++
+		}
+	}
+	switch {
+	case cyr > 0 && cyr >= latin:
+		return "Russian"
+	case latin > 0 && cyr == 0 && other == 0:
+		return "English"
+	}
+	return langName()
 }
 
 func langName() string {

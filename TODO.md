@@ -127,7 +127,9 @@ The Windows work made these better on Windows; on Linux they were already there,
 
 - Round 3 (2026-12-11): local models and the features built on them
   - checked live with LM Studio on this laptop (RTX 3070 Ti 8 GB): qwen/qwen3.5-9b answers (`TestLiveLocal`: chat, JSON command, thinking), nomic-embed-text-v1.5 embeddings (768) and search by meaning (`semindex.TestLive`: Russian and English questions find the right files). The settings dialog's Test answered in 28 s (the first answer loads the model)
-  - *not checked in the GUI yet* (the screen was in use): summary in quick view, pictures with a vision model, write a script, organize files, search by meaning, virtual machines; and anything with Ollama (qwen3:4b, llama3.2:3b are there). Tests cover each with a fake OpenAI-compatible server
+  - clicked through in the GUI (sandbox profile, LM Studio qwen/qwen3.5-9b + nomic): summary in quick view (README in ~30 s; follows the cursor; describes a picture), write a script (PowerShell, marked "only reads", saved into the folder), organize files (photos into 2023/2024, setup-old.exe into Old: done and checked on disk), search by meaning ("where do I pay the monthly rent" → rent-contract.txt first, 70 %; a click shows it in the panel). With LM Studio closed the first request says the server does not answer and how to start it. Fixed after it: the "thinking…" note stayed in the status line after the answer; the plan text came in German (the language is now named from the task's letters)
+  - Ollama tuned for this laptop (context 16384, flash attention, q8_0 KV cache, one model loaded): qwen3:4b fits the GPU (4 GB, 100 %), a script in 73 s, an organize plan in 43 s (before: on the CPU, timed out)
+  - not clicked in the GUI: virtual machines view with a running machine (none here), pictures batch rename by content
   - Hyper-V: `Get-VM` refuses this user (not in Hyper-V Administrators): the view says so and Ctrl+H lists as administrator through UAC (not tried: nobody to answer UAC). No Hyper-V machine exists here; WSL distributions are listed (read only; none started or stopped by me)
 
 ### Distribution

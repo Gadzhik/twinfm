@@ -486,3 +486,16 @@ func TestLocalNames(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskLang(t *testing.T) {
+	for task, want := range map[string]string{
+		"put the photos into folders by year":    "English",
+		"разложи фотографии по годам":            "Russian",
+		"разложи IMG_2024 по папкам":             "Russian",
+		"ordne die Fotos nach Jahr, bitte schön": langName(),
+	} {
+		if got := taskLang(task); got != want {
+			t.Errorf("taskLang(%q) = %q, want %q", task, got, want)
+		}
+	}
+}

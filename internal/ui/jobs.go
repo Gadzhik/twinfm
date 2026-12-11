@@ -627,6 +627,14 @@ func (a *App) jobsIndicator() fyne.CanvasObject {
 }
 
 // setStatusNote shows a short note in the active panel's status line.
+// clearStatusNote takes the note away if the status still shows it, and
+// shows the panel's usual status line again.
+func (a *App) clearStatusNote(s string) {
+	if p := a.activePanel(); p != nil && p.status.Text == s {
+		p.updateStatus()
+	}
+}
+
 func (a *App) setStatusNote(s string) {
 	if p := a.activePanel(); p != nil {
 		p.status.SetText(s)

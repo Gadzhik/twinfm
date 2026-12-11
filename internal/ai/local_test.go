@@ -21,13 +21,15 @@ func TestLocalAsk(t *testing.T) {
 	c := NewLocal(LocalConfig{URL: srv.API(), Model: "qwen/qwen3.5-9b", Key: "k"})
 	thought := 0
 	c.OnThinking = func() { thought++ }
+	done := 0
+	c.OnDone = func() { done++ }
 	var streamed strings.Builder
 	got, err := c.Ask(context.Background(), "Be brief.", []Turn{{User: true, Text: "hi", Images: [][]byte{[]byte("\x89PNG....")}}}, "high", func(s string) { streamed.WriteString(s) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "Hello there, friend" || streamed.String() != got || thought != 1 {
-		t.Fatalf("got %q streamed %q thought %d", got, streamed.String(), thought)
+	if got != "Hello there, friend" || streamed.String() != got || thought != 1 || done != 1 {
+		t.Fatalf("got %q streamed %q thought %d done %d", got, streamed.String(), thought, done)
 	}
 	r := srv.Requests()[0]
 	if r.Body["model"] != "qwen/qwen3.5-9b" || r.Body["stream"] != true || r.Header.Get("Authorization") != "Bearer k" {

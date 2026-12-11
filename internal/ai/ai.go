@@ -56,6 +56,15 @@ type Client struct {
 	// OnTrim (may be nil) is told how many characters were left out to
 	// fit a local model's context.
 	OnTrim func(dropped int)
+	// OnDone (may be nil) is told when a local model's answer is over,
+	// so a "thinking…" note can be taken away.
+	OnDone func()
+}
+
+func (c *Client) done() {
+	if c.OnDone != nil {
+		c.OnDone()
+	}
 }
 
 // Local tells whether the client talks to a local server.
@@ -142,6 +151,7 @@ func (c *Client) Ask(ctx context.Context, system string, turns []Turn, effort st
 // outputs) and decodes it into out.
 func (c *Client) AskJSON(ctx context.Context, system string, turns []Turn, effort string, schema map[string]any, out any) error {
 	if c.local != nil {
+		defer c.done()
 		return c.local.askJSON(ctx, c.Model, system, c.fitted(system, turns), schema, out, c.OnThinking)
 	}
 	text, err := c.ask(ctx, system, turns, effort, schema, nil)
@@ -156,6 +166,7 @@ func (c *Client) AskJSON(ctx context.Context, system string, turns []Turn, effor
 
 func (c *Client) ask(ctx context.Context, system string, turns []Turn, effort string, schema map[string]any, onText func(string)) (string, error) {
 	if c.local != nil {
+		defer c.done()
 		return c.local.ask(ctx, c.Model, system, c.fitted(system, turns), onText, c.OnThinking)
 	}
 	msgs := make([]anthropic.BetaMessageParam, 0, len(turns))

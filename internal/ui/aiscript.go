@@ -141,7 +141,7 @@ func (a *App) askScript(task string, lang scriptLang) {
 	if len(sel) > 0 {
 		sb.WriteString("Selected (or under the cursor): " + strings.Join(sel, ", ") + "\n")
 	}
-	sb.WriteString("\nTask: " + task + "\n\n" + textLang())
+	sb.WriteString("\nTask: " + task + "\n\n" + textLang(task))
 	req := sb.String()
 	a.withAI(tr("your task, the folder's path and the selected names"), len(req), func(c *ai.Client) {
 		a.runQuick(trAI("Claude is writing the script…"), func() (func(), error) {

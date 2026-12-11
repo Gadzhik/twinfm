@@ -50,7 +50,7 @@ func TestLiveAIFeatures(t *testing.T) {
 	}
 	t0 = time.Now()
 	var plan orgPlan
-	if err := c.AskJSON(ctx, orgPrompt, []ai.Turn{{User: true, Text: "Folder listing (path, size in bytes, modified):\n" + listing + "\nTask: разложи фотографии по папкам по году из имени\n\n" + textLang()}}, "high", orgSchema, &plan); err != nil {
+	if err := c.AskJSON(ctx, orgPrompt, []ai.Turn{{User: true, Text: "Folder listing (path, size in bytes, modified):\n" + listing + "\nTask: разложи фотографии по папкам по году из имени\n\n" + textLang("разложи")}}, "high", orgSchema, &plan); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("plan in %v: %s / %s", time.Since(t0).Round(time.Second), plan.Summary, plan.Note)

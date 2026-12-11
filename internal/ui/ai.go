@@ -160,7 +160,9 @@ func (a *App) aiClientFor(kind string) *ai.Client {
 		}
 	}
 	c := ai.NewLocal(ai.LocalConfig{URL: a.aiLocalURL(), Model: model, Key: aiLocalKey(), Context: ctxLen})
-	c.OnThinking = func() { uiDo(func() { a.setStatusNote(fmt.Sprintf(tr("%s is thinking…"), c.Name())) }) }
+	thinking := fmt.Sprintf(tr("%s is thinking…"), c.Name())
+	c.OnThinking = func() { uiDo(func() { a.setStatusNote(thinking) }) }
+	c.OnDone = func() { uiDo(func() { a.clearStatusNote(thinking) }) }
 	c.OnTrim = func(n int) {
 		uiDo(func() {
 			a.setStatusNote(fmt.Sprintf(tr("%s of the material left out: it does not fit into the context of %s"), humanSize(int64(n)), c.Name()))
