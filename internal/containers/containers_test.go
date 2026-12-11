@@ -10,7 +10,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if containerstest.Main(os.Args[1:]) {
+	if dumpArgs() || containerstest.Main(os.Args[1:]) {
 		return
 	}
 	os.Exit(m.Run())

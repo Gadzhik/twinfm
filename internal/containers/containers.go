@@ -223,7 +223,10 @@ func (e Engine) FollowLogs(ctx context.Context, id string, tail int) *exec.Cmd {
 
 // ShellCommand is the command line that opens a shell in the container,
 // for a terminal (bash if the image has it, else sh). It names the engine
-// by its name, found in PATH, so it reads the same in every shell.
+// by its name, found in PATH, so it reads the same in every shell. The
+// script is in double quotes: cmd.exe does not take single quotes as
+// quotes and would run >, && and || itself; bash, zsh, fish, nu and
+// PowerShell read the double-quoted text unchanged (it has no $ or `).
 func (e Engine) ShellCommand(id string) string {
-	return fmt.Sprintf("%s exec -it %s sh -c 'command -v bash >/dev/null && exec bash || exec sh'", e.Name, id)
+	return fmt.Sprintf(`%s exec -it %s sh -c "command -v bash >/dev/null && exec bash || exec sh"`, e.Name, id)
 }
