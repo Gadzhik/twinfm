@@ -1,8 +1,12 @@
 # TwinFM
 
+*Русская версия: [README.ru.md](README.ru.md)*
+
 A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, written in Go with [Fyne](https://fyne.io). It ships as a single binary.
 
 ![TwinFM: two panels with tabs](docs/screenshots/main.png)
+
+The **[user guide](docs/guide.md)** ([по-русски](docs/guide.ru.md)) explains how to work with TwinFM; in the program it is Help → User guide.
 
 ## Highlights
 
@@ -29,7 +33,7 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 - **Devices** (Alt+Shift+D): disks and USB drives; on Linux mount / unmount / eject through udisks, on Windows the drive letters with their labels, file systems and free space, and "Safely remove" (E) for USB drives, disc images and CDs
 - **Follow logs** (Shift+F3) like `tail -f`, several files at once, with errors and warnings in colour, a text and a level filter, pause and rotation noticed; the **system journal** (Alt+Shift+J), here or on an SFTP server
 - **Cloud storage** (Ctrl+Shift+N): Google Drive, OneDrive, Dropbox, S3 and the other clouds of [rclone](https://rclone.org) open as folders — copy, view, rename and delete as on a disk
-- **English and Russian** interface (View → Language; the system language by default)
+- **English and Russian** interface (View → Language; English by default, or the system language)
 - **Git** in the panels: changed, staged, new and ignored files in colour, the branch in the status line; stage, commit, diff with HEAD, history of a file, branches, pull and push from the Git menu
 - **Compare files** (Ctrl+Shift+F3): side by side, changed words marked, copy changes across and save
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space, with the biggest items listed. **Find duplicates** (Ctrl+Shift+D) compares files by content and deletes the extra copies

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **User guide** in English and Russian ([docs/guide.md](docs/guide.md), [docs/guide.ru.md](docs/guide.ru.md)), also built into the program: Help → User guide opens it in the interface's language. A Russian README ([README.ru.md](README.ru.md))
+- **English by default**: the interface no longer follows the system language unless you choose View → Language → System
 - **Claude (AI)**, through the Anthropic API. Nothing is sent before you agree; sign in with `ant auth login`, set `ANTHROPIC_API_KEY`, or enter an API key in AI → Claude (AI) settings (kept in the system keyring, not in the config file). Opus 5.5 by default; Sonnet or Haiku in the settings
   - **Ask Claude about files** (Ctrl+I): the selection, the file under the cursor or the current folder go along with the first question, and the answer streams into the other panel as Markdown. Follow-up questions, quick questions (explain, find problems, summarize), copy the answer
   - **Commands from plain words**: type `?` and a task in the command line ("? find files over 100 MB not changed for a year"); Claude proposes one command for your system and shell, explains it and says whether it only reads, changes files or is dangerous. You can edit it, put it into the command line, copy it or run it in the terminal; nothing runs by itself, and a dangerous one runs only with its button. Only the task, the folder's path and the selected names are sent

@@ -54,7 +54,7 @@ type Config struct {
 	RclonePath    string            `json:"rclone_path,omitempty"`
 	AIModel       string            `json:"ai_model,omitempty"`   // "" = ai.DefaultModel
 	AISendOK      bool              `json:"ai_send_ok,omitempty"` // do not ask before sending files to Claude
-	Language      string            `json:"language,omitempty"`   // "" = the system's, "en", "ru"
+	Language      string            `json:"language,omitempty"`   // "" = English, "ru", "system" = the system's
 	Theme         string            `json:"theme"`                // "dark", "light", "" = system
 	UseTrash      bool              `json:"use_trash"`
 	ConfirmDelete bool              `json:"confirm_delete"`

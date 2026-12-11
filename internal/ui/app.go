@@ -18,6 +18,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/docs"
 	"twinfm/internal/assets"
 	"twinfm/internal/config"
 	"twinfm/internal/platform"
@@ -700,6 +701,12 @@ func (a *App) runCommandLine(cmd string) {
 
 // showText shows text (command output…) in the other panel.
 func (a *App) showText(title, text string) { a.showTextDoc(title, text, false) }
+
+// showGuide opens the user guide (docs/guide*.md) in the interface's
+// language.
+func (a *App) showGuide() {
+	a.showTextDoc(tr("User guide"), docs.Guide(curLang), true)
+}
 
 func (a *App) showHelp() {
 	var sb strings.Builder

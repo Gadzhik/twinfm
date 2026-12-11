@@ -951,5 +951,6 @@
  "systemctl was not found: services are shown for Linux with systemd, and for Windows.": "systemctl не найден: сервисы показываются для Linux с systemd и для Windows.",
  "Services — Windows": "Сервисы — Windows",
  "type to filter   Enter: event log   F3: status   Ctrl+S: start / stop   Ctrl+R: restart   Ctrl+E: automatic / manual start   Ctrl+I: ask Claude": "буквы — фильтр   Enter: журнал событий   F3: состояние   Ctrl+S: запустить / остановить   Ctrl+R: перезапустить   Ctrl+E: автоматический / ручной запуск   Ctrl+I: спросить Claude",
- "Services (systemd, Windows)": "Сервисы (systemd, Windows)"
+ "Services (systemd, Windows)": "Сервисы (systemd, Windows)",
+ "User guide": "Руководство пользователя"
 }

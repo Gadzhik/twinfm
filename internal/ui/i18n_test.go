@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"twinfm/docs"
 )
 
 // untranslated are shown strings that stay the same in every language.
@@ -122,6 +124,23 @@ func verbs(s string) string {
 		out = append(out, byArg[i])
 	}
 	return strings.Join(out, ",")
+}
+
+// English unless the settings say otherwise, whatever the system speaks.
+func TestDefaultLanguage(t *testing.T) {
+	os.Unsetenv("TWINFM_LANG")
+	defer func() { os.Setenv("TWINFM_LANG", "en"); setLanguage("") }()
+	setLanguage("")
+	if curLang != "en" || catalog != nil {
+		t.Errorf("default %q", curLang)
+	}
+	setLanguage("ru")
+	if curLang != "ru" {
+		t.Errorf("ru gave %q", curLang)
+	}
+	if g := docs.Guide("ru"); !strings.Contains(g, "Руководство") || docs.Guide("en") == g {
+		t.Error("guide not built in")
+	}
 }
 
 func TestPluralRussian(t *testing.T) {

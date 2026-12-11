@@ -25,7 +25,7 @@ var catalogs embed.FS
 
 // Languages offered in the settings: code → own name.
 var Languages = []struct{ Code, Name string }{
-	{"", "System"}, {"en", "English"}, {"ru", "Русский"},
+	{"en", "English"}, {"ru", "Русский"}, {"system", "System"},
 }
 
 var (
@@ -33,13 +33,13 @@ var (
 	catalog map[string]string
 )
 
-// setLanguage picks the catalog: code "" follows the system language
-// ($TWINFM_LANG overrides both, for tests and screenshots).
+// setLanguage picks the catalog: "" is English, "system" follows the
+// system language ($TWINFM_LANG overrides both, for tests and screenshots).
 func setLanguage(code string) {
 	if env := os.Getenv("TWINFM_LANG"); env != "" {
 		code = env
 	}
-	if code == "" {
+	if code == "system" {
 		code = systemLanguage()
 	}
 	curLang, catalog = "en", nil
@@ -105,10 +105,10 @@ func (a *App) showLanguage() {
 	sel := 0
 	for i, l := range Languages {
 		names[i] = l.Name
-		if l.Code == "" {
+		if l.Code == "system" {
 			names[i] = tr("System") + " (" + systemLanguage() + ")"
 		}
-		if l.Code == a.cfg.Language {
+		if l.Code == a.cfg.Language || l.Code == "en" && a.cfg.Language == "" {
 			sel = i
 		}
 	}

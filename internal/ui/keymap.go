@@ -137,6 +137,7 @@ func defaultActions() []Action {
 		{"loc_right", "Drives / bookmarks (right)", "Bookmarks", []string{"Alt+F2"}, func(a *App) { a.showLocationMenu(a.panels[1], nil) }},
 		{"add_bookmark", "Bookmark current folder", "Bookmarks", []string{"Ctrl+B"}, (*App).addBookmark},
 		{"manage_bookmarks", "Manage bookmarks…", "Bookmarks", nil, (*App).manageBookmarks},
+		{"guide", "User guide", "Help", nil, (*App).showGuide},
 		{"help", "Keyboard shortcuts", "Help", []string{"F1"}, (*App).showHelp},
 		{"check_updates", "Check for updates…", "Help", nil, func(a *App) { a.checkUpdates(true) }},
 		{"about", "About TwinFM", "Help", nil, (*App).showAbout},
