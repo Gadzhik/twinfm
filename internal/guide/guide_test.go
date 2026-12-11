@@ -623,6 +623,9 @@ func TestCollectOwnSite(t *testing.T) {
 		t.Errorf("ticked %q, want %q", on, want)
 	}
 	own := OwnWeb(root)
+	if p, ok := own("https://github.com/acme/tool/blob/master/LICENSE.md"); !ok || p != "LICENSE.md" {
+		t.Errorf("repository file (case kept for Linux): %q %v", p, ok)
+	}
 	if p, ok := own("https://example-docs.org/advanced/clients/#pools"); !ok || p != "docs/advanced/clients.md" {
 		t.Errorf("site link: %q %v", p, ok)
 	}
@@ -650,5 +653,14 @@ func TestProtectNamesAndPutBack(t *testing.T) {
 	dst = "Отправьте данные формы. Данные формы могут содержать списки.\n\n⟦2⟧\n\nГотово."
 	if got := putBackBlocks("A\n\nB\n\n⟦1⟧\n\nC\n\n⟦2⟧\n\nD", dst); got != dst {
 		t.Errorf("guessed:\n%s", got)
+	}
+}
+
+func TestMendTokens(t *testing.T) {
+	src := "Uses [⟦1⟧](⟦2⟧) and [examples](⟦3⟧), also ⟦4⟧."
+	dst := "Использует [⟦1⟧](⟦2)) и [примеры](⟦3]), а также [4⟧ и [5]."
+	want := "Использует [⟦1⟧](⟦2⟧) и [примеры](⟦3⟧), а также ⟦4⟧ и [5]."
+	if got := mendTokens(src, dst); got != want {
+		t.Errorf("got %q", got)
 	}
 }

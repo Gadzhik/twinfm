@@ -68,6 +68,7 @@ func (t *Translator) Piece(ctx context.Context, piece, from, to, prev string) (s
 			return "", nil, err
 		}
 		out = cleanReply(out, piece)
+		out = mendTokens(piece, out)
 		out = putBackBlocks(piece, out)
 		probs := Check(piece, out, to)
 		if best == "" || len(probs) < len(bestProbs) {
@@ -87,6 +88,40 @@ var (
 	addedCode = regexp.MustCompile("`([^`\n]{1,80})`")
 	preamble  = regexp.MustCompile(`(?i)^(here is the translation|translation|перевод|вот перевод)[^\n]*:\s*\n+`)
 )
+
+var (
+	badClose = regexp.MustCompile(`⟦(\d+)(?:[\])}〛⟩>]|\s*⟧)`)
+	badOpen  = regexp.MustCompile(`(?:[\[({〚⟨<]|⟦\s+)(\d+)⟧`)
+)
+
+// mendTokens repairs tokens whose brackets the model changed ("⟦131)",
+// "[131⟧"), when the number is one of the source's tokens the
+// translation lacks.
+func mendTokens(src, dst string) string {
+	want := map[string]bool{}
+	for _, t := range tokenRe.FindAllString(src, -1) {
+		want[t] = true
+	}
+	for _, t := range tokenRe.FindAllString(dst, -1) {
+		delete(want, t)
+	}
+	if len(want) == 0 {
+		return dst
+	}
+	fix := func(re *regexp.Regexp) {
+		dst = re.ReplaceAllStringFunc(dst, func(m string) string {
+			t := "⟦" + re.FindStringSubmatch(m)[1] + "⟧"
+			if !want[t] {
+				return m
+			}
+			delete(want, t)
+			return t
+		})
+	}
+	fix(badClose)
+	fix(badOpen)
+	return dst
+}
 
 // putBackBlocks returns code blocks the model left out: a block that is a
 // token on its own in the source goes back between the same neighbours in

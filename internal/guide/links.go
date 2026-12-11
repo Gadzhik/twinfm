@@ -339,11 +339,20 @@ type webRoot struct {
 	repo   bool
 }
 
-func webKey(u string) string {
-	l := strings.ToLower(strings.SplitN(strings.SplitN(u, "#", 2)[0], "?", 2)[0])
-	l = strings.TrimPrefix(strings.TrimPrefix(l, "https://"), "http://")
-	return strings.TrimPrefix(l, "www.")
+// webPath is an address without scheme, "www.", query and fragment, in
+// its own case (paths in a repository are case-sensitive on Linux);
+// webKey is the same in lower case, for comparing.
+func webPath(u string) string {
+	l := strings.SplitN(strings.SplitN(u, "#", 2)[0], "?", 2)[0]
+	for _, p := range []string{"https://", "http://", "www."} {
+		if len(l) >= len(p) && strings.EqualFold(l[:len(p)], p) {
+			l = l[len(p):]
+		}
+	}
+	return l
 }
+
+func webKey(u string) string { return strings.ToLower(webPath(u)) }
 
 // webRoots finds the addresses of the folder's own documents: MkDocs'
 // site_url and repo_url, and the clone's origin.
@@ -405,12 +414,13 @@ var (
 // ownWeb turns a web address of one of the folder's own documents (its
 // site, its repository page) into the document's path.
 func (c *collector) ownWeb(target string) (string, bool) {
-	k := webKey(target)
+	orig := webPath(target)
+	k := strings.ToLower(orig)
 	for _, w := range c.web {
 		if !strings.HasPrefix(k+"/", w.prefix) {
 			continue
 		}
-		rest := strings.Trim(strings.TrimPrefix(k+"/", w.prefix), "/")
+		rest := strings.Trim((orig + "/")[len(w.prefix):], "/")
 		if w.repo {
 			m := repoPage.FindStringSubmatch(rest)
 			if m == nil {
