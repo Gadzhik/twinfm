@@ -369,6 +369,8 @@ func encrypted7z(err error) bool {
 	return (errors.As(err, &re) && re.Encrypted) || strings.Contains(err.Error(), "password")
 }
 
+var errChecksum = errors.New("sevenzip: checksum error")
+
 // probeRead reads up to limit bytes of the first file with data; a file
 // read to its end has its CRC checked, which a wrong password fails.
 func probeRead(rc *sevenzip.ReadCloser, limit int64) error {
@@ -386,7 +388,7 @@ func probeRead(rc *sevenzip.ReadCloser, limit int64) error {
 		if err == io.EOF {
 			err = nil
 			if f.CRC32 != 0 && h.Sum32() != f.CRC32 {
-				err = errors.New("sevenzip: checksum error")
+				err = errChecksum
 			}
 		}
 		return err
@@ -401,7 +403,11 @@ func (a *Archive) probe7z() {
 		a.encrypted = true // the key is warm: a probe here is harmless, but needless
 		return
 	}
-	if err := probeRead(a.sz, 1); err != nil && encrypted7z(err) {
+	// Without a password the library decrypts with an empty one: the
+	// garbage that gives may decompress for a while without an error, so
+	// one byte is not enough. Up to 1 MiB, and a small file to its end,
+	// where a wrong key fails the checksum.
+	if err := probeRead(a.sz, 1<<20); err != nil && (encrypted7z(err) || errors.Is(err, errChecksum)) {
 		a.encrypted = true
 	}
 }
