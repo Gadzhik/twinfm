@@ -60,6 +60,7 @@ type Config struct {
 	AILocalModel   string    `json:"ai_local_model,omitempty"`   // "" = the loaded one
 	AILocalVision  string    `json:"ai_local_vision,omitempty"`  // for pictures; "" = AILocalModel
 	AILocalEmbed   string    `json:"ai_local_embed,omitempty"`   // for search by meaning; "" = the first embedding model
+	AIGuideModel   string    `json:"ai_guide_model,omitempty"`   // for guides from links (translation); "" = AILocalModel
 	AILocalContext int       `json:"ai_local_context,omitempty"` // tokens; 0 = as the server says
 	Language       string    `json:"language,omitempty"`         // "" = English, "ru", "system" = the system's
 	Theme          string    `json:"theme"`                      // "dark", "light", "" = system

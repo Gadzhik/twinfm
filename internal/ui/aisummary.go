@@ -173,6 +173,15 @@ func (s *summaryPane) run() {
 						})
 					})
 					uiDo(func() {
+						if err == nil {
+							// kept even when the cursor has moved on: coming back
+							// shows it at once (the key again: before the first
+							// answer the local model's name may not have been known)
+							summaries.Lock()
+							summaries.m[key] = reply
+							summaries.m[summaryKey(a, f, full, e)] = reply
+							summaries.Unlock()
+						}
 						if gen != s.gen {
 							return
 						}
@@ -183,9 +192,6 @@ func (s *summaryPane) run() {
 							a.aiError(err)
 							return
 						}
-						summaries.Lock()
-						summaries.m[key] = reply
-						summaries.Unlock()
 						s.text.ParseMarkdown(reply)
 						s.status.SetText(fmt.Sprintf(trAI("Summary by Claude · %s"), e.Name))
 					})

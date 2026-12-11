@@ -1,0 +1,136 @@
+package guide
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"html"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
+	"github.com/yuin/goldmark/parser"
+	gmhtml "github.com/yuin/goldmark/renderer/html"
+
+	"twinfm/internal/platform"
+)
+
+// FindBrowser looks for a Chromium-based browser to print PDF with: Edge
+// on Windows, Chromium or Chrome elsewhere. "" when there is none.
+func FindBrowser() string {
+	var cands []string
+	switch runtime.GOOS {
+	case "windows":
+		for _, env := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
+			if d := os.Getenv(env); d != "" {
+				cands = append(cands,
+					filepath.Join(d, `Microsoft\Edge\Application\msedge.exe`),
+					filepath.Join(d, `Google\Chrome\Application\chrome.exe`),
+					filepath.Join(d, `Chromium\Application\chrome.exe`))
+			}
+		}
+	case "darwin":
+		cands = []string{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+			"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+			"/Applications/Chromium.app/Contents/MacOS/Chromium"}
+	default:
+		for _, n := range []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "microsoft-edge", "microsoft-edge-stable", "brave-browser"} {
+			if p, err := exec.LookPath(n); err == nil {
+				cands = append(cands, p)
+			}
+		}
+	}
+	for _, c := range cands {
+		if st, err := os.Stat(c); err == nil && !st.IsDir() {
+			return c
+		}
+	}
+	return ""
+}
+
+// HTML renders a guide's Markdown as a page ready to print.
+func HTML(title, md, lang string) (string, error) {
+	gm := goldmark.New(
+		goldmark.WithExtensions(extension.GFM, extension.Footnote, extension.DefinitionList),
+		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
+		goldmark.WithRendererOptions(gmhtml.WithUnsafe()), // the guide's own anchors (<a id>) and the sources' HTML
+	)
+	var body bytes.Buffer
+	if err := gm.Convert([]byte(md), &body); err != nil {
+		return "", err
+	}
+	return `<!DOCTYPE html>
+<html lang="` + lang + `"><head><meta charset="utf-8"><title>` + html.EscapeString(title) + `</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+body { font-family: "Segoe UI", "Noto Sans", "DejaVu Sans", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #111; }
+h1 { font-size: 22pt; margin: 0 0 12pt; }
+h2 { font-size: 15pt; margin: 22pt 0 8pt; border-bottom: 1px solid #ccc; padding-bottom: 3pt; }
+a[id^="ch-"] + h2 { page-break-before: always; }
+h3 { font-size: 12.5pt; margin: 16pt 0 6pt; } h4, h5, h6 { font-size: 11pt; margin: 12pt 0 4pt; }
+h1, h2, h3, h4 { page-break-after: avoid; }
+pre, code { font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-size: 9pt; }
+pre { background: #f5f5f5; border: 1px solid #ddd; padding: 6pt 8pt; white-space: pre-wrap; word-wrap: break-word; page-break-inside: avoid; }
+code { background: #f2f2f2; padding: 0 2pt; } pre code { background: none; padding: 0; }
+table { border-collapse: collapse; margin: 8pt 0; } th, td { border: 1px solid #bbb; padding: 3pt 6pt; vertical-align: top; } th { background: #eee; }
+blockquote { margin: 8pt 0; padding: 2pt 10pt; border-left: 3px solid #bbb; color: #444; }
+img { max-width: 100%; } a { color: #1a4fb5; text-decoration: none; }
+</style></head><body>
+` + body.String() + `</body></html>`, nil
+}
+
+// PrintPDF renders md (whose pictures are relative to dir) and prints it to
+// out with a headless browser. The browser runs with its own empty profile,
+// so it does not touch a browser the user has open.
+func PrintPDF(ctx context.Context, browser, dir, title, md, lang, out string) error {
+	if browser == "" {
+		return errors.New("no Edge, Chrome or Chromium found to print PDF")
+	}
+	page, err := HTML(title, md, lang)
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(dir, ".print-"+lang+".html")
+	if err := os.WriteFile(tmp, []byte(page), 0o644); err != nil {
+		return err
+	}
+	defer os.Remove(tmp)
+	profile, err := os.MkdirTemp("", "twinfm-print-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(profile)
+	abs, _ := filepath.Abs(tmp)
+	outAbs, _ := filepath.Abs(out)
+	_ = os.Remove(outAbs)
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, browser,
+		"--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+		"--disable-extensions", "--allow-file-access-from-files",
+		"--user-data-dir="+profile, "--no-pdf-header-footer",
+		"--print-to-pdf="+outAbs, fileURL(abs))
+	platform.HideWindow(cmd)
+	outb, err := cmd.CombinedOutput()
+	if st, serr := os.Stat(outAbs); serr == nil && st.Size() > 0 {
+		return nil
+	}
+	if err == nil {
+		err = errors.New("no file came out")
+	}
+	return fmt.Errorf("printing PDF with %s: %v %s", filepath.Base(browser), err, strings.TrimSpace(string(outb)))
+}
+
+func fileURL(p string) string {
+	p = filepath.ToSlash(p)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return "file://" + strings.ReplaceAll(strings.ReplaceAll(p, " ", "%20"), "#", "%23")
+}

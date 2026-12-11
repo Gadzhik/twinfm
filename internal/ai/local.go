@@ -45,6 +45,9 @@ type LocalConfig struct {
 type localBackend struct {
 	base, key string
 	http      *http.Client
+	// temperature, when set (>= 0), goes into every chat request: 0 for
+	// translation, where the same text must give the same words
+	temperature float64
 }
 
 // NewLocal makes a client for a local server.
@@ -54,7 +57,7 @@ func NewLocal(cfg LocalConfig) *Client {
 
 func newLocalBackend(base, key string) *localBackend {
 	d := &net.Dialer{Timeout: 5 * time.Second}
-	return &localBackend{base: NormalizeURL(base), key: key,
+	return &localBackend{base: NormalizeURL(base), key: key, temperature: -1,
 		http: &http.Client{Transport: &http.Transport{DialContext: d.DialContext, Proxy: nil}}}
 }
 
@@ -211,6 +214,9 @@ func imageType(b []byte) string {
 // chat sends one request and streams the visible text to onText.
 func (b *localBackend) chat(ctx context.Context, model string, msgs []chatMsg, schema map[string]any, mode formatMode, onText func(string), onThinking func()) (string, error) {
 	body := map[string]any{"model": model, "messages": msgs, "stream": true}
+	if b.temperature >= 0 {
+		body["temperature"] = b.temperature
+	}
 	if schema != nil {
 		switch mode {
 		case fmtSchema:

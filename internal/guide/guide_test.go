@@ -1,0 +1,490 @@
+package guide
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+const articleHTML = `<!DOCTYPE html><html><head><title>Site — Getting started</title></head><body>
+<nav class="navbar"><a href="/">Home</a> <a href="/blog">Blog</a></nav>
+<div class="sidebar">Popular posts: nothing</div>
+<article>
+<h1>Getting started with Widgets</h1>
+<p>Widgets are <strong>small</strong> parts. Read the <a href="/docs/intro">introduction</a> first, it takes 5 minutes.</p>
+<h2>Install</h2>
+<ol><li>Download version 2.4.1</li><li>Run the installer</li></ol>
+<pre><code class="language-sh">go install example.com/widgets@v2.4.1
+widgets --help</code></pre>
+<p><img src="/img/shot.png" alt="Screen"></p>
+<table><tr><th>Option</th><th>Meaning</th></tr><tr><td><code>-v</code></td><td>Verbose output</td></tr></table>
+<blockquote><p>Tip: use <em>defaults</em>.</p></blockquote>
+</article>
+<footer>© 2026 Example. <a href="/privacy">Privacy</a></footer>
+</body></html>`
+
+func TestExtractHTML(t *testing.T) {
+	base, _ := url.Parse("https://example.com/blog/start")
+	p, err := ExtractHTML([]byte(articleHTML), base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	md := p.Markdown
+	for _, want := range []string{
+		"# Getting started with Widgets",
+		"Widgets are **small** parts. Read the [introduction](https://example.com/docs/intro) first, it takes 5 minutes.",
+		"## Install",
+		"1. Download version 2.4.1\n2. Run the installer",
+		"```sh\ngo install example.com/widgets@v2.4.1\nwidgets --help\n```",
+		"![Screen](https://example.com/img/shot.png)",
+		"| Option | Meaning |\n| --- | --- |\n| `-v` | Verbose output |",
+		"> Tip: use *defaults*.",
+	} {
+		if !strings.Contains(md, want) {
+			t.Errorf("missing %q in:\n%s", want, md)
+		}
+	}
+	for _, not := range []string{"Home", "Popular posts", "Privacy", "© 2026"} {
+		if strings.Contains(md, not) {
+			t.Errorf("boilerplate %q kept:\n%s", not, md)
+		}
+	}
+	if p.Title != "Getting started with Widgets" || len(p.Images) != 1 {
+		t.Errorf("title %q images %v", p.Title, p.Images)
+	}
+}
+
+func TestMarkdownLinks(t *testing.T) {
+	md := "# Awesome\n[![Build](https://img.shields.io/x.svg)](https://ci.example.com)\n" +
+		"Start with [the tour](https://go.dev/tour) and `[not](https://code.example)`.\n" +
+		"![logo](logo.png)\n" +
+		"```\n[inside](https://fence.example)\n```\n" +
+		"- [Local doc](docs/a.md#part)\n- [Ref][r] and <a href=\"https://html.example/x\">html</a>\n" +
+		"- See https://bare.example/path.\n\n[r]: https://ref.example/page \"Title\"\n"
+	var got []string
+	for _, l := range MarkdownLinks(md) {
+		got = append(got, l.Text+"="+l.Target)
+	}
+	want := "the tour=https://go.dev/tour|Local doc=docs/a.md#part|Ref=https://ref.example/page|html=https://html.example/x|https://bare.example/path=https://bare.example/path"
+	if strings.Join(got, "|") != want {
+		t.Errorf("links\n got %s\nwant %s", strings.Join(got, "|"), want)
+	}
+	for target, want := range map[string]bool{
+		"https://go.dev/doc/effective_go":           true,
+		"https://img.shields.io/badge/x":            false,
+		"https://github.com/o/r/issues":             false,
+		"https://github.com/o/r/blob/main/guide.md": true,
+		"#anchor":                      false,
+		"https://example.com/file.zip": false,
+		"mailto:a@b.c":                 false,
+	} {
+		if IsArticle(target) != want {
+			t.Errorf("IsArticle(%q) = %v", target, !want)
+		}
+	}
+}
+
+func writeFiles(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for name, body := range files {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func order(items []Item) string {
+	var s []string
+	for _, it := range items {
+		n := it.Rel
+		if !it.Own {
+			n = it.Source
+		}
+		if !it.On {
+			n = "(" + n + ")"
+		}
+		s = append(s, n)
+	}
+	return strings.Join(s, " ")
+}
+
+func TestCollectFolder(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		"README.md":         "# Project\nRead [setup](docs/setup.md), then [the tour](https://go.dev/tour).\n[Badge](https://img.shields.io/x)\n",
+		"docs/setup.md":     "# Setup\nSee [usage](usage.md) and [spec](https://spec.example/a).\n",
+		"docs/usage.md":     "# Usage\nBack to [setup](./setup.md).\n",
+		"docs/10-later.md":  "# Ten\n",
+		"docs/2-early.md":   "# Two\n",
+		"docs/manual.pdf":   "%PDF-1.4",
+		"LICENSE.md":        "MIT",
+		"CHANGELOG.md":      "# Changes",
+		"node_modules/x.md": "# skip",
+		"src/main.go":       "package main",
+		"src/notes.txt":     "not docs",
+	})
+	items, err := CollectFolder(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "README.md docs/setup.md docs/usage.md (https://spec.example/a) https://go.dev/tour (CHANGELOG.md) (LICENSE.md) docs/2-early.md docs/10-later.md docs/manual.pdf"
+	if got := order(items); got != want {
+		t.Errorf("order\n got %s\nwant %s", got, want)
+	}
+
+	// a table of contents decides the order
+	writeFiles(t, root, map[string]string{
+		"SUMMARY.md": "# Summary\n- [Usage](docs/usage.md)\n- [Early](docs/2-early.md)\n- [Setup](docs/setup.md)\n",
+	})
+	items, _ = CollectFolder(root)
+	if got := order(items); !strings.HasPrefix(got, "README.md https://go.dev/tour docs/usage.md docs/2-early.md docs/setup.md (https://spec.example/a)") || strings.Contains(got, "SUMMARY") {
+		t.Errorf("SUMMARY order: %s", got)
+	}
+
+	// MkDocs nav, in its order, with MkDocs' own tags
+	mk := t.TempDir()
+	writeFiles(t, mk, map[string]string{
+		"mkdocs.yml":      "site_name: X\ndocs_dir: site\nnav:\n  - Home: index.md\n  - Guide:\n    - Second: guide/b.md\n    - First: guide/a.md\n  - External: https://ext.example/doc\nmarkdown_extensions:\n  - pymdownx.superfences:\n      custom_fences:\n        - format: !!python/name:pymdownx.superfences.fence_code_format\n",
+		"site/index.md":   "# Home",
+		"site/guide/a.md": "# A",
+		"site/guide/b.md": "# B",
+		"site/extra.md":   "# Extra",
+	})
+	items, _ = CollectFolder(mk)
+	if got := order(items); got != "https://ext.example/doc site/index.md site/guide/b.md site/guide/a.md site/extra.md" {
+		t.Errorf("mkdocs order: %s", got)
+	}
+}
+
+func TestNatLess(t *testing.T) {
+	if !natLess("ch2.md", "ch10.md") || natLess("ch10.md", "ch2.md") || !natLess("a", "b") {
+		t.Error("natural order")
+	}
+	if !natLess(docKey("docs/README.md"), docKey("docs/a.md")) || !natLess(docKey("docs/z.md"), docKey("docs/sub/a.md")) {
+		t.Error("index first, files before subfolders")
+	}
+}
+
+func TestIsRepoAndRaw(t *testing.T) {
+	for s, want := range map[string]bool{
+		"https://github.com/o/r": true, "https://github.com/o/r.git": true, "git@github.com:o/r.git": true,
+		"https://github.com/o/r/tree/dev": true, "https://github.com/o/r/blob/main/a.md": false, "https://go.dev/doc": false,
+	} {
+		if IsRepo(s) != want {
+			t.Errorf("IsRepo(%q)", s)
+		}
+	}
+	if got := RawURL("https://github.com/o/r/blob/main/docs/a.md"); got != "https://raw.githubusercontent.com/o/r/main/docs/a.md" {
+		t.Errorf("raw %s", got)
+	}
+}
+
+func TestProtectRestore(t *testing.T) {
+	md := "# Title\n\nRun `go test ./...` and see [the docs](https://x.example/d \"t\").\n\n```go\nfunc main() {}\n```\n\nVisit https://y.example/p now. <br>\n\n[ref]: https://z.example\n"
+	p := Protect(md)
+	if strings.Contains(p.Text, "go test") || strings.Contains(p.Text, "x.example") || strings.Contains(p.Text, "func main") || strings.Contains(p.Text, "y.example") || strings.Contains(p.Text, "z.example") {
+		t.Fatalf("not protected:\n%s", p.Text)
+	}
+	back, lost := p.Restore(p.Text)
+	if back != strings.ReplaceAll(md, "\r\n", "\n") || len(lost) != 0 {
+		t.Errorf("restore\n%q\n%q lost %v", back, md, lost)
+	}
+	_, lost = p.Restore(strings.Replace(p.Text, "⟦1⟧", "", 1))
+	if len(lost) != 1 || lost[0] != 1 {
+		t.Errorf("lost %v", lost)
+	}
+}
+
+func TestPieces(t *testing.T) {
+	var paras []string
+	for i := range 10 {
+		paras = append(paras, strings.Repeat(fmt.Sprintf("Sentence %d here. ", i), 10))
+	}
+	text := strings.Join(paras, "\n\n")
+	ps := Pieces(text, 500)
+	if strings.Join(ps, "\n\n") != text {
+		t.Error("pieces do not join back")
+	}
+	for _, p := range ps {
+		if len([]rune(p)) > 500 {
+			t.Errorf("piece of %d", len(p))
+		}
+	}
+	long := strings.Repeat("Word word word. ", 100)
+	if ps := Pieces(long, 300); len(ps) < 5 || strings.Join(ps, "") != strings.TrimRight(long, " ")+"" && strings.Join(ps, "") != long {
+		t.Errorf("long paragraph: %d pieces", len(ps))
+	}
+}
+
+func TestCheck(t *testing.T) {
+	src := "## Install\n\n1. Download version 2.4.1 ⟦1⟧\n2. Run the installer, it takes 5 minutes.\n\n| A | B |\n| --- | --- |\n| x | y |"
+	good := "## Установка\n\n1. Скачайте версию 2.4.1 ⟦1⟧\n2. Запустите установщик, это займёт 5 минут.\n\n| А | Б |\n| --- | --- |\n| x | y |"
+	if p := Check(src, good, "ru"); len(p) != 0 {
+		t.Errorf("good translation flagged: %v", p)
+	}
+	for name, bad := range map[string]string{
+		"lost item":   "## Установка\n\n1. Скачайте версию 2.4.1 ⟦1⟧\n\n| А | Б |\n| --- | --- |\n| x | y |",
+		"lost token":  strings.Replace(good, "⟦1⟧", "", 1),
+		"number":      strings.Replace(good, "5 минут", "пять минут", 1),
+		"english":     src,
+		"empty":       " ",
+		"added stuff": good + "\n\nПримечание переводчика: этот текст был переведён автоматически и может содержать неточности, проверьте его, пожалуйста, внимательно ещё раз полностью.",
+	} {
+		if p := Check(src, bad, "ru"); len(p) == 0 {
+			t.Errorf("%s not caught", name)
+		}
+	}
+	if Lang("Привет, это `code` и Docker") != "ru" || Lang("Hello there") != "en" || Lang("Grüße aus Köln, schöne Straße") != "en" && Lang("Grüße aus Köln, schöne Straße") != "" {
+		t.Error("lang")
+	}
+}
+
+// fakeTranslate "translates" by swapping scripts, keeping tokens, numbers
+// and Markdown, so the checks pass as with a good model.
+func fakeTranslate(text, to string) string {
+	var sb strings.Builder
+	lat := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	cyr := "абцдефгхийклмнопярстуввхызАБЦДЕФГХИЙКЛМНОПЯРСТУВВХЫЗ"
+	cr := []rune(cyr)
+	inTok := false
+	for _, r := range text {
+		switch {
+		case r == '⟦':
+			inTok = true
+		case r == '⟧':
+			inTok = false
+		}
+		if inTok {
+			sb.WriteRune(r)
+			continue
+		}
+		if to == "ru" {
+			if i := strings.IndexRune(lat, r); i >= 0 {
+				sb.WriteRune(cr[i])
+				continue
+			}
+		} else {
+			for i, c := range cr {
+				if c == r {
+					sb.WriteByte(lat[i])
+					goto next
+				}
+			}
+		}
+		sb.WriteRune(r)
+	next:
+	}
+	return sb.String()
+}
+
+var intoRe = regexp.MustCompile(`into (English|Russian)`)
+
+func TestTranslatorRetry(t *testing.T) {
+	calls := 0
+	tr := &Translator{Ask: func(_ context.Context, sys, user string) (string, error) {
+		calls++
+		src := strings.SplitN(user, "\n\n---\n", 2)[0]
+		out := fakeTranslate(src, "ru")
+		if calls == 1 {
+			return "Here is the translation:\n" + strings.SplitN(out, "\n\n", 2)[0], nil // loses a paragraph
+		}
+		if !strings.Contains(user, "had problems") {
+			t.Error("the repeat does not say what was wrong")
+		}
+		return out, nil
+	}, Glossary: []Term{{"installer", "установщик"}, {"unused term", "x"}}}
+	piece := "## Install the tool\n\nRun the installer, it takes 5 minutes and asks nothing at all."
+	out, probs, err := tr.Piece(context.Background(), piece, "en", "ru", "")
+	if err != nil || len(probs) != 0 || calls != 2 || out != fakeTranslate(piece, "ru") {
+		t.Fatalf("out %q probs %v calls %d err %v", out, probs, calls, err)
+	}
+	if g := tr.glossaryFor(piece); !strings.Contains(g, "installer → установщик") || strings.Contains(g, "unused") {
+		t.Errorf("glossary %q", g)
+	}
+
+	// a piece that keeps failing comes back marked
+	tr = &Translator{Ask: func(context.Context, string, string) (string, error) { return "short", nil }}
+	_, probs, _ = tr.Piece(context.Background(), piece, "en", "ru", "")
+	if len(probs) == 0 {
+		t.Error("bad piece not reported")
+	}
+}
+
+func TestBuild(t *testing.T) {
+	png := []byte("\x89PNG\r\n\x1a\nfake")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/blog/start", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, articleHTML)
+	})
+	mux.HandleFunc("/img/shot.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(png)
+	})
+	mux.HandleFunc("/ru.md", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		fmt.Fprint(w, "# Настройка виджетов\n\nОткройте файл `config.yml` и укажите порт 8080.\n\nСм. [введение](intro.md).\n")
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	// the folder's own documents
+	repo := t.TempDir()
+	writeFiles(t, repo, map[string]string{
+		"README.md":      "# Widgets\n\nSee [usage](docs/usage.md). ![logo](docs/logo.png)\n",
+		"docs/usage.md":  "# Usage\n\nCall `widgets run` twice. Back to [the start](../README.md).\n",
+		"docs/logo.png":  string(png),
+		"docs/extra.txt": "plain notes",
+	})
+	own, err := CollectFolder(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := append([]Item{{Title: "start", Source: srv.URL + "/blog/start", On: true}, {Title: "ru", Source: srv.URL + "/ru.md", On: true}, {Title: "gone", Source: srv.URL + "/missing", On: true}}, own...)
+
+	var asks atomic.Int32
+	ask := func(_ context.Context, sys, user string) (string, error) {
+		asks.Add(1)
+		to := "ru"
+		if m := intoRe.FindStringSubmatch(sys); m != nil && m[1] == "English" {
+			to = "en"
+		}
+		return fakeTranslate(strings.SplitN(user, "\n\n---\n", 2)[0], to), nil
+	}
+	askJSON := func(_ context.Context, sys, user string, schema map[string]any, out any) error {
+		asks.Add(1)
+		var raw string
+		if _, ok := schema["properties"].(map[string]any)["terms"]; ok {
+			raw = `{"terms":[{"source":"installer","target":"установщик"}]}`
+		} else {
+			n := strings.Count(user, "\n\n") // one block per chapter
+			leads := make([]string, n)
+			for i := range leads {
+				leads[i] = fmt.Sprintf("Chapter %d shows a step.", i+1)
+			}
+			b, _ := json.Marshal(map[string]any{"intro": "This guide shows widgets from install to use.", "leads": leads})
+			raw = string(b)
+		}
+		return json.Unmarshal([]byte(raw), out)
+	}
+	out := t.TempDir()
+	opt := Options{Out: out, Name: "Widgets handbook", Items: items, Model: "test-model", PieceSize: 300}
+	deps := Deps{Ask: ask, AskJSON: askJSON, Now: func() time.Time { return time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC) }}
+
+	// stop in the middle, then go on
+	ctx, cancel := context.WithCancel(context.Background())
+	n := 0
+	deps.Progress = func(s string, done, total int) {
+		if strings.Contains(s, "→") {
+			n++
+			if n == 3 {
+				cancel()
+			}
+		}
+	}
+	if _, err := Build(ctx, opt, deps); err == nil {
+		t.Fatal("no error after cancel")
+	}
+	deps.Progress = nil
+	res, err := Build(context.Background(), opt, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Dir != filepath.Join(out, "Guide-widgets-handbook") || res.Skipped != 1 || res.Problems != 0 {
+		t.Errorf("result %+v", res)
+	}
+	read := func(rel string) string {
+		b, err := os.ReadFile(filepath.Join(res.Dir, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	en, ru := read("guide.en.md"), read("guide.ru.md")
+	// order: the two pages, then README and usage; the missing page is listed as not included
+	for _, g := range []string{en, ru} {
+		i1 := strings.Index(g, `<a id="ch-01">`)
+		i2 := strings.Index(g, `<a id="ch-02">`)
+		i4 := strings.Index(g, `<a id="ch-04">`)
+		i5 := strings.Index(g, `<a id="ch-05">`)
+		if !(i1 > 0 && i1 < i2 && i2 < i4 && i4 < i5) || strings.Contains(g, `id="ch-03"`) {
+			t.Errorf("chapter order in:\n%s", g)
+		}
+		if !strings.Contains(g, "/missing") {
+			t.Error("missing page not listed")
+		}
+	}
+	// the English page is whole in English, with code and the kept picture
+	for _, want := range []string{"## 1. Getting started with Widgets", "go install example.com/widgets@v2.4.1", "](assets/01-01.png)", "This guide shows widgets", "*Chapter 1 shows a step.*", "> **Source:** <" + srv.URL + "/blog/start>"} {
+		if !strings.Contains(en, want) {
+			t.Errorf("en guide lacks %q", want)
+		}
+	}
+	// … and translated into Russian with code untouched
+	if !strings.Contains(ru, "go install example.com/widgets@v2.4.1") || !strings.Contains(ru, "перевод (с английского) — test-model") || !strings.Contains(ru, "## Содержание") {
+		t.Errorf("ru guide:\n%s", ru)
+	}
+	// the Russian page is kept as it is and translated into English
+	if !strings.Contains(ru, "Откройте файл `config.yml` и укажите порт 8080.") || !strings.Contains(en, "`config.yml`") || !strings.Contains(en, "8080") {
+		t.Error("ru page")
+	}
+	// own documents: a link between them goes to the chapter
+	usage := read("chapters/05-usage.en.md")
+	if !strings.Contains(usage, "[the start](04-readme.en.md)") || !strings.Contains(read("chapters/05-usage.ru.md"), "(04-readme.ru.md)") {
+		t.Errorf("own link:\n%s", usage)
+	}
+	if !strings.Contains(en, "(#ch-04)") {
+		t.Error("guide link to chapter")
+	}
+	// pictures and sources kept
+	for _, f := range []string{"assets/01-01.png", "assets/04-01.png", "sources/README.md", "sources/docs/usage.md", "sources/01-start.html", "report.md", "manifest.json"} {
+		if _, err := os.Stat(filepath.Join(res.Dir, filepath.FromSlash(f))); err != nil {
+			t.Errorf("no %s", f)
+		}
+	}
+	if !strings.Contains(read("report.md"), "**not included**") {
+		t.Error("report")
+	}
+	// all done: a new run asks the model nothing
+	before := asks.Load()
+	if _, err := Build(context.Background(), opt, deps); err != nil {
+		t.Fatal(err)
+	}
+	if asks.Load() != before {
+		t.Errorf("a finished guide asked the model again: %d more", asks.Load()-before)
+	}
+}
+
+func TestPrintPDF(t *testing.T) {
+	if os.Getenv("TWINFM_TEST_PDF") == "" {
+		t.Skip("set TWINFM_TEST_PDF=1 to print with the browser")
+	}
+	br := FindBrowser()
+	if br == "" {
+		t.Skip("no browser")
+	}
+	dir := t.TempDir()
+	out := filepath.Join(dir, "g.pdf")
+	md := "# Руководство\n\nТекст на русском и English.\n\n```go\nfunc main() {}\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+	if err := PrintPDF(context.Background(), br, dir, "Guide", md, "ru", out); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(out)
+	if !strings.HasPrefix(string(b), "%PDF") {
+		t.Errorf("not a PDF: %q", b[:min(len(b), 20)])
+	}
+}

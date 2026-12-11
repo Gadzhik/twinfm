@@ -1,0 +1,300 @@
+package guide
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// Protected is a text whose code, addresses and markup the model must not
+// touch: each such part is a token ⟦n⟧, put back after the translation.
+type Protected struct {
+	Text  string
+	Parts []string
+}
+
+var (
+	tokenRe    = regexp.MustCompile(`⟦(\d+)⟧`)
+	linkTarget = regexp.MustCompile(`\]\(\s*<?[^)\s>]+>?(?:\s+["'(][^)]*["')])?\s*\)`)
+	autoLink   = regexp.MustCompile(`<(?:https?|ftp|mailto):[^>\s]+>`)
+	htmlTag    = regexp.MustCompile(`</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>|<!--[\s\S]*?-->`)
+	mathBlock  = regexp.MustCompile(`\$\$[\s\S]+?\$\$`)
+	footRef    = regexp.MustCompile(`\[\^[^\]]+\]`)
+)
+
+// Protect replaces what must stay as it is with tokens: code blocks (whole),
+// inline code, link and picture addresses, bare addresses, HTML tags,
+// formulas and reference definitions.
+func Protect(md string) Protected {
+	p := &Protected{}
+	add := func(s string) string {
+		p.Parts = append(p.Parts, s)
+		return "⟦" + strconv.Itoa(len(p.Parts)) + "⟧"
+	}
+	var out []string
+	lines := strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n")
+	for i := 0; i < len(lines); i++ {
+		l := lines[i]
+		if m := fenceLine.FindStringSubmatch(l); m != nil {
+			fence := strings.TrimSpace(l)
+			ch := fence[:3]
+			n := len(fence) - len(strings.TrimLeft(fence, ch[:1]))
+			j := i + 1
+			for ; j < len(lines); j++ {
+				t := strings.TrimSpace(lines[j])
+				if strings.HasPrefix(t, strings.Repeat(ch[:1], n)) && strings.Trim(t, ch[:1]) == "" {
+					break
+				}
+			}
+			end := min(j, len(lines)-1)
+			indent := l[:len(l)-len(strings.TrimLeft(l, " \t>"))]
+			out = append(out, indent+add(strings.Join(lines[i:end+1], "\n")[len(indent):]))
+			i = end
+			continue
+		}
+		if refDef.MatchString(l) {
+			out = append(out, add(l))
+			continue
+		}
+		out = append(out, l)
+	}
+	s := strings.Join(out, "\n")
+	s = mathBlock.ReplaceAllStringFunc(s, add)
+	s = inlineCode.ReplaceAllStringFunc(s, add)
+	s = linkTarget.ReplaceAllStringFunc(s, func(m string) string { return "](" + add(m[2:len(m)-1]) + ")" })
+	s = autoLink.ReplaceAllStringFunc(s, add)
+	s = htmlTag.ReplaceAllStringFunc(s, add)
+	s = footRef.ReplaceAllStringFunc(s, add)
+	s = replaceBareURLs(s, add)
+	p.Text = s
+	return *p
+}
+
+func replaceBareURLs(s string, add func(string) string) string {
+	var sb strings.Builder
+	last := 0
+	for _, m := range bareURL.FindAllStringSubmatchIndex(s, -1) {
+		sb.WriteString(s[last:m[2]])
+		sb.WriteString(add(s[m[2]:m[3]]))
+		last = m[3]
+	}
+	sb.WriteString(s[last:])
+	return sb.String()
+}
+
+// Restore puts the protected parts back into a (translated) text. Tokens
+// the model lost are reported.
+func (p Protected) Restore(text string) (string, []int) {
+	used := map[int]bool{}
+	res := text
+	// parts may hold tokens of earlier parts (a link inside inline code is
+	// taken first): restore until nothing changes
+	for range 4 {
+		next := tokenRe.ReplaceAllStringFunc(res, func(t string) string {
+			n, _ := strconv.Atoi(t[len("⟦") : len(t)-len("⟧")])
+			if n < 1 || n > len(p.Parts) {
+				return t
+			}
+			used[n] = true
+			return p.Parts[n-1]
+		})
+		if next == res {
+			break
+		}
+		res = next
+	}
+	var lost []int
+	for i := range p.Parts {
+		if !used[i+1] {
+			lost = append(lost, i+1)
+		}
+	}
+	return res, lost
+}
+
+// Pieces cuts a text into pieces of at most max characters on empty
+// lines, so a piece holds whole paragraphs, lists and tables; a longer
+// paragraph is cut after sentences.
+func Pieces(text string, max int) []string {
+	blocks := strings.Split(text, "\n\n")
+	var out []string
+	var cur strings.Builder
+	flush := func() {
+		if strings.TrimSpace(cur.String()) != "" {
+			out = append(out, cur.String())
+		}
+		cur.Reset()
+	}
+	for _, b := range blocks {
+		if utf8.RuneCountInString(b) > max {
+			flush()
+			out = append(out, splitLong(b, max)...)
+			continue
+		}
+		if cur.Len() > 0 && utf8.RuneCountInString(cur.String())+2+utf8.RuneCountInString(b) > max {
+			flush()
+		}
+		if cur.Len() > 0 {
+			cur.WriteString("\n\n")
+		}
+		cur.WriteString(b)
+	}
+	flush()
+	return out
+}
+
+// splitLong cuts one long block on line ends, else after sentences.
+func splitLong(b string, max int) []string {
+	sep := "\n"
+	parts := strings.SplitAfter(b, sep)
+	if len(parts) == 1 {
+		parts = sentences(b)
+		sep = ""
+	}
+	var out []string
+	var cur strings.Builder
+	for _, p := range parts {
+		if cur.Len() > 0 && utf8.RuneCountInString(cur.String())+utf8.RuneCountInString(p) > max {
+			out = append(out, strings.TrimRight(cur.String(), "\n"))
+			cur.Reset()
+		}
+		cur.WriteString(p)
+	}
+	if cur.Len() > 0 {
+		out = append(out, strings.TrimRight(cur.String(), "\n"))
+	}
+	_ = sep
+	return out
+}
+
+func sentences(s string) []string {
+	var out []string
+	start := 0
+	rs := []rune(s)
+	for i := 0; i < len(rs)-1; i++ {
+		if (rs[i] == '.' || rs[i] == '!' || rs[i] == '?') && rs[i+1] == ' ' {
+			out = append(out, string(rs[start:i+2]))
+			start = i + 2
+		}
+	}
+	if start < len(rs) {
+		out = append(out, string(rs[start:]))
+	}
+	return out
+}
+
+// Lang tells the language of a text by its letters: "ru" for Cyrillic,
+// "en" for Latin letters, "" when it cannot tell.
+func Lang(text string) string {
+	text = tokenRe.ReplaceAllString(text, " ")
+	text = inlineCode.ReplaceAllString(text, " ")
+	latin, cyr, other := 0, 0, 0
+	for _, r := range text {
+		switch {
+		case r < 128 && unicode.IsLetter(r):
+			latin++
+		case r >= 0x0400 && r <= 0x04FF:
+			cyr++
+		case unicode.IsLetter(r):
+			other++
+		}
+	}
+	total := latin + cyr + other
+	switch {
+	case total == 0:
+		return ""
+	case cyr*10 >= total*3: // Russian texts keep Latin names and commands
+		return "ru"
+	case other*10 >= total*3:
+		return ""
+	}
+	return "en"
+}
+
+// LangName is a language's English name, for prompts and headers.
+func LangName(code string) string {
+	switch code {
+	case "ru":
+		return "Russian"
+	case "en":
+		return "English"
+	}
+	return "the original language"
+}
+
+var (
+	headingLine = regexp.MustCompile(`(?m)^\s{0,3}(?:>\s*)*#{1,6}\s`)
+	listLine    = regexp.MustCompile(`(?m)^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\S`)
+	tableLine   = regexp.MustCompile(`(?m)^\s*(?:>\s*)*\|`)
+	numberRe    = regexp.MustCompile(`\d+`)
+)
+
+// Check compares a translated piece with its source and lists what does
+// not match: tokens, headings, list items, table rows, numbers, length and
+// language. An empty list means the piece looks whole.
+func Check(src, dst, to string) []string {
+	var probs []string
+	if strings.TrimSpace(dst) == "" {
+		return []string{"empty translation"}
+	}
+	if a, b := tokens(src), tokens(dst); a != b {
+		probs = append(probs, fmt.Sprintf("protected parts (code, links) changed: %s → %s", a, b))
+	}
+	for _, c := range []struct {
+		name string
+		re   *regexp.Regexp
+	}{{"headings", headingLine}, {"list items", listLine}, {"table rows", tableLine}} {
+		if a, b := len(c.re.FindAllString(src, -1)), len(c.re.FindAllString(dst, -1)); a != b {
+			probs = append(probs, fmt.Sprintf("%s: %d in the source, %d in the translation", c.name, a, b))
+		}
+	}
+	if a, b := numbers(src), numbers(dst); a != b {
+		probs = append(probs, fmt.Sprintf("numbers differ: %s → %s", a, b))
+	}
+	sl, dl := letters(src), letters(dst)
+	if sl >= 30 {
+		r := float64(dl) / float64(sl)
+		if r < 0.6 || r > 1.9 {
+			probs = append(probs, fmt.Sprintf("length %.0f%% of the source: something is left out or added", r*100))
+		}
+		if got := Lang(dst); got != to && got != "" {
+			probs = append(probs, "not in "+LangName(to))
+		}
+	}
+	return probs
+}
+
+func tokens(s string) string {
+	m := tokenRe.FindAllString(s, -1)
+	sortStrings(m)
+	return strings.Join(m, "")
+}
+
+func numbers(s string) string {
+	s = tokenRe.ReplaceAllString(s, " ")
+	m := numberRe.FindAllString(s, -1)
+	sortStrings(m)
+	return strings.Join(m, ",")
+}
+
+func letters(s string) int {
+	s = tokenRe.ReplaceAllString(s, "")
+	n := 0
+	for _, r := range s {
+		if unicode.IsLetter(r) {
+			n++
+		}
+	}
+	return n
+}
+
+func sortStrings(a []string) {
+	for i := 1; i < len(a); i++ {
+		for j := i; j > 0 && a[j] < a[j-1]; j-- {
+			a[j], a[j-1] = a[j-1], a[j]
+		}
+	}
+}

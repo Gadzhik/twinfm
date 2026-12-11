@@ -1,0 +1,1003 @@
+package guide
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"mime"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+)
+
+// Options say what to build and where.
+type Options struct {
+	Out       string // the folder the guide's folder goes into
+	Name      string // the guide's title
+	Items     []Item // the chapters, in order
+	PDF       bool
+	Browser   string // the browser that prints PDF ("" finds one)
+	Model     string // the model's name, for the notes in the files
+	RepoWeb   string // a cloned repository's address: links to its other files point there
+	PieceSize int    // characters per translated piece (default 2400)
+}
+
+// Deps are what Build works with.
+type Deps struct {
+	HTTP     *http.Client
+	Ask      Asker
+	AskJSON  JSONAsker
+	PDFText  func(path string) (string, error) // nil: PDF files are skipped
+	Progress func(current string, done, total int)
+	Now      func() time.Time
+}
+
+// Result tells what was made.
+type Result struct {
+	Dir      string   // the guide's folder
+	Files    []string // the guides (md and pdf)
+	Problems int      // pieces whose translation needs checking
+	Skipped  int      // chapters that could not be read
+	Report   string   // report.md
+}
+
+// Langs are the guide's languages: every chapter is in both.
+var Langs = []string{"en", "ru"}
+
+type manifest struct {
+	Name     string             `json:"name"`
+	Model    string             `json:"model"`
+	Created  string             `json:"created"`
+	Chapters []*chapter         `json:"chapters"`
+	Glossary map[string][]Term  `json:"glossary,omitempty"` // "en-ru": terms
+	Frame    map[string]*frame  `json:"frame,omitempty"`    // by language
+	Problems map[string][]probl `json:"problems,omitempty"` // by chapter file
+}
+
+type chapter struct {
+	Item
+	N       int               `json:"n"`
+	Slug    string            `json:"slug"`
+	Lang    string            `json:"lang"` // the original's language ("" other)
+	Fetched string            `json:"fetched,omitempty"`
+	URL     string            `json:"url,omitempty"` // after redirects
+	Titles  map[string]string `json:"titles,omitempty"`
+	Done    map[string]bool   `json:"done,omitempty"`
+	Err     string            `json:"err,omitempty"`
+}
+
+type frame struct {
+	Intro string   `json:"intro"`
+	Leads []string `json:"leads"`
+}
+
+type probl struct {
+	Piece int      `json:"piece"`
+	What  []string `json:"what"`
+}
+
+type work struct {
+	Pieces []string   `json:"pieces"`
+	Probs  [][]string `json:"probs"`
+}
+
+type builder struct {
+	opt   Options
+	deps  Deps
+	dir   string
+	m     *manifest
+	done  int
+	total int
+}
+
+// Build makes the guide. It can be stopped and run again with the same
+// options: what is done is kept (manifest.json) and the work goes on.
+func Build(ctx context.Context, opt Options, deps Deps) (Result, error) {
+	if opt.PieceSize <= 0 {
+		opt.PieceSize = 2400
+	}
+	if deps.Now == nil {
+		deps.Now = time.Now
+	}
+	if deps.HTTP == nil {
+		deps.HTTP = NewHTTP()
+	}
+	if deps.Progress == nil {
+		deps.Progress = func(string, int, int) {}
+	}
+	var items []Item
+	for _, it := range opt.Items {
+		if it.On {
+			items = append(items, it)
+		}
+	}
+	if len(items) == 0 {
+		return Result{}, errors.New("no chapters ticked")
+	}
+	b := &builder{opt: opt, deps: deps}
+	b.dir, b.m = b.open(items)
+	for _, sub := range []string{"chapters", "sources", "assets", "work"} {
+		if err := os.MkdirAll(filepath.Join(b.dir, sub), 0o755); err != nil {
+			return Result{}, err
+		}
+	}
+	b.total = len(b.m.Chapters) * (1 + len(Langs))
+	// 1. the originals, whole
+	for _, c := range b.m.Chapters {
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		b.progress(fmt.Sprintf("%d/%d: %s", c.N, len(b.m.Chapters), c.Title))
+		if c.Fetched == "" {
+			if err := b.original(ctx, c); err != nil {
+				if ctx.Err() != nil {
+					return Result{}, ctx.Err()
+				}
+				c.Err = err.Error()
+			} else {
+				c.Err = ""
+			}
+			b.save()
+		}
+		b.done++
+	}
+	// 2. the glossary, one per direction, from all chapters
+	if err := b.glossaries(ctx); err != nil && ctx.Err() != nil {
+		return Result{}, ctx.Err()
+	}
+	// 3. the translations, piece by piece
+	b.total = b.done + b.piecesLeft()
+	for _, c := range b.m.Chapters {
+		if c.Err != "" {
+			continue
+		}
+		for _, to := range Langs {
+			if to == c.Lang {
+				continue
+			}
+			if err := b.translate(ctx, c, to); err != nil {
+				return Result{}, err
+			}
+		}
+	}
+	// 4. the frame: an introduction and a line before each chapter
+	b.progress("introduction")
+	if err := b.makeFrame(ctx); err != nil && ctx.Err() != nil {
+		return Result{}, ctx.Err()
+	}
+	// 5. the guides
+	res := Result{Dir: b.dir}
+	for _, l := range Langs {
+		p := filepath.Join(b.dir, "guide."+l+".md")
+		if err := os.WriteFile(p, []byte(b.compose(l)), 0o644); err != nil {
+			return res, err
+		}
+		res.Files = append(res.Files, p)
+	}
+	if opt.PDF {
+		br := opt.Browser
+		if br == "" {
+			br = FindBrowser()
+		}
+		for _, l := range Langs {
+			b.progress("PDF " + l)
+			md, _ := os.ReadFile(filepath.Join(b.dir, "guide."+l+".md"))
+			p := filepath.Join(b.dir, "guide."+l+".pdf")
+			if err := PrintPDF(ctx, br, b.dir, b.m.Name, string(md), l, p); err != nil {
+				b.m.Problems["PDF "+l] = []probl{{What: []string{err.Error()}}}
+				continue
+			}
+			res.Files = append(res.Files, p)
+		}
+	}
+	res.Report = filepath.Join(b.dir, "report.md")
+	rep, probs, skipped := b.report()
+	res.Problems, res.Skipped = probs, skipped
+	b.save()
+	if err := os.WriteFile(res.Report, []byte(rep), 0o644); err != nil {
+		return res, err
+	}
+	return res, nil
+}
+
+// open finds the guide's folder: the same guide with the same chapters
+// goes on where it stopped; otherwise a new folder.
+func (b *builder) open(items []Item) (string, *manifest) {
+	base := "Guide-" + Slug(b.opt.Name, 40)
+	for i := 1; ; i++ {
+		dir := filepath.Join(b.opt.Out, base)
+		if i > 1 {
+			dir += fmt.Sprintf("-%d", i)
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+		if os.IsNotExist(err) {
+			if _, serr := os.Stat(dir); serr == nil && i < 100 {
+				continue // a folder of the same name that is not a guide
+			}
+			return dir, b.fresh(items)
+		}
+		var m manifest
+		if err == nil && json.Unmarshal(raw, &m) == nil && sameItems(m.Chapters, items) {
+			m.init()
+			return dir, &m
+		}
+	}
+}
+
+func sameItems(cs []*chapter, items []Item) bool {
+	if len(cs) != len(items) {
+		return false
+	}
+	for i := range cs {
+		if cs[i].Source != items[i].Source {
+			return false
+		}
+	}
+	return true
+}
+
+func (b *builder) fresh(items []Item) *manifest {
+	m := &manifest{Name: b.opt.Name, Model: b.opt.Model, Created: b.deps.Now().Format("2006-01-02 15:04"),
+		Glossary: map[string][]Term{}, Frame: map[string]*frame{}, Problems: map[string][]probl{}}
+	used := map[string]bool{}
+	for i, it := range items {
+		c := &chapter{Item: it, N: i + 1, Titles: map[string]string{}, Done: map[string]bool{}}
+		name := it.Title
+		if it.Own {
+			name = strings.TrimSuffix(path.Base(it.Rel), path.Ext(it.Rel))
+			if strings.EqualFold(name, "readme") || strings.EqualFold(name, "index") {
+				if d := path.Base(path.Dir(it.Rel)); d != "." {
+					name = d
+				}
+			}
+		}
+		s := Slug(name, 40)
+		for used[s] {
+			s += "-x"
+		}
+		used[s] = true
+		c.Slug = s
+		m.Chapters = append(m.Chapters, c)
+	}
+	return m
+}
+
+// init makes the maps a manifest read from disk may lack.
+func (m *manifest) init() {
+	if m.Glossary == nil {
+		m.Glossary = map[string][]Term{}
+	}
+	if m.Frame == nil {
+		m.Frame = map[string]*frame{}
+	}
+	if m.Problems == nil {
+		m.Problems = map[string][]probl{}
+	}
+	for _, c := range m.Chapters {
+		if c.Titles == nil {
+			c.Titles = map[string]string{}
+		}
+		if c.Done == nil {
+			c.Done = map[string]bool{}
+		}
+	}
+}
+
+func (b *builder) save() {
+	raw, _ := json.MarshalIndent(b.m, "", "  ")
+	_ = os.WriteFile(filepath.Join(b.dir, "manifest.json"), raw, 0o644)
+}
+
+func (b *builder) progress(s string) {
+	b.deps.Progress(s, b.done, b.total)
+}
+
+func (b *builder) num(c *chapter) string { return fmt.Sprintf("%02d", c.N) }
+
+func (b *builder) workPath(c *chapter, name string) string {
+	return filepath.Join(b.dir, "work", b.num(c)+"."+name)
+}
+
+func langFile(l string) string {
+	if l == "" {
+		return "orig"
+	}
+	return l
+}
+
+func (b *builder) chapterFile(c *chapter, l string) string {
+	return b.num(c) + "-" + c.Slug + "." + langFile(l) + ".md"
+}
+
+// original reads a chapter's source, keeps a copy, and writes the text
+// as it is (Markdown) with its pictures next to it.
+func (b *builder) original(ctx context.Context, c *chapter) error {
+	var md, title, base string
+	var srcURL *url.URL
+	if c.Own {
+		raw, err := os.ReadFile(c.Source)
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(b.dir, "sources", filepath.FromSlash(c.Rel))
+		_ = os.MkdirAll(filepath.Dir(dst), 0o755)
+		if err := os.WriteFile(dst, raw, 0o644); err != nil {
+			return err
+		}
+		switch strings.ToLower(filepath.Ext(c.Source)) {
+		case ".pdf":
+			if b.deps.PDFText == nil {
+				return errors.New("PDF text is not available here")
+			}
+			t, err := b.deps.PDFText(c.Source)
+			if err != nil {
+				return err
+			}
+			md = pdfMarkdown(t)
+		default:
+			md = strings.ReplaceAll(string(raw), "\r\n", "\n")
+			md = strings.TrimPrefix(md, "\ufeff")
+			md = stripFrontMatter(md)
+		}
+		base = c.Source
+	} else {
+		d, err := Fetch(ctx, b.deps.HTTP, c.Source)
+		if err != nil {
+			return err
+		}
+		c.URL = d.URL
+		srcURL, _ = url.Parse(d.URL)
+		ext := map[string]string{"html": ".html", "md": ".md", "pdf": ".pdf", "text": ".txt"}[d.Kind]
+		keep := filepath.Join(b.dir, "sources", b.num(c)+"-"+c.Slug+ext)
+		if err := os.WriteFile(keep, d.Body, 0o644); err != nil {
+			return err
+		}
+		switch d.Kind {
+		case "html":
+			p, err := ExtractHTML(d.Body, srcURL)
+			if err != nil {
+				return err
+			}
+			md, title = p.Markdown, p.Title
+		case "pdf":
+			if b.deps.PDFText == nil {
+				return errors.New("PDF text is not available here")
+			}
+			t, err := b.deps.PDFText(keep)
+			if err != nil {
+				return err
+			}
+			md = pdfMarkdown(t)
+		default:
+			md = stripFrontMatter(strings.TrimPrefix(strings.ReplaceAll(string(d.Body), "\r\n", "\n"), "\ufeff"))
+			md = rewriteTargets(md, func(t string, _ bool) string { return absolute(srcURL, t) })
+		}
+	}
+	if strings.TrimSpace(md) == "" {
+		return errors.New("no text in it")
+	}
+	md = b.localize(ctx, c, md, srcURL, base)
+	if h := firstHeading(md); h != "" {
+		title = h
+	}
+	if title == "" {
+		title = c.Title
+	}
+	c.Title = strings.TrimSpace(title)
+	c.Lang = Lang(md)
+	c.Titles[langFile(c.Lang)] = c.Title
+	c.Fetched = b.deps.Now().Format("2006-01-02")
+	if err := os.WriteFile(b.workPath(c, "src.md"), []byte(md), 0o644); err != nil {
+		return err
+	}
+	return b.writeChapter(c, c.Lang, md, "")
+}
+
+func (b *builder) writeChapter(c *chapter, l, body, from string) error {
+	head := b.chapterHead(c, l, from)
+	text := head + rewriteChapterLinks(body, func(n int) string {
+		return b.chapterFile(b.m.Chapters[n-1], l)
+	})
+	if err := os.WriteFile(filepath.Join(b.dir, "chapters", b.chapterFile(c, l)), []byte(text), 0o644); err != nil {
+		return err
+	}
+	c.Done[langFile(l)] = true
+	return nil
+}
+
+var headWords = map[string]map[string]string{
+	"en": {"source": "Source", "taken": "taken", "translated": "translated from %s by %s", "en": "English", "ru": "Russian", "": "the original language"},
+	"ru": {"source": "Источник", "taken": "взято", "translated": "перевод (%s) — %s", "en": "с английского", "ru": "с русского", "": "с языка оригинала"},
+}
+
+func (b *builder) chapterHead(c *chapter, l, from string) string {
+	w := headWords[l]
+	if w == nil {
+		w = headWords["en"]
+	}
+	src := c.Source
+	if c.Own {
+		src = c.Rel
+		if b.opt.RepoWeb != "" {
+			src = "[" + c.Rel + "](" + strings.TrimSuffix(b.opt.RepoWeb, "/") + "/blob/HEAD/" + c.Rel + ")"
+		}
+	} else {
+		src = "<" + firstNonEmpty(c.URL, c.Source) + ">"
+	}
+	s := "> **" + w["source"] + ":** " + src + " · " + w["taken"] + " " + c.Fetched
+	if from != "" || l != c.Lang {
+		s += " · " + fmt.Sprintf(w["translated"], w[c.Lang], b.m.Model)
+	}
+	return s + "\n\n"
+}
+
+func firstNonEmpty(a ...string) string {
+	for _, s := range a {
+		if s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+var frontMatter = regexp.MustCompile(`(?s)\A---\n.*?\n---\n`)
+
+func stripFrontMatter(md string) string { return frontMatter.ReplaceAllString(md, "") }
+
+// pdfMarkdown makes paragraphs of a PDF's text: lines of one paragraph are
+// joined, words broken with a hyphen at a line end are joined.
+func pdfMarkdown(t string) string {
+	t = strings.ReplaceAll(t, "\r\n", "\n")
+	var out []string
+	for _, para := range regexp.MustCompile(`\n\s*\n`).Split(t, -1) {
+		lines := strings.Split(strings.TrimSpace(para), "\n")
+		var sb strings.Builder
+		for i, l := range lines {
+			l = strings.TrimSpace(l)
+			if l == "" {
+				continue
+			}
+			if i > 0 && sb.Len() > 0 {
+				s := sb.String()
+				if strings.HasSuffix(s, "-") && len(l) > 0 && unicode.IsLower([]rune(l)[0]) {
+					sb.Reset()
+					sb.WriteString(strings.TrimSuffix(s, "-"))
+				} else {
+					sb.WriteString(" ")
+				}
+			}
+			sb.WriteString(l)
+		}
+		if sb.Len() > 0 {
+			out = append(out, escapeMD(sb.String()))
+		}
+	}
+	return strings.Join(out, "\n\n") + "\n"
+}
+
+// rewriteTargets changes the addresses of links and pictures outside code.
+func rewriteTargets(md string, fn func(target string, image bool) string) string {
+	lines := strings.Split(md, "\n")
+	inFence := false
+	for i, l := range lines {
+		if fenceLine.MatchString(l) {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		lines[i] = mdLink.ReplaceAllStringFunc(l, func(m string) string {
+			sm := mdLink.FindStringSubmatchIndex(m)
+			t := m[sm[6]:sm[7]]
+			nt := fn(t, m[sm[2]:sm[3]] == "!")
+			if nt == t {
+				return m
+			}
+			return m[:sm[6]] + nt + m[sm[7]:]
+		})
+	}
+	return strings.Join(lines, "\n")
+}
+
+func absolute(base *url.URL, t string) string {
+	if base == nil || strings.HasPrefix(t, "#") {
+		return t
+	}
+	u, err := url.Parse(t)
+	if err != nil || u.IsAbs() {
+		return t
+	}
+	return base.ResolveReference(u).String()
+}
+
+// chapterLink marks a link to another chapter until the file it is in is
+// known: chapter:NN#anchor
+var chapterLink = regexp.MustCompile(`^chapter:(\d+)(#.*)?$`)
+
+func rewriteChapterLinks(md string, file func(n int) string) string {
+	return rewriteTargets(md, func(t string, image bool) string {
+		m := chapterLink.FindStringSubmatch(t)
+		if m == nil || image {
+			return t
+		}
+		var n int
+		fmt.Sscanf(m[1], "%d", &n)
+		return file(n) + m[2]
+	})
+}
+
+// localize keeps pictures next to the guide and points links between the
+// folder's own documents at their chapters.
+func (b *builder) localize(ctx context.Context, c *chapter, md string, base *url.URL, file string) string {
+	k := 0
+	byRel := map[string]int{}
+	for _, o := range b.m.Chapters {
+		if o.Own {
+			byRel[o.Rel] = o.N
+		}
+	}
+	return rewriteTargets(md, func(t string, image bool) string {
+		if image {
+			k++
+			if p := b.keepPicture(ctx, c, k, t, base, file); p != "" {
+				return p
+			}
+			return absolute(base, t)
+		}
+		if !c.Own || isWeb(t) || strings.HasPrefix(t, "#") || strings.Contains(strings.SplitN(t, "#", 2)[0], ":") {
+			return t
+		}
+		target, anchor, _ := strings.Cut(t, "#")
+		if anchor != "" {
+			anchor = "#" + anchor
+		}
+		target, _ = url.PathUnescape(target)
+		rel := path.Clean(path.Join(path.Dir(c.Rel), target))
+		if strings.HasPrefix(target, "/") {
+			rel = path.Clean(strings.TrimPrefix(target, "/"))
+		}
+		for _, cand := range []string{rel, rel + ".md", path.Join(rel, "README.md"), path.Join(rel, "index.md")} {
+			if n, ok := byRel[cand]; ok {
+				return fmt.Sprintf("chapter:%d%s", n, anchor)
+			}
+		}
+		if b.opt.RepoWeb != "" {
+			return strings.TrimSuffix(b.opt.RepoWeb, "/") + "/blob/HEAD/" + rel + anchor
+		}
+		return (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(filepath.Dir(file), filepath.FromSlash(target)))}).String() + anchor
+	})
+}
+
+// keepPicture saves one picture in assets and gives the address chapters
+// use ("../assets/…"); "" when it could not.
+func (b *builder) keepPicture(ctx context.Context, c *chapter, k int, t string, base *url.URL, file string) string {
+	name := fmt.Sprintf("%s-%02d", b.num(c), k)
+	var data []byte
+	ext := strings.ToLower(path.Ext(strings.SplitN(strings.SplitN(t, "?", 2)[0], "#", 2)[0]))
+	abs := absolute(base, t)
+	switch {
+	case isWeb(abs):
+		d, ctype, err := FetchFile(ctx, b.deps.HTTP, abs, 10<<20)
+		if err != nil {
+			return ""
+		}
+		data = d
+		if exts, _ := mime.ExtensionsByType(strings.SplitN(ctype, ";", 2)[0]); len(exts) > 0 && (ext == "" || len(ext) > 5) {
+			ext = exts[0]
+		}
+	case file != "" && !strings.Contains(t, ":"):
+		target, _ := url.PathUnescape(strings.SplitN(t, "#", 2)[0])
+		p := filepath.Join(filepath.Dir(file), filepath.FromSlash(target))
+		if strings.HasPrefix(target, "/") {
+			return "" // from the repository's root: unknown here
+		}
+		d, err := os.ReadFile(p)
+		if err != nil {
+			return ""
+		}
+		data = d
+	default:
+		return ""
+	}
+	if ext == "" || len(ext) > 5 {
+		ext = ".png"
+	}
+	if err := os.WriteFile(filepath.Join(b.dir, "assets", name+ext), data, 0o644); err != nil {
+		return ""
+	}
+	return "../assets/" + name + ext
+}
+
+func (b *builder) readSrc(c *chapter) string {
+	raw, _ := os.ReadFile(b.workPath(c, "src.md"))
+	return string(raw)
+}
+
+func (b *builder) glossaries(ctx context.Context) error {
+	if b.deps.AskJSON == nil {
+		return nil
+	}
+	for _, from := range []string{"en", "ru", ""} {
+		var sample strings.Builder
+		for _, c := range b.m.Chapters {
+			if c.Err == "" && c.Lang == from {
+				sample.WriteString(Sample(b.readSrc(c), 2500))
+				sample.WriteString("\n\n")
+			}
+			if sample.Len() > 9000 {
+				break
+			}
+		}
+		if sample.Len() == 0 {
+			continue
+		}
+		for _, to := range Langs {
+			if to == from {
+				continue
+			}
+			key := langFile(from) + "-" + to
+			if _, ok := b.m.Glossary[key]; ok {
+				continue
+			}
+			b.progress("glossary " + key)
+			terms, err := MakeGlossary(ctx, b.deps.AskJSON, sample.String(), from, to)
+			if err != nil {
+				if ctx.Err() != nil {
+					return err
+				}
+				terms = []Term{} // go on without one
+			}
+			b.m.Glossary[key] = terms
+			b.save()
+		}
+	}
+	return nil
+}
+
+func (b *builder) piecesLeft() int {
+	n := 0
+	for _, c := range b.m.Chapters {
+		if c.Err != "" {
+			continue
+		}
+		pieces := len(Pieces(Protect(b.readSrc(c)).Text, b.opt.PieceSize))
+		for _, to := range Langs {
+			if to != c.Lang && !c.Done[to] {
+				n += pieces
+			}
+		}
+	}
+	return n
+}
+
+func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
+	if c.Done[to] {
+		return nil
+	}
+	src := b.readSrc(c)
+	prot := Protect(src)
+	pieces := Pieces(prot.Text, b.opt.PieceSize)
+	var w work
+	wp := b.workPath(c, to+".json")
+	if raw, err := os.ReadFile(wp); err == nil {
+		_ = json.Unmarshal(raw, &w)
+	}
+	tr := &Translator{Ask: b.deps.Ask, Glossary: b.m.Glossary[langFile(c.Lang)+"-"+to]}
+	for i := len(w.Pieces); i < len(pieces); i++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		b.progress(fmt.Sprintf("%d/%d %s → %s: %s, %d/%d", c.N, len(b.m.Chapters), langFile(c.Lang), to, c.Title, i+1, len(pieces)))
+		prev := ""
+		if i > 0 {
+			prev = tail(w.Pieces[i-1], 600)
+		}
+		out, probs, err := tr.Piece(ctx, pieces[i], c.Lang, to, prev)
+		if err != nil {
+			return fmt.Errorf("%s, piece %d: %w", c.Title, i+1, err)
+		}
+		w.Pieces = append(w.Pieces, out)
+		w.Probs = append(w.Probs, probs)
+		raw, _ := json.Marshal(w)
+		if err := os.WriteFile(wp, raw, 0o644); err != nil {
+			return err
+		}
+		b.done++
+	}
+	var sb strings.Builder
+	var list []probl
+	for i, p := range w.Pieces {
+		if i > 0 {
+			sb.WriteString("\n\n")
+		}
+		if len(w.Probs[i]) > 0 {
+			sb.WriteString("<!-- TwinFM: check the translation of this part: " + strings.Join(w.Probs[i], "; ") + " -->\n")
+			list = append(list, probl{Piece: i + 1, What: w.Probs[i]})
+		}
+		sb.WriteString(p)
+	}
+	body, lost := prot.Restore(sb.String())
+	if len(lost) > 0 {
+		var missing []string
+		for _, n := range lost {
+			missing = append(missing, prot.Parts[n-1])
+		}
+		body += "\n\n<!-- TwinFM: parts the translation lost, from the original: -->\n\n" + strings.Join(missing, "\n\n") + "\n"
+		list = append(list, probl{What: []string{fmt.Sprintf("%d protected parts (code, links) lost; added at the end", len(lost))}})
+	}
+	if !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	if h := firstHeading(body); h != "" {
+		c.Titles[to] = h
+	}
+	b.m.Problems[b.chapterFile(c, to)] = list
+	if err := b.writeChapter(c, to, body, c.Lang); err != nil {
+		return err
+	}
+	b.save()
+	return nil
+}
+
+func tail(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return "…" + string(r[len(r)-n:])
+}
+
+var frameSchema = map[string]any{
+	"type": "object",
+	"properties": map[string]any{
+		"intro": map[string]any{"type": "string"},
+		"leads": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+	},
+	"required":             []string{"intro", "leads"},
+	"additionalProperties": false,
+}
+
+// makeFrame asks for a short introduction and one sentence before each
+// chapter, in English, then translates them.
+func (b *builder) makeFrame(ctx context.Context) error {
+	if b.m.Frame["en"] != nil && b.m.Frame["ru"] != nil || b.deps.AskJSON == nil {
+		return nil
+	}
+	var sb strings.Builder
+	for _, c := range b.m.Chapters {
+		if c.Err != "" {
+			continue
+		}
+		body := Protect(b.readSrc(c)).Text
+		body = strings.Join(strings.Fields(tokenRe.ReplaceAllString(body, "")), " ")
+		if r := []rune(body); len(r) > 500 {
+			body = string(r[:500]) + "…"
+		}
+		fmt.Fprintf(&sb, "%d. %s\n%s\n\n", c.N, b.title(c, "en"), body)
+	}
+	sys := `You write the frame of a guide made of the articles listed: "intro" is 2–4 sentences on what the guide covers and who it is for; "leads" has exactly one sentence per article, in the same order, saying what the reader learns there. Write in English, plainly, without praise. Say only what the articles say.`
+	var f frame
+	if err := b.deps.AskJSON(ctx, sys, "Guide: "+b.m.Name+"\n\n"+sb.String(), frameSchema, &f); err != nil {
+		return err
+	}
+	b.m.Frame["en"] = &f
+	// Russian: translate intro and leads as one list, so they stay in order
+	var md strings.Builder
+	md.WriteString(f.Intro + "\n\n")
+	for _, l := range f.Leads {
+		md.WriteString("- " + strings.ReplaceAll(l, "\n", " ") + "\n")
+	}
+	tr := &Translator{Ask: b.deps.Ask, Glossary: b.m.Glossary["en-ru"]}
+	out, _, err := tr.Piece(ctx, md.String(), "en", "ru", "")
+	if err != nil {
+		return err
+	}
+	ru := &frame{}
+	parts := strings.SplitN(strings.TrimSpace(out), "\n\n", 2)
+	ru.Intro = strings.TrimSpace(parts[0])
+	if len(parts) == 2 {
+		for _, l := range strings.Split(parts[1], "\n") {
+			if t := strings.TrimSpace(l); strings.HasPrefix(t, "- ") {
+				ru.Leads = append(ru.Leads, strings.TrimSpace(t[2:]))
+			}
+		}
+	}
+	if len(ru.Leads) != len(f.Leads) {
+		ru.Leads = nil // better none than the wrong ones
+	}
+	b.m.Frame["ru"] = ru
+	b.save()
+	return nil
+}
+
+func (b *builder) title(c *chapter, l string) string {
+	if t := c.Titles[l]; t != "" {
+		return t
+	}
+	return c.Title
+}
+
+var guideWords = map[string]map[string]string{
+	"en": {"contents": "Contents", "note": "The introduction and the line before each chapter are written by %s. The chapters are the sources' full text; those in another language are translated by %s, piece by piece, each piece checked.", "source": "Source", "skipped": "Not included (could not be read)"},
+	"ru": {"contents": "Содержание", "note": "Введение и строка перед каждой главой написаны моделью %s. Главы — полный текст источников; написанные на другом языке переведены моделью %s по частям, каждая часть проверена.", "source": "Источник", "skipped": "Не вошло (не удалось прочитать)"},
+}
+
+// compose makes one language's guide from the chapters.
+func (b *builder) compose(l string) string {
+	w := guideWords[l]
+	var sb strings.Builder
+	sb.WriteString("# " + b.m.Name + "\n\n")
+	sb.WriteString("> *" + fmt.Sprintf(w["note"], b.m.Model, b.m.Model) + "*\n\n")
+	f := b.m.Frame[l]
+	if f != nil && f.Intro != "" {
+		sb.WriteString(f.Intro + "\n\n")
+	}
+	sb.WriteString("## " + w["contents"] + "\n\n")
+	var ok []*chapter
+	for _, c := range b.m.Chapters {
+		if c.Err == "" && c.Done[l] {
+			ok = append(ok, c)
+		}
+	}
+	for i, c := range ok {
+		fmt.Fprintf(&sb, "%d. [%s](#ch-%02d)\n", i+1, escapeTitle(b.title(c, l)), c.N)
+	}
+	sb.WriteString("\n")
+	leadOf := map[int]string{}
+	if f != nil && len(f.Leads) > 0 {
+		k := 0
+		for _, c := range b.m.Chapters {
+			if c.Err != "" {
+				continue
+			}
+			if k < len(f.Leads) {
+				leadOf[c.N] = f.Leads[k]
+			}
+			k++
+		}
+	}
+	for i, c := range ok {
+		raw, _ := os.ReadFile(filepath.Join(b.dir, "chapters", b.chapterFile(c, l)))
+		body := string(raw)
+		// the chapter file starts with its source line: keep it under the title
+		head, rest, _ := strings.Cut(body, "\n\n")
+		rest = dropFirstH1(rest)
+		rest = demote(rest)
+		rest = strings.ReplaceAll(rest, "](../assets/", "](assets/")
+		rest = rewriteTargets(rest, func(t string, image bool) string {
+			if image {
+				return t
+			}
+			for _, o := range b.m.Chapters {
+				if f := b.chapterFile(o, l); strings.HasPrefix(t, f) {
+					return fmt.Sprintf("#ch-%02d", o.N)
+				}
+			}
+			return t
+		})
+		fmt.Fprintf(&sb, "<a id=\"ch-%02d\"></a>\n\n## %d. %s\n\n", c.N, i+1, b.title(c, l))
+		if s := leadOf[c.N]; s != "" {
+			sb.WriteString("*" + s + "*\n\n")
+		}
+		sb.WriteString(head + "\n\n" + strings.TrimSpace(rest) + "\n\n")
+	}
+	var skipped []string
+	for _, c := range b.m.Chapters {
+		if c.Err != "" {
+			skipped = append(skipped, "- "+c.Source+" — "+c.Err)
+		}
+	}
+	if len(skipped) > 0 {
+		sb.WriteString("## " + w["skipped"] + "\n\n" + strings.Join(skipped, "\n") + "\n")
+	}
+	return sb.String()
+}
+
+func escapeTitle(s string) string { return strings.NewReplacer("[", `\[`, "]", `\]`).Replace(s) }
+
+func dropFirstH1(md string) string {
+	lines := strings.SplitN(strings.TrimLeft(md, "\n"), "\n", 2)
+	if strings.HasPrefix(lines[0], "# ") {
+		if len(lines) == 2 {
+			return lines[1]
+		}
+		return ""
+	}
+	return md
+}
+
+// demote moves headings one level down (# → ##), outside code: a chapter's
+// title is a second-level heading of the guide.
+func demote(md string) string {
+	lines := strings.Split(md, "\n")
+	inFence := false
+	for i, l := range lines {
+		if fenceLine.MatchString(l) {
+			inFence = !inFence
+			continue
+		}
+		if !inFence && strings.HasPrefix(l, "#") {
+			n := len(l) - len(strings.TrimLeft(l, "#"))
+			if n < 6 && len(l) > n && l[n] == ' ' {
+				lines[i] = "#" + l
+			}
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (b *builder) report() (string, int, int) {
+	var sb strings.Builder
+	probs, skipped := 0, 0
+	fmt.Fprintf(&sb, "# %s — report\n\nModel: %s. Started %s, finished %s.\n\n## Chapters\n\n", b.m.Name, b.m.Model, b.m.Created, b.deps.Now().Format("2006-01-02 15:04"))
+	for _, c := range b.m.Chapters {
+		src := c.Source
+		if c.Own {
+			src = c.Rel
+		}
+		if c.Err != "" {
+			skipped++
+			fmt.Fprintf(&sb, "%d. **not included**: %s — %s\n", c.N, src, c.Err)
+			continue
+		}
+		fmt.Fprintf(&sb, "%d. %s — %s, original in %s\n", c.N, b.title(c, "en"), src, LangName(c.Lang))
+	}
+	var lines []string
+	for file, list := range b.m.Problems {
+		for _, p := range list {
+			probs++
+			at := file
+			if p.Piece > 0 {
+				at = fmt.Sprintf("%s, part %d", file, p.Piece)
+			}
+			lines = append(lines, "- "+at+": "+strings.Join(p.What, "; "))
+		}
+	}
+	sortStrings(lines)
+	sb.WriteString("\n## To check\n\n")
+	if len(lines) == 0 {
+		sb.WriteString("Every translated part passed the checks (same headings, list items, table rows, numbers, code and links; length and language as expected).\n")
+	} else {
+		sb.WriteString("These parts did not pass the checks even after translating again; they are marked in the files with `<!-- TwinFM: check… -->`.\n\n" + strings.Join(lines, "\n") + "\n")
+	}
+	return sb.String(), probs, skipped
+}
+
+var translit = map[rune]string{'а': "a", 'б': "b", 'в': "v", 'г': "g", 'д': "d", 'е': "e", 'ё': "e", 'ж': "zh", 'з': "z", 'и': "i", 'й': "y", 'к': "k", 'л': "l", 'м': "m", 'н': "n", 'о': "o", 'п': "p", 'р': "r", 'с': "s", 'т': "t", 'у': "u", 'ф': "f", 'х': "h", 'ц': "ts", 'ч': "ch", 'ш': "sh", 'щ': "sch", 'ъ': "", 'ы': "y", 'ь': "", 'э': "e", 'ю': "yu", 'я': "ya"}
+
+// Slug makes a file name part from a title: Latin letters, digits, dashes.
+func Slug(s string, max int) string {
+	var sb strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r < 128 && (unicode.IsLetter(r) || unicode.IsDigit(r)):
+			sb.WriteRune(r)
+			dash = false
+		case translit[r] != "" || (r >= 'а' && r <= 'я') || r == 'ё':
+			sb.WriteString(translit[r])
+			dash = false
+		default:
+			if !dash && sb.Len() > 0 {
+				sb.WriteByte('-')
+				dash = true
+			}
+		}
+		if sb.Len() >= max {
+			break
+		}
+	}
+	out := strings.Trim(sb.String(), "-")
+	if out == "" {
+		return "guide"
+	}
+	return out
+}

@@ -113,6 +113,14 @@ func (c *Client) fitted(system string, turns []Turn) []Turn {
 // SetContext sets the local model's context in tokens (0 unknown).
 func (c *Client) SetContext(n int) { c.context = n }
 
+// SetTemperature fixes a local model's sampling temperature (0: the most
+// likely words, as translation wants); the Claude backend keeps its own.
+func (c *Client) SetTemperature(t float64) {
+	if c.local != nil {
+		c.local.temperature = t
+	}
+}
+
 // Embed turns texts into vectors (local servers only).
 func (c *Client) Embed(ctx context.Context, texts []string) ([][]float32, error) {
 	if c.local == nil {

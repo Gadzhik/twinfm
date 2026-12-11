@@ -529,3 +529,59 @@ func TestHitSegments(t *testing.T) {
 		t.Error("ru stem or false match")
 	}
 }
+
+// A guide from a folder: the chapters come in the README's order, the
+// order can be changed, and the build runs as a job with temperature 0.
+func TestGuide(t *testing.T) {
+	srv := aitest.NewLocal("")
+	defer srv.Close()
+	srv.LMStudio = true
+	srv.Reply = func(r aitest.Request) (string, string, int) {
+		if _, ok := r.Body["response_format"]; ok {
+			return `{"terms":[],"intro":"Intro.","leads":[]}`, "", 0
+		}
+		return r.Text(), "", 0 // an "untranslated" piece: marked, not lost
+	}
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "README.md"), []byte("# Tool\n\nFirst read [setup](docs/setup.md).\n"))
+	put(t, filepath.Join(dir, "docs", "setup.md"), []byte("# Setup\n\nRun `tool init` once.\n"))
+	put(t, filepath.Join(dir, "docs", "a-extra.md"), []byte("# Extra\n\nMore notes.\n"))
+	items, _, err := guideItems(context.Background(), dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := chapterLine(items[0]) + " " + chapterLine(items[1]) + " " + chapterLine(items[2]); got != "README.md docs/setup.md docs/a-extra.md" {
+		t.Fatalf("order %s", got)
+	}
+	a := duApp(t, dir)
+	a.cfg.AIProvider, a.cfg.AILocalURL = "local", srv.API()
+	defer func() { aiName = "Claude" }()
+	var g *guideChapters
+	uiDoWait(func() {
+		g = a.showGuideChapters(dir, guideRequest{name: "Tool book"}, items, "")
+		g.move(2, -1) // Extra before Setup
+		g.items[0].On = false
+	})
+	if chapterLine(g.items[1]) != "docs/a-extra.md" {
+		t.Fatal("move")
+	}
+	uiDoWait(func() { g.build.OnTapped() })
+	guideMD := filepath.Join(dir, "Guide-tool-book", "guide.en.md")
+	// the job is over when the panel shows the guide's folder
+	waitFor(t, func() bool {
+		var at string
+		uiDoWait(func() { at = a.activePanel().tab().path })
+		return strings.HasSuffix(filepath.ToSlash(at), "Guide-tool-book")
+	})
+	b, _ := os.ReadFile(guideMD)
+	s := string(b)
+	if strings.Contains(s, "First read") || strings.Index(s, "More notes") > strings.Index(s, "tool init") || strings.Index(s, "More notes") < 0 {
+		t.Errorf("guide:\n%s", s)
+	}
+	for _, r := range srv.Requests() {
+		if r.Body["temperature"] != float64(0) {
+			t.Errorf("temperature %v", r.Body["temperature"])
+			break
+		}
+	}
+}

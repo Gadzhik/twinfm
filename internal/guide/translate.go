@@ -1,0 +1,177 @@
+package guide
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Asker sends a system prompt and one user message to a model.
+type Asker func(ctx context.Context, system, user string) (string, error)
+
+// JSONAsker asks for a reply that follows a JSON schema.
+type JSONAsker func(ctx context.Context, system, user string, schema map[string]any, out any) error
+
+// Term is a glossary entry: how a term is translated everywhere.
+type Term struct {
+	Source string `json:"source"`
+	Target string `json:"target"`
+}
+
+// Translator translates pieces of Markdown with one glossary.
+type Translator struct {
+	Ask      Asker
+	Glossary []Term
+	Retries  int // repeats of a piece that fails the check (default 2)
+}
+
+const translateSystem = `You are a professional technical translator. Translate the user's Markdown text from %s into %s.
+
+Rules:
+- Translate EVERYTHING: every heading, sentence, list item, table cell and caption. Leave nothing out, do not shorten, do not summarise, add nothing (no notes, no explanations, no "Here is the translation").
+- Keep the Markdown exactly as it is: the same headings (#), list markers, numbering, tables (|), emphasis (*, **), quotes (>), empty lines and line breaks.
+- Tokens like ⟦12⟧ stand for code, commands, addresses and markup: copy every token unchanged, exactly once, in the matching place.
+- Keep numbers, versions, units, names of programs, commands, options, file names and API identifiers as they are.
+- Use natural, correct %s, with the terminology of the field.%s
+Reply with the translation only.`
+
+// Piece translates one piece; prev is the end of the previous piece's
+// translation, for context. It returns the best translation and what the
+// check still finds wrong with it (nothing when it passed).
+func (t *Translator) Piece(ctx context.Context, piece, from, to, prev string) (string, []string, error) {
+	sys := fmt.Sprintf(translateSystem, LangName(from), LangName(to), LangName(to), t.glossaryFor(piece))
+	if prev != "" {
+		sys += "\n\nThe text continues this part, already translated (for context only, do not repeat it):\n" + prev
+	}
+	retries := t.Retries
+	if retries <= 0 {
+		retries = 2
+	}
+	best, bestProbs := "", []string(nil)
+	user := piece
+	for attempt := 0; attempt <= retries; attempt++ {
+		out, err := t.Ask(ctx, sys, user)
+		if err != nil {
+			if best != "" && ctx.Err() == nil {
+				return best, bestProbs, nil
+			}
+			return "", nil, err
+		}
+		out = cleanReply(out, piece)
+		probs := Check(piece, out, to)
+		if best == "" || len(probs) < len(bestProbs) {
+			best, bestProbs = out, probs
+		}
+		if len(probs) == 0 {
+			return out, nil, nil
+		}
+		user = piece + "\n\n---\nYour previous translation of this text had problems: " + strings.Join(probs, "; ") +
+			". Translate the whole text above again, completely and exactly, keeping every ⟦n⟧ token. Reply with the translation only."
+	}
+	return best, bestProbs, nil
+}
+
+var (
+	wrapFence = regexp.MustCompile("^```[a-zA-Z]*\\n([\\s\\S]*)\\n```\\s*$")
+	preamble  = regexp.MustCompile(`(?i)^(here is the translation|translation|перевод|вот перевод)[^\n]*:\s*\n+`)
+)
+
+// cleanReply takes away what models wrap a translation in.
+func cleanReply(out, src string) string {
+	out = strings.TrimSpace(strings.ReplaceAll(out, "\r\n", "\n"))
+	if m := wrapFence.FindStringSubmatch(out); m != nil && !strings.HasPrefix(strings.TrimSpace(src), "```") {
+		out = m[1]
+	}
+	out = preamble.ReplaceAllString(out, "")
+	// keep the source's leading and trailing line breaks
+	lead := src[:len(src)-len(strings.TrimLeft(src, "\n"))]
+	trail := src[len(strings.TrimRight(src, "\n")):]
+	return lead + strings.TrimSpace(out) + trail
+}
+
+// glossaryFor lists the glossary terms that occur in a piece.
+func (t *Translator) glossaryFor(piece string) string {
+	low := strings.ToLower(piece)
+	var lines []string
+	for _, g := range t.Glossary {
+		if g.Source != "" && g.Target != "" && strings.Contains(low, strings.ToLower(g.Source)) {
+			lines = append(lines, "- "+g.Source+" → "+g.Target)
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\n- Translate these terms exactly so, everywhere:\n" + strings.Join(lines, "\n")
+}
+
+var glossarySchema = map[string]any{
+	"type": "object",
+	"properties": map[string]any{
+		"terms": map[string]any{
+			"type": "array",
+			"items": map[string]any{
+				"type":                 "object",
+				"properties":           map[string]any{"source": map[string]any{"type": "string"}, "target": map[string]any{"type": "string"}},
+				"required":             []string{"source", "target"},
+				"additionalProperties": false,
+			},
+		},
+	},
+	"required":             []string{"terms"},
+	"additionalProperties": false,
+}
+
+// MakeGlossary asks the model for the key terms of a text and their
+// translations, so every chapter uses the same words.
+func MakeGlossary(ctx context.Context, ask JSONAsker, sample, from, to string) ([]Term, error) {
+	sys := fmt.Sprintf(`You prepare a translation of a technical guide from %s into %s. From the text, pick up to 40 key terms of the field (concepts, not program names or code) and give for each the established %s translation. Terms that are normally left untranslated (product names, commands) are not listed.`, LangName(from), LangName(to), LangName(to))
+	var out struct {
+		Terms []Term `json:"terms"`
+	}
+	sample = Protect(sample).Text
+	sample = tokenRe.ReplaceAllString(sample, "")
+	if err := ask(ctx, sys, sample, glossarySchema, &out); err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var terms []Term
+	for _, t := range out.Terms {
+		t.Source, t.Target = strings.TrimSpace(t.Source), strings.TrimSpace(t.Target)
+		k := strings.ToLower(t.Source)
+		if t.Source == "" || t.Target == "" || seen[k] || strings.EqualFold(t.Source, t.Target) || len(t.Source) > 60 {
+			continue
+		}
+		seen[k] = true
+		terms = append(terms, t)
+	}
+	// longer terms first, so "pull request" is listed before "request"
+	sort.SliceStable(terms, func(i, j int) bool { return len(terms[i].Source) > len(terms[j].Source) })
+	if len(terms) > 60 {
+		terms = terms[:60]
+	}
+	return terms, nil
+}
+
+// Sample takes the headings of a text and its beginning, for the glossary.
+func Sample(md string, limit int) string {
+	var heads []string
+	for _, l := range strings.Split(md, "\n") {
+		if headingLine.MatchString(l) {
+			heads = append(heads, strings.TrimSpace(l))
+		}
+	}
+	s := strings.Join(heads, "\n")
+	if rest := limit - len(s); rest > 200 {
+		body := md
+		if len(body) > rest {
+			body = body[:rest]
+		}
+		s += "\n\n" + body
+	}
+	if len(s) > limit {
+		s = s[:limit]
+	}
+	return strings.ToValidUTF8(s, "")
+}
