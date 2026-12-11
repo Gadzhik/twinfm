@@ -287,9 +287,23 @@ func (s *termSession) dir() string {
 
 // send types a command line into the shell.
 func (s *termSession) send(line string) {
-	if s.running && s.pty != nil {
-		_, _ = s.pty.Write([]byte(s.shell.ClearLine() + line + "\r"))
+	if !s.running || s.pty == nil {
+		return
 	}
+	clear := s.shell.ClearLine()
+	if strings.HasPrefix(clear, "\x1b") {
+		// The Windows console reads Escape and the character right after it
+		// as Alt+that key: "\x1bdocker …" reached PowerShell as "ocker …".
+		// Escape goes first, the line a moment later.
+		p := s.pty
+		_, _ = p.Write([]byte(clear))
+		go func() {
+			timeSleep(150)
+			_, _ = p.Write([]byte(line + "\r"))
+		}()
+		return
+	}
+	_, _ = s.pty.Write([]byte(clear + line + "\r"))
 }
 
 // cdToPanel makes the shell follow the active panel's folder.
