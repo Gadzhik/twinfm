@@ -100,3 +100,40 @@ func TestDB(t *testing.T) {
 		t.Error("text opened as a database")
 	}
 }
+
+// A database another program holds a write lock on is read from a copy;
+// the copy is removed on Close.
+func TestOpenLocked(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "busy.db")
+	w, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	w.SetMaxOpenConns(1)
+	// the open transaction writes more than the cache holds, so its pages
+	// already are in the file and only the journal can undo them
+	for _, s := range []string{`CREATE TABLE t (x)`, `INSERT INTO t VALUES (1), (2)`, `PRAGMA cache_size = 1`, `BEGIN EXCLUSIVE`,
+		`INSERT INTO t SELECT randomblob(500) FROM (WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 3000) SELECT i FROM n)`} {
+		if _, err := w.Exec(s); err != nil {
+			t.Fatal(s, err)
+		}
+	}
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.Copy {
+		t.Error("not marked as a copy")
+	}
+	objs, err := d.Objects(context.Background())
+	if err != nil || len(objs) != 1 || objs[0].Rows != 2 { // the open transaction is not seen
+		t.Errorf("objects %+v %v", objs, err)
+	}
+	tmp := d.tmp
+	d.Close()
+	if _, err := os.Stat(tmp); !os.IsNotExist(err) {
+		t.Errorf("copy left in %s", tmp)
+	}
+	w.Exec(`ROLLBACK`)
+}

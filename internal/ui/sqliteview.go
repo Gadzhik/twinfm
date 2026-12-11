@@ -25,7 +25,7 @@ type sqlView struct {
 	frame  *docFrame
 	objs   []sqlitedb.Object
 	cur    int
-	tables *widget.List
+	tables *docList
 	query  *dlgEntry
 	grid   *widget.Table
 	status *widget.Label
@@ -56,7 +56,7 @@ func (a *App) showSQLite(db *sqlitedb.DB, objs []sqlitedb.Object, name string) *
 		btn("", theme.DocumentIcon(), v.showSchema),
 		btn("", theme.ViewFullScreenIcon(), func() { fr.toggleMaximize() }),
 		btn("", theme.CancelIcon(), fr.Close))
-	v.tables = widget.NewList(func() int { return len(v.objs) },
+	v.tables = newDocList(v.frame, func() int { return len(v.objs) },
 		func() fyne.CanvasObject {
 			l := widget.NewLabel("")
 			l.Truncation = fyne.TextTruncateEllipsis
@@ -239,6 +239,9 @@ func (v *sqlView) setResult(res *sqlitedb.Result, note string) {
 	s := fmt.Sprintf(tr("%d rows"), len(res.Rows))
 	if res.More {
 		s = fmt.Sprintf(tr("the first %d rows"), len(res.Rows))
+	}
+	if v.db.Copy {
+		s = tr("a copy: another program is using the file") + " · " + s
 	}
 	if note != "" {
 		v.status.SetText(fmt.Sprintf("%s · %s · %s", s, res.Elapsed.Round(time.Millisecond), note))

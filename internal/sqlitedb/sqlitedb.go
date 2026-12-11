@@ -5,7 +5,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"io"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -20,6 +22,11 @@ const Magic = "SQLite format 3\x00"
 // DB is a database opened read-only.
 type DB struct {
 	db *sql.DB
+	// Copy is set when the file was in use by another program (a browser
+	// on its history, an app on its data) and a copy taken at opening is
+	// read instead.
+	Copy bool
+	tmp  string // the copy's folder, removed on Close
 }
 
 // Object is a table or a view.
@@ -31,14 +38,75 @@ type Object struct {
 }
 
 // Open opens the file read-only: writes fail (query_only), and the file
-// is never created.
+// is never created. When another program holds a lock on it, a copy of
+// the file (with its -wal journal) taken now is opened instead.
 func Open(path string) (*DB, error) {
+	d, err := open(path, "ro")
+	if err == nil || !inUse(err) {
+		return d, err
+	}
+	return openCopy(path)
+}
+
+// inUse tells whether err means that another program locks the database.
+func inUse(err error) bool {
+	s := strings.ToLower(err.Error())
+	return strings.Contains(s, "database is locked") || strings.Contains(s, "sqlite_busy")
+}
+
+func openCopy(path string) (*DB, error) {
+	tmp, err := os.MkdirTemp("", "twinfm-sqlite-")
+	if err != nil {
+		return nil, err
+	}
+	dst := filepath.Join(tmp, filepath.Base(path))
+	err = copyFile(path, dst)
+	for _, x := range []string{"-wal", "-journal"} { // what is not checkpointed yet
+		if err == nil {
+			if _, e := os.Stat(path + x); e == nil {
+				err = copyFile(path+x, dst+x)
+			}
+		}
+	}
+	var d *DB
+	if err == nil {
+		// rw on our own copy: a journal of a transaction the other program
+		// had not finished is rolled back in the copy (query_only still
+		// refuses every statement that writes)
+		d, err = open(dst, "rw")
+	}
+	if err != nil {
+		os.RemoveAll(tmp)
+		return nil, err
+	}
+	d.Copy, d.tmp = true, tmp
+	return d, nil
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+func open(path, mode string) (*DB, error) {
 	p := filepath.ToSlash(path)
 	if !strings.HasPrefix(p, "/") {
 		p = "/" + p // C:/x → /C:/x
 	}
 	u := url.URL{Scheme: "file", Path: p,
-		RawQuery: "mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(3000)"}
+		RawQuery: "mode=" + mode + "&_pragma=query_only(1)&_pragma=busy_timeout(3000)"}
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
 		return nil, err
@@ -57,7 +125,13 @@ func Open(path string) (*DB, error) {
 }
 
 // Close closes it.
-func (d *DB) Close() error { return d.db.Close() }
+func (d *DB) Close() error {
+	err := d.db.Close()
+	if d.tmp != "" {
+		os.RemoveAll(d.tmp)
+	}
+	return err
+}
 
 // Objects lists the tables (with their row counts) and the views.
 func (d *DB) Objects(ctx context.Context) ([]Object, error) {

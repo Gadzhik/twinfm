@@ -636,6 +636,7 @@
  "S3 region, e.g. us-east-1 (optional)": "регион S3, например us-east-1 (необязательно)",
  "SQL to run (only reading), or a question in plain words for Ctrl+I": "SQL-запрос (только чтение) или вопрос обычными словами для Ctrl+I",
  "SQLite — %s (read-only)": "SQLite — %s (только чтение)",
+ "a copy: another program is using the file": "копия: файл занят другой программой",
  "Same as the original": "Как у исходной",
  "Same folder in other panel": "Та же папка в другой панели",
  "Save": "Сохранить",
