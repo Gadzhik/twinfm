@@ -322,7 +322,7 @@ func (v *devView) leave(dirs []string) {
 			continue
 		}
 		for _, d := range dirs {
-			if strings.HasPrefix(d, "/") && under(vfs.FromOS(d), t.path) {
+			if d != "" && !strings.HasPrefix(d, "[") && under(vfs.FromOS(d), t.path) {
 				p.navigate(t.fs, vfs.FromOS(home), nil, "")
 				break
 			}

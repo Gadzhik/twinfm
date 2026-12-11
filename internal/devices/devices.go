@@ -39,17 +39,20 @@ type Device struct {
 // Mounted tells whether the device has a file system mounted.
 func (d Device) Mounted() bool {
 	for _, m := range d.Mounts {
-		if strings.HasPrefix(m, "/") {
+		if isMountPoint(m) {
 			return true
 		}
 	}
 	return false
 }
 
+// isMountPoint tells a folder from lsblk's notes such as "[SWAP]".
+func isMountPoint(m string) bool { return m != "" && !strings.HasPrefix(m, "[") }
+
 // MountPoint is the first mount point ("" when not mounted).
 func (d Device) MountPoint() string {
 	for _, m := range d.Mounts {
-		if strings.HasPrefix(m, "/") {
+		if isMountPoint(m) {
 			return m
 		}
 	}
