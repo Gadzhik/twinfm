@@ -254,6 +254,21 @@ func TestCheckPlan(t *testing.T) {
 			t.Errorf("%d %s %s→%s: problem %q", i, o.Op, o.From, o.To, o.problem)
 		}
 	}
+	// a move onto a folder goes into it; the folder's contents move along
+	ops = checkPlan([]orgOp{
+		{Op: "mkdir", To: "2024"},
+		{Op: "move", From: "a.jpg", To: "2024"},
+		{Op: "move", From: "old", To: "2024"},
+		{Op: "move", From: "2024/old/x.txt", To: "x.txt"},
+	}, map[string]bool{"a.jpg": true, "old": true, "old/": true, "old/x.txt": true}, true)
+	for i, o := range ops {
+		if o.problem != "" {
+			t.Errorf("%d: %s", i, o.problem)
+		}
+	}
+	if ops[1].To != "2024/a.jpg" || ops[2].To != "2024/old" {
+		t.Errorf("into folder: %q %q", ops[1].To, ops[2].To)
+	}
 	if ops := checkPlan([]orgOp{{Op: "trash", From: "a.jpg"}}, have, false); ops[0].problem == "" {
 		t.Error("trash allowed off local disk")
 	}

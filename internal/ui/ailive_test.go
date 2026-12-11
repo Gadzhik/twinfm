@@ -80,6 +80,10 @@ func TestLiveAIFeatures(t *testing.T) {
 	jpeg.Encode(&jb, img, nil)
 	t0 = time.Now()
 	reply, err := c.Ask(ctx, "Answer in one short sentence.", []ai.Turn{{User: true, Text: "What shape and colour is in the picture?", Images: [][]byte{jb.Bytes()}}}, "low", nil)
+	if err != nil && strings.Contains(strings.ToLower(err.Error()), "multimodal") {
+		t.Logf("the model does not see pictures: %v", err)
+		return
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

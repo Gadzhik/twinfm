@@ -308,6 +308,12 @@ func (e *statusErr) Unwrap() error { return e.err }
 // visibleText drops <think>…</think> blocks (reasoning models put their
 // thoughts there); open tells that one is still open.
 func visibleText(s string) (vis string, open bool) {
+	// some servers drop the opening tag: thoughts end at a lone </think>
+	if j := strings.Index(s, "</think>"); j >= 0 {
+		if i := strings.Index(s, "<think>"); i < 0 || i > j {
+			s = s[j+len("</think>"):]
+		}
+	}
 	var sb strings.Builder
 	for {
 		i := strings.Index(s, "<think>")

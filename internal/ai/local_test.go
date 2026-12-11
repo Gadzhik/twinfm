@@ -61,6 +61,9 @@ func TestLocalThinkTags(t *testing.T) {
 	if got != "It is 4." || strings.Contains(streamed.String(), "think") || !thought {
 		t.Fatalf("got %q streamed %q thought %v", got, streamed.String(), thought)
 	}
+	if v, _ := visibleText("We are to say hi.\n</think>\n\nHi there"); v != "Hi there" {
+		t.Errorf("lone closing tag: %q", v)
+	}
 	if v, open := visibleText("a<think>b"); v != "a" || !open {
 		t.Errorf("open think: %q %v", v, open)
 	}

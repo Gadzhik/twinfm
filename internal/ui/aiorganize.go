@@ -118,6 +118,7 @@ func orgListing(f vfs.FS, dir string) (string, map[string]bool, error) {
 			have[r] = true
 			n++
 			if e.IsDir {
+				have[r+"/"] = true // marks a folder
 				fmt.Fprintf(&sb, "%s/\n", r)
 				if depth < 1 && !e.IsLink {
 					if err := walk(r, depth+1); err != nil {
@@ -206,10 +207,14 @@ func checkPlan(ops []orgOp, have map[string]bool, trashOK bool) []checkedOp {
 			default:
 				c.To = to
 				for d := to; d != "."; d = path.Dir(d) {
-					exists[d] = true
+					exists[d], exists[d+"/"] = true, true
 				}
 			}
 		case "move", "rename", "copy":
+			// "move a.jpg → 2024" with 2024 a folder: into it, as mv does
+			if ferr == nil && terr == nil && o.Op != "rename" && exists[to+"/"] {
+				to = path.Join(to, path.Base(from))
+			}
 			switch {
 			case ferr != nil:
 				bad(ferr.Error())
@@ -230,6 +235,7 @@ func checkPlan(ops []orgOp, have map[string]bool, trashOK bool) []checkedOp {
 					for k := range exists {
 						if k == from || strings.HasPrefix(k, from+"/") {
 							delete(exists, k)
+							exists[to+k[len(from):]] = true // a folder's contents go along
 						}
 					}
 				}
