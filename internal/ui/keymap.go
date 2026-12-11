@@ -73,6 +73,7 @@ func defaultActions() []Action {
 		{"containers", "Containers (Docker / Podman)", "Admin", []string{"Ctrl+Shift+O"}, (*App).showContainers},
 		{"services", "Services (systemd)", "Admin", []string{"Ctrl+Shift+Y"}, (*App).showServices},
 		{"journal", "System journal (journalctl -f)…", "Admin", []string{"Alt+Shift+J"}, (*App).showJournal},
+		{"devices", "Devices: disks, USB drives (mount, eject)", "Admin", []string{"Alt+Shift+D"}, func(a *App) { a.showDevices() }},
 		{"processes", "Processes", "Admin", []string{"Ctrl+Shift+E"}, (*App).showProcesses},
 		{"tasks", "Project tasks (make, npm, go…)", "Commands", []string{"Ctrl+Shift+R"}, (*App).showTasks},
 		{"terminal_ext", "External terminal here", "Commands", []string{"Shift+F9"}, (*App).openExternalTerminal},

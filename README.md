@@ -25,6 +25,7 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 - **Project tasks** (Ctrl+Shift+R): make, npm / pnpm / yarn scripts, go, cargo, just, Taskfile and compose, run with the output in a panel or in the terminal
 - **SQLite browser** (F3 on a database): tables, a query field, and questions in plain words that Claude turns into SQL; never writes to the file
 - **JSON / YAML / TOML as a tree** in the viewer, with the path of any value to copy
+- **Devices**: disks and USB drives, mount / unmount / eject through udisks (Alt+Shift+D, Linux)
 - **Follow logs** (Shift+F3) like `tail -f`, several files at once, with errors and warnings in colour, a text and a level filter, pause and rotation noticed; the **system journal** (Alt+Shift+J), here or on an SFTP server
 - **Cloud storage** (Ctrl+Shift+N): Google Drive, OneDrive, Dropbox, S3 and the other clouds of [rclone](https://rclone.org) open as folders — copy, view, rename and delete as on a disk
 - **English and Russian** interface (View → Language; the system language by default)

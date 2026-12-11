@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/zalando/go-keyring"
 	"twinfm/internal/containers/containerstest"
+	"twinfm/internal/devices/devicestest"
 	"twinfm/internal/services/servicestest"
 
 	"os"
@@ -19,6 +20,9 @@ func TestMain(m *testing.M) {
 	keyring.MockInit()             // tests never touch the system keyring
 	// started by TestCloud as "rclone rcd …"
 	if os.Getenv("FAKE_RCLONE_DIR") != "" && rclonetest.Main(os.Args[1:]) {
+		return
+	}
+	if devicestest.Main(os.Args[1:]) {
 		return
 	}
 	if servicestest.Main(os.Args[1:]) { // copied as systemctl / journalctl by TestServices

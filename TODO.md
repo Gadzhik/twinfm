@@ -34,6 +34,7 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 ### Done since the last check (please check on Windows too)
 - Claude (AI), `internal/ai`, `internal/ui/ai.go`, `aiask.go`: **without a real key** start TwinFM with `ANTHROPIC_BASE_URL` pointing at a fake Messages API (the tests use `internal/ai/aitest`; a small script that streams SSE works too) and `ANTHROPIC_API_KEY=fake`. Check: AI → Claude (AI) settings stores a key in the **Windows Credential Manager** (`cmdkey /list` shows `TwinFM`), "Remove the stored key" deletes it; Ctrl+I on a file, a folder and a selection; the consent dialog; Markdown answers at 150 %; Ctrl+I in the commit dialog. Do not spend money on the real API without asking the owner
 - Containers (Ctrl+Shift+O, `internal/containers`, `internal/ui/containers.go`) with Docker Desktop: the list, start / stop, the log (Enter), details (F3); a shell (T) in the embedded terminal with PowerShell **and** cmd (the command uses single quotes: may need another form for cmd); no console window flashes on the 3-second refresh. Use a throwaway container (`docker run -d --name twinfm-test nginx`), not real ones
+- [ ] **Windows devices** for the Devices view (Alt+Shift+D, `internal/devices`, `internal/ui/devicesview.go`): on Windows it says lsblk is missing. Volumes with letters, labels, file systems and free space (`GetLogicalDrives` / `GetVolumeInformation`, or `Get-Volume`), Enter opens the drive, E "safely removes" a USB drive (`CM_Request_Device_Eject` or the Shell's Eject verb)
 - [ ] **Windows services** for the Services view (Ctrl+Shift+Y, `internal/ui/services.go`): on Windows it says systemctl is missing. A Windows backend (`Get-Service` / `sc.exe query`, start / stop needing elevation, the event log instead of the journal) behind the same view would fit; `internal/services` would get a second implementation
 - Processes (Ctrl+Shift+E, `internal/procs` with gopsutil): the list and CPU on Windows, the ports column (`:port` filter), Del on a test process (`notepad`), Enter to the program's folder, no console window and acceptable CPU use of TwinFM itself while the view is open
 - Container images and volumes (2 / 3 in Ctrl+Shift+O): Docker Desktop and Podman on Windows: the lists, "used by", pull
@@ -56,6 +57,4 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
 ## Later (ideas, not started)
 
 - Archives: zip with a password (AES), creating 7z
-- Pictures: batch resize / convert, EXIF, rotate
-- Devices: USB drives and disks, mount / eject
 - Linux packages: AppImage, AUR
