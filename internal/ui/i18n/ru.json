@@ -990,5 +990,14 @@
  "the same, if it sees pictures": "та же, если видит картинки",
  "Send to the model server": "Отправить на сервер модели",
  "Asking the server…": "Опрашиваю сервер…",
- "%s left out to fit the context": "%s не отправлено: не помещается в контекст"
+ "%s left out to fit the context": "%s не отправлено: не помещается в контекст",
+ "Ask about the picture (Claude sees it; Ctrl+Enter sends)": "Спросите о картинке (Claude её видит; Ctrl+Enter — отправить)",
+ "the description and %d pictures, made smaller": "описание и %d уменьшенных картинок",
+ "Summary by Claude · %s": "Сводка от Claude · %s",
+ "Nothing to summarize here.": "Здесь нечего пересказывать.",
+ "Claude is reading %s…": "Claude читает %s…",
+ "the folder's listing": "список файлов папки",
+ "the picture, made smaller": "картинка в уменьшенном виде",
+ "the beginning of %s": "начало %s",
+ "Summary of the file under the cursor (quick view)": "Сводка о файле под курсором (быстрый просмотр)"
 }

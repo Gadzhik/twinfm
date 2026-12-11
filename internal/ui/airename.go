@@ -6,11 +6,17 @@ import (
 	"strings"
 
 	"twinfm/internal/ai"
+	"twinfm/internal/ops"
+	"twinfm/internal/pics"
 	"twinfm/internal/vfs"
 )
 
-// aiRenameMax is how many names go to Claude at most.
-const aiRenameMax = 500
+// aiRenameMax is how many names go to Claude at most; up to
+// aiRenamePics pictures go along so they can be named by what they show.
+const (
+	aiRenameMax  = 500
+	aiRenamePics = 12
+)
 
 type aiRename struct {
 	Renames []struct {
@@ -42,6 +48,7 @@ var aiRenameSchema = map[string]any{
 }
 
 const aiRenamePrompt = `You rename files as the user describes. You get the names (with size and modification date) and the description.
+When pictures are attached, they are the files in the order of the names, and you may name them by what they show.
 Give every name a new name, in the same order; a name the description does not touch keeps its name. Keep extensions unless asked to change them. Never put "/" or "\" in a name and never give two files the same name. Do not invent facts that are not in the names, sizes or dates; if the description needs them, keep the name and say so in the note.`
 
 // aiRenameMaterial is what Claude gets: the description and the names.
@@ -80,17 +87,38 @@ func applyAIRename(entries []vfs.Entry, ans aiRename) []string {
 
 // askAIRename asks Claude for new names; done runs on the UI thread with
 // the names (nil on failure or when the user backed out).
-func (a *App) askAIRename(entries []vfs.Entry, desc string, done func(names []string, note string)) {
+func (a *App) askAIRename(f vfs.FS, items []ops.Item, entries []vfs.Entry, desc string, done func(names []string, note string)) {
 	if len(entries) > aiRenameMax {
 		a.info(tr("Batch rename"), fmt.Sprintf(trAI("Claude renames at most %d items at a time."), aiRenameMax))
 		done(nil, "")
 		return
 	}
 	req := aiRenameMaterial(entries, desc)
-	a.withAI(fmt.Sprintf(tr("the description and %d names with sizes and dates"), len(entries)), len(req), func(c *ai.Client) {
+	// only pictures, and not many: they go along to be named by content
+	seeing := len(items) <= aiRenamePics
+	for _, it := range items {
+		seeing = seeing && !it.Entry.IsDir && pics.IsPicture(it.Entry.Name)
+	}
+	what := fmt.Sprintf(tr("the description and %d names with sizes and dates"), len(entries))
+	kind := "chat"
+	if seeing {
+		what = fmt.Sprintf(tr("the description and %d pictures, made smaller"), len(entries))
+		kind = "vision"
+	}
+	a.withAIFor(kind, what, len(req), func(c *ai.Client) {
 		a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {
+			turn := ai.Turn{User: true, Text: req}
+			if seeing {
+				for _, it := range items {
+					img, err := askPicture(f, it.Path)
+					if err != nil {
+						return nil, err
+					}
+					turn.Images = append(turn.Images, img)
+				}
+			}
 			var out aiRename
-			if err := c.AskJSON(context.Background(), aiRenamePrompt, []ai.Turn{{User: true, Text: req}}, "medium", aiRenameSchema, &out); err != nil {
+			if err := c.AskJSON(context.Background(), aiRenamePrompt, []ai.Turn{turn}, "medium", aiRenameSchema, &out); err != nil {
 				return func() { a.aiError(err); done(nil, "") }, nil
 			}
 			return func() { done(applyAIRename(entries, out), out.Note) }, nil

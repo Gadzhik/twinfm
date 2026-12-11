@@ -469,7 +469,7 @@ func (a *App) batchRename() {
 			return
 		}
 		aiBtn.Disable()
-		a.askAIRename(entries, desc, func(names []string, note string) {
+		a.askAIRename(t.fs, items, entries, desc, func(names []string, note string) {
 			aiBtn.Enable()
 			if names == nil {
 				return

@@ -15,6 +15,7 @@ import (
 
 	"twinfm/internal/ai"
 	"twinfm/internal/ops"
+	"twinfm/internal/pics"
 	"twinfm/internal/vfs"
 )
 
@@ -24,6 +25,8 @@ const (
 	askTotalMax  = 800 << 10 // everything together
 	askListMax   = 400       // entries of folder listings
 	askListDepth = 3
+	askPicMax    = 8    // pictures sent to a model that sees them
+	askPicSide   = 1024 // pixels: pictures are made smaller to this
 )
 
 const askSystemPrompt = `You are the assistant inside TwinFM, a two-panel file manager. The user shows you files or folders from their computer or a server they are connected to, and asks about them.
@@ -50,7 +53,9 @@ type askView struct {
 	input  *dlgEntry
 	send   *widget.Button
 	status *widget.Label
-	last   string // the last answer, for Copy
+	last   string   // the last answer, for Copy
+	images [][]byte // pictures, sent with the first question
+	kind   string   // "chat", or "vision" with pictures
 	// trimmed: characters of the material a local model's context had
 	// no room for
 	trimmed int
@@ -79,20 +84,44 @@ func (a *App) askClaude() {
 	}
 	fs := t.fs
 	a.runQuick(tr("Reading…"), func() (func(), error) {
-		text, what, err := askMaterial(context.Background(), fs, items)
+		text, what, images, err := askMaterial(context.Background(), fs, items)
 		if err != nil {
 			return nil, err
 		}
-		return func() { a.showAsk(title, text, what) }, nil
+		return func() {
+			v := a.showAsk(title, text, what)
+			if len(images) > 0 {
+				v.images, v.kind = images, "vision"
+				for _, im := range images {
+					v.size += len(im)
+				}
+				v.setStatus("")
+				v.input.SetPlaceHolder(trAI("Ask about the picture (Claude sees it; Ctrl+Enter sends)"))
+			}
+		}, nil
 	})
 }
 
-// askMaterial puts the items' contents and listings into one text.
-func askMaterial(ctx context.Context, f vfs.FS, items []ops.Item) (string, string, error) {
+// askMaterial puts the items' contents and listings into one text;
+// pictures are returned apart, made smaller, for a model that sees them.
+func askMaterial(ctx context.Context, f vfs.FS, items []ops.Item) (string, string, [][]byte, error) {
 	var sb strings.Builder
 	var files, dirs int
+	var images [][]byte
 	budget := askTotalMax
 	for _, it := range items {
+		if !it.Entry.IsDir && pics.IsPicture(it.Entry.Name) && len(images) < askPicMax {
+			files++
+			fmt.Fprintf(&sb, "<picture path=%q size=\"%d\">", locDisplay(f, it.Path), it.Entry.Size)
+			if img, err := askPicture(f, it.Path); err == nil {
+				images = append(images, img)
+				fmt.Fprintf(&sb, "(picture %d of those attached)", len(images))
+			} else {
+				fmt.Fprintf(&sb, "(could not be read: %v)", err)
+			}
+			sb.WriteString("</picture>\n\n")
+			continue
+		}
 		if it.Entry.IsDir {
 			dirs++
 			fmt.Fprintf(&sb, "<folder path=%q>\n", locDisplay(f, it.Path))
@@ -136,7 +165,22 @@ func askMaterial(ctx context.Context, f vfs.FS, items []ops.Item) (string, strin
 	if dirs > 0 {
 		parts = append(parts, plural(dirs, "folder"))
 	}
-	return sb.String(), strings.Join(parts, ", "), ctx.Err()
+	return sb.String(), strings.Join(parts, ", "), images, ctx.Err()
+}
+
+// askPicture reads a picture the right way up, at most askPicSide pixels
+// wide and high, as JPEG.
+func askPicture(f vfs.FS, p string) ([]byte, error) {
+	r, err := f.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	res, err := pics.Convert(io.LimitReader(r, 64<<20), pics.Options{MaxW: askPicSide, MaxH: askPicSide, Format: "jpg", Quality: 85})
+	if err != nil {
+		return nil, err
+	}
+	return res.Data, nil
 }
 
 // readUpTo reads up to n bytes; cut tells whether the file is longer.
@@ -282,7 +326,11 @@ func (v *askView) ask() {
 		if len(v.turns) == 0 {
 			text = "<material>\n" + v.context + "</material>\n\n" + q
 		}
-		turns := append(append([]ai.Turn(nil), v.turns...), ai.Turn{User: true, Text: text})
+		first := ai.Turn{User: true, Text: text}
+		if len(v.turns) == 0 {
+			first.Images = v.images
+		}
+		turns := append(append([]ai.Turn(nil), v.turns...), first)
 		v.setStatus(trAI("Claude is writing…"))
 		ctx := v.ctx
 		c.OnThinking = func() {
@@ -347,9 +395,13 @@ func (v *askView) ask() {
 			})
 		}()
 	}
+	kind := v.kind
+	if kind == "" {
+		kind = "chat"
+	}
 	if len(v.turns) > 0 {
-		run(v.a.aiClient()) // agreed to with the first question
+		run(v.a.aiClientFor(kind)) // agreed to with the first question
 		return
 	}
-	v.a.withAI(v.what, v.size, run, v.focusInput)
+	v.a.withAIFor(kind, v.what, v.size, run, v.focusInput)
 }

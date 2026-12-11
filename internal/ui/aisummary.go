@@ -1,0 +1,261 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+
+	"twinfm/internal/ai"
+	"twinfm/internal/pics"
+	"twinfm/internal/vfs"
+)
+
+// Summaries in quick view (Alt+Shift+I): what the file under the cursor
+// is, in a few lines, under its preview. Turned on, every file the cursor
+// stays on gets one: free and private with a local model.
+
+const summaryPrompt = `You summarize files for someone browsing them in a file manager. Say what the file is and what is in it, in 2 to 4 short sentences or up to 5 short bullet points. No preamble, no headings. Reply in %s.`
+
+// summaries are kept for the session: file + size + time + model → text.
+var summaries = struct {
+	sync.Mutex
+	m map[string]string
+}{m: map[string]string{}}
+
+// summaryPane is the summary area of a quick view.
+type summaryPane struct {
+	q      *quickView
+	box    *fyne.Container
+	text   *widget.RichText
+	status *widget.Label
+	on     bool // summarize each file the cursor stays on
+	agreed bool // consent given for this session (Claude)
+	cancel context.CancelFunc
+	gen    int
+
+	// what the quick view shows
+	f    vfs.FS
+	full string
+	e    vfs.Entry
+}
+
+func newSummaryPane(q *quickView) *summaryPane {
+	s := &summaryPane{q: q, text: widget.NewRichTextFromMarkdown(""), status: widget.NewLabel("")}
+	s.text.Wrapping = fyne.TextWrapWord
+	s.status.TextStyle.Italic = true
+	s.status.Truncation = fyne.TextTruncateEllipsis
+	scroll := container.NewVScroll(s.text)
+	scroll.SetMinSize(fyne.NewSize(0, 120))
+	s.box = container.NewBorder(container.NewVBox(widget.NewSeparator(), s.status), nil, nil, nil, scroll)
+	s.box.Hide()
+	return s
+}
+
+// button is the quick view header's switch.
+func (s *summaryPane) button() *widget.Button {
+	b := widget.NewButtonWithIcon("", theme.DocumentIcon(), func() { s.toggle() })
+	b.Importance = widget.LowImportance
+	return b
+}
+
+func (s *summaryPane) toggle() {
+	s.on = !s.on
+	if !s.on {
+		s.stop()
+		s.box.Hide()
+		return
+	}
+	s.box.Show()
+	s.run()
+}
+
+func (s *summaryPane) stop() {
+	s.gen++
+	if s.cancel != nil {
+		s.cancel()
+		s.cancel = nil
+	}
+}
+
+// shown is told what the quick view shows now.
+func (s *summaryPane) shown(f vfs.FS, full string, e vfs.Entry) {
+	s.f, s.full, s.e = f, full, e
+	if !s.on {
+		return
+	}
+	s.stop()
+	gen := s.gen
+	s.text.ParseMarkdown("")
+	s.status.SetText("")
+	// wait until the cursor rests: moving through a list asks nothing
+	time.AfterFunc(700*time.Millisecond, func() {
+		uiDo(func() {
+			if gen == s.gen && s.on {
+				s.run()
+			}
+		})
+	})
+}
+
+func summaryKey(a *App, f vfs.FS, full string, e vfs.Entry) string {
+	return fmt.Sprintf("%s|%s|%d|%d|%s", f.ID(), full, e.Size, e.ModTime.UnixNano(), a.aiModel())
+}
+
+// run summarizes what is shown.
+func (s *summaryPane) run() {
+	a := s.q.app
+	if s.f == nil {
+		return
+	}
+	f, full, e := s.f, s.full, s.e
+	key := summaryKey(a, f, full, e)
+	summaries.Lock()
+	cached, ok := summaries.m[key]
+	summaries.Unlock()
+	if ok {
+		s.text.ParseMarkdown(cached)
+		s.status.SetText(fmt.Sprintf(trAI("Summary by Claude · %s"), e.Name))
+		return
+	}
+	s.stop()
+	gen := s.gen
+	ctx, cancel := context.WithCancel(context.Background())
+	s.cancel = cancel
+	s.status.SetText(tr("Reading…"))
+	go func() {
+		turn, what, err := summaryMaterial(ctx, f, full, e)
+		uiDo(func() {
+			if gen != s.gen {
+				return
+			}
+			if err != nil || turn.Text == "" {
+				msg := tr("Nothing to summarize here.")
+				if err != nil {
+					msg = err.Error()
+				}
+				s.status.SetText(msg)
+				return
+			}
+			kind := "chat"
+			if len(turn.Images) > 0 {
+				kind = "vision"
+			}
+			ask := func(c *ai.Client) {
+				if gen != s.gen {
+					return
+				}
+				s.agreed = true
+				s.status.SetText(fmt.Sprintf(trAI("Claude is reading %s…"), e.Name))
+				c.OnThinking = func() {
+					uiDo(func() {
+						if gen == s.gen {
+							s.status.SetText(fmt.Sprintf(tr("%s is thinking…"), c.Name()))
+						}
+					})
+				}
+				go func() {
+					var sb strings.Builder
+					reply, err := c.Ask(ctx, fmt.Sprintf(summaryPrompt, langName()), []ai.Turn{turn}, "low", func(p string) {
+						sb.WriteString(p)
+						txt := sb.String()
+						uiDo(func() {
+							if gen == s.gen {
+								s.text.ParseMarkdown(txt)
+							}
+						})
+					})
+					uiDo(func() {
+						if gen != s.gen {
+							return
+						}
+						if err != nil {
+							s.status.SetText("")
+							s.on = false
+							s.box.Hide()
+							a.aiError(err)
+							return
+						}
+						summaries.Lock()
+						summaries.m[key] = reply
+						summaries.Unlock()
+						s.text.ParseMarkdown(reply)
+						s.status.SetText(fmt.Sprintf(trAI("Summary by Claude · %s"), e.Name))
+					})
+				}()
+			}
+			if s.agreed && kind == "chat" {
+				ask(a.aiClientFor(kind))
+				return
+			}
+			a.withAIFor(kind, what, len(turn.Text), ask, func() {
+				if gen == s.gen {
+					s.on = false
+					s.box.Hide()
+				}
+			})
+		})
+	}()
+}
+
+// summaryMaterial is what a summary is made from: a text file's
+// beginning, a picture, a folder's listing.
+func summaryMaterial(ctx context.Context, f vfs.FS, full string, e vfs.Entry) (ai.Turn, string, error) {
+	t := ai.Turn{User: true}
+	switch {
+	case e.IsDir:
+		var sb strings.Builder
+		n := 0
+		listTree(ctx, f, full, "", 1, &n, &sb)
+		t.Text = fmt.Sprintf("<folder path=%q>\n%s</folder>\n\nWhat is this folder?", e.Name, sb.String())
+		return t, tr("the folder's listing"), nil
+	case pics.IsPicture(e.Name):
+		img, err := askPicture(f, full)
+		if err != nil {
+			return t, "", err
+		}
+		t.Text, t.Images = fmt.Sprintf("The picture %s. What does it show?", e.Name), [][]byte{img}
+		return t, tr("the picture, made smaller"), nil
+	}
+	b, cut, err := readUpTo(f, full, 48<<10)
+	if err != nil {
+		return t, "", err
+	}
+	if len(b) == 0 || isBinary(b) {
+		return t, "", nil
+	}
+	more := ""
+	if cut {
+		more = "\n(the file goes on)"
+	}
+	t.Text = fmt.Sprintf("<file name=%q size=\"%d\">\n%s%s\n</file>", e.Name, e.Size, b, more)
+	return t, fmt.Sprintf(tr("the beginning of %s"), e.Name), nil
+}
+
+// langName is the interface language, for the model's replies.
+func langName() string {
+	if curLang == "ru" {
+		return "Russian"
+	}
+	return "English"
+}
+
+// summarize turns the summary on for the quick view, opening it first.
+func (a *App) summarize() {
+	if a.qvTarget == nil {
+		a.toggleQuickView()
+	}
+	if a.qvTarget == nil {
+		return
+	}
+	s := a.qvTarget.qv.sum
+	if !s.on {
+		s.toggle()
+	}
+}

@@ -141,7 +141,7 @@ func TestAskMaterial(t *testing.T) {
 		}
 		return ops.Item{Path: vfs.FromOS(p), Entry: e}
 	}
-	text, what, err := askMaterial(context.Background(), f, []ops.Item{item("app.conf"), item("blob.bin"), item("big.log"), item("src")})
+	text, what, _, err := askMaterial(context.Background(), f, []ops.Item{item("app.conf"), item("blob.bin"), item("big.log"), item("src")})
 	if err != nil {
 		t.Fatal(err)
 	}

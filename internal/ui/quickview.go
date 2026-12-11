@@ -45,6 +45,7 @@ type quickView struct {
 	cv       *codeView
 	media    *mediaPane // shown PDF/audio/video (closed when replaced)
 	next     *mediaPane // the one about to be shown
+	sum      *summaryPane
 }
 
 // lazyObj carries data prepared off the UI thread; make builds the widget
@@ -68,9 +69,10 @@ func newQuickView(a *App) *quickView {
 	closeBtn.Importance = widget.LowImportance
 	bar := canvas.NewRectangle(theme.Color(theme.ColorNameDisabled))
 	bar.SetMinSize(fyne.NewSize(0, 3))
-	header := container.NewVBox(bar, container.NewBorder(nil, nil, widget.NewIcon(theme.VisibilityIcon()), closeBtn, q.title))
+	q.sum = newSummaryPane(q)
+	header := container.NewVBox(bar, container.NewBorder(nil, nil, widget.NewIcon(theme.VisibilityIcon()), container.NewHBox(q.sum.button(), closeBtn), q.title))
 	q.body = container.NewStack()
-	q.box = container.NewBorder(header, q.info, nil, nil, q.body)
+	q.box = container.NewBorder(header, container.NewVBox(q.sum.box, q.info), nil, nil, q.body)
 	return q
 }
 
@@ -113,6 +115,7 @@ func (q *quickView) show(f vfs.FS, dir string, e vfs.Entry) {
 	}
 	q.title.SetText(e.Name)
 	q.info.SetText(locDisplay(f, full))
+	q.sum.shown(f, full, e)
 	// show a placeholder only if loading takes noticeable time
 	go func() {
 		time.Sleep(150 * time.Millisecond)
@@ -524,6 +527,7 @@ func (a *App) closeQuickView() {
 		t.qv.cancel()
 	}
 	t.qv.gen++
+	t.qv.sum.stop()
 	if t.qv.media != nil {
 		t.qv.media.close()
 		t.qv.media = nil
