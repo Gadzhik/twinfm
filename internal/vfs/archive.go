@@ -260,7 +260,9 @@ func (a *Archive) index7z() error {
 	var err error
 	if a.password == "" {
 		rc, err = sevenzip.OpenReader(a.local)
-		if err != nil && strings.Contains(err.Error(), "password") {
+		// the list of files encrypted too (7-Zip's -mhe): without a key
+		// its decoding fails, and the error does not always say password
+		if err != nil && encrypted7z(err) {
 			return ErrNeedPassword
 		}
 	} else {
@@ -292,7 +294,7 @@ func (a *Archive) index7z() error {
 	for _, f := range rc.File {
 		mode := f.Mode()
 		isDir := mode.IsDir() || strings.HasSuffix(f.Name, "/")
-		e := Entry{Size: int64(f.UncompressedSize), Mode: mode, ModTime: f.Modified, IsDir: isDir}
+		e := Entry{Size: int64(f.UncompressedSize), Mode: mode, ModTime: f.Modified.Local(), IsDir: isDir} // 7z keeps UTC
 		n := a.add(f.Name, e)
 		if !isDir {
 			n.szFile = f

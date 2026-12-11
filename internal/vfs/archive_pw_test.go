@@ -149,3 +149,46 @@ func TestArchivePassword7z(t *testing.T) {
 		}
 	}
 }
+
+// A 7z whose list of files is encrypted too (7-Zip's "Encrypt file
+// names", -mhe=on) asks for the password instead of failing to open.
+func TestArchivePassword7zHeaders(t *testing.T) {
+	l, vp := NewLocal(), FromOS(filepath.Join("testdata", "headers-encrypted.7z")) // 7z a -mhe=on -ppw
+	if abs, err := filepath.Abs(filepath.Join("testdata", "headers-encrypted.7z")); err == nil {
+		vp = FromOS(abs)
+	}
+	if _, err := OpenArchive(l, vp); !errors.Is(err, ErrNeedPassword) {
+		t.Fatalf("no password: %v", err)
+	}
+	if _, err := OpenArchivePassword(l, vp, "wrong"); !errors.Is(err, ErrBadPassword) {
+		t.Errorf("wrong password: %v", err)
+	}
+	a, err := OpenArchivePassword(l, vp, "pw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	for _, n := range []string{"a.txt", "b.txt"} {
+		if s, err := readArch(t, a, "/"+n); err != nil || s != "content of "+n {
+			t.Errorf("%s: %q %v", n, s, err)
+		}
+	}
+}
+
+// 7z keeps times in UTC: the panel shows them in local time, as for every
+// other file.
+func TestArchive7zLocalTime(t *testing.T) {
+	abs, _ := filepath.Abs(filepath.Join("testdata", "headers-encrypted.7z"))
+	a, err := OpenArchivePassword(NewLocal(), FromOS(abs), "pw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	e, err := a.Stat("/a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.ModTime.Location() != time.Local {
+		t.Errorf("time in %v, not local", e.ModTime.Location())
+	}
+}
