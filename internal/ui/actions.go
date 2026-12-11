@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -17,6 +19,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/containers"
 	"twinfm/internal/ops"
 	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
@@ -855,6 +858,10 @@ func (a *App) navigateAddress(p *Panel, s string) {
 		return
 	}
 	defer p.focus()
+	if strings.HasPrefix(s, "docker://") || strings.HasPrefix(s, "podman://") {
+		a.openContainerAddress(p, s)
+		return
+	}
 	if i := strings.Index(s, "://"); i > 0 && !strings.HasPrefix(s, "file://") {
 		cp, err := parseConnURL(s)
 		if err != nil {
@@ -904,4 +911,64 @@ func (a *App) navigateAddress(p *Panel, s string) {
 		return
 	}
 	a.showError(fmt.Errorf(tr("not found: %s"), s))
+}
+
+// splitContainerAddress reads docker://name-or-id/path.
+func splitContainerAddress(s string) (engine, ref, dir string) {
+	engine, rest, _ := strings.Cut(s, "://")
+	ref, dir, _ = strings.Cut(rest, "/")
+	return engine, ref, "/" + dir
+}
+
+// findContainer finds a container by name or (the start of) its ID.
+func findContainer(list []containers.Container, ref string) (containers.Container, bool) {
+	for _, c := range list {
+		if c.Name == ref || c.ID == ref {
+			return c, true
+		}
+	}
+	for _, c := range list {
+		if len(ref) >= 4 && strings.HasPrefix(c.ID, ref) {
+			return c, true
+		}
+	}
+	return containers.Container{}, false
+}
+
+// openContainerAddress opens docker://name/path (or podman://…) typed in
+// the address bar: the files of a running container.
+func (a *App) openContainerAddress(p *Panel, s string) {
+	engine, ref, dir := splitContainerAddress(s)
+	eng, ok := containers.Detect()
+	if containers.TestPath == "" && eng.Name != engine {
+		bin, err := exec.LookPath(engine)
+		if err != nil {
+			a.showError(fmt.Errorf(tr("%s is not installed"), engine))
+			return
+		}
+		eng, ok = containers.Engine{Name: engine, Path: bin}, true
+	}
+	if !ok || ref == "" {
+		a.showError(fmt.Errorf(tr("not found: %s"), s))
+		return
+	}
+	a.runQuick(tr("Reading…"), func() (func(), error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		list, err := eng.List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		c, ok := findContainer(list, ref)
+		switch {
+		case !ok:
+			return nil, fmt.Errorf(tr("no container %s"), ref)
+		case !c.Running():
+			return nil, fmt.Errorf(tr("the container %s is not running: start it first (Containers, Ctrl+S)"), ref)
+		}
+		return func() {
+			p.navigate(eng.Files(c), path.Clean(dir), nil, "")
+			p.focus()
+		}, nil
+	})
 }

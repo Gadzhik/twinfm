@@ -15,6 +15,8 @@ import (
 
 	"twinfm/internal/ai"
 	"twinfm/internal/ai/aitest"
+	"twinfm/internal/containers"
+	"twinfm/internal/containers/containerstest"
 	"twinfm/internal/ops"
 	"twinfm/internal/vfs"
 	"twinfm/internal/vms"
@@ -397,4 +399,46 @@ func TestVMsView(t *testing.T) {
 		t.Error("stopped without asking")
 	}
 	uiDoWait(func() { v.frame.Close() })
+}
+
+func TestContainerAddress(t *testing.T) {
+	e, ref, dir := splitContainerAddress("docker://web/etc/nginx")
+	if e != "docker" || ref != "web" || dir != "/etc/nginx" {
+		t.Errorf("%s %s %s", e, ref, dir)
+	}
+	if _, ref, dir := splitContainerAddress("podman://db"); ref != "db" || dir != "/" {
+		t.Errorf("%s %s", ref, dir)
+	}
+	list := []containers.Container{{ID: "aaa111bbb", Name: "web"}, {ID: "ccc222", Name: "db"}}
+	if c, ok := findContainer(list, "db"); !ok || c.ID != "ccc222" {
+		t.Error("by name")
+	}
+	if c, ok := findContainer(list, "aaa111"); !ok || c.Name != "web" {
+		t.Error("by ID start")
+	}
+	if _, ok := findContainer(list, "a"); ok {
+		t.Error("too short an ID matched")
+	}
+}
+
+// A stopped container typed in the address bar says so.
+func TestContainerAddressStopped(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("FAKE_DOCKER_DIR", dir)
+	exe, _ := os.Executable()
+	containers.TestPath = exe
+	defer func() { containers.TestPath = "" }()
+	if err := containerstest.Setup(dir, []containerstest.Ctr{{ID: "bbb222", Name: "db", Image: "postgres", State: "exited"}}); err != nil {
+		t.Fatal(err)
+	}
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.navigateAddress(a.panels[0], "docker://db/var") })
+	waitFor(t, func() bool {
+		var n int
+		uiDoWait(func() { n = len(a.win.Canvas().Overlays().List()) })
+		return n == 1
+	})
+	if a.panels[0].tab().fs.Scheme() == "container" {
+		t.Error("opened a stopped container")
+	}
 }

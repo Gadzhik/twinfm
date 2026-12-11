@@ -1065,5 +1065,9 @@
  "Files are shown for WSL distributions": "Файлы показываются для дистрибутивов WSL",
  "Hyper-V: waiting for the administrator's permission…": "Hyper-V: жду разрешения администратора…",
  "the list of virtual machines and WSL distributions (names and states)": "список виртуальных машин и дистрибутивов WSL (имена и состояния)",
- "Tell me about %s: what it is, how to use it, what to look out for.": "Расскажи о %s: что это, как этим пользоваться, на что обратить внимание."
+ "Tell me about %s: what it is, how to use it, what to look out for.": "Расскажи о %s: что это, как этим пользоваться, на что обратить внимание.",
+ "— every feature explained, in the panel": "— описание всех возможностей, откроется в панели",
+ "%s is not installed": "%s не установлен",
+ "no container %s": "нет контейнера %s",
+ "the container %s is not running: start it first (Containers, Ctrl+S)": "контейнер %s не запущен: сначала запустите его (Контейнеры, Ctrl+S)"
 }

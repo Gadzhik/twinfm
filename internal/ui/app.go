@@ -751,7 +751,13 @@ func (a *App) showHelp() {
 	sb.WriteString(tr("\nAll keys can be changed: Commands › Configure hotkeys…"))
 	lbl := widget.NewLabel(sb.String())
 	lbl.TextStyle.Monospace = true
-	showCustom(a.win, tr("Keyboard shortcuts"), tr("Close"), container.NewVScroll(lbl), fyne.NewSize(760, 640), a.focusActive)
+	var d *dialog.CustomDialog
+	guide := widget.NewButtonWithIcon(tr("User guide"), theme.HelpIcon(), func() {
+		d.Hide()
+		a.showGuide()
+	})
+	top := container.NewHBox(guide, widget.NewLabel(tr("— every feature explained, in the panel")))
+	d = showCustom(a.win, tr("Keyboard shortcuts"), tr("Close"), container.NewBorder(top, nil, nil, nil, container.NewVScroll(lbl)), fyne.NewSize(760, 640), a.focusActive)
 }
 
 func (a *App) disconnectCurrent() {
