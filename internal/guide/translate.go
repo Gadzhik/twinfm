@@ -67,9 +67,7 @@ func (t *Translator) Piece(ctx context.Context, piece, from, to, prev string) (s
 			}
 			return "", nil, err
 		}
-		out = cleanReply(out, piece)
-		out = mendTokens(piece, out)
-		out = putBackBlocks(piece, out)
+		out = Fix(piece, out)
 		probs := Check(piece, out, to)
 		if best == "" || len(probs) < len(bestProbs) {
 			best, bestProbs = out, probs
@@ -98,10 +96,18 @@ var (
 // "[131⟧"), when the number is one of the source's tokens the
 // translation lacks.
 func mendTokens(src, dst string) string {
-	want := map[string]bool{}
+	want, have := map[string]bool{}, map[string]bool{}
 	for _, t := range tokenRe.FindAllString(src, -1) {
-		want[t] = true
+		want[t], have[t] = true, true
 	}
+	// tokens the source does not have came from the context (the end of
+	// the previous piece): taken away
+	dst = tokenRe.ReplaceAllStringFunc(dst, func(t string) string {
+		if !have[t] {
+			return ""
+		}
+		return t
+	})
 	for _, t := range tokenRe.FindAllString(dst, -1) {
 		delete(want, t)
 	}
@@ -193,6 +199,12 @@ func putBackBlocks(src, dst string) string {
 	lead := dst[:len(dst)-len(strings.TrimLeft(dst, "\n"))]
 	trail := dst[len(strings.TrimRight(dst, "\n")):]
 	return lead + strings.Join(db, "\n\n") + trail
+}
+
+// Fix is what is done to every reply before it is checked: wrappings
+// taken away, token brackets mended, lost code blocks put back.
+func Fix(src, out string) string {
+	return putBackBlocks(src, mendTokens(src, cleanReply(out, src)))
 }
 
 // cleanReply takes away what models wrap a translation in.

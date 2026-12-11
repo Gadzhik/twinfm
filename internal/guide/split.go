@@ -271,7 +271,9 @@ func Check(src, dst, to string) []string {
 		probs = append(probs, fmt.Sprintf("numbers differ: %s → %s", a, b))
 	}
 	sl, dl := letters(src), letters(dst)
-	if sl >= 30 {
+	// a piece of option names or identifiers only ("[--cacert](⟦3⟧)") has
+	// nothing to translate: no length or language to check
+	if sl >= 30 && letters(prose(src)) >= 30 {
 		r := float64(dl) / float64(sl)
 		if r < 0.6 || r > 1.9 {
 			probs = append(probs, fmt.Sprintf("length %.0f%% of the source: something is left out or added", r*100))
@@ -349,6 +351,19 @@ func sameNumbers(src, dst string) bool {
 		}
 	}
 	return true
+}
+
+var (
+	codeLikeLink = regexp.MustCompile(`\[\s*-[^\]]*\]|\[[^\]\s]*\]`)
+	codeLikeWord = regexp.MustCompile(`\S*[-_./=@:]\S*|\b[A-Z0-9]{2,}\b`)
+)
+
+// prose is a text without what is not words to translate: tokens, links
+// named by an option or a single name, words with signs in them.
+func prose(s string) string {
+	s = tokenRe.ReplaceAllString(s, " ")
+	s = codeLikeLink.ReplaceAllString(s, " ")
+	return codeLikeWord.ReplaceAllString(s, " ")
 }
 
 func letters(s string) int {

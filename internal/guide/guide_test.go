@@ -740,3 +740,38 @@ func TestFetchTooManyRequests(t *testing.T) {
 		t.Fatalf("%v %q %d", err, d.Body, n.Load())
 	}
 }
+
+func TestOptionsOnlyAndExtraTokens(t *testing.T) {
+	src := "[--abstract-unix-socket](⟦1⟧) [--alt-svc](⟦2⟧) [-a, --append](⟦3⟧) [--aws-sigv4](⟦4⟧) [--cacert](⟦5⟧) [--compressed-ssh](⟦6⟧)"
+	if p := Check(src, src, "ru"); len(p) != 0 {
+		t.Errorf("options only flagged: %v", p)
+	}
+	if got := mendTokens("Run ⟦1⟧ now.", "Запустите ⟦1⟧ сейчас ⟦7⟧."); got != "Запустите ⟦1⟧ сейчас ." {
+		t.Errorf("extra token kept: %q", got)
+	}
+}
+
+// A piece marked on one run is checked again, and translated once more,
+// on the next.
+func TestRecheckMarked(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"a.md": "# Start\n\nRun `tool` to begin the work on the project today.\n"})
+	bad := true
+	ask := func(_ context.Context, sys, user string) (string, error) {
+		out := fakeTranslate(strings.SplitN(user, "\n\n---\n", 2)[0], "ru")
+		if bad {
+			out = tokenRe.ReplaceAllString(out, "")
+		}
+		return out, nil
+	}
+	opt := Options{Out: t.TempDir(), Name: "R", Items: []Item{{Title: "a.md", Source: filepath.Join(dir, "a.md"), Own: true, Rel: "a.md", On: true}}, Model: "m"}
+	res, err := Build(context.Background(), opt, Deps{Ask: ask})
+	if err != nil || res.Problems == 0 {
+		t.Fatalf("first run: %v %+v", err, res)
+	}
+	bad = false
+	res, err = Build(context.Background(), opt, Deps{Ask: ask})
+	if err != nil || res.Problems != 0 {
+		t.Fatalf("second run: %v %+v", err, res)
+	}
+}

@@ -97,6 +97,7 @@ type probl struct {
 type work struct {
 	Pieces []string   `json:"pieces"`
 	Probs  [][]string `json:"probs"`
+	Again  []bool     `json:"again,omitempty"` // translated once more on a later run
 }
 
 type builder struct {
@@ -198,7 +199,7 @@ func Build(ctx context.Context, opt Options, deps Deps) (Result, error) {
 			continue
 		}
 		for _, to := range Langs {
-			if to != c.Lang && !c.Done[to] {
+			if to != c.Lang && (!c.Done[to] || b.marked(c, to)) {
 				jobs = append(jobs, job{c, to})
 			}
 		}
@@ -870,8 +871,18 @@ func (b *builder) piecesLeft() int {
 	return n
 }
 
+// marked tells whether a translated chapter has pieces still to check.
+func (b *builder) marked(c *chapter, to string) bool {
+	for _, p := range b.m.Problems[b.chapterFile(c, to)] {
+		if p.Piece > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
-	if c.Done[to] {
+	if c.Done[to] && !b.marked(c, to) {
 		return nil
 	}
 	src := b.readSrc(c)
@@ -883,6 +894,39 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 		_ = json.Unmarshal(raw, &w)
 	}
 	tr := &Translator{Ask: b.deps.Ask, Glossary: b.m.Glossary[langFile(c.Lang)+"-"+to]}
+	// pieces marked on an earlier run: checked again with today's repairs
+	// and checks, and translated once more if still wrong
+	for i := 0; i < len(w.Pieces) && i < len(pieces); i++ {
+		if i >= len(w.Probs) || len(w.Probs[i]) == 0 {
+			continue
+		}
+		if out := Fix(pieces[i], w.Pieces[i]); len(Check(pieces[i], out, to)) == 0 {
+			w.Pieces[i], w.Probs[i] = out, nil
+			continue
+		}
+		if i < len(w.Again) && w.Again[i] {
+			continue
+		}
+		prev := ""
+		if i > 0 {
+			prev = tail(w.Pieces[i-1], 600)
+		}
+		out, probs, err := tr.Piece(ctx, pieces[i], c.Lang, to, prev)
+		if err != nil {
+			return fmt.Errorf("%s, piece %d: %w", c.Title, i+1, err)
+		}
+		if len(probs) <= len(w.Probs[i]) {
+			w.Pieces[i], w.Probs[i] = out, probs
+		}
+		for len(w.Again) <= i {
+			w.Again = append(w.Again, false)
+		}
+		w.Again[i] = true
+		raw, _ := json.Marshal(w)
+		if err := os.WriteFile(wp, raw, 0o644); err != nil {
+			return err
+		}
+	}
 	for i := len(w.Pieces); i < len(pieces); i++ {
 		if err := ctx.Err(); err != nil {
 			return err
