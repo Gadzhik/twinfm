@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -381,7 +382,7 @@ func TestBuild(t *testing.T) {
 		if _, ok := schema["properties"].(map[string]any)["terms"]; ok {
 			raw = `{"terms":[{"source":"installer","target":"установщик"}]}`
 		} else {
-			n := strings.Count(user, "\n\n") // one block per chapter
+			n := len(regexp.MustCompile(`(?m)^\d+\. `).FindAllString(user, -1)) // one per chapter
 			leads := make([]string, n)
 			for i := range leads {
 				leads[i] = fmt.Sprintf("Chapter %d shows a step.", i+1)
@@ -510,5 +511,83 @@ func TestRelabel(t *testing.T) {
 	want := "1. Начните с [Настройка](02-setup.ru.md).\n2. [см. настройку](02-setup.ru.md#beds)\n3. [Setup](https://example.com/setup)\n```\n[Setup](02-setup.ru.md)\n```\n"
 	if got := b.relabel(in, "ru"); got != want {
 		t.Errorf("got\n%s", got)
+	}
+}
+
+// A guide of many chapters for a model with a small context: no request
+// carries more than the budget allows, every chapter still gets its line,
+// and the glossary is asked in parts that cover all the chapters.
+func TestBuildSmallContext(t *testing.T) {
+	repo := t.TempDir()
+	files := map[string]string{}
+	var toc strings.Builder
+	toc.WriteString("# Book\n\n")
+	for i := 1; i <= 30; i++ {
+		name := fmt.Sprintf("docs/part%02d.md", i)
+		files[name] = fmt.Sprintf("# Part %d\n\n%s\n", i, strings.Repeat(fmt.Sprintf("Term%d is explained here in plain words. ", i), 40))
+		fmt.Fprintf(&toc, "- [Part %d](%s)\n", i, name)
+	}
+	files["README.md"] = toc.String()
+	writeFiles(t, repo, files)
+	items, err := CollectFolder(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const budget = 3000
+	var mu sync.Mutex
+	var biggest, glossaryAsks int
+	note := func(user string) {
+		mu.Lock()
+		defer mu.Unlock()
+		biggest = max(biggest, len(user))
+	}
+	ask := func(_ context.Context, sys, user string) (string, error) {
+		note(user)
+		to := "ru"
+		if m := intoRe.FindStringSubmatch(sys); m != nil && m[1] == "English" {
+			to = "en"
+		}
+		return fakeTranslate(strings.SplitN(user, "\n\n---\n", 2)[0], to), nil
+	}
+	askJSON := func(_ context.Context, sys, user string, schema map[string]any, out any) error {
+		note(user)
+		props := schema["properties"].(map[string]any)
+		var v any
+		switch {
+		case props["terms"] != nil:
+			mu.Lock()
+			glossaryAsks++
+			mu.Unlock()
+			v = map[string]any{"terms": []any{map[string]any{"source": "plain words", "target": "простые слова"}}}
+		case props["leads"] != nil:
+			n := len(regexp.MustCompile(`(?m)^\d+\. `).FindAllString(user, -1))
+			leads := make([]string, n)
+			for i := range leads {
+				leads[i] = "A line for this part."
+			}
+			v = map[string]any{"intro": "x", "leads": leads}
+		default:
+			v = map[string]any{"intro": "This book explains thirty terms."}
+		}
+		b, _ := json.Marshal(v)
+		return json.Unmarshal(b, out)
+	}
+	res, err := Build(context.Background(), Options{Out: t.TempDir(), Name: "Book", Items: items, Model: "m", Budget: budget},
+		Deps{Ask: ask, AskJSON: askJSON})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if biggest > budget+600 { // the material may end a little past a cut
+		t.Errorf("a request carried %d characters, budget %d", biggest, budget)
+	}
+	if glossaryAsks < 2 {
+		t.Errorf("glossary asked %d times", glossaryAsks)
+	}
+	b, _ := os.ReadFile(filepath.Join(res.Dir, "guide.en.md"))
+	if got := strings.Count(string(b), "*A line for this part.*"); got != 31 {
+		t.Errorf("%d chapter lines, want 31", got)
+	}
+	if !strings.Contains(string(b), "This book explains thirty terms.") {
+		t.Error("no introduction")
 	}
 }

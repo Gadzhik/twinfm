@@ -375,7 +375,7 @@ func (a *App) startGuide(out string, req guideRequest, items []guide.Item, repoW
 		// reasoning models would think for thousands of tokens per page
 		c.SetNoThinking(true)
 		c.OnThinking, c.OnDone, c.OnTrim = nil, nil, nil // the job shows its own progress
-		opt := guide.Options{Out: out, Name: req.name, Items: items, PDF: req.pdf, Model: c.Name(), RepoWeb: repoWeb}
+		opt := guide.Options{Out: out, Name: req.name, Items: items, PDF: req.pdf, Model: c.Name(), RepoWeb: repoWeb, Budget: c.InputBudget()}
 		var res guide.Result
 		a.runJob(fmt.Sprintf(tr("Guide: %s"), req.name), func(ctx context.Context, pr *ops.Progress) error {
 			deps := guide.Deps{

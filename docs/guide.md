@@ -162,6 +162,8 @@ AI → **Build a guide from links…** (Alt+Shift+L) collects articles into a gu
 
 **Accuracy**: the text of an article is taken by TwinFM itself, not retold by the model: a web page without its menus, footers and sidebars, the text of a PDF, a Markdown file as it is. The model only **translates**, at temperature 0, a few paragraphs at a time; code, commands, addresses, links and markup are hidden from it and put back unchanged, and a glossary made from all the chapters keeps every term translated the same way. TwinFM checks each piece: the same headings, list items, table rows, numbers, code and links, a sensible length, the right language; a piece that fails is translated again, and if it still fails it is marked `<!-- TwinFM: check the translation… -->` and listed in `report.md`. The introduction and the one line before each chapter are the only text the model writes; the guide says so.
 
+**Context**: the model never needs the whole book at once, so a guide can be longer than its context. Each request carries one piece (smaller when the model's context is small), the end of the previous piece and the glossary terms found in it; the glossary is made in parts that cover every chapter, and the lines before the chapters are written some twenty chapters at a time. What the model has to keep in mind across the book is in the glossary and in `manifest.json`, not in its context. Every piece is saved as soon as it is translated: if the work is stopped, the computer sleeps or the model fails, run the same guide again and it goes on from the next piece.
+
 The result is a folder `Guide-<title>` in the current folder:
 
 - `guide.en.md`, `guide.ru.md` (and `.pdf`): the title, the contents and the chapters in order, each with its source;

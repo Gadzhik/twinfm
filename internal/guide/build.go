@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -26,7 +27,12 @@ type Options struct {
 	Browser   string // the browser that prints PDF ("" finds one)
 	Model     string // the model's name, for the notes in the files
 	RepoWeb   string // a cloned repository's address: links to its other files point there
-	PieceSize int    // characters per translated piece (default 2400)
+	PieceSize int    // characters per translated piece (default 2400, less for a small context)
+	// Budget is how many characters of material one request may carry
+	// (ai.Client.InputBudget: the model's context less the reply and the
+	// instructions); 0 means 9,000. Glossary and frame requests are cut to
+	// it, so a guide of any length fits a small context.
+	Budget int
 }
 
 // Deps are what Build works with.
@@ -100,8 +106,13 @@ type builder struct {
 // Build makes the guide. It can be stopped and run again with the same
 // options: what is done is kept (manifest.json) and the work goes on.
 func Build(ctx context.Context, opt Options, deps Deps) (Result, error) {
+	if opt.Budget <= 0 {
+		opt.Budget = 9000
+	}
 	if opt.PieceSize <= 0 {
-		opt.PieceSize = 2400
+		// the piece, the end of the previous one and the glossary terms go
+		// in, the translation comes out: a third of the budget each
+		opt.PieceSize = min(2400, max(600, opt.Budget/3))
 	}
 	if deps.Now == nil {
 		deps.Now = time.Now
@@ -671,20 +682,32 @@ func (b *builder) glossaries(ctx context.Context) error {
 	if b.deps.AskJSON == nil {
 		return nil
 	}
+	chunk := min(b.opt.Budget, 9000)
 	for _, from := range []string{"en", "ru", ""} {
-		var sample strings.Builder
+		var srcs []string
 		for _, c := range b.m.Chapters {
 			if c.Err == "" && c.Lang == from {
-				sample.WriteString(Sample(b.readSrc(c), 2500))
-				sample.WriteString("\n\n")
-			}
-			if sample.Len() > 9000 {
-				break
+				srcs = append(srcs, b.readSrc(c))
 			}
 		}
-		if sample.Len() == 0 {
+		if len(srcs) == 0 {
 			continue
 		}
+		// every chapter has a say: the headings and the start of each,
+		// shorter when there are many, in requests that fit the context
+		// (at most six for the whole guide)
+		each := min(2500, max(600, chunk*6/len(srcs)))
+		var parts []string
+		var cur strings.Builder
+		for _, src := range srcs {
+			sm := Sample(src, each)
+			if cur.Len() > 0 && cur.Len()+len(sm) > chunk {
+				parts = append(parts, cur.String())
+				cur.Reset()
+			}
+			cur.WriteString(sm + "\n\n")
+		}
+		parts = append(parts, cur.String())
 		for _, to := range Langs {
 			if to == from {
 				continue
@@ -693,15 +716,34 @@ func (b *builder) glossaries(ctx context.Context) error {
 			if _, ok := b.m.Glossary[key]; ok {
 				continue
 			}
-			b.progress("glossary " + key)
-			terms, err := MakeGlossary(ctx, b.deps.AskJSON, sample.String(), from, to)
-			if err != nil {
-				if ctx.Err() != nil {
-					return err
+			var all []Term
+			seen := map[string]bool{}
+			for i, part := range parts {
+				name := "glossary " + key
+				if len(parts) > 1 {
+					name += fmt.Sprintf(" %d/%d", i+1, len(parts))
 				}
-				terms = []Term{} // go on without one
+				b.progress(name)
+				terms, err := MakeGlossary(ctx, b.deps.AskJSON, part, from, to)
+				if err != nil {
+					if ctx.Err() != nil {
+						return err
+					}
+					continue // go on with what the other parts give
+				}
+				// the first translation of a term stays: one term, one word
+				for _, t := range terms {
+					if k := strings.ToLower(t.Source); !seen[k] && len(all) < 300 {
+						seen[k] = true
+						all = append(all, t)
+					}
+				}
 			}
-			b.m.Glossary[key] = terms
+			sort.SliceStable(all, func(i, j int) bool { return len(all[i].Source) > len(all[j].Source) })
+			if all == nil {
+				all = []Term{}
+			}
+			b.m.Glossary[key] = all
 			b.save()
 		}
 	}
@@ -811,13 +853,25 @@ var frameSchema = map[string]any{
 	"additionalProperties": false,
 }
 
+var introSchema = map[string]any{
+	"type":                 "object",
+	"properties":           map[string]any{"intro": map[string]any{"type": "string"}},
+	"required":             []string{"intro"},
+	"additionalProperties": false,
+}
+
 // makeFrame asks for a short introduction and one sentence before each
-// chapter, in English, then translates them.
+// chapter, in English, then translates them. Chapters go to the model in
+// groups that fit its context; a guide of many chapters gets its
+// introduction from the titles and the lines written for them.
 func (b *builder) makeFrame(ctx context.Context) error {
 	if b.m.Frame["en"] != nil && b.m.Frame["ru"] != nil || b.deps.AskJSON == nil {
 		return nil
 	}
-	var sb strings.Builder
+	chunk := min(b.opt.Budget, 9000)
+	var groups [][]string
+	var cur []string
+	size := 0
 	for _, c := range b.m.Chapters {
 		if c.Err != "" {
 			continue
@@ -827,37 +881,99 @@ func (b *builder) makeFrame(ctx context.Context) error {
 		if r := []rune(body); len(r) > 500 {
 			body = string(r[:500]) + "…"
 		}
-		fmt.Fprintf(&sb, "%d. %s\n%s\n\n", c.N, b.title(c, "en"), body)
+		e := fmt.Sprintf("%s\n%s", b.title(c, "en"), body)
+		if len(cur) > 0 && (size+len(e) > chunk || len(cur) == 20) {
+			groups, cur, size = append(groups, cur), nil, 0
+		}
+		cur, size = append(cur, e), size+len(e)
 	}
-	sys := `You write the frame of a guide made of the articles listed: "intro" is 2–4 sentences on what the guide covers and who it is for; "leads" has exactly one sentence per article, in the same order, saying what the reader learns there. Write in English, plainly, without praise. Say only what the articles say.`
-	var f frame
-	if err := b.deps.AskJSON(ctx, sys, "Guide: "+b.m.Name+"\n\n"+sb.String(), frameSchema, &f); err != nil {
-		return err
+	if len(cur) > 0 {
+		groups = append(groups, cur)
 	}
-	b.m.Frame["en"] = &f
-	// Russian: translate intro and leads as one list, so they stay in order
-	var md strings.Builder
-	md.WriteString(f.Intro + "\n\n")
-	for _, l := range f.Leads {
-		md.WriteString("- " + strings.ReplaceAll(l, "\n", " ") + "\n")
+	list := func(g []string) string {
+		var sb strings.Builder
+		for i, e := range g {
+			fmt.Fprintf(&sb, "%d. %s\n\n", i+1, e)
+		}
+		return sb.String()
 	}
-	tr := &Translator{Ask: b.deps.Ask, Glossary: b.m.Glossary["en-ru"]}
-	out, _, err := tr.Piece(ctx, md.String(), "en", "ru", "")
-	if err != nil {
-		return err
-	}
-	ru := &frame{}
-	parts := strings.SplitN(strings.TrimSpace(out), "\n\n", 2)
-	ru.Intro = strings.TrimSpace(parts[0])
-	if len(parts) == 2 {
-		for _, l := range strings.Split(parts[1], "\n") {
-			if t := strings.TrimSpace(l); strings.HasPrefix(t, "- ") {
-				ru.Leads = append(ru.Leads, strings.TrimSpace(t[2:]))
+	f := &frame{}
+	if len(groups) == 1 {
+		sys := `You write the frame of a guide made of the articles listed: "intro" is 2–4 sentences on what the guide covers and who it is for; "leads" has exactly one sentence per article, in the same order, saying what the reader learns there. Write in English, plainly, without praise. Say only what the articles say.`
+		if err := b.deps.AskJSON(ctx, sys, "Guide: "+b.m.Name+"\n\n"+list(groups[0]), frameSchema, f); err != nil {
+			return err
+		}
+		if len(f.Leads) != len(groups[0]) {
+			f.Leads = nil // better none than the wrong ones
+		}
+	} else {
+		sys := `You write one sentence before each article of a guide: "leads" has exactly one sentence per article listed, in the same order, saying what the reader learns there; "intro" is one sentence on these articles. Write in English, plainly, without praise. Say only what the articles say.`
+		var titles strings.Builder
+		for gi, g := range groups {
+			b.progress(fmt.Sprintf("introduction %d/%d", gi+1, len(groups)))
+			var part frame
+			err := b.deps.AskJSON(ctx, sys, "Guide: "+b.m.Name+"\n\n"+list(g), frameSchema, &part)
+			if err != nil && ctx.Err() != nil {
+				return err
+			}
+			if err != nil || len(part.Leads) != len(g) {
+				part.Leads = make([]string, len(g))
+			}
+			f.Leads = append(f.Leads, part.Leads...)
+			for i, e := range g {
+				t, _, _ := strings.Cut(e, "\n")
+				fmt.Fprintf(&titles, "- %s: %s\n", t, part.Leads[i])
 			}
 		}
+		var in struct {
+			Intro string `json:"intro"`
+		}
+		sys = `You write the introduction of a guide made of the articles listed (title: what the reader learns): 2–4 sentences on what the guide covers and who it is for. Write in English, plainly, without praise. Say only what the list says.`
+		if err := b.deps.AskJSON(ctx, sys, "Guide: "+b.m.Name+"\n\n"+titles.String(), introSchema, &in); err != nil && ctx.Err() != nil {
+			return err
+		}
+		f.Intro = in.Intro
 	}
-	if len(ru.Leads) != len(f.Leads) {
-		ru.Leads = nil // better none than the wrong ones
+	b.m.Frame["en"] = f
+	// Russian: intro and leads translated as lists, so they stay in order,
+	// some twenty at a time
+	tr := &Translator{Ask: b.deps.Ask, Glossary: b.m.Glossary["en-ru"]}
+	ru := &frame{}
+	if f.Intro != "" {
+		out, _, err := tr.Piece(ctx, f.Intro, "en", "ru", "")
+		if err != nil {
+			return err
+		}
+		ru.Intro = strings.TrimSpace(out)
+	}
+	for i := 0; i < len(f.Leads); i += 20 {
+		g := f.Leads[i:min(i+20, len(f.Leads))]
+		var md strings.Builder
+		for _, l := range g {
+			if l == "" {
+				l = "—"
+			}
+			md.WriteString("- " + strings.ReplaceAll(l, "\n", " ") + "\n")
+		}
+		out, _, err := tr.Piece(ctx, md.String(), "en", "ru", "")
+		if err != nil {
+			return err
+		}
+		var got []string
+		for _, l := range strings.Split(out, "\n") {
+			if t := strings.TrimSpace(l); strings.HasPrefix(t, "- ") {
+				got = append(got, strings.TrimSpace(t[2:]))
+			}
+		}
+		if len(got) != len(g) {
+			got = make([]string, len(g)) // better none than the wrong ones
+		}
+		for k, l := range got {
+			if g[k] == "" || l == "—" {
+				got[k] = ""
+			}
+		}
+		ru.Leads = append(ru.Leads, got...)
 	}
 	b.m.Frame["ru"] = ru
 	b.save()
