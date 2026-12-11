@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -33,6 +34,7 @@ type semView struct {
 	qpre   string
 	ready  bool
 	hits   []semindex.Hit
+	words  []string // the question's words, to light up in the snippets
 	ctx    context.Context
 	cancel context.CancelFunc
 
@@ -100,19 +102,16 @@ func (a *App) showSemSearch(f vfs.FS, dir, root string, c *ai.Client) *semView {
 	v.status.Truncation = fyne.TextTruncateEllipsis
 	v.list = widget.NewList(func() int { return len(v.hits) },
 		func() fyne.CanvasObject {
-			name := widget.NewLabel("")
-			name.TextStyle.Bold = true
-			name.Truncation = fyne.TextTruncateEllipsis
-			snip := widget.NewLabel("")
-			snip.Truncation = fyne.TextTruncateEllipsis
-			snip.Importance = widget.LowImportance
-			return container.NewVBox(name, snip)
+			// one rich text per hit: name and score on the first line, the
+			// snippet right under it (two labels left a wide gap)
+			rt := widget.NewRichText()
+			rt.Truncation = fyne.TextTruncateEllipsis
+			return rt
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
-			h := v.hits[i]
-			box := o.(*fyne.Container)
-			box.Objects[0].(*widget.Label).SetText(fmt.Sprintf("%s   %.0f%%", h.Rel, h.Score*100))
-			box.Objects[1].(*widget.Label).SetText(h.Snippet)
+			rt := o.(*widget.RichText)
+			rt.Segments = hitSegments(v.hits[i], v.words)
+			rt.Refresh()
 		})
 	v.list.OnSelected = func(i widget.ListItemID) { v.open(i) }
 	fr.SetContent(container.NewBorder(container.NewVBox(header, v.query, v.status), nil, nil, nil, v.list))
@@ -176,6 +175,7 @@ func (v *semView) search() {
 				return
 			}
 			v.hits = v.ix.Search(vecs[0], 50)
+			v.words = queryWords(q)
 			v.list.UnselectAll()
 			v.list.Refresh()
 			v.list.ScrollToTop()
@@ -195,4 +195,91 @@ func (v *semView) open(i int) {
 	p.showFiles()
 	p.navigate(v.f, v.f.Parent(full), nil, parts[len(parts)-1])
 	p.focus()
+}
+
+// hitSegments lays out one hit: the file and its score, then the snippet
+// with the words that look like the question's words lit up.
+func hitSegments(h semindex.Hit, words []string) []widget.RichTextSegment {
+	segs := []widget.RichTextSegment{
+		&widget.TextSegment{Text: h.Rel + "   ", Style: widget.RichTextStyle{Inline: true, TextStyle: fyne.TextStyle{Bold: true}}},
+		&widget.TextSegment{Text: fmt.Sprintf("%.0f%%", h.Score*100), Style: widget.RichTextStyle{ColorName: theme.ColorNamePrimary, TextStyle: fyne.TextStyle{Bold: true}}},
+	}
+	plain := widget.RichTextStyle{Inline: true, SizeName: theme.SizeNameCaptionText}
+	lit := widget.RichTextStyle{Inline: true, SizeName: theme.SizeNameCaptionText, ColorName: theme.ColorNamePrimary, TextStyle: fyne.TextStyle{Bold: true}}
+	var run strings.Builder
+	flush := func() {
+		if run.Len() > 0 {
+			segs = append(segs, &widget.TextSegment{Text: run.String(), Style: plain})
+			run.Reset()
+		}
+	}
+	for _, part := range splitWords(h.Snippet) {
+		if matchesWord(part, words) {
+			flush()
+			segs = append(segs, &widget.TextSegment{Text: part, Style: lit})
+		} else {
+			run.WriteString(part)
+		}
+	}
+	flush()
+	if len(segs) == 2 {
+		segs = append(segs, &widget.TextSegment{Text: " ", Style: plain})
+	}
+	return segs
+}
+
+// splitWords cuts text into words and the runs between them, keeping all.
+func splitWords(t string) []string {
+	var out []string
+	start, inWord := 0, false
+	for i, r := range t {
+		w := unicode.IsLetter(r) || unicode.IsDigit(r)
+		if i > 0 && w != inWord {
+			out = append(out, t[start:i])
+			start = i
+		}
+		inWord = w
+	}
+	if start < len(t) {
+		out = append(out, t[start:])
+	}
+	return out
+}
+
+var stopWords = map[string]bool{
+	"the": true, "and": true, "for": true, "with": true, "where": true, "what": true, "which": true, "who": true, "how": true,
+	"that": true, "this": true, "from": true, "about": true, "are": true, "was": true, "can": true, "find": true, "file": true, "files": true,
+	"где": true, "что": true, "как": true, "это": true, "для": true, "или": true, "файл": true, "файлы": true, "найди": true, "про": true,
+}
+
+// queryWords keeps the question's words worth lighting up.
+func queryWords(q string) []string {
+	var out []string
+	for _, w := range splitWords(strings.ToLower(q)) {
+		r := []rune(w)
+		if len(r) >= 3 && unicode.IsLetter(r[0]) && !stopWords[w] {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// matchesWord says whether a snippet word looks like one of the question's
+// words: the same beginning, so "rent" lights up "rental" and "pay" "pays".
+func matchesWord(part string, words []string) bool {
+	p := []rune(strings.ToLower(part))
+	if len(p) < 3 || !unicode.IsLetter(p[0]) {
+		return false
+	}
+	for _, w := range words {
+		q := []rune(w)
+		n := 0
+		for n < len(p) && n < len(q) && p[n] == q[n] {
+			n++
+		}
+		if n == len(q) || n >= 5 || (n >= 4 && n >= len(p)) {
+			return true
+		}
+	}
+	return false
 }

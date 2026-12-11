@@ -13,11 +13,15 @@ import (
 	"strings"
 	"testing"
 
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+
 	"twinfm/internal/ai"
 	"twinfm/internal/ai/aitest"
 	"twinfm/internal/containers"
 	"twinfm/internal/containers/containerstest"
 	"twinfm/internal/ops"
+	"twinfm/internal/semindex"
 	"twinfm/internal/vfs"
 	"twinfm/internal/vms"
 )
@@ -497,5 +501,31 @@ func TestTaskLang(t *testing.T) {
 		if got := taskLang(task); got != want {
 			t.Errorf("taskLang(%q) = %q, want %q", task, got, want)
 		}
+	}
+}
+
+func TestHitSegments(t *testing.T) {
+	words := queryWords("where do I pay the monthly rent")
+	h := semindex.Hit{Rel: "docs/rent-contract.txt", Score: 0.7, Snippet: "Apartment rental agreement. The tenant pays 900 EUR on the 5th of every month."}
+	var lit []string
+	var all strings.Builder
+	for _, s := range hitSegments(h, words) {
+		ts := s.(*widget.TextSegment)
+		all.WriteString(ts.Text)
+		if ts.Style.ColorName == theme.ColorNamePrimary && ts.Style.SizeName != "" {
+			lit = append(lit, ts.Text)
+		}
+	}
+	if got := strings.Join(lit, ","); got != "rental,pays,month" {
+		t.Errorf("lit %q", got)
+	}
+	if all.String() != h.Rel+"   70%"+h.Snippet {
+		t.Errorf("text %q", all.String())
+	}
+	if got := strings.Join(queryWords("где договор аренды квартиры"), ","); got != "договор,аренды,квартиры" {
+		t.Errorf("ru words %q", got)
+	}
+	if !matchesWord("аренду", queryWords("аренда")) || matchesWord("arena", queryWords("rent")) {
+		t.Error("ru stem or false match")
 	}
 }
