@@ -38,7 +38,8 @@ Fixed on the way: db46ca0, 4439a75, c31a46b, 85294c6, b6f5fc7 (and the flaky tes
     - note: git for Windows finds `~/.gitconfig` through HOMEDRIVE / HOMEPATH when HOME is not set
   - Claude: Ctrl+I on a folder (sends its listing, not the files), on a selection of two files, and "Write with Claude" in the commit dialog, with the consent dialog each time
   - Project tasks: Ctrl+Enter in a pwsh terminal tab runs `Set-Location -LiteralPath …; npm run …`; the shell picker applies to new tabs
-  - Still not checked: a real USB drive for Devices → E (none here); starting / stopping a Windows service (UAC)
+  - Services: starting and stopping a real service (PerfHost) from the view works through the elevated PowerShell; the state and the dot update, Stop asks first. This laptop elevates admins without a prompt (ConsentPromptBehaviorAdmin = 0), so the UAC window itself was not seen
+  - Still not checked: a real USB drive for Devices → E (none here)
 
 ## Checked on Windows (kraens, Windows 11 26300, 150 % display, 2026-12-10)
 
