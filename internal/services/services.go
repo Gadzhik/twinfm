@@ -1,5 +1,6 @@
 // Package services drives systemd services through systemctl and
-// journalctl.
+// journalctl, and on Windows the Service Control Manager's services, with
+// the event log for their journal.
 package services
 
 import (
@@ -18,6 +19,7 @@ type Manager struct {
 	User      bool // the user's services (systemctl --user)
 	systemctl string
 	journal   string
+	scm       bool // Windows: the Service Control Manager
 }
 
 // TestSystemctl and TestJournalctl, when set, replace the commands (tests).
@@ -25,6 +27,9 @@ var TestSystemctl, TestJournalctl string
 
 // Find returns a manager when systemctl is there.
 func Find(user bool) (Manager, bool) {
+	if native && TestSystemctl == "" {
+		return findNative(user)
+	}
 	m := Manager{User: user, systemctl: TestSystemctl, journal: TestJournalctl}
 	if m.systemctl == "" {
 		p, err := exec.LookPath("systemctl")
@@ -90,6 +95,9 @@ func (m Manager) run(ctx context.Context, args ...string) ([]byte, error) {
 // ones, then the rest, each by name. Unit files never loaded (installed
 // but disabled) are in the list too.
 func (m Manager) List(ctx context.Context) ([]Service, error) {
+	if m.scm {
+		return listNative(ctx)
+	}
 	out, err := m.run(ctx, "list-units", "--type=service", "--all", "--output=json", "--no-pager")
 	if err != nil {
 		return nil, err
@@ -152,6 +160,9 @@ func (m Manager) Do(ctx context.Context, verb, unit string) error {
 	default:
 		return errors.New("unknown service action " + verb)
 	}
+	if m.scm {
+		return doNative(ctx, verb, unit)
+	}
 	_, err := m.run(ctx, verb, unit)
 	return err
 }
@@ -159,6 +170,9 @@ func (m Manager) Do(ctx context.Context, verb, unit string) error {
 // Status is `systemctl status` of the unit (its exit code is not an error:
 // it is 3 for a stopped service).
 func (m Manager) Status(ctx context.Context, unit string) string {
+	if m.scm {
+		return statusNative(ctx, unit)
+	}
 	out, _ := m.command(ctx, m.systemctl, m.args("status", "--no-pager", "--full", "--lines=0", unit)...).CombinedOutput()
 	return string(out)
 }
@@ -178,6 +192,10 @@ func (m Manager) journalArgs(unit string, lines int, follow bool) []string {
 
 // Journal returns the last lines of the unit's journal.
 func (m Manager) Journal(ctx context.Context, unit string, lines int) (string, error) {
+	if m.scm {
+		out, err := m.command(ctx, "powershell.exe", eventArgs(unit, lines, false)...).Output()
+		return string(out), err
+	}
 	out, err := m.command(ctx, m.journal, m.journalArgs(unit, lines, false)...).CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("journalctl: %v", err)
@@ -187,7 +205,29 @@ func (m Manager) Journal(ctx context.Context, unit string, lines int) (string, e
 
 // FollowJournal is `journalctl -f` for the unit; the caller runs it.
 func (m Manager) FollowJournal(ctx context.Context, unit string, lines int) *exec.Cmd {
+	if m.scm {
+		return m.command(ctx, "powershell.exe", eventArgs(unit, lines, true)...)
+	}
 	return m.command(ctx, m.journal, m.journalArgs(unit, lines, true)...)
+}
+
+// Windows tells whether these are Windows services (no systemd journal:
+// the event log).
+func (m Manager) Windows() bool { return m.scm }
+
+// StatusTitle and JournalTitle name the status and the journal of unit.
+func (m Manager) StatusTitle(unit string) string {
+	if m.scm {
+		return "Service " + unit
+	}
+	return "systemctl status " + unit
+}
+
+func (m Manager) JournalTitle(unit string) string {
+	if m.scm {
+		return "Event log: " + unit
+	}
+	return "journalctl -u " + unit
 }
 
 // JournalQuery picks lines of the whole journal.

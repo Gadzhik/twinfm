@@ -1,6 +1,7 @@
 // Package devices lists disks and partitions (lsblk) and mounts,
 // unmounts and powers off removable ones through udisks (udisksctl), as
-// the logged-in user without root.
+// the logged-in user without root. On Windows it lists the disks and
+// their drive letters and ejects removable ones ("Safely remove").
 package devices
 
 import (
@@ -24,6 +25,7 @@ type Device struct {
 	Name      string // sdb1
 	Type      string // disk, part, crypt, lvm, rom, loop
 	Size      int64
+	Free      int64  // free space of a mounted file system (0: not known)
 	FSType    string // vfat, ext4, crypto_LUKS, swap…
 	Label     string
 	UUID      string
@@ -97,8 +99,20 @@ func udisksctl() string {
 	return "udisksctl"
 }
 
-// Have tells whether lsblk is here (Linux).
+// useNative tells whether the system's own calls list the devices
+// (Windows) rather than lsblk.
+func useNative() bool { return native && TestLsblk == "" }
+
+// CanMount tells whether volumes are mounted and unmounted by hand here:
+// not on Windows, which mounts them itself.
+func CanMount() bool { return !useNative() }
+
+// Have tells whether devices can be listed: lsblk is here (Linux), or
+// Windows.
 func Have() bool {
+	if useNative() {
+		return true
+	}
 	_, err := exec.LookPath(lsblk())
 	return err == nil
 }
@@ -106,6 +120,9 @@ func Have() bool {
 // List returns the devices, each disk followed by what is on it. Empty
 // loop devices, zram and RAM disks are left out.
 func List(ctx context.Context) ([]Device, error) {
+	if useNative() {
+		return listNative(ctx)
+	}
 	out, err := run(ctx, lsblk(), "-J", "-b", "-o", "NAME,PATH,TYPE,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS,RM,HOTPLUG,RO,MODEL,TRAN")
 	if err != nil {
 		return nil, err
@@ -157,6 +174,9 @@ var mountedAt = regexp.MustCompile(`(?m)Mounted \S+ at (.+?)\.?\s*$`)
 
 // Mount mounts the device under /run/media and returns where.
 func Mount(ctx context.Context, dev string) (string, error) {
+	if useNative() {
+		return mountNative(ctx, dev)
+	}
 	out, err := run(ctx, udisksctl(), "mount", "--no-user-interaction", "-b", dev)
 	if err != nil {
 		return "", err
@@ -169,6 +189,9 @@ func Mount(ctx context.Context, dev string) (string, error) {
 
 // Unmount unmounts the device.
 func Unmount(ctx context.Context, dev string) error {
+	if useNative() {
+		return unmountNative(ctx, dev)
+	}
 	_, err := run(ctx, udisksctl(), "unmount", "--no-user-interaction", "-b", dev)
 	return err
 }
@@ -176,6 +199,9 @@ func Unmount(ctx context.Context, dev string) error {
 // Eject unmounts everything on the disk, then powers it off so that it
 // can be pulled out.
 func Eject(ctx context.Context, all []Device, disk string) error {
+	if useNative() {
+		return ejectNative(ctx, all, disk)
+	}
 	for _, d := range all {
 		if d.Disk == disk && d.Mounted() {
 			for _, m := range d.Mounts {

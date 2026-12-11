@@ -26,7 +26,7 @@ func (a *App) showJournal() {
 	p := a.activePanel()
 	remote, isRemote := p.tab().fs.(vfs.Runner)
 	mgr, ok := services.Find(false)
-	if !ok && !isRemote {
+	if (!ok || mgr.Windows()) && !isRemote { // Windows: the event log of a service is in the Services view
 		a.info(tr("System journal"), tr("journalctl was not found: the journal is shown for Linux with systemd."))
 		return
 	}

@@ -41,7 +41,7 @@ type svcView struct {
 func (a *App) showServices() {
 	mgr, ok := services.Find(false)
 	if !ok {
-		a.info(tr("Services"), tr("systemctl was not found: services are shown for Linux with systemd."))
+		a.info(tr("Services"), tr("systemctl was not found: services are shown for Linux with systemd, and for Windows."))
 		return
 	}
 	a.openServices(mgr)
@@ -61,6 +61,9 @@ func (a *App) openServices(mgr services.Manager) *svcView {
 		return b
 	}
 	scope := btn(tr("System / user (Ctrl+U)"), theme.AccountIcon(), v.toggleScope)
+	if _, ok := services.Find(!mgr.User); !ok { // Windows: one list
+		scope.Hide()
+	}
 	header, title := docHeader("",
 		scope,
 		btn("", theme.MediaPlayIcon(), v.startStop),
@@ -137,6 +140,10 @@ func (a *App) openServices(mgr services.Manager) *svcView {
 }
 
 func (v *svcView) setTitle() {
+	if v.mgr.Windows() {
+		v.title.SetText(tr("Services — Windows"))
+		return
+	}
 	if v.mgr.User {
 		v.title.SetText(tr("Services — user"))
 	} else {
@@ -297,6 +304,10 @@ func (v *svcView) updateStatus() {
 	if v.busy != "" {
 		s += "   " + v.busy
 	}
+	if v.mgr.Windows() {
+		v.status.SetText(s + "   " + tr("type to filter   Enter: event log   F3: status   Ctrl+S: start / stop   Ctrl+R: restart   Ctrl+E: automatic / manual start   Ctrl+I: ask Claude"))
+		return
+	}
 	v.status.SetText(s + "   " + tr("type to filter   Enter: journal   F3: status   Ctrl+S: start / stop   Ctrl+R: restart   Ctrl+E: enable / disable   Ctrl+I: ask Claude"))
 }
 
@@ -348,8 +359,8 @@ func (v *svcView) enableDisable() {
 	}
 	switch s.Enabled {
 	case "enabled":
-		v.do("disable")
-	case "disabled":
+		v.do("disable") // Windows: manual start
+	case "disabled", "manual": // manual: Windows, to automatic start
 		v.do("enable")
 	default:
 		v.a.info(tr("Services"), fmt.Sprintf(tr("%s is %q: it is started by other units, not enabled or disabled itself."), s.Name(), s.Enabled))
@@ -362,7 +373,7 @@ func (v *svcView) journal() *logView {
 		return nil
 	}
 	mgr := v.mgr
-	return v.a.showCommandLog("journalctl -u "+s.Unit, s.Name(),
+	return v.a.showCommandLog(mgr.JournalTitle(s.Unit), s.Name(),
 		func(ctx context.Context) *exec.Cmd { return mgr.FollowJournal(ctx, s.Unit, 1000) })
 }
 
@@ -374,7 +385,7 @@ func (v *svcView) showStatus() {
 	mgr := v.mgr
 	go func() {
 		st := mgr.Status(v.ctx, s.Unit)
-		uiDo(func() { v.a.showText("systemctl status "+s.Unit, st) })
+		uiDo(func() { v.a.showText(mgr.StatusTitle(s.Unit), st) })
 	}()
 }
 

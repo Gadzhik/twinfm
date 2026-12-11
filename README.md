@@ -10,7 +10,7 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 - **Jump anywhere** (Ctrl+P): folders you use, ranked by how often and how recently you opened them (type `proj aur` for `~/Projects/aurora`), bookmarks, tabs and paths. **Ctrl+Shift+P** runs any command by name
 - **Claude (AI)**: ask about files, folders and logs (Ctrl+I) and get the answer in the other panel; type `? task in plain words` in the command line and Claude proposes the command (you see it and decide); Claude writes commit messages from your changes. Uses the Anthropic API with your account, and asks before anything is sent
 - **Containers** (Ctrl+Shift+O): Docker or Podman containers in a panel; start, stop, restart, remove, open a shell inside, follow the log, ask Claude what is wrong
-- **Services** (Ctrl+Shift+Y, Linux): systemd services with a filter; start, stop, restart, enable, the status and the journal live, ask Claude why one failed
+- **Services** (Ctrl+Shift+Y): systemd services on Linux, the Service Control Manager's on Windows, with a filter; start, stop, restart, enable (on Windows: automatic or manual start; Windows asks for an administrator when one is needed), the status and the journal live (on Windows the service's events from the System and Application logs), ask Claude why one failed
 - **Processes** (Ctrl+Shift+E): CPU, memory, listening ports and command lines; filter by `:port` to see who holds it, end or kill, ask Claude what a process is
 - **Pictures**: EXIF orientation respected, EXIF data (I in the viewer), batch resize/convert/rotate (Alt+Shift+P)
 - **Batch rename by description**: tell Claude how to name the files, check the preview, rename
@@ -26,7 +26,7 @@ A fast, keyboard-first **dual-pane file manager** for **Linux and Windows**, wri
 - **SQLite browser** (F3 on a database): tables, a query field, and questions in plain words that Claude turns into SQL; never writes to the file
 - **JSON / YAML / TOML as a tree** in the viewer, with the path of any value to copy
 - **Archives**: zip, 7z and tar.gz made with Alt+F5, zip and 7z with an AES-256 password; protected zip, 7z and rar opened with their password
-- **Devices**: disks and USB drives, mount / unmount / eject through udisks (Alt+Shift+D, Linux)
+- **Devices** (Alt+Shift+D): disks and USB drives; on Linux mount / unmount / eject through udisks, on Windows the drive letters with their labels, file systems and free space, and "Safely remove" (E) for USB drives, disc images and CDs
 - **Follow logs** (Shift+F3) like `tail -f`, several files at once, with errors and warnings in colour, a text and a level filter, pause and rotation noticed; the **system journal** (Alt+Shift+J), here or on an SFTP server
 - **Cloud storage** (Ctrl+Shift+N): Google Drive, OneDrive, Dropbox, S3 and the other clouds of [rclone](https://rclone.org) open as folders — copy, view, rename and delete as on a disk
 - **English and Russian** interface (View → Language; the system language by default)

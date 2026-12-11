@@ -943,5 +943,13 @@
  "↑/↓ PgUp/PgDn Home/End: scroll   F11: both panels   Esc: close": "↑/↓ PgUp/PgDn Home/End: прокрутка   F11: на обе панели   Esc: закрыть",
  "↑/↓ select   Space: pause / resume   Del: cancel   Ctrl+↑/↓: reorder queue   Esc: close": "↑/↓ выбор   Пробел: пауза / продолжить   Del: отменить   Ctrl+↑/↓: порядок очереди   Esc: закрыть",
  "☁ Cloud storage…": "☁ Облачные хранилища…",
- "🏠 Home": "🏠 Домашняя папка"
+ "🏠 Home": "🏠 Домашняя папка",
+ "lsblk was not found: devices are shown for Linux and Windows.": "lsblk не найден: устройства показываются для Linux и Windows.",
+ "%s, %s free": "%s, свободно %s",
+ "Enter: open   E: safely remove   Ctrl+I: ask Claude   Esc: close": "Enter: открыть   E: безопасно извлечь   Ctrl+I: спросить Claude   Esc: закрыть",
+ "%s is not ready: no disc or card in it, or a file system Windows does not read.": "%s не готов: в нём нет диска или карты, или файловую систему Windows не читает.",
+ "systemctl was not found: services are shown for Linux with systemd, and for Windows.": "systemctl не найден: сервисы показываются для Linux с systemd и для Windows.",
+ "Services — Windows": "Сервисы — Windows",
+ "type to filter   Enter: event log   F3: status   Ctrl+S: start / stop   Ctrl+R: restart   Ctrl+E: automatic / manual start   Ctrl+I: ask Claude": "буквы — фильтр   Enter: журнал событий   F3: состояние   Ctrl+S: запустить / остановить   Ctrl+R: перезапустить   Ctrl+E: автоматический / ручной запуск   Ctrl+I: спросить Claude",
+ "Services (systemd, Windows)": "Сервисы (systemd, Windows)"
 }

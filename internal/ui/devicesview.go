@@ -34,7 +34,7 @@ type devView struct {
 // showDevices opens the disks and partitions in the other panel.
 func (a *App) showDevices() *devView {
 	if !devices.Have() {
-		a.info(tr("Devices"), tr("lsblk was not found: devices are shown for Linux."))
+		a.info(tr("Devices"), tr("lsblk was not found: devices are shown for Linux and Windows."))
 		return nil
 	}
 	v := &devView{a: a}
@@ -49,10 +49,16 @@ func (a *App) showDevices() *devView {
 		b.Importance = widget.LowImportance
 		return b
 	}
+	mountB := btn(tr("Mount (M)"), theme.LoginIcon(), func() { v.mount(false) })
+	unmountB := btn(tr("Unmount (U)"), theme.LogoutIcon(), v.unmount)
+	if !devices.CanMount() { // Windows mounts volumes itself
+		mountB.Hide()
+		unmountB.Hide()
+	}
 	header, _ := docHeader(tr("Devices"),
 		btn(tr("Open (Enter)"), theme.FolderOpenIcon(), v.open),
-		btn(tr("Mount (M)"), theme.LoginIcon(), func() { v.mount(false) }),
-		btn(tr("Unmount (U)"), theme.LogoutIcon(), v.unmount),
+		mountB,
+		unmountB,
 		btn(tr("Eject (E)"), theme.UploadIcon(), v.eject),
 		btn("Claude", theme.QuestionIcon(), func() { v.askClaude() }),
 		btn("", theme.ViewRefreshIcon(), func() { go v.load() }),
@@ -66,7 +72,8 @@ func (a *App) showDevices() *devView {
 				l.Truncation = fyne.TextTruncateEllipsis
 				return l
 			}
-			return container.NewGridWithColumns(2, lbl(true), container.NewGridWithColumns(3, lbl(false), lbl(false), lbl(false)))
+			// size and free space need the most room: "952.1 GB, 106.3 GB free"
+			return container.NewGridWithColumns(2, lbl(true), container.New(colsLayout{shares: []float32{0.5, 0.25, 0.25}}, lbl(false), lbl(false), lbl(false)))
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if i >= len(v.items) {
@@ -77,7 +84,11 @@ func (a *App) showDevices() *devView {
 			right := g.Objects[1].(*fyne.Container)
 			name := g.Objects[0].(*widget.Label)
 			name.SetText(strings.Repeat("    ", d.Depth) + devName(d))
-			right.Objects[0].(*widget.Label).SetText(humanSize(d.Size))
+			size := humanSize(d.Size)
+			if d.Free > 0 {
+				size = fmt.Sprintf(tr("%s, %s free"), size, humanSize(d.Free))
+			}
+			right.Objects[0].(*widget.Label).SetText(size)
 			fs := right.Objects[1].(*widget.Label)
 			fs.SetText(strings.TrimSpace(d.FSType + "  " + d.Label))
 			mp := right.Objects[2].(*widget.Label)
@@ -103,9 +114,13 @@ func (a *App) showDevices() *devView {
 	fr.onRune = func(r rune) {
 		switch r {
 		case 'm', 'M', 'ь', 'Ь':
-			v.mount(false)
+			if devices.CanMount() {
+				v.mount(false)
+			}
 		case 'u', 'U', 'г', 'Г':
-			v.unmount()
+			if devices.CanMount() {
+				v.unmount()
+			}
 		case 'e', 'E', 'у', 'У':
 			v.eject()
 		}
@@ -225,7 +240,11 @@ func (v *devView) updateStatus() {
 			}
 			s += "   ·   "
 		}
-		s += tr("Enter: open (mounts first)   M: mount   U: unmount   E: eject   Ctrl+I: ask Claude   Esc: close")
+		if devices.CanMount() {
+			s += tr("Enter: open (mounts first)   M: mount   U: unmount   E: eject   Ctrl+I: ask Claude   Esc: close")
+		} else {
+			s += tr("Enter: open   E: safely remove   Ctrl+I: ask Claude   Esc: close")
+		}
 	}
 	v.status.SetText(s)
 }
@@ -287,6 +306,11 @@ func (v *devView) mount(thenOpen bool) {
 	case d.Mounted():
 		if thenOpen {
 			v.openAt(d.MountPoint())
+		}
+		return
+	case !devices.CanMount():
+		if d.Type != "disk" {
+			v.a.info(tr("Devices"), fmt.Sprintf(tr("%s is not ready: no disc or card in it, or a file system Windows does not read."), d.Name))
 		}
 		return
 	case !d.Mountable():
@@ -351,8 +375,12 @@ func (v *devView) eject() {
 	if !ok {
 		return
 	}
-	if !d.Removable {
-		v.a.info(tr("Devices"), fmt.Sprintf(tr("%s is not a removable device: it is not ejected."), d.Disk))
+	if !d.Removable || d.Disk == "" {
+		name := d.Disk
+		if name == "" {
+			name = d.Name
+		}
+		v.a.info(tr("Devices"), fmt.Sprintf(tr("%s is not a removable device: it is not ejected."), name))
 		return
 	}
 	all := append([]devices.Device(nil), v.items...)
