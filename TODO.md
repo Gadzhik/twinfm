@@ -61,6 +61,49 @@ Everything below works on Windows; the bugs found are fixed in 3483614.
   - fixed: Ctrl+Shift+P ranked "Open with default app" above "Find duplicates" for "dup"
   - first start of a downloaded copy (Zone.Identifier = Internet), started through the shell: Windows shows "Open File – Security Warning: The publisher could not be verified … Publisher: Unknown Publisher". Signing removes the "Unknown Publisher"; SmartScreen's blue "Windows protected your PC" window depends on reputation and was not shown in this test
 
+## Linux (for the Linux machine): round 3 counterparts
+
+Round 3 (2026-12-11, kraens) added local models, new AI features and virtual
+machines, built and checked on Windows. Each item below is the Linux side of
+it: check it, and where it says "add", write the Linux part. Take items into
+"In progress" as usual.
+
+### Local models on Linux
+- [ ] **Ollama as a systemd service**: TwinFM's settings → Local model → Ollama → Refresh / Test with the `ollama` service (`/v1`, `/api/ps`, `/api/show`); qwen3 thinking ("… is thinking", no thoughts in the answer)
+- [ ] **add**: the "model is in main memory" hint (`slowHint` in `internal/ui/ai.go`) says "Ollama: Settings → Context length", which is the Windows/macOS app. On Linux say how: `sudo systemctl edit ollama` → `Environment="OLLAMA_CONTEXT_LENGTH=16384"`, plus `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` (what fixed it on the Windows laptop: qwen3:4b went from 43 GB / 86 % CPU to 4 GB / 100 % GPU, a script from >8 min to 73 s). Same for a user-run `ollama serve`
+- [ ] **LM Studio on Linux** (AppImage, `lms server start`): presets, model list (`/api/v0/models`), JIT loading of a model that is not loaded
+- [ ] Live tests on the Linux machine: `TWINFM_LIVE_LOCAL=http://127.0.0.1:11434/v1 TWINFM_LIVE_MODEL=<model> go test -run 'TestLiveLocal|TestLiveAIFeatures' ./internal/ai ./internal/ui`; `TWINFM_LIVE_EMBED=nomic-embed-text go test -run TestLive ./internal/semindex` (`ollama pull nomic-embed-text` first)
+- [ ] A server on another machine (e.g. the Windows laptop's Ollama exposed on the LAN): the consent dialog names the server; nothing goes without it
+
+### The new AI features on Linux
+- [ ] **Summary in quick view** (Alt+Shift+I): text, pictures, folders; the cache follows the cursor
+- [ ] **Pictures with a vision model**: Ctrl+I on photos, batch rename by what is in them; HEIC/WebP if `pics` reads them on Linux
+- [ ] **Write a script** (Alt+Shift+W): the default language on Linux should be Bash (`aiscript.go` picks by `runtime.GOOS`): check; saved with mode 755; "Run" in the embedded terminal (bash, zsh, fish: `runInTerminal` uses the shell's cd command); `python3` found; on an SFTP panel "Run on the server"
+- [ ] **Organize files** (Alt+Shift+O): "to the trash" goes through the freedesktop trash (`platform.trashFreedesktop`): files on another mount go to `<mount>/.Trash-<uid>`, restorable from the desktop's trash; on a panel over SFTP the trash is refused (only local folders)
+- [ ] **Search by meaning** (Alt+Shift+F): the index in `~/.cache/twinfm/semindex` (`XDG_CACHE_HOME` honoured); a home folder with thousands of files (the 5000-file limit; `node_modules`, `.git`, `target` skipped); PDFs through go-fitz; **add** skipping `~/.local/share/Trash` and mounted network folders (`/proc/self/mountinfo`: nfs, cifs, fuse.sshfs) unless the search starts inside one
+- [ ] `docker://name/path` and `podman://name/path` in the address bar with rootless Podman and with Docker; F1 → User guide
+
+### Virtual machines on Linux (Alt+Shift+V, `internal/vms`)
+- [ ] **libvirt**: `virsh list --all` sees only `qemu:///session` for a user; the machines of virt-manager are in `qemu:///system`. **add**: list both (`virsh -c qemu:///system`), say when the user is not in the `libvirt` group, and do start / stop / save on the system connection through polkit (as systemctl does) or `pkexec`, the counterpart of Windows' Ctrl+H (UAC). Connect with `virt-viewer -c qemu:///system <name>` or `virt-manager --show-domain-console`
+- [ ] **VirtualBox** on Linux (`VBoxManage`): list, start (gui), ACPI shutdown, save state
+- [ ] **add**: **Incus / LXD** (`incus list --format json`, `lxc list`): system containers and VMs; start / stop; a shell in the terminal (`incus exec <name> -- bash`); **files in the panel** through `incus file pull/push`, like the container FS of Docker (`internal/containers/files.go`); this is what Ctrl+O does for WSL on Windows
+- [ ] **add**: **Multipass** (`multipass list --format json`), **Vagrant** (`vagrant global-status`), **GNOME Boxes** (it is libvirt session), **Podman machines** (`podman machine list --format json`)
+- [ ] **add** (idea): open a stopped VM's disk read-only as a folder with `guestmount --ro` (libguestfs) when it is installed
+- [ ] Ctrl+I on the list with a local model
+
+### Processes, services, devices: Linux additions
+The Windows work made these better on Windows; on Linux they were already there, but a file manager can do more with them:
+- [ ] **Processes as folders** (add): Enter on a process could open `/proc/<pid>/` as a read-only folder: `cwd` and `root` as links you can follow, `fd/` (its open files, each a link to the file: F3 views it, G goes to it), `environ` and `cmdline` shown as text (NUL → newline), `status`, `maps`, `limits`, `cgroup`. Today Enter opens the program's folder: keep that on another key (e.g. Alt+Enter) or the other way round
+- [ ] **add**: F3 on a process shows its systemd unit (from `/proc/<pid>/cgroup`) with a jump to it in the Services view; the open files and sockets (who holds this file / this mount busy: the answer to "cannot unmount, target is busy" in Devices)
+- [ ] **add**: signals (SIGHUP to reload, SIGSTOP / SIGCONT to pause and resume), `renice`, and ending another user's process through `pkexec kill` after asking (Windows does the same through UAC)
+- [ ] **add**: the ports column for other users' processes needs root: say so, as Windows' Hyper-V list does
+- [ ] Services: the system's units started / stopped through polkit with the desktop's password dialog when TwinFM is not started from a terminal (check there is no hang without a polkit agent: a minimal i3 / sway session)
+- [ ] Devices: eject while a process keeps the drive busy: name the process (`/proc/*/fd` and `/proc/*/cwd` under the mount point), as Windows names it
+
+### Docs and screenshots for Linux
+- [ ] Linux screenshots like the Windows ones (no personal data: panels on `/usr/share`, user names blurred): Services (systemd), local AI settings with Ollama + an answer, Devices (lsblk), Processes, Virtual machines (libvirt / Incus)
+- [ ] The guide's "Local models" section: Ollama on Linux (systemd service, the environment above) and LM Studio's AppImage; the VMs section: libvirt groups and polkit
+
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
