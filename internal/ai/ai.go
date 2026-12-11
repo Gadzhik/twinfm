@@ -1,4 +1,5 @@
-// Package ai talks to Claude through the Anthropic API.
+// Package ai talks to Claude through the Anthropic API, or to a local
+// model (LM Studio, Ollama…) through the OpenAI-compatible API (local.go).
 //
 // Credentials, first match wins: the key given to New (TwinFM keeps it in
 // the system keyring), then what the SDK finds by itself: ANTHROPIC_API_KEY,
@@ -7,6 +8,7 @@ package ai
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,16 +36,69 @@ var (
 	ErrBusy    = errors.New("the Anthropic API is overloaded")
 )
 
-// Turn is one message of a conversation.
+// Turn is one message of a conversation; a user's may carry pictures
+// (JPEG or PNG bytes).
 type Turn struct {
-	User bool
-	Text string
+	User   bool
+	Text   string
+	Images [][]byte
 }
 
-// Client sends requests to one model.
+// Client sends requests to one model: Claude, or a local one.
 type Client struct {
-	c     anthropic.Client
-	Model string
+	c       anthropic.Client
+	Model   string
+	local   *localBackend
+	context int // tokens of a local model; 0 unknown
+	// OnThinking (may be nil) is told when a model starts reasoning
+	// before it answers (local reasoning models think for a while).
+	OnThinking func()
+}
+
+// Local tells whether the client talks to a local server.
+func (c *Client) Local() bool { return c.local != nil }
+
+// Name is what the UI calls the model: Claude, or the local model's name
+// without its publisher ("qwen/qwen3.5-9b" → "qwen3.5-9b").
+func (c *Client) Name() string {
+	if c.local == nil {
+		return "Claude"
+	}
+	n := c.Model
+	if i := strings.LastIndex(n, "/"); i >= 0 {
+		n = n[i+1:]
+	}
+	if n == "" {
+		return "local model"
+	}
+	return n
+}
+
+// InputBudget is about how many characters of material fit into one
+// request, leaving room for the instructions and the reply.
+func (c *Client) InputBudget() int {
+	if c.local == nil {
+		return 600_000
+	}
+	n := c.context
+	if n <= 0 {
+		n = 8192
+	}
+	// ~3 characters a token; a quarter for the reply, 1000 tokens for the
+	// instructions and the chat template
+	b := (n*3/4 - 1000) * 3
+	return max(b, 2000)
+}
+
+// SetContext sets the local model's context in tokens (0 unknown).
+func (c *Client) SetContext(n int) { c.context = n }
+
+// Embed turns texts into vectors (local servers only).
+func (c *Client) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	if c.local == nil {
+		return nil, errors.New("embeddings need a local model server")
+	}
+	return c.local.embed(ctx, c.Model, texts)
 }
 
 // New makes a client; apiKey "" leaves the credentials to the SDK.
@@ -75,6 +130,9 @@ func (c *Client) Ask(ctx context.Context, system string, turns []Turn, effort st
 // AskJSON asks for a reply that follows the JSON schema (structured
 // outputs) and decodes it into out.
 func (c *Client) AskJSON(ctx context.Context, system string, turns []Turn, effort string, schema map[string]any, out any) error {
+	if c.local != nil {
+		return c.local.askJSON(ctx, c.Model, system, turns, schema, out, c.OnThinking)
+	}
 	text, err := c.ask(ctx, system, turns, effort, schema, nil)
 	if err != nil {
 		return err
@@ -86,11 +144,19 @@ func (c *Client) AskJSON(ctx context.Context, system string, turns []Turn, effor
 }
 
 func (c *Client) ask(ctx context.Context, system string, turns []Turn, effort string, schema map[string]any, onText func(string)) (string, error) {
+	if c.local != nil {
+		return c.local.ask(ctx, c.Model, system, turns, onText, c.OnThinking)
+	}
 	msgs := make([]anthropic.BetaMessageParam, 0, len(turns))
 	for _, t := range turns {
 		b := anthropic.NewBetaTextBlock(t.Text)
 		if t.User {
-			msgs = append(msgs, anthropic.NewBetaUserMessage(b))
+			blocks := []anthropic.BetaContentBlockParamUnion{}
+			for _, img := range t.Images {
+				blocks = append(blocks, anthropic.NewBetaImageBlock(anthropic.BetaBase64ImageSourceParam{
+					Data: base64.StdEncoding.EncodeToString(img), MediaType: anthropic.BetaBase64ImageSourceMediaType(imageType(img))}))
+			}
+			msgs = append(msgs, anthropic.NewBetaUserMessage(append(blocks, b)...))
 		} else {
 			msgs = append(msgs, anthropic.BetaMessageParam{OfAssistant: &anthropic.BetaAssistantMessageParam{
 				Content: []anthropic.BetaContentBlockParamUnion{b}}})
