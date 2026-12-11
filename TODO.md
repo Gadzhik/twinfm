@@ -27,7 +27,18 @@ Fixed on the way: db46ca0, 4439a75, c31a46b, 85294c6, b6f5fc7 (and the flaky tes
 - Logs (Shift+F3): two files, one written by another program holding it open (FileShare.Read), CRLF, Cyrillic, levels coloured, truncate / delete / recreate reported
 - Project tasks: npm scripts through cmd.exe with Cyrillic output; closing the view stops `npm → cmd → ping -t` (no ping left); Ctrl+Enter runs it in the terminal (cmd)
 - Git: CRLF files keep CRLF when staging a part and after resolving conflicts, with and without core.autocrlf (tests 07deec4)
-- Still to check on Windows: archives with a password in 7-Zip (7-Zip is not installed here, and running a downloaded 7-Zip was refused by this session's safety rules: needs the owner); pictures (non-ASCII folder, EXIF orientation); SFTP commands and journal (no Linux server at hand); Esc in the branch / cloud dialogs; the commit dialog without a git identity; Ctrl+Enter with PowerShell as the terminal's shell after the c31a46b fix was checked with `docker`, not with a task
+- Round 2b (2026-12-11, at the owner's request):
+  - Archives with a password and **7-Zip 26.06** (installed with winget): TwinFM's zip (AES-256) and 7z with a Cyrillic password open in 7-Zip and refuse a wrong one (Cyrillic names kept); 7-Zip's AES zip, ZipCrypto zip and 7z open in TwinFM (Enter asks, a wrong password is said so) and extract byte for byte (menu → Extract; Alt+F9 is taken by the NVIDIA overlay on this laptop). 7-Zip itself refuses a non-ASCII password for zip
+    - fixed (6594ba9): a 7z with encrypted file names (`-mhe=on`) failed with "sevenzip: error initialising … first byte not zero" instead of asking for the password; 7z times were shown in UTC
+  - Pictures: a phone photo (EXIF orientation 6) shows upright in the viewer and the thumbnails; converted into a folder named in Cyrillic with spaces, upright, the orientation tag dropped
+  - SFTP to a Linux server (Ubuntu 26.04 in WSL, a temporary sshd on 127.0.0.1:2222 with a key; removed afterwards): host key prompt, list, commands in the panel's folder with CRLF output, `tail -f` live and stopped on the server when the view closes; Alt+Shift+J follows journalctl there and stops it too
+  - Esc closes the branch and cloud dialogs
+  - Commit dialog without a git identity asks for name and e-mail and writes them to the repository only
+    - fixed (f9e4379): committing with them empty closed the dialog and lost the message
+    - note: git for Windows finds `~/.gitconfig` through HOMEDRIVE / HOMEPATH when HOME is not set
+  - Claude: Ctrl+I on a folder (sends its listing, not the files), on a selection of two files, and "Write with Claude" in the commit dialog, with the consent dialog each time
+  - Project tasks: Ctrl+Enter in a pwsh terminal tab runs `Set-Location -LiteralPath …; npm run …`; the shell picker applies to new tabs
+  - Still not checked: a real USB drive for Devices → E (none here); starting / stopping a Windows service (UAC)
 
 ## Checked on Windows (kraens, Windows 11 26300, 150 % display, 2026-12-10)
 
