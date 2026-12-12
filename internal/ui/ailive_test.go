@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,9 @@ func TestLiveAIFeatures(t *testing.T) {
 	t0 := time.Now()
 	var s aiScript
 	req := "Operating system: Windows\nLanguage: PowerShell (.ps1)\nCurrent folder: C:\\work\n\nTask: list the 10 biggest files in this folder and its subfolders with their sizes in MB"
+	if runtime.GOOS != "windows" {
+		req = "Operating system: " + runtime.GOOS + "\nLanguage: Bash (.sh)\nCurrent folder: /home/user/work\n\nTask: list the 10 biggest files in this folder and its subfolders with their sizes in MB"
+	}
 	if err := c.AskJSON(ctx, aiScriptPrompt, []ai.Turn{{User: true, Text: req}}, "high", aiScriptSchema, &s); err != nil {
 		t.Fatal(err)
 	}
@@ -78,6 +82,10 @@ func TestLiveAIFeatures(t *testing.T) {
 	}
 	var jb bytes.Buffer
 	jpeg.Encode(&jb, img, nil)
+	// a model that sees pictures may be another one: TWINFM_LIVE_VISION
+	if vm := os.Getenv("TWINFM_LIVE_VISION"); vm != "" {
+		c = ai.NewLocal(ai.LocalConfig{URL: base, Model: vm, Context: 16384})
+	}
 	t0 = time.Now()
 	reply, err := c.Ask(ctx, "Answer in one short sentence.", []ai.Turn{{User: true, Text: "What shape and colour is in the picture?", Images: [][]byte{jb.Bytes()}}}, "low", nil)
 	if err != nil && strings.Contains(strings.ToLower(err.Error()), "multimodal") {

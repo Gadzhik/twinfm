@@ -3,8 +3,10 @@ package ui
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"runtime"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -14,6 +16,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/ai"
+	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
 )
 
@@ -251,7 +254,35 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 	if remote {
 		runLabel = tr("Save and run on the server")
 	}
-	run := widget.NewButtonWithIcon(runLabel, theme.MediaPlayIcon(), func() {
+	syntax := widget.NewLabel("")
+	syntax.Wrapping = fyne.TextWrapWord
+	syntax.Importance = widget.DangerImportance
+	syntax.Hide()
+	showSyntax := func(e string) {
+		if e == "" {
+			syntax.Hide()
+			return
+		}
+		syntax.SetText(tr("The script does not parse: ") + e)
+		syntax.Show()
+	}
+	if strings.TrimSpace(s.Script) != "" && !remote {
+		go func() {
+			e := scriptSyntaxError(lang.Ext, s.Script)
+			uiDo(func() { showSyntax(e) })
+		}()
+	}
+	var run *widget.Button
+	run = widget.NewButtonWithIcon(runLabel, theme.MediaPlayIcon(), func() {
+		if !remote {
+			if e := scriptSyntaxError(lang.Ext, body.Text); e != "" && run.Importance != widget.DangerImportance {
+				// first press: say so; a second press runs it anyway
+				showSyntax(e)
+				run.Importance = widget.DangerImportance
+				run.SetText(tr("Run anyway"))
+				return
+			}
+		}
 		n, ok := write()
 		if !ok {
 			return
@@ -282,7 +313,7 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 	}
 	hint := widget.NewLabel(tr("Nothing runs until you press the button. Esc: cancel"))
 	top := container.NewVBox(taskL, widget.NewForm(widget.NewFormItem(tr("File"), name)))
-	bottom := container.NewVBox(expl, risk, note, hint, container.NewHBox(layout.NewSpacer(), cancel, save, edit, run))
+	bottom := container.NewVBox(expl, risk, note, syntax, hint, container.NewHBox(layout.NewSpacer(), cancel, save, edit, run))
 	content := container.NewBorder(top, bottom, nil, nil, body)
 	for _, e := range []*dlgEntry{name, body} {
 		e.onEsc = func() { d.Hide() }
@@ -293,4 +324,48 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 	showDialog(a.win, d)
 	a.win.Canvas().Focus(body)
 	return &scriptDialog{d: d, name: name, body: body, save: save, run: run}
+}
+
+// scriptSyntaxError checks a script without running it: bash -n, Python's
+// parser, PowerShell's parser. "" when it parses, or when there is no
+// checker for the language on this computer.
+func scriptSyntaxError(ext, text string) string {
+	var name string
+	var args []string
+	switch ext {
+	case ".sh":
+		name, args = "bash", []string{"-n"}
+	case ".py":
+		name, args = "python3", []string{"-c", "import ast,sys\ntry:\n ast.parse(sys.stdin.read())\nexcept SyntaxError as e:\n print('line %d: %s' % (e.lineno or 0, e.msg)); sys.exit(1)"}
+		if runtime.GOOS == "windows" {
+			name = "python"
+		}
+	case ".ps1":
+		name, args = "powershell", []string{"-NoProfile", "-NonInteractive", "-Command",
+			`$e=$null; [void][System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(),[ref]$null,[ref]$e); if ($e) { $e | Select-Object -First 3 | ForEach-Object { 'line ' + $_.Extent.StartLineNumber + ': ' + $_.Message }; exit 1 }`}
+		if runtime.GOOS != "windows" {
+			name = "pwsh"
+		}
+	default:
+		return ""
+	}
+	bin, err := exec.LookPath(name)
+	if err != nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, args...)
+	platform.HideWindow(cmd)
+	cmd.Stdin = strings.NewReader(text)
+	out, err := cmd.CombinedOutput()
+	if err == nil || ctx.Err() != nil {
+		return ""
+	}
+	msg := strings.TrimSpace(string(out))
+	msg = strings.ReplaceAll(msg, "bash: ", "")
+	if msg == "" {
+		msg = err.Error()
+	}
+	return msg
 }

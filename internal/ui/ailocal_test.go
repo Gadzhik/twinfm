@@ -242,7 +242,7 @@ func TestCheckPlan(t *testing.T) {
 	ops := checkPlan([]orgOp{
 		{Op: "mkdir", To: "2024"},
 		{Op: "move", From: "a.jpg", To: "2024/a.jpg"},
-		{Op: "move", From: "b.jpg", To: "2025/b.jpg"},     // folder not made
+		{Op: "move", From: "b.jpg", To: "2025/b.jpg"},     // folder not made: made first
 		{Op: "move", From: "../secret", To: "s"},          // outside
 		{Op: "copy", From: "keep.txt", To: "old/x.txt"},   // overwrite
 		{Op: "rename", From: "keep.txt", To: "old/k.txt"}, // rename across folders
@@ -252,7 +252,10 @@ func TestCheckPlan(t *testing.T) {
 		{Op: "move", From: "C:/Windows/notepad.exe", To: "n"},
 		{Op: "format", From: "", To: "c"},
 	}, have, true)
-	want := []bool{true, true, false, false, false, false, true, true, false, false, false}
+	want := []bool{true, true, true, true, false, false, false, true, true, false, false, false}
+	if ops[2].Op != "mkdir" || ops[2].To != "2025" || ops[3].To != "2025/b.jpg" {
+		t.Errorf("the missing folder was not made first: %+v %+v", ops[2], ops[3])
+	}
 	for i, o := range ops {
 		if (o.problem == "") != want[i] {
 			t.Errorf("%d %s %s→%s: problem %q", i, o.Op, o.From, o.To, o.problem)

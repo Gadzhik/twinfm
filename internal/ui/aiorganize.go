@@ -215,6 +215,19 @@ func checkPlan(ops []orgOp, have map[string]bool, trashOK bool) []checkedOp {
 			if ferr == nil && terr == nil && o.Op != "rename" && exists[to+"/"] {
 				to = path.Join(to, path.Base(from))
 			}
+			// a folder the plan forgot to make first is made, when the
+			// move itself is sound (models often skip the mkdir)
+			if ferr == nil && terr == nil && o.Op != "rename" && exists[from] && !exists[to] {
+				var missing []string
+				for d := path.Dir(to); d != "." && !exists[d]; d = path.Dir(d) {
+					missing = append(missing, d)
+				}
+				for i := len(missing) - 1; i >= 0; i-- {
+					d := missing[i]
+					out = append(out, checkedOp{orgOp: orgOp{Op: "mkdir", To: d, Why: tr("the plan moves files into it")}})
+					exists[d], exists[d+"/"] = true, true
+				}
+			}
 			switch {
 			case ferr != nil:
 				bad(ferr.Error())
