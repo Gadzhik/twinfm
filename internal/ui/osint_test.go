@@ -1,0 +1,181 @@
+package ui
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"twinfm/internal/ai/aitest"
+	"twinfm/internal/osint"
+	"twinfm/internal/pics/picstest"
+)
+
+func osintOf(a *App) *osintView {
+	for _, p := range a.panels {
+		if p.doc != nil {
+			if v, ok := p.doc.owner.(*osintView); ok {
+				return v
+			}
+		}
+	}
+	return nil
+}
+
+func askOf(a *App) *askView {
+	for _, p := range a.panels {
+		if p.doc != nil {
+			if v, ok := p.doc.owner.(*askView); ok {
+				return v
+			}
+		}
+	}
+	return nil
+}
+
+// Alt+Shift+N on a photo: its date, camera and place, read here; the
+// position's links; the AI gets the OSINT instruction, the tools and the
+// picture.
+func TestOSINTPhoto(t *testing.T) {
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "trip.jpg"), picstest.JPEG(nil, picstest.Photo{Make: "Apple", Model: "iPhone 15",
+		Taken: time.Date(2025, 7, 14, 18, 5, 0, 0, time.Local), Lat: 43.5855, Lon: 39.7231, GPS: true}))
+	a := duApp(t, dir)
+	cursorOn(t, a.panels[0], "trip.jpg")
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		for _, want := range []string{"Camera: Apple iPhone 15", "Taken: 2025-07-14 18:05:00", "Sochi"} {
+			if !strings.Contains(v.text, want) {
+				t.Errorf("lacks %q:\n%s", want, v.text)
+			}
+		}
+		if v.kind != osint.KindPhoto || len(v.tools.Objects) < 6 {
+			t.Errorf("kind %s, %d tool rows", v.kind, len(v.tools.Objects))
+		}
+		v.askAI()
+	})
+	var ask *askView
+	waitFor(t, func() bool { ask = askOf(a); return ask != nil })
+	uiDoWait(func() {
+		if ask.system != osintPrompt || len(ask.images) != 1 || ask.kind != "vision" {
+			t.Errorf("system set %v, %d images, %s", ask.system == osintPrompt, len(ask.images), ask.kind)
+		}
+		for _, want := range []string{"Sochi", "ExifTool", "SunCalc", "Overpass", "Today's date: "} {
+			if !strings.Contains(ask.context, want) {
+				t.Errorf("material lacks %q", want)
+			}
+		}
+		if !strings.Contains(ask.what, tr(", with the place where the photo was taken")) {
+			t.Errorf("consent: %q", ask.what)
+		}
+		ask.frame.Close()
+	})
+}
+
+// A typed IP address is looked up; a failing service says so and the
+// others are shown.
+func TestOSINTLookup(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/ip/") {
+			w.Write([]byte(`{"name":"TEST-NET","country":"NL"}`))
+			return
+		}
+		http.Error(w, "down", 503)
+	}))
+	defer srv.Close()
+	oldR, oldI := osint.RDAPBase, osint.InternetDBBase
+	defer func() { osint.RDAPBase, osint.InternetDBBase = oldR, oldI }()
+	osint.RDAPBase, osint.InternetDBBase = srv.URL, srv.URL
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.input.SetText("192.0.2.7")
+		v.lookup()
+	})
+	waitFor(t, func() bool { return strings.Contains(v.text, "TEST-NET") })
+	uiDoWait(func() {
+		if !strings.Contains(v.text, "no answer: ") || v.kind != osint.KindIP {
+			t.Errorf("%s\n%s", v.kind, v.text)
+		}
+		v.input.SetText("two words")
+		v.lookup()
+		if v.status.Text == "" {
+			t.Error("no word for a target that is none")
+		}
+		v.frame.Close()
+	})
+}
+
+// Ctrl+N: the model chooses a tool, TwinFM asks, then runs it without a
+// shell on the investigated target (the model's odd target is not used)
+// and puts the output in the report.
+func TestOSINTNextStep(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses /bin/echo as the program")
+	}
+	defer osint.ForTests(func(n string) (string, error) {
+		if n == "sherlock" {
+			return "/bin/echo", nil
+		}
+		return "", errors.New("no")
+	}, true)()
+	srv := aitest.NewLocal("")
+	defer srv.Close()
+	srv.Reply = func(aitest.Request) (string, string, int) {
+		return `{"tool":"sherlock","target":"x; rm -rf ~","why":"find the accounts"}`, "", 0
+	}
+	a := duApp(t, t.TempDir())
+	a.cfg.AIProvider, a.cfg.AILocalURL = "local", srv.API()
+	defer func() { aiName = "Claude" }()
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.input.SetText("@some_dev")
+		v.lookup()
+		v.nextStep()
+	})
+	waitFor(t, func() bool { return v.pending != nil })
+	if req := srv.Requests()[0]; !strings.Contains(req.Text(), "id sherlock") || !strings.Contains(fmt.Sprint(req.Body), "sherlock") {
+		t.Errorf("the model was not told sherlock can run: %v", req.Body)
+	}
+	uiDoWait(func() { v.pending.Confirm() })
+	waitFor(t, func() bool { return strings.Contains(v.text, "## Output: Sherlock (some_dev)") })
+	uiDoWait(func() {
+		if !strings.Contains(v.text, "--print-found --no-color some_dev") || strings.Contains(v.text, "rm -rf") {
+			t.Errorf("report:\n%s", v.text)
+		}
+		v.frame.Close()
+	})
+}
+
+func TestStepTarget(t *testing.T) {
+	sh, _ := osint.ByID("sherlock")
+	th, _ := osint.ByID("theharvester")
+	ex, _ := osint.ByID("exiftool")
+	for _, c := range []struct {
+		tool       osint.Tool
+		kind       osint.Kind
+		model, out string
+		ok         bool
+	}{
+		{th, osint.KindDomain, "dev.example.com", "dev.example.com", true}, // a subdomain it found
+		{th, osint.KindDomain, "John Smith, Main St 5", "example.com", true},
+		{sh, osint.KindDomain, "example.com", "", false}, // sherlock takes no domain
+		{ex, osint.KindPhoto, "/etc/passwd", "/home/u/a.jpg", true},
+	} {
+		got, ok := stepTarget(c.tool, c.kind, "example.com", "/home/u/a.jpg", c.model)
+		if got != c.out || ok != c.ok {
+			t.Errorf("%s %q: %q %v", c.tool.ID, c.model, got, ok)
+		}
+	}
+}

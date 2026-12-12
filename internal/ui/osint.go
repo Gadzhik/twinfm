@@ -1,0 +1,536 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+
+	"twinfm/internal/ai"
+	"twinfm/internal/geo"
+	"twinfm/internal/osint"
+	"twinfm/internal/pics"
+	"twinfm/internal/platform"
+	"twinfm/internal/vfs"
+)
+
+// osintPrompt is the one instruction every model gets for OSINT, Claude
+// and local ones alike: the method, the tools and the limits. The tools'
+// list is added from the catalogue, marked installed or not.
+const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. The user investigates a photo, a domain, an IP address, an e-mail address or a user name with open sources, and shows you what TwinFM has already found.
+
+Method:
+- Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB). A guess says what it rests on and how sure it is (likely, possible, unlikely).
+- Never invent data that is not in the material: no names, addresses, ports, dates or accounts that you were not shown. If something is unknown, say which tool would find it.
+- Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
+- For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
+- Suggest next steps with the tools below, the installed ones first, with the exact command or what to open; for a map search write an Overpass QL query in an "overpass" code block.
+
+Limits: help with the user's own data, security work on systems they may test, journalism and research. Do not help to find, follow or expose a private person (home address, daily routine, family) or to get into anyone's accounts; say so briefly and offer what is acceptable instead.
+
+Answer in the language of the user's question, in Markdown, short: findings first, then next steps.`
+
+// osintToolsText lists the tools for a kind of target for the model.
+func osintToolsText(k osint.Kind) string {
+	var b strings.Builder
+	b.WriteString("Tools (installed ones can be run from TwinFM's terminal):\n")
+	for _, t := range osint.For(k) {
+		state := "a web site: " + t.URL
+		if len(t.Bins) > 0 {
+			switch {
+			case t.Runnable() && t.Console():
+				state = "can be run (interactive, in the terminal): " + t.Command("")
+			case t.Runnable():
+				state = "can be run by TwinFM, id " + t.ID + "; command: " + t.Command("TARGET")
+			default:
+				state = "not installed; install: " + t.InstallHint()
+			}
+		}
+		fmt.Fprintf(&b, "- %s: %s (%s)\n", t.Name, t.What, state)
+	}
+	return b.String()
+}
+
+// osintView is the OSINT panel: a target, what the lookups found, the
+// tools, and the AI.
+type osintView struct {
+	a      *App
+	frame  *docFrame
+	input  *dlgEntry
+	report *widget.RichText
+	tools  *fyne.Container
+	status *widget.Label
+
+	kind   osint.Kind
+	target string
+	text   string // the report, Markdown, for the AI
+
+	// a photo
+	fs      vfs.FS
+	path    string
+	local   string // its OS path, when it has one
+	exif    *pics.Exif
+	pending *dialog.ConfirmDialog // the question before running the model's choice
+	ctx     context.Context
+	stop    context.CancelFunc
+}
+
+// showOSINT opens the OSINT panel: for a photo under the cursor, about
+// it; otherwise with the selection's name (or nothing) as the target.
+func (a *App) showOSINT() {
+	v := &osintView{a: a}
+	v.ctx, v.stop = context.WithCancel(context.Background())
+	f := newDocFrame(a)
+	f.owner = v
+	v.frame = f
+	f.onClosed = v.stop
+	low := func(label string, icon fyne.Resource, fn func()) *widget.Button {
+		b := widget.NewButtonWithIcon(label, icon, fn)
+		b.Importance = widget.LowImportance
+		return b
+	}
+	header, _ := docHeader(tr("OSINT: open sources"),
+		low(tr("AI: next step"), theme.MediaSkipNextIcon(), v.nextStep),
+		low(tr("Ask the AI"), theme.QuestionIcon(), v.askAI),
+		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),
+		low("", theme.CancelIcon(), f.Close))
+	v.input = newDlgEntry()
+	v.input.SetPlaceHolder(tr("domain, IP address, e-mail, @user name — Enter looks it up"))
+	v.input.onEnter = v.lookup
+	v.input.onEsc = f.Close
+	v.input.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: v.askAI, fyne.KeyN: v.nextStep}
+	look := widget.NewButtonWithIcon(tr("Look up"), theme.SearchIcon(), v.lookup)
+	look.Importance = widget.HighImportance
+	note := widget.NewLabel(tr("Looking up sends only the name or the address (not your files) to rdap.org, crt.sh and Shodan InternetDB; a photo is read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run."))
+	note.Wrapping = fyne.TextWrapWord
+	note.Importance = widget.LowImportance
+	v.report = widget.NewRichTextFromMarkdown("")
+	v.report.Wrapping = fyne.TextWrapWord
+	v.tools = container.NewVBox()
+	v.status = widget.NewLabel("")
+	v.status.Truncation = fyne.TextTruncateEllipsis
+	top := container.NewVBox(header, container.NewBorder(nil, nil, nil, look, v.input), note)
+	body := container.NewVScroll(container.NewVBox(v.report, widget.NewSeparator(), v.tools))
+	f.SetContent(container.NewBorder(top, v.status, nil, nil, body))
+	f.focusObj = v.input
+	p := a.activePanel()
+	items := p.selectedItems()
+	t := p.tab()
+	p.other().openDoc(f)
+	f.focus()
+	if len(items) == 1 && !items[0].Entry.IsDir && pics.IsPicture(items[0].Entry.Name) {
+		v.openPhoto(t.fs, items[0].Path)
+		return
+	}
+	if len(items) == 1 {
+		if k, _ := osint.Detect(items[0].Entry.Name); k == osint.KindDomain || k == osint.KindIP {
+			v.input.SetText(items[0].Entry.Name) // a file named after a host: offer it, do not send
+		}
+	}
+	v.showTools()
+}
+
+// openPhoto reads a photo's EXIF here, names its place from the built-in
+// list, and offers the photo tools.
+func (v *osintView) openPhoto(f vfs.FS, p string) {
+	v.kind, v.target, v.fs, v.path = osint.KindPhoto, vfs.Base(p), f, p
+	if lp, ok := f.(vfs.LocalPather); ok {
+		v.local = lp.LocalPath(p)
+	}
+	v.input.SetText("")
+	md, e := photoReport(f, p)
+	v.exif = e
+	v.setReport(md)
+	v.showTools()
+}
+
+func (v *osintView) setReport(md string) {
+	v.text = md
+	v.report.ParseMarkdown(md)
+}
+
+// lookup runs the built-in lookups for the typed target.
+func (v *osintView) lookup() {
+	k, t := osint.Detect(v.input.Text)
+	switch k {
+	case osint.KindUnknown:
+		v.status.SetText(tr("Type a domain (example.com), an IP address, an e-mail address or a user name (@name)."))
+		return
+	case osint.KindUsername:
+		v.kind, v.target, v.exif, v.path = k, t, nil, ""
+		v.setReport(fmt.Sprintf("# @%s (user name)\n\n- %s\n", t, tr("TwinFM does not look user names up itself: run Sherlock or Maigret below (they check hundreds of sites), then ask the AI about what they found.")))
+		v.showTools()
+		return
+	}
+	v.kind, v.target, v.exif, v.path = k, t, nil, ""
+	v.status.SetText(tr("Looking up…"))
+	v.setReport(fmt.Sprintf("# %s\n\n…", t))
+	ctx := v.ctx
+	go func() {
+		r := osint.Lookup(ctx, k, t)
+		uiDo(func() {
+			if ctx.Err() != nil || v.target != t {
+				return
+			}
+			v.setReport(r.Markdown())
+			v.status.SetText("")
+			v.showTools()
+		})
+	}()
+}
+
+// showTools lists the tools for the target: run, open, or how to install.
+func (v *osintView) showTools() {
+	v.tools.RemoveAll()
+	kinds := []osint.Kind{v.kind}
+	if v.kind == osint.KindUnknown {
+		kinds = []osint.Kind{osint.KindPhoto, osint.KindDomain, osint.KindIP, osint.KindUsername}
+	}
+	title := widget.NewLabel(tr("Tools"))
+	title.TextStyle.Bold = true
+	refresh := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), func() { osint.ForgetBox(); v.showTools() })
+	refresh.Importance = widget.LowImportance
+	v.tools.Add(container.NewBorder(nil, nil, nil, refresh, title))
+	if osint.HaveEngine() && !osint.BoxReady() {
+		what := widget.NewLabel(tr("The OSINT toolbox: ExifTool, theHarvester, SpiderFoot, Recon-ng, Sherlock and Maigret in one container image (Docker or Podman), nothing else to install. The build takes a few minutes, in the terminal; then press ⟳."))
+		what.Wrapping = fyne.TextWrapWord
+		build := widget.NewButtonWithIcon(tr("Build the toolbox"), theme.DownloadIcon(), func() {
+			dir, err := os.UserCacheDir()
+			if err == nil {
+				var c string
+				c, err = osint.BuildCommand(filepath.Join(dir, "twinfm", "osint-toolbox"))
+				if err == nil {
+					home, _ := os.UserHomeDir()
+					v.a.runInTerminal(home, c)
+				}
+			}
+			if err != nil {
+				v.a.showError(err)
+			}
+		})
+		v.tools.Add(container.NewBorder(nil, nil, nil, build, what))
+	}
+	seen := map[string]bool{}
+	for _, k := range kinds {
+		for _, t := range osint.For(k) {
+			if seen[t.ID] {
+				continue
+			}
+			seen[t.ID] = true
+			v.tools.Add(v.toolRow(t))
+		}
+	}
+	if v.kind == osint.KindPhoto && v.exif != nil && v.exif.HasGPS {
+		lat, lon := v.exif.Lat, v.exif.Lon
+		row := container.NewHBox(widget.NewLabel(tr("The position:")),
+			v.linkButton(tr("Map"), osint.MapURL(lat, lon)),
+			v.linkButton("SunCalc", osint.SunCalcURL(lat, lon, v.exif.Taken)),
+			v.linkButton("PeakVisor", osint.PeakVisorURL(lat, lon)))
+		v.tools.Objects = append([]fyne.CanvasObject{row}, v.tools.Objects...)
+	}
+	v.tools.Refresh()
+}
+
+func (v *osintView) linkButton(label, url string) *widget.Button {
+	b := widget.NewButtonWithIcon(label, theme.ComputerIcon(), func() {
+		if err := platform.OpenDefault(url); err != nil {
+			v.a.showError(err)
+		}
+	})
+	b.Importance = widget.LowImportance
+	return b
+}
+
+// toolRow is one tool: what it does and what can be done with it here.
+func (v *osintView) toolRow(t osint.Tool) fyne.CanvasObject {
+	name := widget.NewLabel(t.Name)
+	name.TextStyle.Bold = true
+	what := widget.NewLabel(t.What)
+	what.Wrapping = fyne.TextWrapWord
+	var acts []fyne.CanvasObject
+	target := v.target
+	if v.kind == osint.KindPhoto && v.local != "" {
+		target = v.local
+	}
+	switch {
+	case t.Runnable():
+		if t.Bin() == "" {
+			what.SetText(t.What + "\n" + tr("From the OSINT toolbox."))
+		}
+		if !t.Console() && target != "" && v.kindFits(t) {
+			b := widget.NewButtonWithIcon(tr("Run"), theme.MediaPlayIcon(), func() { v.runTool(t, target) })
+			b.Importance = widget.HighImportance
+			acts = append(acts, b)
+		}
+		if t.Console() || target != "" && v.kindFits(t) {
+			cmd := t.CommandIn(target, v.dir())
+			if t.Console() {
+				cmd = t.Command("")
+			}
+			acts = append(acts, widget.NewButtonWithIcon(tr("In the terminal"), theme.ComputerIcon(), func() {
+				dir := v.dir()
+				if dir == "" {
+					dir, _ = os.UserHomeDir()
+				}
+				v.a.runInTerminal(dir, cmd)
+			}))
+		}
+	case len(t.Bins) > 0:
+		hint := t.InstallHint()
+		b := widget.NewButtonWithIcon(tr("Copy the install command"), theme.ContentCopyIcon(), func() {
+			v.a.win.Clipboard().SetContent(strings.SplitN(hint, "   (", 2)[0])
+			v.status.SetText(tr("Copied: ") + hint)
+		})
+		b.Importance = widget.LowImportance
+		what.SetText(t.What + "\n" + tr("Not installed: ") + hint)
+		acts = append(acts, b)
+	}
+	if t.URL != "" {
+		u := t.URL
+		switch {
+		case t.ID == "shodan" && v.kind == osint.KindIP:
+			u = osint.ShodanURL(v.target)
+		case t.ID == "censys" && v.kind == osint.KindIP:
+			u = osint.CensysURL(v.target)
+		}
+		label := tr("Open")
+		if v.kind == osint.KindPhoto && v.local != "" && (t.ID == "lens" || t.ID == "yandex" || t.ID == "bing" || t.ID == "tineye") {
+			label = tr("Open; drop the photo there")
+		}
+		acts = append(acts, v.linkButton(label, u))
+	}
+	return container.NewBorder(nil, nil, nil, container.NewHBox(acts...), container.NewVBox(name, what))
+}
+
+// askAI opens a conversation about what was found, with the OSINT
+// instruction and the tools; a photo goes along as a picture.
+func (v *osintView) askAI() {
+	if v.text == "" {
+		v.status.SetText(tr("Look something up first, or open the panel on a photo."))
+		return
+	}
+	material := osintMaterial(v.text, v.kind, v.exif != nil && !v.exif.Taken.IsZero())
+	what := tr("what was found about ") + v.target
+	var images [][]byte
+	if v.kind == osint.KindPhoto && v.path != "" {
+		if img, err := askPicture(v.fs, v.path); err == nil {
+			images = append(images, img)
+			material = "(the photo is attached)\n" + material
+			if v.exif != nil && v.exif.HasGPS {
+				what += tr(", with the place where the photo was taken")
+			}
+		}
+	}
+	ask := v.a.showAsk("OSINT — "+v.target, material, what)
+	ask.system = osintPrompt
+	switch v.kind {
+	case osint.KindPhoto:
+		ask.images, ask.kind = images, "vision"
+		for _, im := range images {
+			ask.size += len(im)
+		}
+		ask.setQuick(tr("Where and when was it taken? Check it against the picture"), tr("Write an Overpass query for what the photo shows"), tr("What to check next?"))
+	default:
+		ask.setQuick(tr("What stands out?"), tr("What to check next?"), tr("Is anything exposed or misconfigured?"))
+	}
+	ask.setStatus("")
+}
+
+func todayISO() string { return time.Now().Format("2006-01-02") }
+
+// photoReport is what TwinFM itself knows about a photo, in Markdown: its
+// EXIF lines and the place named from the built-in list.
+func photoReport(f vfs.FS, p string) (string, *pics.Exif) {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s (photo)\n\n", vfs.Base(p))
+	var exif *pics.Exif
+	if r, err := f.Open(p); err == nil {
+		e, err := pics.ReadExif(io.LimitReader(r, 4<<20))
+		r.Close()
+		if err == nil {
+			exif = e
+		}
+	}
+	if exif == nil {
+		b.WriteString("- " + tr("No EXIF data: no date, camera or position in the file (often removed by messengers and social networks). The place can only be guessed from the picture: ask the AI, or search for the picture by image.") + "\n")
+		return b.String(), nil
+	}
+	for _, l := range exif.Lines() {
+		b.WriteString("- " + l + "\n")
+	}
+	if exif.HasGPS {
+		if n, ok := geo.Nearest(exif.Lat, exif.Lon); ok {
+			b.WriteString("- Place (nearest town, from the list built into TwinFM): " + n.String() + "\n")
+		}
+	} else {
+		b.WriteString("- " + tr("No GPS position in the file.") + "\n")
+	}
+	return b.String(), exif
+}
+
+// osintMaterial is what the model gets: the report, the tools, and
+// today's date when a photo has one (a model's "now" is its training).
+func osintMaterial(report string, k osint.Kind, dated bool) string {
+	m := report + "\n" + osintToolsText(k)
+	if dated {
+		m += "\nToday's date: " + todayISO() + "\n"
+	}
+	return m
+}
+
+// dir is the folder of the photo, mounted in the toolbox; "" otherwise.
+func (v *osintView) dir() string {
+	if v.kind == osint.KindPhoto && v.local != "" {
+		return filepath.Dir(v.local)
+	}
+	return ""
+}
+
+// kindFits tells whether t takes the current target.
+func (v *osintView) kindFits(t osint.Tool) bool { return toolTakes(t, v.kind) }
+
+func toolTakes(t osint.Tool, k osint.Kind) bool {
+	for _, tk := range t.Kinds {
+		if tk == k {
+			return true
+		}
+	}
+	return false
+}
+
+// runTool runs t and adds what it printed to the report, where the AI
+// reads it too.
+func (v *osintView) runTool(t osint.Tool, target string) {
+	v.status.SetText(fmt.Sprintf(tr("%s is running… (closing the panel stops it)"), t.Name))
+	ctx, dir, shown := v.ctx, v.dir(), target
+	if v.kind == osint.KindPhoto {
+		shown = v.target
+	}
+	go func() {
+		out, err := osint.Run(ctx, t, target, dir)
+		uiDo(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			var b strings.Builder
+			fmt.Fprintf(&b, "\n## Output: %s (%s)\n", t.Name, shown)
+			if err != nil {
+				fmt.Fprintf(&b, "- (%s)\n", err)
+			}
+			if out != "" {
+				b.WriteString("\n```\n" + strings.ReplaceAll(out, "```", "` ` `") + "\n```\n")
+			}
+			v.setReport(v.text + b.String())
+			v.status.SetText(fmt.Sprintf(tr("%s is done: its output is in the report."), t.Name))
+		})
+	}()
+}
+
+// osintStep is the model's choice of the next tool.
+type osintStep struct {
+	Tool   string `json:"tool"`
+	Target string `json:"target"`
+	Why    string `json:"why"`
+}
+
+const osintStepPrompt = `Choose the one next step: which of the runnable tools (by its id) to run on which target, to learn the most from what is still unknown. Do not choose a tool whose output is already in the material for the same target. The target must be the investigated one or one found in the material (a subdomain, an address, a user name); never a private person's details. Answer "none" as the tool when no runnable tool would add anything, and say in why what to do instead. Write why in %s.`
+
+// osintStepSchema allows only the tools that can run now, or "none".
+func osintStepSchema(k osint.Kind) map[string]any {
+	ids := []string{"none"}
+	for _, t := range osint.For(k) {
+		if t.Runnable() && !t.Console() {
+			ids = append(ids, t.ID)
+		}
+	}
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"tool":   map[string]any{"type": "string", "enum": ids},
+			"target": map[string]any{"type": "string"},
+			"why":    map[string]any{"type": "string"},
+		},
+		"required":             []string{"tool", "target", "why"},
+		"additionalProperties": false,
+	}
+}
+
+// nextStep lets the model choose a tool; TwinFM runs it only when the user
+// agrees.
+func (v *osintView) nextStep() {
+	if v.text == "" {
+		v.status.SetText(tr("Look something up first, or open the panel on a photo."))
+		return
+	}
+	material := osintMaterial(v.text, v.kind, false)
+	v.a.withAIFor("chat", tr("what was found about ")+v.target, len(material), func(c *ai.Client) {
+		v.status.SetText(fmt.Sprintf(tr("%s is choosing the next step…"), c.Name()))
+		ctx := v.ctx
+		go func() {
+			var st osintStep
+			err := c.AskJSON(ctx, osintPrompt+"\n\n"+fmt.Sprintf(osintStepPrompt, langName()),
+				[]ai.Turn{{User: true, Text: "<material>\n" + material + "</material>\n\nWhat to run next?"}}, "medium", osintStepSchema(v.kind), &st)
+			uiDo(func() {
+				if ctx.Err() != nil {
+					return
+				}
+				v.status.SetText("")
+				if err != nil {
+					v.a.aiError(err)
+					return
+				}
+				v.offerStep(st)
+			})
+		}()
+	}, nil)
+}
+
+// stepTarget is what a chosen tool gets: the photo itself, whatever the
+// model wrote; or the model's target when the tool takes that kind of
+// target, else the investigated one. ok is false when the tool cannot run.
+func stepTarget(t osint.Tool, k osint.Kind, investigated, photo, model string) (string, bool) {
+	if !toolTakes(t, k) {
+		return "", false
+	}
+	if k == osint.KindPhoto {
+		return photo, photo != ""
+	}
+	if mk, tg := osint.Detect(model); mk != osint.KindUnknown && toolTakes(t, mk) {
+		return tg, true
+	}
+	return investigated, investigated != ""
+}
+
+// offerStep asks before running what the model chose.
+func (v *osintView) offerStep(st osintStep) {
+	t, ok := osint.ByID(st.Tool)
+	target := ""
+	if ok && t.Runnable() && !t.Console() {
+		target, ok = stepTarget(t, v.kind, v.target, v.local, st.Target)
+	} else {
+		ok = false
+	}
+	if !ok {
+		v.a.info(tr("AI: next step"), strings.TrimSpace(tr("The model has no tool to run now.")+"\n\n"+st.Why))
+		return
+	}
+	shown := target
+	if v.kind == osint.KindPhoto {
+		shown = v.target
+	}
+	v.pending = confirm(v.a.win, tr("AI: next step"), fmt.Sprintf(tr("Run %s on %s?"), t.Name, shown)+"\n\n"+st.Why+"\n\n"+t.CommandIn(target, v.dir()),
+		tr("Run"), func(yes bool) {
+			if yes {
+				v.runTool(t, target)
+			}
+		})
+}

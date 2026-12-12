@@ -73,3 +73,22 @@ func TestQuickQuestions(t *testing.T) {
 		v.frame.Close()
 	})
 }
+
+// Renaming photos gets their date and place, on their own line.
+func TestPhotoBrief(t *testing.T) {
+	dir := t.TempDir()
+	taken := time.Date(2025, 7, 14, 18, 5, 0, 0, time.Local)
+	put(t, filepath.Join(dir, "IMG_1.jpg"), picstest.JPEG(nil, picstest.Photo{Make: "Apple", Model: "iPhone 15", Taken: taken, Lat: 55.7539, Lon: 37.6208, GPS: true}))
+	put(t, filepath.Join(dir, "IMG_2.jpg"), []byte("not a photo"))
+	local := vfs.NewLocal()
+	if got := photoBrief(local, vfs.FromOS(filepath.Join(dir, "IMG_1.jpg"))); got != "taken 2025-07-14 18:05; place: Moscow, Russia" {
+		t.Errorf("%q", got)
+	}
+	if got := photoBrief(local, vfs.FromOS(filepath.Join(dir, "IMG_2.jpg"))); got != "" {
+		t.Errorf("not a photo: %q", got)
+	}
+	m := aiRenameMaterialWith([]vfs.Entry{{Name: "IMG_1.jpg"}, {Name: "IMG_2.jpg"}}, []string{"taken 2025-07-14 18:05", ""}, "by date")
+	if !strings.Contains(m, "IMG_1.jpg\t0\t") || !strings.Contains(m, "\ttaken 2025-07-14 18:05\n") || strings.Count(m, "taken") != 1 {
+		t.Errorf("material:\n%s", m)
+	}
+}

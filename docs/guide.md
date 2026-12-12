@@ -170,6 +170,21 @@ In Ollama the same model is `ministral-3:14b` (`ollama pull ministral-3:14b`, 9 
 
 Models that think before answering (Qwen3, for example) show "… is thinking" in the status bar; their thoughts are not shown in the answer. Answers in JSON (commands, renames, plans) are asked for with a schema when the server supports it, and checked. A key is only needed when the server asks for one.
 
+### OSINT: open sources
+
+**Alt+Shift+N** opens the OSINT panel: what open sources say about a photo, a domain, an IP address, an e-mail address or a user name.
+
+- **On a photo** (the cursor on it): its date, camera and GPS position from EXIF, the place named from the list of towns built into TwinFM, and buttons for the position: Map (OpenStreetMap), SunCalc (where the sun and the shadows were at that time: does the photo fit?), PeakVisor (the mountains seen from there). Reverse image search: Google Lens, Yandex Images, Bing, TinEye open in the browser; drop the photo onto the page (TwinFM uploads nothing).
+- **A domain, an IP, an e-mail** (type it, Enter): TwinFM looks up DNS (addresses, name servers, TXT), the registration (RDAP: when, until when, the registrar), mail (MX, SPF, DMARC: can mail be forged in its name), subdomains from certificate logs (crt.sh), and for an IP its owner (RDAP), reverse DNS and Shodan's free InternetDB (open ports, software, known vulnerabilities). Only the name or the address is sent, to rdap.org, crt.sh and internetdb.shodan.io; no key is needed.
+- **A user name** (`@name`): TwinFM does not search for it itself; Sherlock and Maigret do (hundreds of sites).
+- **Tools**: ExifTool, theHarvester, SpiderFoot, Sherlock and Maigret have **Run**: TwinFM starts the program (without a shell: the target is one argument, never a command) and puts what it printed into the report, where the AI reads it; **In the terminal** runs it in TwinFM's terminal instead. Recon-ng is a console and opens in the terminal. A program that is not installed shows its install command (Copy).
+- **The OSINT toolbox**: with Docker or Podman, **Build the toolbox** builds the image `twinfm-osint:1` with ExifTool, theHarvester, SpiderFoot, Recon-ng, Sherlock and Maigret (each with the Python it needs; about 2.8 GB, a few minutes, in the terminal); after ⟳ the programs that are not installed run from it, a photo's folder mounted on `/data`. This is the easy way on Windows.
+- Shodan, Censys, crt.sh, Overpass Turbo, Maltego and the OSINT Framework catalogue open in the browser.
+- **AI: next step** (Ctrl+N): the model picks one of the programs that can run and a target (the investigated one, or a subdomain it found), TwinFM shows the command and runs it only when you agree, and the output goes into the report. Repeat, then Ctrl+I to ask about everything found.
+- **Ctrl+I** (or "Ask the AI") sends what was found, the list of tools (installed or not) and the photo itself to the model, with one instruction for all models: facts apart from guesses, nothing made up, one source checked against another, next steps with the tools, and an Overpass query for a map search. Ready questions: "Where and when was it taken? Check it against the picture", "Write an Overpass query for what the photo shows", "What stands out?", "What to check next?".
+
+The AI helps with your own data, security work on systems you may test, journalism and research; it declines to find, follow or expose a private person.
+
 ### Guides from links
 
 AI → **Build a guide from links…** (Alt+Shift+L) collects articles into a guide or a book:

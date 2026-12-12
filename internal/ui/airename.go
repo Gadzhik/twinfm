@@ -3,9 +3,11 @@ package ui
 import (
 	"context"
 	"fmt"
+	"io"
 	"strings"
 
 	"twinfm/internal/ai"
+	"twinfm/internal/geo"
 	"twinfm/internal/ops"
 	"twinfm/internal/pics"
 	"twinfm/internal/vfs"
@@ -41,26 +43,38 @@ var aiRenameSchema = map[string]any{
 				"additionalProperties": false,
 			},
 		},
-		"note": map[string]any{"type": "string", "description": "Anything the user should check (names that did not fit the description, guesses made), in the user's language; empty if nothing"},
+		"note": map[string]any{"type": "string", "description": "Only what the user must check before renaming (names that did not fit the description, guesses made), in the user's language; empty if nothing. Do not list what was renamed or kept."},
 	},
 	"required":             []string{"renames", "note"},
 	"additionalProperties": false,
 }
 
 const aiRenamePrompt = `You rename files as the user describes. You get the names (with size and modification date) and the description.
-When pictures are attached, they are the files in the order of the names, and you may name them by what they show.
+When pictures are attached, they are the files in the order of the names (each name says which picture is its own), and you may name them by what they show; name each file only by its own picture.
+A photo's line may say when it was taken and where (from its EXIF data, the place named from a list of towns): those are facts, use them when the description asks for a date or a place. The modification date is when the file was last changed, not when the photo was taken.
+Keep the names' language and alphabet unless the description asks for another.
 Give every name a new name, in the same order; a name the description does not touch keeps its name. Keep extensions unless asked to change them. Never put "/" or "\" in a name and never give two files the same name. Do not invent facts that are not in the names, sizes or dates; if the description needs them, keep the name and say so in the note.`
 
 // aiRenameMaterial is what Claude gets: the description and the names.
 func aiRenameMaterial(entries []vfs.Entry, desc string) string {
+	return aiRenameMaterialWith(entries, nil, desc)
+}
+
+// aiRenameMaterialWith adds what photos' EXIF says (facts[i] for
+// entries[i], "" for none).
+func aiRenameMaterialWith(entries []vfs.Entry, facts []string, desc string) string {
 	var b strings.Builder
 	b.WriteString("Names (name, size in bytes, modified):\n")
-	for _, e := range entries {
+	for i, e := range entries {
 		kind := ""
 		if e.IsDir {
 			kind = " (folder)"
 		}
-		fmt.Fprintf(&b, "%s%s\t%d\t%s\n", e.Name, kind, e.Size, e.ModTime.Format("2006-01-02 15:04"))
+		fmt.Fprintf(&b, "%s%s\t%d\t%s", e.Name, kind, e.Size, e.ModTime.Format("2006-01-02 15:04"))
+		if i < len(facts) && facts[i] != "" {
+			b.WriteString("\t" + facts[i])
+		}
+		b.WriteByte('\n')
 	}
 	b.WriteString("\nDescription: " + desc)
 	return b.String()
@@ -93,7 +107,7 @@ func (a *App) askAIRename(f vfs.FS, items []ops.Item, entries []vfs.Entry, desc 
 		done(nil, "")
 		return
 	}
-	req := aiRenameMaterial(entries, desc)
+	req := aiRenameMaterial(entries, desc) // for the size; the photos' dates are added below
 	// only pictures, and not many: they go along to be named by content
 	seeing := len(items) <= aiRenamePics
 	for _, it := range items {
@@ -107,7 +121,21 @@ func (a *App) askAIRename(f vfs.FS, items []ops.Item, entries []vfs.Entry, desc 
 	}
 	a.withAIFor(kind, what, len(req), func(c *ai.Client) {
 		a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {
-			turn := ai.Turn{User: true, Text: req}
+			// what photos' EXIF says, read here, off the UI thread: the
+			// files may be on a server
+			var facts []string
+			for _, it := range items {
+				facts = append(facts, "")
+				if !it.Entry.IsDir && pics.IsPicture(it.Entry.Name) {
+					facts[len(facts)-1] = photoBrief(f, it.Path)
+				}
+			}
+			if len(items) != len(entries) {
+				facts = nil
+			} else if seeing {
+				facts = numberPictures(facts)
+			}
+			turn := ai.Turn{User: true, Text: aiRenameMaterialWith(entries, facts, desc)}
 			if seeing {
 				for _, it := range items {
 					img, err := askPicture(f, it.Path)
@@ -124,4 +152,45 @@ func (a *App) askAIRename(f vfs.FS, items []ops.Item, entries []vfs.Entry, desc 
 			return func() { done(applyAIRename(entries, out), out.Note) }, nil
 		})
 	}, func() { done(nil, "") })
+}
+
+// photoBrief is a photo's date and place on one line, for renaming:
+// "taken 2025-07-14 18:05; place: Sochi, Krasnodar Krai, Russia".
+func photoBrief(f vfs.FS, p string) string {
+	r, err := f.Open(p)
+	if err != nil {
+		return ""
+	}
+	defer r.Close()
+	e, err := pics.ReadExif(io.LimitReader(r, 4<<20))
+	if err != nil {
+		return ""
+	}
+	var parts []string
+	if !e.Taken.IsZero() {
+		parts = append(parts, "taken "+e.Taken.Format("2006-01-02 15:04"))
+	}
+	if e.HasGPS {
+		if n, ok := geo.Nearest(e.Lat, e.Lon); ok {
+			place := n.Town.Name
+			if n.Town.Region != "" && n.Town.Region != n.Town.Name {
+				place += ", " + n.Town.Region
+			}
+			parts = append(parts, "place: "+place+", "+n.Town.Country)
+		}
+	}
+	return strings.Join(parts, "; ")
+}
+
+// numberPictures ties each name to its picture: small models lose count
+// of five or six attached pictures and give one file another's name.
+func numberPictures(facts []string) []string {
+	out := make([]string, len(facts))
+	for i, f := range facts {
+		out[i] = fmt.Sprintf("picture %d of the attached", i+1)
+		if f != "" {
+			out[i] += "; " + f
+		}
+	}
+	return out
 }

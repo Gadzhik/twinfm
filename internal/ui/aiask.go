@@ -59,6 +59,7 @@ type askView struct {
 	images [][]byte        // pictures, sent with the first question
 	kind   string          // "chat", or "vision" with pictures
 	quick  *fyne.Container // the ready questions
+	system string          // the instructions; "" = askSystemPrompt
 	// trimmed: characters of the material a local model's context had
 	// no room for
 	trimmed int
@@ -385,7 +386,11 @@ func (v *askView) ask() {
 			var sb strings.Builder
 			var shown time.Time
 			writing := false
-			reply, err := c.Ask(ctx, askSystemPrompt, turns, "medium", func(piece string) {
+			system := v.system
+			if system == "" {
+				system = askSystemPrompt
+			}
+			reply, err := c.Ask(ctx, system, turns, "medium", func(piece string) {
 				if !writing {
 					writing = true
 					uiDo(func() {
