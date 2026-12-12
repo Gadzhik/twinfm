@@ -1007,3 +1007,44 @@ func (a *App) openInstanceAddress(p *Panel, s string) {
 		}, nil
 	})
 }
+
+// goToLinkTarget follows the link under the cursor to where it points,
+// with the cursor on the file: a symbolic link on the disk, or an open
+// file of a process (/proc/PID/fd, cwd, exe).
+func (a *App) goToLinkTarget() {
+	p := a.activePanel()
+	t := p.tab()
+	e, ok := t.current()
+	if !ok || e.Name == ".." || !e.IsLink {
+		a.setStatusNote(tr("The cursor is not on a link"))
+		return
+	}
+	full := t.fs.Join(t.path, e.Name)
+	var target string
+	var err error
+	switch f := t.fs.(type) {
+	case interface{ Readlink(string) (string, error) }:
+		target, err = f.Readlink(full)
+	case vfs.LocalPather:
+		target, err = os.Readlink(f.LocalPath(full))
+		if err == nil && !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(f.LocalPath(full)), target)
+		}
+	default:
+		a.setStatusNote(tr("Links are followed on this computer's disk only"))
+		return
+	}
+	if err != nil {
+		a.showError(err)
+		return
+	}
+	if !filepath.IsAbs(target) && !strings.HasPrefix(target, "/") {
+		a.setStatusNote(fmt.Sprintf(tr("%s is %s: not a file"), e.Name, target))
+		return
+	}
+	if strings.HasSuffix(target, " (deleted)") {
+		a.setStatusNote(fmt.Sprintf(tr("%s was deleted while it is open: F3 still shows it"), target))
+		return
+	}
+	a.navigateAddress(p, target)
+}

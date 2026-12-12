@@ -273,3 +273,12 @@ func newDocList(f *docFrame, length func() int, create func() fyne.CanvasObject,
 }
 
 func (l *docList) FocusGained() { l.frame.focus() }
+
+// focusAfterTap gives the frame the keys back after a tap on its list
+// (the tap focuses the list itself). A row chosen by the code, as a
+// refresh does, leaves the focus where it is: in another panel, for one.
+func (f *docFrame) focusAfterTap(list fyne.Focusable) {
+	if c := f.app.win.Canvas().Focused(); c == nil || c == list {
+		f.focus()
+	}
+}

@@ -113,7 +113,7 @@ func (a *App) openServices(mgr services.Manager) *svcView {
 			right.Objects[1].(*widget.Label).SetText(s.Enabled)
 			right.Objects[2].(*widget.Label).SetText(s.Description)
 		})
-	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focus() }
+	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focusAfterTap(v.list) }
 	v.filterL = widget.NewLabel("")
 	v.filterL.Hide()
 	v.status = widget.NewLabel("")

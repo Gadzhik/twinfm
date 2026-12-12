@@ -2,9 +2,12 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,6 +19,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/procs"
+	"twinfm/internal/services"
+	"twinfm/internal/vfs"
 )
 
 // procCols are the columns' shares of the row's width.
@@ -180,7 +185,7 @@ func (a *App) openProcesses() *procView {
 			c[5].(*widget.Label).SetText(strings.Join(p.Ports, ", "))
 			c[6].(*widget.Label).SetText(p.Short(300))
 		})
-	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focus() }
+	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focusAfterTap(v.list) }
 	v.filterL = widget.NewLabel("")
 	v.filterL.Hide()
 	v.status = widget.NewLabel("")
@@ -196,6 +201,10 @@ func (a *App) openProcesses() *procView {
 		v.setFilter(v.filter + string(r))
 	}
 	fr.shortcuts["Ctrl+U"] = v.toggleMine
+	if runtime.GOOS == "linux" {
+		fr.shortcuts["Ctrl+O"] = v.procFolder
+		fr.shortcuts["Ctrl+Y"] = v.toService
+	}
 	fr.shortcuts["Ctrl+I"] = func() { v.askClaude() }
 	a.activePanel().other().openDoc(fr)
 	fr.focus()
@@ -377,7 +386,11 @@ func (v *procView) updateStatus() {
 	if v.mine {
 		s += " · " + tr("only mine")
 	}
-	v.status.SetText(s + "   " + trAI("type to filter (name, command, user, PID, :port)   Enter: the program's folder   F3: details   Del: end   Shift+Del: kill   Ctrl+I: ask Claude"))
+	keys := trAI("type to filter (name, command, user, PID, :port)   Enter: the program's folder   F3: details   Del: end   Shift+Del: kill   Ctrl+I: ask Claude")
+	if runtime.GOOS == "linux" {
+		keys += "   " + tr("Ctrl+O: its /proc folder   Ctrl+Y: its service")
+	}
+	v.status.SetText(s + "   " + keys)
 }
 
 // end asks, then ends the process: politely, or at once with force.
@@ -448,6 +461,15 @@ func (v *procView) describe(p procs.Proc) string {
 	if len(p.Ports) > 0 {
 		fmt.Fprintf(&sb, "%s %s\n", tr("listens on"), strings.Join(p.Ports, ", "))
 	}
+	if runtime.GOOS == "linux" {
+		if u, user := procs.Unit(p.PID); u != "" {
+			scope := tr("system service")
+			if user {
+				scope = tr("user service")
+			}
+			fmt.Fprintf(&sb, "%s %s (%s, Ctrl+Y)\n", tr("runs in"), u, scope)
+		}
+	}
 	fmt.Fprintf(&sb, "\n%s\n%s\n", tr("Command line:"), p.Cmdline)
 	sb.WriteString("\n" + tr("Parents:") + "\n")
 	for pp, n := p.PPID, 0; pp > 0 && n < 30; n++ {
@@ -468,6 +490,9 @@ func (v *procView) describe(p procs.Proc) string {
 	if len(kids) > 0 {
 		sb.WriteString("\n" + tr("Children:") + "\n" + strings.Join(kids, "\n") + "\n")
 	}
+	if runtime.GOOS == "linux" {
+		sb.WriteString(openFilesText(p.PID))
+	}
 	return sb.String()
 }
 
@@ -480,4 +505,80 @@ func (v *procView) askClaude() {
 	material := "<process>\n" + v.describe(p) + "</process>\n"
 	ask := v.a.showAsk(p.Name, material, fmt.Sprintf(tr("the details of %s, with its command line"), p.Name))
 	ask.input.SetText(tr("What is this process? Is it all right that it runs and uses this much?"))
+}
+
+// openFilesText lists the files a process holds open, sockets and pipes
+// counted: what keeps a file or a disk busy.
+func openFilesText(pid int32) string {
+	fs, err := procs.OpenFiles(pid)
+	if err != nil {
+		if errors.Is(err, os.ErrPermission) {
+			return "\n" + tr("Open files: only root sees them for another user's process.") + "\n"
+		}
+		return ""
+	}
+	var files []string
+	other := map[string]int{}
+	for _, o := range fs {
+		if o.IsPath() {
+			files = append(files, fmt.Sprintf("  %d  %s", o.FD, o.Target))
+			continue
+		}
+		kind, _, _ := strings.Cut(o.Target, ":")
+		other[kind]++
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "\n%s (%d)\n", tr("Open files:"), len(files))
+	const most = 60
+	for i, f := range files {
+		if i == most {
+			fmt.Fprintf(&sb, "  … %d %s\n", len(files)-most, tr("more (Ctrl+O, fd folder)"))
+			break
+		}
+		sb.WriteString(f + "\n")
+	}
+	if len(other) > 0 {
+		var kinds []string
+		for k, n := range other {
+			kinds = append(kinds, fmt.Sprintf("%s %d", k, n))
+		}
+		sort.Strings(kinds)
+		sb.WriteString("  " + strings.Join(kinds, ", ") + "\n")
+	}
+	return sb.String()
+}
+
+// procFolder shows the process's /proc folder read-only in the panel
+// next to the list: open files (fd), cwd, environ, status, maps, limits.
+func (v *procView) procFolder() {
+	p, ok := v.current()
+	if !ok {
+		return
+	}
+	f := vfs.NewProcFS(int(p.PID), p.Name)
+	pn := v.frame.panel.other()
+	pn.showFiles()
+	pn.navigate(f, vfs.ProcDir(int(p.PID)), nil, "")
+	v.a.setActive(pn)
+	pn.focus()
+}
+
+// toService opens the Services view on the unit the process runs in.
+func (v *procView) toService() {
+	p, ok := v.current()
+	if !ok {
+		return
+	}
+	u, user := procs.Unit(p.PID)
+	if u == "" {
+		v.a.setStatusNote(fmt.Sprintf(tr("%s runs in no systemd service"), p.Name))
+		return
+	}
+	mgr, ok := services.Find(user)
+	if !ok {
+		v.a.setStatusNote(tr("systemctl was not found"))
+		return
+	}
+	sv := v.a.openServices(mgr)
+	sv.setFilter(strings.TrimSuffix(u, ".service"))
 }

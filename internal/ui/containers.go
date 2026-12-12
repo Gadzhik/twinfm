@@ -110,7 +110,7 @@ func (a *App) openContainersIn(eng containers.Engine, p *Panel) *ctrView {
 			grid.Objects[2].(*widget.Label).SetText(c.Status)
 			grid.Objects[3].(*widget.Label).SetText(c.Ports)
 		})
-	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focus() }
+	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focusAfterTap(v.list) }
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
 	fr.SetContent(container.NewBorder(header, v.status, nil, nil, v.list))

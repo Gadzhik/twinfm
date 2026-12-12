@@ -106,7 +106,7 @@ func (a *App) openResources(eng containers.Engine, kind string, p *Panel) *resVi
 			}
 			lbl(3).Refresh()
 		})
-	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focus() }
+	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focusAfterTap(v.list) }
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
 	fr.SetContent(container.NewBorder(header, v.status, nil, nil, v.list))

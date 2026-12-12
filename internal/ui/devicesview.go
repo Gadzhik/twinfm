@@ -106,7 +106,7 @@ func (a *App) showDevices() *devView {
 				mp.SetText("")
 			}
 		})
-	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focus() }
+	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focusAfterTap(v.list) }
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
 	fr.SetContent(container.NewBorder(header, v.status, nil, nil, v.list))

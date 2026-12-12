@@ -42,6 +42,7 @@ func defaultActions() []Action {
 		{"delete", "Delete to trash", "Files", []string{"F8", "Delete"}, func(a *App) { a.deleteSel(false) }},
 		{"delete_perm", "Delete permanently", "Files", []string{"Shift+Delete", "Shift+F8"}, func(a *App) { a.deleteSel(true) }},
 		{"open_default", "Open with default app", "Files", nil, (*App).openDefaultCurrent},
+		{"link_target", "Go to the link's target", "Files", []string{"Ctrl+Shift+J"}, (*App).goToLinkTarget},
 		{"compare_files", "Compare files", "Files", []string{"Ctrl+Shift+F3"}, (*App).compareFiles},
 		{"pack", "Pack into archive", "Files", []string{"Alt+F5"}, (*App).pack},
 		{"extract", "Extract archive to other panel", "Files", []string{"Alt+F9"}, (*App).extract},

@@ -69,7 +69,7 @@ func (t *Tab) Display() string { return locDisplay(t.fs, t.path) }
 
 func locDisplay(f vfs.FS, p string) string {
 	switch f.Scheme() {
-	case "local":
+	case "local", "proc": // a process's folder has its real path
 		return p
 	case "zip", "tar", "tgz", "tbz", "txz", "7z", "rar":
 		id := strings.TrimPrefix(f.ID(), "local!")
