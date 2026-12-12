@@ -948,3 +948,21 @@ func TestAcceptedPiece(t *testing.T) {
 		t.Errorf("dropped part added back:\n%s", body)
 	}
 }
+
+// A failed PDF is reported by the run that failed, not by the next ones.
+func TestPDFProblemNotKept(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"a.md": "# Start\n\nRun the tool to begin the work on the project today.\n"})
+	ask := func(_ context.Context, sys, user string) (string, error) {
+		return fakeTranslate(strings.SplitN(user, "\n\n---\n", 2)[0], "ru"), nil
+	}
+	opt := Options{Out: t.TempDir(), Name: "R", Items: []Item{{Title: "a.md", Source: filepath.Join(dir, "a.md"), Own: true, Rel: "a.md", On: true}}, Model: "m",
+		PDF: true, Browser: filepath.Join(dir, "no-browser.exe")}
+	if res, err := Build(context.Background(), opt, Deps{Ask: ask}); err != nil || res.Problems == 0 {
+		t.Fatalf("printing without a browser: %v %+v", err, res)
+	}
+	opt.PDF = false
+	if res, err := Build(context.Background(), opt, Deps{Ask: ask}); err != nil || res.Problems != 0 {
+		t.Fatalf("old PDF problem kept: %v %+v", err, res)
+	}
+}

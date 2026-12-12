@@ -272,6 +272,10 @@ func Build(ctx context.Context, opt Options, deps Deps) (Result, error) {
 		}
 		res.Files = append(res.Files, p)
 	}
+	// what printing went wrong on an earlier run is not this run's news
+	for _, l := range Langs {
+		delete(b.m.Problems, "PDF "+l)
+	}
 	if opt.PDF {
 		br := opt.Browser
 		if br == "" {
