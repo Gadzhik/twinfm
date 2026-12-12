@@ -915,3 +915,36 @@ func TestClockNumbers(t *testing.T) {
 		t.Error("a wrong hour passed")
 	}
 }
+
+// A piece a person accepted leaves out the parts it lacks; they are not
+// added at the end of the chapter.
+func TestAcceptedPiece(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"a.md": "# Start\n\nRun `tool` to begin the work on the project today.\n"})
+	ask := func(_ context.Context, sys, user string) (string, error) {
+		return tokenRe.ReplaceAllString(fakeTranslate(strings.SplitN(user, "\n\n---\n", 2)[0], "ru"), ""), nil
+	}
+	opt := Options{Out: t.TempDir(), Name: "R", Items: []Item{{Title: "a.md", Source: filepath.Join(dir, "a.md"), Own: true, Rel: "a.md", On: true}}, Model: "m"}
+	if _, err := Build(context.Background(), opt, Deps{Ask: ask}); err != nil {
+		t.Fatal(err)
+	}
+	wf, _ := filepath.Glob(filepath.Join(opt.Out, "Guide-r", "work", "*.ru.json"))
+	raw, _ := os.ReadFile(wf[0])
+	var w work
+	json.Unmarshal(raw, &w)
+	for i := range w.Probs {
+		w.Probs[i] = nil
+		w.Accepted = append(w.Accepted, true)
+	}
+	raw, _ = json.Marshal(w)
+	os.WriteFile(wf[0], raw, 0o644)
+	res, err := Build(context.Background(), opt, Deps{Ask: ask})
+	if err != nil || res.Problems != 0 {
+		t.Fatalf("%v %+v", err, res)
+	}
+	ch, _ := filepath.Glob(filepath.Join(opt.Out, "Guide-r", "chapters", "*.ru.md"))
+	body, _ := os.ReadFile(ch[0])
+	if strings.Contains(string(body), "TwinFM") || strings.Contains(string(body), "`tool`") {
+		t.Errorf("dropped part added back:\n%s", body)
+	}
+}

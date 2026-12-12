@@ -101,6 +101,9 @@ type work struct {
 	// AgainBy is the model that translated a piece once more: a run with
 	// another model tries the piece again
 	AgainBy []string `json:"again_by,omitempty"`
+	// Accepted marks pieces a person read and took as they are: the
+	// protected parts they leave out are left out on purpose
+	Accepted []bool `json:"accepted,omitempty"`
 }
 
 // triedBy tells which model already translated piece i once more, "" when
@@ -998,14 +1001,10 @@ func (b *builder) piecesLeft() int {
 	return n
 }
 
-// marked tells whether a translated chapter has pieces still to check.
+// marked tells whether a translated chapter has something still to
+// check: it is put together again (marked pieces asked again first).
 func (b *builder) marked(c *chapter, to string) bool {
-	for _, p := range b.m.Problems[b.chapterFile(c, to)] {
-		if p.Piece > 0 {
-			return true
-		}
-	}
-	return false
+	return len(b.m.Problems[b.chapterFile(c, to)]) > 0
 }
 
 func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
@@ -1098,6 +1097,23 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 		sb.WriteString(p)
 	}
 	body, lost := prot.Restore(sb.String())
+	if len(w.Accepted) > 0 {
+		left := map[string]bool{}
+		for i, ok := range w.Accepted {
+			if ok && i < len(pieces) {
+				for _, t := range tokenRe.FindAllString(pieces[i], -1) {
+					left[t] = true
+				}
+			}
+		}
+		var still []int
+		for _, n := range lost {
+			if !left[fmt.Sprintf("⟦%d⟧", n)] {
+				still = append(still, n)
+			}
+		}
+		lost = still
+	}
 	if len(lost) > 0 {
 		var missing []string
 		for _, n := range lost {
