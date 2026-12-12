@@ -40,6 +40,7 @@ var (
 func load() {
 	countries = map[string]string{}
 	for _, l := range strings.Split(countriesTSV, "\n") {
+		l = strings.TrimSuffix(l, "\r") // a Windows checkout may add CR
 		if k, v, ok := strings.Cut(l, "\t"); ok {
 			countries[k] = v
 		}
