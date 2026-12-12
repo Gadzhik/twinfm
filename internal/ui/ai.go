@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -600,6 +601,9 @@ func (a *App) showAISettings(then, cancelled func()) {
 // slowHint says when much of the model sits in main memory instead of the
 // graphics card's (Ollama tells it), which makes it many times slower:
 // usually its context is set too large for the card.
+// slowHintOS is the system the hint is written for (a test changes it).
+var slowHintOS = runtime.GOOS
+
 func slowHint(url, key, model string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -609,7 +613,11 @@ func slowHint(url, key, model string) string {
 	}
 	for _, x := range ms {
 		if x.ID == model && x.InRAM > 0.25 {
-			return "\n\n" + fmt.Sprintf(tr("%.0f%% of the model is in main memory, not on the graphics card, which makes it slow. Its context is %d tokens: lower the context length in the server's settings (Ollama: Settings → Context length), or pick a smaller model."), x.InRAM*100, x.Context)
+			h := "\n\n" + fmt.Sprintf(tr("%.0f%% of the model is in main memory, not on the graphics card, which makes it slow. Its context is %d tokens: lower the context length in the server's settings (Ollama: Settings → Context length), or pick a smaller model."), x.InRAM*100, x.Context)
+			if slowHintOS == "linux" {
+				h += "\n\n" + tr("Ollama on Linux has no settings window. For the system service run `sudo systemctl edit ollama`, add under [Service]:\n\nEnvironment=\"OLLAMA_CONTEXT_LENGTH=16384\"\nEnvironment=\"OLLAMA_FLASH_ATTENTION=1\"\nEnvironment=\"OLLAMA_KV_CACHE_TYPE=q8_0\"\n\nthen `sudo systemctl restart ollama`. For `ollama serve` started by hand, set the same variables before it.")
+			}
+			return h
 		}
 	}
 	return ""

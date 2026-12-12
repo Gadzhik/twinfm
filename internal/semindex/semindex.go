@@ -130,6 +130,15 @@ func (ix *Index) Update(ctx context.Context, embed Embedder, textOf TextOf, docP
 	var jobs []job
 	seen := map[string]bool{}
 	count := 0
+	// network folders and the trash are left out, unless the search
+	// starts inside one (then they are above the root, never met)
+	skipPath := networkMounts()
+	if skipPath == nil {
+		skipPath = map[string]bool{}
+	}
+	for t := range trashDirs() {
+		skipPath[t] = true
+	}
 	err := filepath.WalkDir(ix.Root, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return nil // unreadable: skipped
@@ -138,7 +147,7 @@ func (ix *Index) Update(ctx context.Context, embed Embedder, textOf TextOf, docP
 			return ctx.Err()
 		}
 		if d.IsDir() {
-			if p != ix.Root && skipDir(d.Name()) {
+			if p != ix.Root && (skipDir(d.Name()) || skipPath[p]) {
 				return filepath.SkipDir
 			}
 			return nil

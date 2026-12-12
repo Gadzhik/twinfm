@@ -471,6 +471,15 @@ func TestSlowHint(t *testing.T) {
 	if h := slowHint(srv.API(), "", "qwen/qwen3.5-9b"); !strings.Contains(h, "80%") || !strings.Contains(h, "4096") {
 		t.Errorf("hint %q", h)
 	}
+	defer func(o string) { slowHintOS = o }(slowHintOS)
+	slowHintOS = "linux"
+	if h := slowHint(srv.API(), "", "qwen/qwen3.5-9b"); !strings.Contains(h, "systemctl edit ollama") || !strings.Contains(h, "OLLAMA_CONTEXT_LENGTH") {
+		t.Errorf("no Linux advice in %q", h)
+	}
+	slowHintOS = "windows"
+	if h := slowHint(srv.API(), "", "qwen/qwen3.5-9b"); strings.Contains(h, "systemctl") {
+		t.Errorf("Linux advice on Windows: %q", h)
+	}
 	if h := slowHint(srv.API(), "", "other"); h != "" {
 		t.Errorf("hint for a model not loaded: %q", h)
 	}

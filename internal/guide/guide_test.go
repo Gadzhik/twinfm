@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -964,5 +965,31 @@ func TestPDFProblemNotKept(t *testing.T) {
 	opt.PDF = false
 	if res, err := Build(context.Background(), opt, Deps{Ask: ask}); err != nil || res.Problems != 0 {
 		t.Fatalf("old PDF problem kept: %v %+v", err, res)
+	}
+}
+
+// A snap browser prints through ~/snap/<name>/common; it reads only the
+// home folder's visible folders.
+func TestSnapStage(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("snaps are Linux")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got := snapStage("/snap/bin/chromium"); got != filepath.Join(home, "snap", "chromium", "common") {
+		t.Errorf("stage %q", got)
+	}
+	if got := snapStage("/usr/bin/true"); got != "" {
+		t.Errorf("not a snap: %q", got)
+	}
+	for dir, want := range map[string]bool{
+		filepath.Join(home, "Guides", "x"):                    true,
+		filepath.Join(home, ".local", "share", "twinfm", "g"): false,
+		"/tmp/guide": false,
+		home:         true,
+	} {
+		if got := snapReadable(dir); got != want {
+			t.Errorf("snapReadable(%s) = %v", dir, got)
+		}
 	}
 }

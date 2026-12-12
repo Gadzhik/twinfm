@@ -96,19 +96,46 @@ func PrintPDF(ctx context.Context, browser, dir, title, md, lang, out string) er
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(dir, ".print-"+lang+".html")
+	// a snap browser reads and writes only the user's own folders: the
+	// page, its pictures, the profile and the PDF go through one of them
+	work, pageDir, outAbs := "", dir, out
+	if stage := snapStage(browser); stage != "" {
+		_ = os.MkdirAll(stage, 0o755)
+		if work, err = os.MkdirTemp(stage, "twinfm-print-"); err != nil {
+			return err
+		}
+		defer os.RemoveAll(work)
+		if !snapReadable(dir) {
+			pageDir = filepath.Join(work, "page")
+			if err := copyTree(dir, pageDir); err != nil {
+				return err
+			}
+		}
+		outAbs = filepath.Join(work, "out.pdf")
+	}
+	tmp := filepath.Join(pageDir, ".print-"+lang+".html")
 	if err := os.WriteFile(tmp, []byte(page), 0o644); err != nil {
 		return err
 	}
 	defer os.Remove(tmp)
-	profile, err := os.MkdirTemp("", "twinfm-print-")
+	profile, err := os.MkdirTemp(work, "twinfm-print-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(profile)
 	abs, _ := filepath.Abs(tmp)
-	outAbs, _ := filepath.Abs(out)
-	_ = os.Remove(outAbs)
+	outAbs, _ = filepath.Abs(outAbs)
+	final, _ := filepath.Abs(out)
+	_ = os.Remove(final)
+	if outAbs != final {
+		defer func() {
+			if st, serr := os.Stat(outAbs); serr == nil && st.Size() > 0 {
+				if os.Rename(outAbs, final) != nil {
+					_ = copyFile(outAbs, final)
+				}
+			}
+		}()
+	}
 	// a book of thousands of pages takes the browser a while: three
 	// minutes and two more per megabyte of text
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute+time.Duration(len(md)>>20)*2*time.Minute)
@@ -121,7 +148,7 @@ func PrintPDF(ctx context.Context, browser, dir, title, md, lang, out string) er
 	platform.HideWindow(cmd)
 	outb, err := cmd.CombinedOutput()
 	if st, serr := os.Stat(outAbs); serr == nil && st.Size() > 0 {
-		return nil
+		return nil // moved to out by the deferred function when staged
 	}
 	if err == nil {
 		err = errors.New("no file came out")
@@ -135,4 +162,71 @@ func fileURL(p string) string {
 		p = "/" + p
 	}
 	return "file://" + strings.ReplaceAll(strings.ReplaceAll(p, " ", "%20"), "#", "%23")
+}
+
+// snapStage is, for a browser installed as a snap, a folder it may read
+// and write (~/snap/<name>/common); "" for any other browser.
+func snapStage(browser string) string {
+	if runtime.GOOS != "linux" || browser == "" {
+		return ""
+	}
+	r, err := filepath.EvalSymlinks(browser)
+	if err != nil {
+		r = browser
+	}
+	if !strings.HasPrefix(browser, "/snap/") && filepath.Base(r) != "snap" && !strings.HasPrefix(r, "/snap/") {
+		return ""
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, "snap", filepath.Base(browser), "common")
+}
+
+// snapReadable tells whether a snap can read dir: one in the home folder
+// that is not under a hidden folder.
+func snapReadable(dir string) bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	abs, _ := filepath.Abs(dir)
+	rel, err := filepath.Rel(home, abs)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return false
+	}
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		if strings.HasPrefix(part, ".") && part != "." {
+			return false
+		}
+	}
+	return true
+}
+
+// copyTree copies the files of src into dst, leaving out PDFs printed
+// before (the pictures and the page are what the browser needs).
+func copyTree(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		t := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(t, 0o755)
+		}
+		if strings.EqualFold(filepath.Ext(p), ".pdf") || !d.Type().IsRegular() {
+			return nil
+		}
+		return copyFile(p, t)
+	})
+}
+
+func copyFile(src, dst string) error {
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(dst, b, 0o644)
 }
