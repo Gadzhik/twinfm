@@ -820,3 +820,19 @@ func TestLanguageOfProseOnly(t *testing.T) {
 		t.Errorf("flagged: %v", p)
 	}
 }
+
+func TestLinkArticles(t *testing.T) {
+	b := &builder{m: &manifest{Chapters: []*chapter{
+		{Item: Item{Source: "https://jqlang.org/manual/"}, N: 4, Slug: "jq", Done: map[string]bool{"ru": true}},
+		{Item: Item{Source: "https://git-scm.com/book/ru/v2/Основы-Git"}, N: 152, Slug: "pro-git", Done: map[string]bool{"ru": true}},
+		{Item: Item{Source: "https://gone.example/x"}, N: 9, Slug: "gone", Err: "404", Done: map[string]bool{}},
+	}}}
+	md := "> **Источник:** <https://jqlang.org/manual/>\n\n" +
+		"[Руководство jq](https://www.jqlang.org/manual#filters) · [Pro Git](https://git-scm.com/book/ru/v2/%D0%9E%D1%81%D0%BD%D0%BE%D0%B2%D1%8B-Git/) · [x](https://gone.example/x) · ![p](https://jqlang.org/manual/)"
+	got := b.linkArticles(md, "ru")
+	want := "> **Источник:** <https://jqlang.org/manual/>\n\n" +
+		"[Руководство jq](" + b.chapterFile(b.m.Chapters[0], "ru") + ") · [Pro Git](" + b.chapterFile(b.m.Chapters[1], "ru") + ") · [x](https://gone.example/x) · ![p](https://jqlang.org/manual/)"
+	if got != want {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}

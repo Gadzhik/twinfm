@@ -673,6 +673,61 @@ func (b *builder) relabel(md string, l string) string {
 	return strings.Join(lines, "\n")
 }
 
+// pageKey is a web address as a key: no scheme, "www.", fragment or
+// closing slash, the path unescaped ("…/v2/Основы-Git" and its %D0%9E…
+// form are one page).
+func pageKey(s string) string {
+	u, err := url.Parse(strings.TrimSpace(s))
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	p, err := url.PathUnescape(u.EscapedPath())
+	if err != nil {
+		p = u.Path
+	}
+	k := strings.TrimPrefix(strings.ToLower(u.Host), "www.") + strings.TrimSuffix(p, "/")
+	if u.RawQuery != "" {
+		k += "?" + u.RawQuery
+	}
+	return k
+}
+
+// linkArticles points web links at the chapters made from those pages:
+// a link to an article the guide has opens that chapter, in language l,
+// not the site.
+func (b *builder) linkArticles(md string, l string) string {
+	byPage := map[string]*chapter{}
+	for _, o := range b.m.Chapters {
+		if o.Err != "" || !o.Done[l] {
+			continue
+		}
+		for _, a := range []string{o.Source, o.URL} {
+			if k := pageKey(a); k != "" {
+				if _, ok := byPage[k]; !ok {
+					byPage[k] = o
+				}
+			}
+		}
+	}
+	if len(byPage) == 0 {
+		return md
+	}
+	head, body, ok := strings.Cut(md, "\n\n")
+	if !ok {
+		return md
+	}
+	// the source line at the top stays the address the chapter came from
+	return head + "\n\n" + rewriteTargets(body, func(t string, image bool) string {
+		if image || !isWeb(t) {
+			return t
+		}
+		if o := byPage[pageKey(t)]; o != nil {
+			return b.chapterFile(o, l)
+		}
+		return t
+	})
+}
+
 func rewriteChapterLinks(md string, file func(n int) string) string {
 	return rewriteTargets(md, func(t string, image bool) string {
 		m := chapterLink.FindStringSubmatch(t)
@@ -1236,7 +1291,7 @@ func (b *builder) compose(l string) string {
 	for i, c := range ok {
 		cf := filepath.Join(b.dir, "chapters", b.chapterFile(c, l))
 		raw, _ := os.ReadFile(cf)
-		body := b.relabel(string(raw), l)
+		body := b.relabel(b.linkArticles(string(raw), l), l)
 		if body != string(raw) {
 			_ = os.WriteFile(cf, []byte(body), 0o644)
 		}
