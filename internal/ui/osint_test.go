@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -176,6 +178,32 @@ func TestStepTarget(t *testing.T) {
 		got, ok := stepTarget(c.tool, c.kind, "example.com", "/home/u/a.jpg", c.model)
 		if got != c.out || ok != c.ok {
 			t.Errorf("%s %q: %q %v", c.tool.ID, c.model, got, ok)
+		}
+	}
+}
+
+// The tools' descriptions are shown translated; the model's Overpass query
+// is found in its answer.
+func TestOSINTTextsAndOverpass(t *testing.T) {
+	b, err := os.ReadFile("i18n/ru.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ru := map[string]string{}
+	json.Unmarshal(b, &ru)
+	for _, tool := range osint.Tools {
+		if ru[tool.What] == "" {
+			t.Errorf("no Russian for %s: %q", tool.ID, tool.What)
+		}
+	}
+	for answer, want := range map[string]string{
+		"Найдём кафе:\n```overpass\n[out:json];\nnode[\"amenity\"=\"cafe\"](around:500,43.58,39.72);\nout;\n```\n": "[out:json];\nnode[\"amenity\"=\"cafe\"](around:500,43.58,39.72);\nout;",
+		"```\nnwr[\"natural\"=\"peak\"](around:3000,43.5,39.7);\nout center;\n```":                                 "nwr[\"natural\"=\"peak\"](around:3000,43.5,39.7);\nout center;",
+		"```bash\nexiftool -a photo.jpg\n```": "",
+		"no code":                             "",
+	} {
+		if got := overpassQuery(answer); got != want {
+			t.Errorf("%q: %q", answer, got)
 		}
 	}
 }

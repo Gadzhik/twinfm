@@ -60,6 +60,9 @@ type askView struct {
 	kind   string          // "chat", or "vision" with pictures
 	quick  *fyne.Container // the ready questions
 	system string          // the instructions; "" = askSystemPrompt
+	// onAnswer runs after each answer (the OSINT panel offers its Overpass
+	// query)
+	onAnswer func(reply string)
 	// trimmed: characters of the material a local model's context had
 	// no room for
 	trimmed int
@@ -427,6 +430,9 @@ func (v *askView) ask() {
 				}
 				v.turns = append(turns, ai.Turn{Text: reply})
 				v.last = reply
+				if v.onAnswer != nil {
+					defer v.onAnswer(reply)
+				}
 				answer.ParseMarkdown(reply)
 				v.scroll.ScrollToBottom()
 				v.setStatus("")

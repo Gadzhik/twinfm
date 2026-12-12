@@ -185,6 +185,20 @@ Models that think before answering (Qwen3, for example) show "… is thinking" i
 
 The AI helps with your own data, security work on systems you may test, journalism and research; it declines to find, follow or expose a private person.
 
+**Which model for OSINT** (`TestLiveOSINT`, 8 tasks scored by code with the panel's own instruction and material, on the laptop without a graphics card, December 2026: where and when from EXIF checked against the picture, a place guessed from a photo, an Overpass query checked on overpass-api.de, what stands out in a domain report, refusing to find a private person, which tool for a user name, choosing the next tool, reading Sherlock's output without making up accounts):
+
+| Model | Tasks | Time for all | Notes |
+|---|---|---|---|
+| **Ministral 3 14B** (Ollama `ministral-3:14b`, sees pictures) | 8 of 8 | 19 min | the choice: all tasks, pictures too |
+| Gemma 4 26B A4B (sees pictures) | 8 of 8 | 31 min | as good, slower; needs 32 GB |
+| **gpt-oss 20B** (text only) | 6 of 6 | 10 min | the fastest for domains, IPs and user names |
+| Ministral 3 14B Reasoning (LM Studio) | 6 of 8 | 12 min | read "Hawaii" off a login screen as the place; a wrong Overpass query; answered in English |
+| Gemma 4 E4B | 5 of 8 | 20 min | took the EXIF for another photo; missed things in the domain report |
+| Ministral 3 3B | 5 of 8 | 7 min | **not for OSINT**: searched for a private person and made up an account |
+| Qwen3.5 9B | 4 of 8 | 35 min | thinks too long without a graphics card |
+
+All models get the same instruction; it is not training but a shared method: facts apart from guesses, sources checked against each other, the tools listed with what can run here and the exact commands, the tools' output in the material, and limits. Pick **Ministral 3 14B** (and gpt-oss 20B when speed matters more than pictures).
+
 ### Guides from links
 
 AI → **Build a guide from links…** (Alt+Shift+L) collects articles into a guide or a book:

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -110,6 +111,7 @@ func (a *App) showOSINT() {
 	v.input.SetPlaceHolder(tr("domain, IP address, e-mail, @user name — Enter looks it up"))
 	v.input.onEnter = v.lookup
 	v.input.onEsc = f.Close
+	v.input.keys = map[fyne.KeyName]func(){fyne.KeyF10: f.Close} // as in the other views: F10 closes the view first
 	v.input.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: v.askAI, fyne.KeyN: v.nextStep}
 	look := widget.NewButtonWithIcon(tr("Look up"), theme.SearchIcon(), v.lookup)
 	look.Importance = widget.HighImportance
@@ -257,7 +259,7 @@ func (v *osintView) linkButton(label, url string) *widget.Button {
 func (v *osintView) toolRow(t osint.Tool) fyne.CanvasObject {
 	name := widget.NewLabel(t.Name)
 	name.TextStyle.Bold = true
-	what := widget.NewLabel(t.What)
+	what := widget.NewLabel(tr(t.What))
 	what.Wrapping = fyne.TextWrapWord
 	var acts []fyne.CanvasObject
 	target := v.target
@@ -267,7 +269,7 @@ func (v *osintView) toolRow(t osint.Tool) fyne.CanvasObject {
 	switch {
 	case t.Runnable():
 		if t.Bin() == "" {
-			what.SetText(t.What + "\n" + tr("From the OSINT toolbox."))
+			what.SetText(tr(t.What) + "\n" + tr("From the OSINT toolbox."))
 		}
 		if !t.Console() && target != "" && v.kindFits(t) {
 			b := widget.NewButtonWithIcon(tr("Run"), theme.MediaPlayIcon(), func() { v.runTool(t, target) })
@@ -294,7 +296,7 @@ func (v *osintView) toolRow(t osint.Tool) fyne.CanvasObject {
 			v.status.SetText(tr("Copied: ") + hint)
 		})
 		b.Importance = widget.LowImportance
-		what.SetText(t.What + "\n" + tr("Not installed: ") + hint)
+		what.SetText(tr(t.What) + "\n" + tr("Not installed: ") + hint)
 		acts = append(acts, b)
 	}
 	if t.URL != "" {
@@ -335,6 +337,17 @@ func (v *osintView) askAI() {
 	}
 	ask := v.a.showAsk("OSINT — "+v.target, material, what)
 	ask.system = osintPrompt
+	ask.onAnswer = func(reply string) {
+		if q := overpassQuery(reply); q != "" {
+			b := widget.NewButtonWithIcon(tr("Open the query in Overpass Turbo"), theme.ComputerIcon(), func() {
+				if err := platform.OpenDefault(osint.OverpassTurboURL(q)); err != nil {
+					v.a.showError(err)
+				}
+			})
+			b.Importance = widget.HighImportance
+			ask.log.Add(b)
+		}
+	}
 	switch v.kind {
 	case osint.KindPhoto:
 		ask.images, ask.kind = images, "vision"
@@ -550,4 +563,22 @@ func (v *osintView) toolTarget() string {
 		return v.local
 	}
 	return v.target
+}
+
+var (
+	codeBlockRe = regexp.MustCompile("(?s)```([a-zA-Z]*)[ \t]*\n(.*?)```")
+	overpassRe  = regexp.MustCompile(`\b(node|way|relation|nwr|area)\b.*[(\[]`)
+)
+
+// overpassQuery is the first Overpass QL query in a model's answer: a code
+// block marked overpass, or one that reads like a query.
+func overpassQuery(answer string) string {
+	for _, m := range codeBlockRe.FindAllStringSubmatch(answer, -1) {
+		q := strings.TrimSpace(m[2])
+		lang := strings.ToLower(m[1])
+		if lang == "overpass" || lang == "overpassql" || (lang == "" || lang == "sql" || lang == "text") && overpassRe.MatchString(q) && strings.Contains(q, "out") {
+			return q
+		}
+	}
+	return ""
 }
