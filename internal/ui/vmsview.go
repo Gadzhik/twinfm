@@ -14,6 +14,8 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/containers"
+	"twinfm/internal/vfs"
 	"twinfm/internal/vms"
 )
 
@@ -256,7 +258,7 @@ func (v *vmView) updateStatus() {
 		}
 	}
 	if len(v.all) == 0 && len(v.errs) == 0 {
-		s += "\n" + tr("No virtual machines found: Hyper-V, WSL, VirtualBox and libvirt are looked for.")
+		s += "\n" + tr("No virtual machines found: Hyper-V, WSL, VirtualBox, libvirt, Incus and LXD are looked for.")
 	}
 	v.status.SetText(s + "\n" + trAI("type to filter   Enter: connect (WSL: shell in the terminal)   Ctrl+S: start / stop   Ctrl+P: save state   Ctrl+O: files   Ctrl+H: Hyper-V as administrator   Ctrl+I: ask Claude"))
 }
@@ -310,7 +312,7 @@ func (v *vmView) save() {
 		return
 	}
 	if !vms.CanSave(m.Kind) {
-		v.a.setStatusNote(tr("WSL keeps no saved state: Ctrl+S stops it"))
+		v.a.setStatusNote(fmt.Sprintf(tr("%s keeps no saved state: Ctrl+S stops it"), m.Kind))
 		return
 	}
 	v.do("save")
@@ -331,6 +333,13 @@ func (v *vmView) connect() {
 		v.start("vmconnect.exe", "localhost", m.Name)
 	case vms.VBox:
 		v.do("start")
+	case vms.Incus, vms.LXD:
+		if !m.Running() {
+			v.a.setStatusNote(fmt.Sprintf(tr("%s is not running: start it first (Ctrl+S)"), m.Name))
+			return
+		}
+		home, _ := os.UserHomeDir()
+		v.a.runInTerminal(home, vms.Bin(m.Kind)+" shell "+shellArg(m.Name))
 	case vms.Libvirt:
 		uri := m.URI
 		if uri == "" {
@@ -356,8 +365,20 @@ func (v *vmView) start(name string, args ...string) {
 // files shows a WSL distribution's files in the panel next to the list.
 func (v *vmView) files() {
 	m, ok := v.current()
+	if ok && vms.IsInstance(m.Kind) {
+		if !m.Running() {
+			v.a.setStatusNote(fmt.Sprintf(tr("%s is not running: start it first (Ctrl+S)"), m.Name))
+			return
+		}
+		p := v.frame.panel.other()
+		p.showFiles()
+		p.navigate(instanceFiles(m.Kind, m.Name), "/", nil, "")
+		v.a.setActive(p)
+		p.focus()
+		return
+	}
 	if !ok || m.Kind != vms.WSL {
-		v.a.setStatusNote(tr("Files are shown for WSL distributions"))
+		v.a.setStatusNote(tr("Files are shown for WSL distributions, Incus and LXD instances"))
 		return
 	}
 	p := v.frame.panel.other()
@@ -437,4 +458,15 @@ func unjoin(err error) []error {
 		return j.Unwrap()
 	}
 	return []error{err}
+}
+
+// instanceFiles is the file system of an Incus or LXD instance (tests
+// replace it).
+var instanceFiles = func(kind, name string) vfs.FS {
+	bin, err := exec.LookPath(vms.Bin(kind))
+	if err != nil {
+		bin = vms.Bin(kind)
+	}
+	scheme := strings.ToLower(kind)
+	return containers.InstanceFiles(bin, scheme, name)
 }

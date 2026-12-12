@@ -21,7 +21,17 @@ const (
 	WSL     = "WSL"
 	VBox    = "VirtualBox"
 	Libvirt = "libvirt"
+	Incus   = "Incus"
+	LXD     = "LXD"
 )
+
+// Bin is the command of an Incus or LXD instance's kind.
+func Bin(kind string) string {
+	if kind == LXD {
+		return "lxc"
+	}
+	return "incus"
+}
 
 // VM is a virtual machine or a WSL distribution.
 type VM struct {
@@ -90,6 +100,20 @@ func List(ctx context.Context) (list []VM, errs map[string]error) {
 	if !windows && Have("virsh") {
 		vs, err := listLibvirt(ctx)
 		add(Libvirt, vs, err)
+	}
+	if !windows {
+		for _, kind := range []string{Incus, LXD} {
+			if !Have(Bin(kind)) {
+				continue
+			}
+			out, err := Runner(ctx, Bin(kind), "list", "--format", "json")
+			if err != nil {
+				add(kind, nil, err)
+				continue
+			}
+			vs, err := ParseIncus(kind, out)
+			add(kind, vs, err)
+		}
 	}
 	sort.SliceStable(list, func(i, j int) bool {
 		if list[i].Kind != list[j].Kind {
@@ -305,6 +329,42 @@ func ParseVirsh(s string) []VM {
 	return out
 }
 
+// ParseIncus reads `incus list --format json` (or LXD's `lxc list`).
+func ParseIncus(kind string, b []byte) ([]VM, error) {
+	var raw []struct {
+		Name   string `json:"name"`
+		Status string `json:"status"`
+		Type   string `json:"type"`
+		State  *struct {
+			Memory struct {
+				Usage int64 `json:"usage"`
+			} `json:"memory"`
+		} `json:"state"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return nil, fmt.Errorf("%s list: %w", kind, err)
+	}
+	var out []VM
+	for _, r := range raw {
+		v := VM{Kind: kind, Name: r.Name, State: r.Status, Info: "container"}
+		if r.Type == "virtual-machine" {
+			v.Info = "VM"
+		}
+		if strings.EqualFold(v.State, "frozen") {
+			v.State = "Paused"
+		}
+		if r.State != nil && r.State.Memory.Usage > 0 {
+			v.Info += fmt.Sprintf(", %d MB", r.State.Memory.Usage>>20)
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// IsInstance tells an Incus or LXD instance, whose files and shell are
+// reached through incus exec.
+func IsInstance(kind string) bool { return kind == Incus || kind == LXD }
+
 // psQuote is s as a PowerShell single-quoted string.
 func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
@@ -343,6 +403,12 @@ func Do(ctx context.Context, v VM, verb string) error {
 			_, err := Runner(ctx, "VBoxManage", "controlvm", v.Name, "savestate")
 			return err
 		}
+	case Incus, LXD:
+		switch verb {
+		case "start", "stop":
+			_, err := Runner(ctx, Bin(v.Kind), verb, v.Name)
+			return err
+		}
 	case Libvirt:
 		cmd := map[string]string{"start": "start", "stop": "shutdown", "save": "managedsave"}[verb]
 		if cmd == "" {
@@ -364,4 +430,4 @@ func Do(ctx context.Context, v VM, verb string) error {
 }
 
 // CanSave tells whether the kind keeps the machine's state on "save".
-func CanSave(kind string) bool { return kind != WSL }
+func CanSave(kind string) bool { return kind != WSL && !IsInstance(kind) }

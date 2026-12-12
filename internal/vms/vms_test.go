@@ -150,3 +150,27 @@ func TestLibvirt(t *testing.T) {
 		t.Errorf("no daemon: %v", errs)
 	}
 }
+
+func TestIncus(t *testing.T) {
+	vs, err := ParseIncus(Incus, []byte(`[{"name":"web","status":"Running","type":"container","state":{"memory":{"usage":104857600}}},{"name":"win","status":"Stopped","type":"virtual-machine","state":null},{"name":"ice","status":"Frozen","type":"container"}]`))
+	if err != nil || len(vs) != 3 || vs[0].Info != "container, 100 MB" || !vs[0].Running() || vs[1].Info != "VM" || vs[2].State != "Paused" {
+		t.Fatalf("%+v %v", vs, err)
+	}
+	oldR, oldH := Runner, Have
+	defer func() { Runner, Have = oldR, oldH }()
+	var got []string
+	Have = func(n string) bool { return n == "lxc" }
+	Runner = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		got = append(got, name+" "+strings.Join(args, " "))
+		return []byte(`[{"name":"c1","status":"Stopped","type":"container"}]`), nil
+	}
+	list, errs := List(context.Background())
+	if len(list) != 1 || list[0].Kind != LXD || len(errs) != 0 || got[0] != "lxc list --format json" {
+		t.Fatalf("%+v %v %v", list, errs, got)
+	}
+	got = nil
+	_ = Do(context.Background(), list[0], "start")
+	if got[0] != "lxc start c1" || CanSave(LXD) {
+		t.Errorf("%v", got)
+	}
+}

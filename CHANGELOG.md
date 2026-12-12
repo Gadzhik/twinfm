@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Virtual machines on Linux**: libvirt's system machines (virt-manager's) next to the session ones, started and stopped through pkexec without the libvirt group; Incus and LXD instances with a shell (Enter) and their files in the panel (Ctrl+O, `incus://name/path`)
 - **Local models** (AI → AI settings → Local model): every AI feature also works with a model on your computer in LM Studio, Ollama or another OpenAI-compatible server (llama.cpp, vLLM, Jan…): free, private, offline. Presets for LM Studio and Ollama, the downloaded models listed (loaded first, which see pictures, which make embeddings), a Test button, the context size taken from the server; nothing is asked before sending to a model on this computer. Thinking models show "… is thinking" while they think and their thoughts stay out of the answer; JSON answers use the server's schema support with fallbacks and are checked; long material is shortened to the model's context
 - **Pictures for models that see**: Ctrl+I on pictures sends them (downscaled to 1024 px), and batch rename by description looks at the photos themselves
 - **Summary in quick view** (Alt+Shift+I): a few lines on the file under the cursor, pictures and folders too, following the cursor

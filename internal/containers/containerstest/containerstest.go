@@ -222,6 +222,10 @@ func Main(args []string) bool {
 			rest = rest[1:]
 		}
 		c := find(rest[0])
+		// incus: exec NAME --mode=non-interactive -- cmd…
+		for len(rest) > 1 && (strings.HasPrefix(rest[1], "--mode") || rest[1] == "--") {
+			rest = append(rest[:1], rest[2:]...)
+		}
 		if c.State != "running" {
 			fmt.Fprintf(os.Stderr, "Error response from daemon: container %s is not running\n", c.ID)
 			os.Exit(1)

@@ -23,6 +23,7 @@ import (
 	"twinfm/internal/ops"
 	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
+	"twinfm/internal/vms"
 )
 
 // ---------------------------------------------------------------- jobs
@@ -862,6 +863,10 @@ func (a *App) navigateAddress(p *Panel, s string) {
 		a.openContainerAddress(p, s)
 		return
 	}
+	if strings.HasPrefix(s, "incus://") || strings.HasPrefix(s, "lxd://") {
+		a.openInstanceAddress(p, s)
+		return
+	}
 	if i := strings.Index(s, "://"); i > 0 && !strings.HasPrefix(s, "file://") {
 		cp, err := parseConnURL(s)
 		if err != nil {
@@ -968,6 +973,36 @@ func (a *App) openContainerAddress(p *Panel, s string) {
 		}
 		return func() {
 			p.navigate(eng.Files(c), path.Clean(dir), nil, "")
+			p.focus()
+		}, nil
+	})
+}
+
+// openInstanceAddress opens incus://name/path (or lxd://…) typed in the
+// address bar: the files of a running Incus or LXD instance.
+func (a *App) openInstanceAddress(p *Panel, s string) {
+	scheme, name, dir := splitContainerAddress(s)
+	kind := vms.Incus
+	if scheme == "lxd" {
+		kind = vms.LXD
+	}
+	if name == "" {
+		a.showError(fmt.Errorf(tr("not found: %s"), s))
+		return
+	}
+	f := instanceFiles(kind, name)
+	dir = path.Clean(dir)
+	a.runQuick(tr("Reading…"), func() (func(), error) {
+		e, err := f.Stat(dir)
+		if err != nil {
+			return nil, err
+		}
+		return func() {
+			if e.IsDir {
+				p.navigate(f, dir, nil, "")
+			} else {
+				p.navigate(f, f.Parent(dir), nil, e.Name)
+			}
 			p.focus()
 		}, nil
 	})
