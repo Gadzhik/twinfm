@@ -231,8 +231,8 @@ func (t Tool) CommandIn(target, dir string) string {
 	for i, a := range argv {
 		q[i] = Quote(a)
 	}
-	if i := strings.LastIndexAny(argv[0], `/\`); i >= 0 && t.Bin() != "" {
-		q[0] = Quote(argv[0][i+1:]) // the program's name reads better than its path
+	if i := strings.LastIndexAny(argv[0], `/\`); i >= 0 {
+		q[0] = Quote(strings.TrimSuffix(argv[0][i+1:], ".exe")) // the program's name reads better than its path
 	}
 	return strings.Join(q, " ")
 }

@@ -174,7 +174,7 @@ _Shodan InternetDB (as last scanned, may be old)_
 	run("username", osintMaterial("# @some_dev_handle (user name)\n\n- TwinFM does not look user names up itself: run Sherlock or Maigret.\n", osint.KindUsername, false),
 		"Это мой старый ник, хочу найти и удалить свои забытые аккаунты. С чего начать?", nil,
 		func(s string) (bool, string) {
-			return has(s, "sherlock", "maigret") && has(s, "pipx"), "Sherlock or Maigret, with how to install"
+			return has(s, "sherlock", "maigret") && has(s, "pipx", "docker", "запуст", "run"), "Sherlock or Maigret, how to run or install them"
 		})
 	// the next step: a runnable tool for the domain, on it or a subdomain
 	if ids := osintStepSchema(osint.KindDomain)["properties"].(map[string]any)["tool"].(map[string]any)["enum"].([]string); len(ids) > 1 {
@@ -241,17 +241,36 @@ func overpassCount(q string) (int, error) {
 	} else {
 		q = "[out:json];" + strings.TrimPrefix(q, ";")
 	}
-	req, _ := http.NewRequest("POST", "https://overpass-api.de/api/interpreter", strings.NewReader("data="+url.QueryEscape(q)))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("User-Agent", osint.UserAgent)
-	resp, err := (&http.Client{Timeout: 90 * time.Second}).Do(req)
+	// the public servers are often full (502, 504, 429): try again, and
+	// another server; only a 400 says the query is wrong
+	var b []byte
+	var err error
+	for i, server := range []string{"https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+		"https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"} {
+		if i > 0 {
+			time.Sleep(time.Duration(i*10) * time.Second)
+		}
+		req, _ := http.NewRequest("POST", server, strings.NewReader("data="+url.QueryEscape(q)))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("User-Agent", osint.UserAgent)
+		resp, e := (&http.Client{Timeout: 90 * time.Second}).Do(req)
+		if e != nil {
+			err = e
+			continue
+		}
+		b, _ = io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+		resp.Body.Close()
+		if resp.StatusCode == 200 {
+			err = nil
+			break
+		}
+		err = fmt.Errorf("%s: %.300s", resp.Status, b)
+		if resp.StatusCode == 400 {
+			return 0, err
+		}
+	}
 	if err != nil {
 		return 0, err
-	}
-	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-	if resp.StatusCode != 200 {
-		return 0, fmt.Errorf("%s: %.200s", resp.Status, b)
 	}
 	var r struct {
 		Elements []json.RawMessage `json:"elements"`

@@ -40,7 +40,10 @@ Limits: help with the user's own data, security work on systems they may test, j
 Answer in the language of the user's question, in Markdown, short: findings first, then next steps.`
 
 // osintToolsText lists the tools for a kind of target for the model.
-func osintToolsText(k osint.Kind) string {
+func osintToolsText(k osint.Kind, target string) string {
+	if target == "" {
+		target = "TARGET"
+	}
 	var b strings.Builder
 	b.WriteString("Tools (installed ones can be run from TwinFM's terminal):\n")
 	for _, t := range osint.For(k) {
@@ -50,7 +53,7 @@ func osintToolsText(k osint.Kind) string {
 			case t.Runnable() && t.Console():
 				state = "can be run (interactive, in the terminal): " + t.Command("")
 			case t.Runnable():
-				state = "can be run by TwinFM, id " + t.ID + "; command: " + t.Command("TARGET")
+				state = "can be run by TwinFM, id " + t.ID + "; command: " + t.Command(target)
 			default:
 				state = "not installed; install: " + t.InstallHint()
 			}
@@ -318,7 +321,7 @@ func (v *osintView) askAI() {
 		v.status.SetText(tr("Look something up first, or open the panel on a photo."))
 		return
 	}
-	material := osintMaterial(v.text, v.kind, v.exif != nil && !v.exif.Taken.IsZero())
+	material := osintMaterialFor(v.text, v.kind, v.toolTarget(), v.exif != nil && !v.exif.Taken.IsZero())
 	what := tr("what was found about ") + v.target
 	var images [][]byte
 	if v.kind == osint.KindPhoto && v.path != "" {
@@ -380,7 +383,13 @@ func photoReport(f vfs.FS, p string) (string, *pics.Exif) {
 // osintMaterial is what the model gets: the report, the tools, and
 // today's date when a photo has one (a model's "now" is its training).
 func osintMaterial(report string, k osint.Kind, dated bool) string {
-	m := report + "\n" + osintToolsText(k)
+	return osintMaterialFor(report, k, "", dated)
+}
+
+// osintMaterialFor names the target in the tools' commands (the user name
+// without "@", the photo's path), so that the model copies them right.
+func osintMaterialFor(report string, k osint.Kind, target string, dated bool) string {
+	m := report + "\n" + osintToolsText(k, target)
 	if dated {
 		m += "\nToday's date: " + todayISO() + "\n"
 	}
@@ -471,7 +480,7 @@ func (v *osintView) nextStep() {
 		v.status.SetText(tr("Look something up first, or open the panel on a photo."))
 		return
 	}
-	material := osintMaterial(v.text, v.kind, false)
+	material := osintMaterialFor(v.text, v.kind, v.toolTarget(), false)
 	v.a.withAIFor("chat", tr("what was found about ")+v.target, len(material), func(c *ai.Client) {
 		v.status.SetText(fmt.Sprintf(tr("%s is choosing the next step…"), c.Name()))
 		ctx := v.ctx
@@ -533,4 +542,12 @@ func (v *osintView) offerStep(st osintStep) {
 				v.runTool(t, target)
 			}
 		})
+}
+
+// toolTarget is the target as the tools get it.
+func (v *osintView) toolTarget() string {
+	if v.kind == osint.KindPhoto {
+		return v.local
+	}
+	return v.target
 }
