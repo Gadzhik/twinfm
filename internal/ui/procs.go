@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/user"
+	osuser "os/user"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -15,6 +15,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -107,7 +108,7 @@ func (a *App) showProcesses() { a.openProcesses() }
 
 func (a *App) openProcesses() *procView {
 	v := &procView{a: a, sampler: procs.NewSampler(), sortBy: 3}
-	if u, err := user.Current(); err == nil {
+	if u, err := osuser.Current(); err == nil {
 		v.me = u.Username
 	}
 	v.ctx, v.cancel = context.WithCancel(context.Background())
@@ -204,6 +205,7 @@ func (a *App) openProcesses() *procView {
 	if runtime.GOOS == "linux" {
 		fr.shortcuts["Ctrl+O"] = v.procFolder
 		fr.shortcuts["Ctrl+Y"] = v.toService
+		fr.shortcuts["Ctrl+K"] = func() { v.signalMenu() }
 	}
 	fr.shortcuts["Ctrl+I"] = func() { v.askClaude() }
 	a.activePanel().other().openDoc(fr)
@@ -388,7 +390,7 @@ func (v *procView) updateStatus() {
 	}
 	keys := trAI("type to filter (name, command, user, PID, :port)   Enter: the program's folder   F3: details   Del: end   Shift+Del: kill   Ctrl+I: ask Claude")
 	if runtime.GOOS == "linux" {
-		keys += "   " + tr("Ctrl+O: its /proc folder   Ctrl+Y: its service")
+		keys += "   " + tr("Ctrl+O: its /proc folder   Ctrl+Y: its service   Ctrl+K: signal, pause, priority")
 	}
 	v.status.SetText(s + "   " + keys)
 }
@@ -408,9 +410,17 @@ func (v *procView) end(force bool) {
 		if !ok {
 			return
 		}
+		sig := "TERM"
+		if force {
+			sig = "KILL"
+		}
 		go func() {
 			err := procs.Kill(v.ctx, p.PID, force)
 			uiDo(func() {
+				if err != nil && runtime.GOOS == "linux" && errors.Is(err, os.ErrPermission) {
+					v.asAdmin(p, func(ctx context.Context) error { return procs.Signal(ctx, p.PID, sig, true) })
+					return
+				}
 				if err != nil {
 					v.a.showError(err)
 				}
@@ -460,6 +470,8 @@ func (v *procView) describe(p procs.Proc) string {
 	}
 	if len(p.Ports) > 0 {
 		fmt.Fprintf(&sb, "%s %s\n", tr("listens on"), strings.Join(p.Ports, ", "))
+	} else if runtime.GOOS == "linux" && os.Geteuid() != 0 && p.User != "" && p.User != currentUser() {
+		sb.WriteString(tr("ports: only root sees the sockets of another user's process") + "\n")
 	}
 	if runtime.GOOS == "linux" {
 		if u, user := procs.Unit(p.PID); u != "" {
@@ -581,4 +593,105 @@ func (v *procView) toService() {
 	}
 	sv := v.a.openServices(mgr)
 	sv.setFilter(strings.TrimSuffix(u, ".service"))
+}
+
+// procAction is one choice of the signal menu.
+type procAction struct {
+	key   rune
+	label string
+	do    func(ctx context.Context, admin bool) error
+}
+
+// signalMenu offers the signals and priority changes for the process
+// under the cursor: reload, pause, resume, lower or raise its priority.
+func (v *procView) signalMenu() *dialog.CustomDialog {
+	p, ok := v.current()
+	if !ok {
+		return nil
+	}
+	nice, _ := procs.Nice(p.PID)
+	sig := func(s string) func(context.Context, bool) error {
+		return func(ctx context.Context, admin bool) error { return procs.Signal(ctx, p.PID, s, admin) }
+	}
+	acts := []procAction{
+		{'1', tr("Reload its settings (SIGHUP)"), sig("HUP")},
+		{'2', tr("Pause it (SIGSTOP)"), sig("STOP")},
+		{'3', tr("Resume it (SIGCONT)"), sig("CONT")},
+		{'4', fmt.Sprintf(tr("Lower its priority (nice %d → %d)"), nice, min(19, nice+5)), func(ctx context.Context, admin bool) error {
+			return procs.Renice(ctx, p.PID, nice+5, admin)
+		}},
+		{'5', fmt.Sprintf(tr("Raise its priority (nice %d → %d, administrator)"), nice, max(-20, nice-5)), func(ctx context.Context, admin bool) error {
+			return procs.Renice(ctx, p.PID, nice-5, admin)
+		}},
+	}
+	var d *dialog.CustomDialog
+	box := container.NewVBox()
+	k := newKeyCatcher()
+	k.runes = map[rune]func(){}
+	for _, act := range acts {
+		act := act
+		run := func() {
+			d.Hide()
+			v.runAction(p, act)
+		}
+		b := widget.NewButton(string(act.key)+"   "+act.label, run)
+		b.Alignment = widget.ButtonAlignLeading
+		box.Add(b)
+		k.runes[act.key] = run
+	}
+	k.onEsc = func() { d.Hide() }
+	d = dialog.NewCustom(fmt.Sprintf("%s (PID %d)", p.Name, p.PID), tr("Cancel"), container.NewStack(k, box), v.a.win)
+	d.SetOnClosed(func() { v.frame.focus() })
+	showDialog(v.a.win, d)
+	v.a.win.Canvas().Focus(k)
+	return d
+}
+
+// runAction does a menu choice; a process of another user is offered to
+// the administrator.
+func (v *procView) runAction(p procs.Proc, act procAction) {
+	go func() {
+		err := act.do(v.ctx, false)
+		uiDo(func() {
+			if errors.Is(err, procs.ErrNotYours) {
+				v.asAdmin(p, func(ctx context.Context) error { return act.do(ctx, true) })
+				return
+			}
+			if err != nil {
+				v.a.showError(err)
+				return
+			}
+			v.a.setStatusNote(fmt.Sprintf(tr("%s: %s"), p.Name, strings.TrimSpace(act.label)))
+		})
+	}()
+}
+
+// asAdmin asks, then does fn as the administrator (the desktop's password
+// dialog), for a process of another user or a higher priority.
+func (v *procView) asAdmin(p procs.Proc, fn func(ctx context.Context) error) {
+	msg := fmt.Sprintf(tr("%s (PID %d) belongs to %s, or this needs the administrator. Do it as the administrator? The system asks for the password."), p.Name, p.PID, p.User)
+	confirm(v.a.win, tr("Administrator"), msg, tr("Continue"), func(ok bool) {
+		v.frame.focus()
+		if !ok {
+			return
+		}
+		go func() {
+			ctx, cancel := context.WithTimeout(v.ctx, 3*time.Minute)
+			err := fn(ctx)
+			cancel()
+			uiDo(func() {
+				if err != nil {
+					v.a.showError(err)
+				}
+			})
+		}()
+	})
+}
+
+// currentUser is the login name TwinFM runs as.
+func currentUser() string {
+	if u, err := osuser.Current(); err == nil {
+		return u.Username
+	}
+	return ""
 }

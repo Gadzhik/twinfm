@@ -4,6 +4,7 @@ package procs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -103,6 +104,9 @@ func listening(ctx context.Context) map[int32][]string {
 	}
 	return m
 }
+
+// ErrNotYours is a process of another user: only root may change it.
+var ErrNotYours = errors.New("the process belongs to another user: only the administrator may do that")
 
 // Kill ends a process: politely (SIGTERM; on Windows there is only the
 // hard way) or at once (SIGKILL).
