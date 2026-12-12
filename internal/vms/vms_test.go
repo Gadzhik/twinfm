@@ -2,7 +2,9 @@ package vms
 
 import (
 	"context"
+	"errors"
 	"os"
+	"strings"
 	"testing"
 	"unicode/utf16"
 )
@@ -83,4 +85,68 @@ func TestListLive(t *testing.T) {
 		t.Logf("%s %q %s %s default=%v", v.Kind, v.Name, v.State, v.Info, v.Default)
 	}
 	t.Logf("errors %v", errs)
+}
+
+// libvirt: both connections listed; without the group the system's is
+// read through the read-only socket and managed through pkexec.
+func TestLibvirt(t *testing.T) {
+	oldR, oldH, oldG := Runner, Have, InGroup
+	defer func() { Runner, Have, InGroup = oldR, oldH, oldG }()
+	var got [][]string
+	Have = func(n string) bool { return n == "virsh" }
+	Runner = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		got = append(got, append([]string{name}, args...))
+		all := strings.Join(args, " ")
+		switch {
+		case strings.Contains(all, "session list"):
+			return []byte(" Id   Name   State\n---\n -    boxes-vm   shut off\n"), nil
+		case strings.Contains(all, "system list"):
+			return []byte(" Id   Name   State\n---\n 3    web   running\n -    boxes-vm   shut off\n"), nil
+		}
+		return nil, nil
+	}
+	ctx := context.Background()
+	for _, group := range []bool{false, true} {
+		InGroup = func(string) bool { return group }
+		got = nil
+		vs, errs := List(ctx)
+		if len(vs) != 3 || vs[0].Key() == vs[1].Key() {
+			t.Fatalf("group %v: %+v", group, vs)
+		}
+		ro := strings.Contains(strings.Join(got[1], " "), " -r ")
+		if ro == group {
+			t.Errorf("group %v: system listed with %v", group, got[1])
+		}
+		if (errs[Libvirt] != nil) == group || (!group && !errors.Is(errs[Libvirt], ErrNotInLibvirtGroup)) {
+			t.Errorf("group %v: errs %v", group, errs)
+		}
+		var web VM
+		for _, v := range vs {
+			if v.Name == "web" {
+				web = v
+			}
+		}
+		if web.URI != LibvirtSystem || !web.Running() || web.Info != "system" {
+			t.Fatalf("web %+v", web)
+		}
+		got = nil
+		_ = Do(ctx, web, "stop")
+		want := "virsh -c qemu:///system shutdown web"
+		if !group {
+			want = "pkexec " + want
+		}
+		if g := strings.Join(got[0], " "); g != want {
+			t.Errorf("group %v: %q", group, g)
+		}
+	}
+	// no system daemon: nothing to say
+	Runner = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		if strings.Contains(strings.Join(args, " "), "system") {
+			return nil, errors.New("virsh: failed to connect to socket '/run/libvirt/libvirt-sock-ro': No such file or directory")
+		}
+		return nil, nil
+	}
+	if _, errs := List(ctx); errs[Libvirt] != nil {
+		t.Errorf("no daemon: %v", errs)
+	}
 }

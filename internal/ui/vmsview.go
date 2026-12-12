@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -173,7 +174,7 @@ func (v *vmView) setFilter(f string) {
 func (v *vmView) apply() {
 	key := ""
 	if m, ok := v.current(); ok {
-		key = m.Kind + "/" + m.Name
+		key = m.Key()
 	}
 	f := strings.ToLower(v.filter)
 	v.items = v.items[:0:0]
@@ -184,7 +185,7 @@ func (v *vmView) apply() {
 	}
 	v.cur = min(v.cur, max(0, len(v.items)-1))
 	for i, m := range v.items {
-		if m.Kind+"/"+m.Name == key {
+		if m.Key() == key {
 			v.cur = i
 		}
 	}
@@ -249,7 +250,7 @@ func (v *vmView) updateStatus() {
 		if kind == vms.HyperV && v.hyperV != nil {
 			continue
 		}
-		s += "\n" + kind + ": " + err.Error()
+		s += "\n" + kind + ": " + vmErrText(err)
 		if kind == vms.HyperV {
 			s += " " + tr("(Ctrl+H lists them as administrator)")
 		}
@@ -331,7 +332,15 @@ func (v *vmView) connect() {
 	case vms.VBox:
 		v.do("start")
 	case vms.Libvirt:
-		v.start("virt-viewer", m.Name)
+		uri := m.URI
+		if uri == "" {
+			uri = vms.LibvirtSession
+		}
+		if _, err := exec.LookPath("virt-viewer"); err == nil {
+			v.start("virt-viewer", "-c", uri, m.Name)
+		} else {
+			v.start("virt-manager", "--connect", uri, "--show-domain-console", m.Name)
+		}
 	}
 }
 
@@ -404,4 +413,28 @@ func shellArg(s string) string {
 		return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 	}
 	return s
+}
+
+// vmErrText is err in the interface's language where it is one of vms'.
+func vmErrText(err error) string {
+	var parts []string
+	for _, e := range unjoin(err) {
+		switch {
+		case errors.Is(e, vms.ErrNotInLibvirtGroup):
+			parts = append(parts, tr("you are not in the libvirt group: the system's machines are listed read-only and starting or stopping them asks for the administrator's password (sudo usermod -aG libvirt $USER, then log in again, to manage them freely)"))
+		case errors.Is(e, vms.ErrNeedsAdmin):
+			parts = append(parts, tr("machines are listed only for administrators and the Hyper-V Administrators group"))
+		default:
+			parts = append(parts, e.Error())
+		}
+	}
+	return strings.Join(parts, "; ")
+}
+
+// unjoin is the errors errors.Join put together, or err alone.
+func unjoin(err error) []error {
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		return j.Unwrap()
+	}
+	return []error{err}
 }

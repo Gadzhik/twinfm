@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"os/user"
 	"sort"
 	"strings"
 	"unicode/utf16"
@@ -29,7 +30,11 @@ type VM struct {
 	State   string // Running, Stopped, Saved, Paused…
 	Info    string // WSL version, memory, uptime
 	Default bool   // the default WSL distribution
+	URI     string // libvirt: the connection (qemu:///system or qemu:///session)
 }
+
+// Key tells the machine apart from others of the same name.
+func (v VM) Key() string { return v.Kind + "/" + v.URI + "/" + v.Name }
 
 // Running tells whether it runs.
 func (v VM) Running() bool { return strings.EqualFold(v.State, "running") }
@@ -83,8 +88,8 @@ func List(ctx context.Context) (list []VM, errs map[string]error) {
 		add(VBox, ParseVBox(string(all), string(run)), err)
 	}
 	if !windows && Have("virsh") {
-		out, err := Runner(ctx, "virsh", "list", "--all")
-		add(Libvirt, ParseVirsh(string(out)), err)
+		vs, err := listLibvirt(ctx)
+		add(Libvirt, vs, err)
 	}
 	sort.SliceStable(list, func(i, j int) bool {
 		if list[i].Kind != list[j].Kind {
@@ -203,6 +208,81 @@ func ParseVBox(all, running string) []VM {
 	return out
 }
 
+// libvirt's connections: the system's machines (virt-manager's) and the
+// user's own (GNOME Boxes').
+const (
+	LibvirtSystem  = "qemu:///system"
+	LibvirtSession = "qemu:///session"
+)
+
+// InGroup tells whether the user is in a group (tests replace it).
+var InGroup = func(name string) bool {
+	u, err := user.Current()
+	if err != nil {
+		return false
+	}
+	if u.Uid == "0" {
+		return true
+	}
+	g, err := user.LookupGroup(name)
+	if err != nil {
+		return false
+	}
+	ids, _ := u.GroupIds()
+	for _, id := range ids {
+		if id == g.Gid {
+			return true
+		}
+	}
+	return false
+}
+
+// ErrNotInLibvirtGroup says why the system's machines are started and
+// stopped only with the administrator's password.
+var ErrNotInLibvirtGroup = errors.New("you are not in the libvirt group: the system's machines are listed read-only and starting or stopping them asks for the administrator's password (sudo usermod -aG libvirt $USER, then log in again, to manage them freely)")
+
+// listLibvirt lists the machines of both connections. Without the libvirt
+// group the system's are read through libvirt's read-only socket, which
+// asks for no password.
+func listLibvirt(ctx context.Context) ([]VM, error) {
+	var out []VM
+	var errs []error
+	sess, err := Runner(ctx, "virsh", "-c", LibvirtSession, "list", "--all")
+	if err != nil && !noDaemon(err) {
+		errs = append(errs, fmt.Errorf("%s: %w", LibvirtSession, err))
+	}
+	for _, v := range ParseVirsh(string(sess)) {
+		v.URI, v.Info = LibvirtSession, "session"
+		out = append(out, v)
+	}
+	group := InGroup("libvirt")
+	args := []string{"-c", LibvirtSystem, "list", "--all"}
+	if !group {
+		args = append([]string{"-r"}, args...)
+	}
+	sys, err := Runner(ctx, "virsh", args...)
+	if err != nil && !noDaemon(err) {
+		errs = append(errs, fmt.Errorf("%s: %w", LibvirtSystem, err))
+	}
+	n := 0
+	for _, v := range ParseVirsh(string(sys)) {
+		v.URI, v.Info = LibvirtSystem, "system"
+		out = append(out, v)
+		n++
+	}
+	if n > 0 && !group {
+		errs = append(errs, ErrNotInLibvirtGroup)
+	}
+	return out, errors.Join(errs...)
+}
+
+// noDaemon tells an error of a libvirt daemon that is not there (not
+// installed or not started): nothing to list, nothing to say.
+func noDaemon(err error) bool {
+	s := err.Error()
+	return strings.Contains(s, "No such file or directory") || strings.Contains(s, "Connection refused")
+}
+
 // ParseVirsh reads `virsh list --all`.
 func ParseVirsh(s string) []VM {
 	var out []VM
@@ -264,17 +344,21 @@ func Do(ctx context.Context, v VM, verb string) error {
 			return err
 		}
 	case Libvirt:
-		switch verb {
-		case "start":
-			_, err := Runner(ctx, "virsh", "start", v.Name)
-			return err
-		case "stop":
-			_, err := Runner(ctx, "virsh", "shutdown", v.Name)
-			return err
-		case "save":
-			_, err := Runner(ctx, "virsh", "managedsave", v.Name)
-			return err
+		cmd := map[string]string{"start": "start", "stop": "shutdown", "save": "managedsave"}[verb]
+		if cmd == "" {
+			break
 		}
+		args := []string{"virsh", cmd, v.Name}
+		if v.URI != "" {
+			args = []string{"virsh", "-c", v.URI, cmd, v.Name}
+		}
+		if v.URI == LibvirtSystem && !InGroup("libvirt") {
+			// the desktop's password dialog (polkit), as for systemctl;
+			// without a polkit agent pkexec fails at once
+			args = append([]string{"pkexec"}, args...)
+		}
+		_, err := Runner(ctx, args[0], args[1:]...)
+		return err
 	}
 	return fmt.Errorf("%s: %s is not possible for %s", v.Name, verb, v.Kind)
 }
