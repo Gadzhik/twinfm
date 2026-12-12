@@ -2,9 +2,11 @@ package procs
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 )
 
 func TestParseCgroup(t *testing.T) {
@@ -43,4 +45,44 @@ func TestOpenFiles(t *testing.T) {
 		}
 	}
 	t.Errorf("held.txt not in %v", fs)
+}
+
+// A child process working in a folder and one holding a file there are
+// both found.
+func TestHolding(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("/proc is Linux's")
+	}
+	dir := t.TempDir()
+	f := filepath.Join(dir, "held.txt")
+	os.WriteFile(f, nil, 0o644)
+	cmd := exec.Command("sleep", "30")
+	cmd.Dir = dir
+	if err := cmd.Start(); err != nil {
+		t.Skip(err)
+	}
+	defer func() { cmd.Process.Kill(); cmd.Wait() }()
+	hold := exec.Command("sh", "-c", "exec 3<\"$1\"; exec sleep 30", "sh", f)
+	if err := hold.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { hold.Process.Kill(); hold.Wait() }()
+	var hs []Holder
+	for i := 0; i < 50; i++ { // the shell opens the file after it starts
+		hs = Holding([]string{dir})
+		if len(hs) >= 2 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	got := map[int32]string{}
+	for _, h := range hs {
+		got[h.PID] = h.What
+	}
+	if got[int32(cmd.Process.Pid)] != "cwd: "+dir || got[int32(hold.Process.Pid)] != f {
+		t.Errorf("holders %+v", hs)
+	}
+	if hs := Holding([]string{filepath.Join(dir, "nothing")}); len(hs) != 0 {
+		t.Errorf("an unused folder held by %+v", hs)
+	}
 }

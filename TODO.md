@@ -103,7 +103,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 - [ ] **add**: signals (SIGHUP to reload, SIGSTOP / SIGCONT to pause and resume), `renice`, and ending another user's process through `pkexec kill` after asking (Windows does the same through UAC)
 - [ ] **add**: the ports column for other users' processes needs root: say so, as Windows' Hyper-V list does
 - [ ] Services: the system's units started / stopped through polkit with the desktop's password dialog when TwinFM is not started from a terminal (check there is no hang without a polkit agent: a minimal i3 / sway session)
-- [ ] Devices: eject while a process keeps the drive busy: name the process (`/proc/*/fd` and `/proc/*/cwd` under the mount point), as Windows names it
+- [x] *done (2026-12-12): a "target is busy" from unmount (U) or eject (E) lists the processes using the mount point (open file, working folder, mapped file; `procs.Holding`); when none of the user's does, it says another user's may and how to see it. Not tried with a real stick.* Devices: eject while a process keeps the drive busy: name the process (`/proc/*/fd` and `/proc/*/cwd` under the mount point), as Windows names it
 
 ### Docs and screenshots for Linux
 - [ ] Linux screenshots like the Windows ones (no personal data: panels on `/usr/share`, user names blurred): Services (systemd), local AI settings with Ollama + an answer, Devices (lsblk), Processes, Virtual machines (libvirt / Incus)

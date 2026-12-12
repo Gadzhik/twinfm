@@ -78,3 +78,71 @@ func OpenFiles(pid int32) ([]OpenFile, error) {
 
 // IsPath tells an open file that is a file or folder, not a socket or a pipe.
 func (o OpenFile) IsPath() bool { return strings.HasPrefix(o.Target, "/") }
+
+// Holder is a process that keeps a path busy: a file open in it, or its
+// working folder in it.
+type Holder struct {
+	PID  int32
+	Name string
+	What string // the file, or "cwd: folder"
+}
+
+// Holding finds the processes that use something under one of the
+// folders (mount points): open files, working and root folders, mapped
+// files. Only the processes this user may read are seen.
+func Holding(dirs []string) []Holder {
+	under := func(p string) bool {
+		for _, d := range dirs {
+			d = strings.TrimSuffix(d, "/")
+			if d != "" && (p == d || strings.HasPrefix(p, d+"/")) {
+				return true
+			}
+		}
+		return false
+	}
+	es, err := os.ReadDir(ProcRoot)
+	if err != nil {
+		return nil
+	}
+	self := os.Getpid()
+	var out []Holder
+	for _, e := range es {
+		pid, err := strconv.Atoi(e.Name())
+		if err != nil || pid == self {
+			continue
+		}
+		base := fmt.Sprintf("%s/%d", ProcRoot, pid)
+		comm, _ := os.ReadFile(base + "/comm")
+		name := strings.TrimSpace(string(comm))
+		add := func(what string) {
+			out = append(out, Holder{PID: int32(pid), Name: name, What: what})
+		}
+		found := false
+		for _, l := range []string{"cwd", "root"} {
+			if t, err := os.Readlink(base + "/" + l); err == nil && under(t) {
+				add(l + ": " + t)
+				found = true
+			}
+		}
+		fds, _ := os.ReadDir(base + "/fd")
+		for _, fd := range fds {
+			if t, err := os.Readlink(base + "/fd/" + fd.Name()); err == nil && under(strings.TrimSuffix(t, " (deleted)")) {
+				add(t)
+				found = true
+				break // one file names the process
+			}
+		}
+		if !found {
+			if b, err := os.ReadFile(base + "/maps"); err == nil {
+				for _, l := range strings.Split(string(b), "\n") {
+					if i := strings.Index(l, " /"); i > 0 && under(strings.TrimSpace(l[i:])) {
+						add(strings.TrimSpace(l[i:]))
+						break
+					}
+				}
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].PID < out[j].PID })
+	return out
+}

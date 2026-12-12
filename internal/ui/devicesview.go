@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/devices"
+	"twinfm/internal/procs"
 	"twinfm/internal/vfs"
 )
 
@@ -366,7 +368,7 @@ func (v *devView) unmount() {
 	}
 	v.leave(d.Mounts)
 	v.act(fmt.Sprintf(tr("Unmounting %s…"), d.Path), func(ctx context.Context) error {
-		return devices.Unmount(ctx, d.Path)
+		return whoHolds(devices.Unmount(ctx, d.Path), d.Mounts)
 	}, func() { v.a.setStatusNote(fmt.Sprintf(tr("%s is unmounted"), d.Path)) })
 }
 
@@ -392,7 +394,7 @@ func (v *devView) eject() {
 	}
 	v.leave(mounts)
 	v.act(fmt.Sprintf(tr("Ejecting %s…"), d.Disk), func(ctx context.Context) error {
-		return devices.Eject(ctx, all, d.Disk)
+		return whoHolds(devices.Eject(ctx, all, d.Disk), mounts)
 	}, func() { v.a.setStatusNote(fmt.Sprintf(tr("%s can be pulled out now"), d.Disk)) })
 }
 
@@ -424,4 +426,29 @@ func (v *devView) askClaude() *askView {
 		ask.input.SetText(fmt.Sprintf(tr("What is %s, and what can I do with it?"), d.Path))
 	}
 	return ask
+}
+
+// whoHolds adds to a "target is busy" error the processes that keep the
+// mount points busy (Linux: their open files and working folders).
+func whoHolds(err error, mounts []string) error {
+	if err == nil || runtime.GOOS != "linux" || len(mounts) == 0 {
+		return err
+	}
+	msg := strings.ToLower(err.Error())
+	if !strings.Contains(msg, "busy") && !strings.Contains(msg, "holds") {
+		return err
+	}
+	hs := procs.Holding(mounts)
+	if len(hs) == 0 {
+		return fmt.Errorf("%w\n\n%s", err, tr("None of your processes uses it: a process of another user or the system may (sudo fuser -vm <mount point>)."))
+	}
+	var sb strings.Builder
+	for i, h := range hs {
+		if i == 12 {
+			fmt.Fprintf(&sb, "  …\n")
+			break
+		}
+		fmt.Fprintf(&sb, "  %s (PID %d): %s\n", h.Name, h.PID, h.What)
+	}
+	return fmt.Errorf("%w\n\n%s\n%s%s", err, tr("It is used by:"), sb.String(), tr("Close them (or end them in Processes, Ctrl+Shift+E) and try again."))
 }
