@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -33,8 +34,12 @@ func TestSkipNetworkAndTrash(t *testing.T) {
 	write(t, filepath.Join(root, "a.txt"), "apple")
 	write(t, filepath.Join(root, "nas", "b.txt"), "banana")
 	write(t, filepath.Join(root, "data", "Trash", "files", "c.txt"), "cherry")
+	// mountinfo is Linux's: its paths have no backslashes (which it
+	// reads as escapes), so Windows checks only the trash
 	mi := filepath.Join(t.TempDir(), "mountinfo")
-	os.WriteFile(mi, []byte("40 22 0:38 / "+filepath.Join(root, "nas")+" rw - nfs4 nas:/x rw\n"), 0o644)
+	if runtime.GOOS != "windows" {
+		os.WriteFile(mi, []byte("40 22 0:38 / "+filepath.Join(root, "nas")+" rw - nfs4 nas:/x rw\n"), 0o644)
+	}
 	defer func(o string) { mountInfo = o }(mountInfo)
 	mountInfo = mi
 	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
@@ -44,7 +49,11 @@ func TestSkipNetworkAndTrash(t *testing.T) {
 	if err := ix.Update(context.Background(), fakeEmbed(&calls), nil, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(ix.Files) != 1 || ix.Files["a.txt"] == nil {
+	want := 1
+	if runtime.GOOS == "windows" {
+		want = 2 // nas/b.txt
+	}
+	if len(ix.Files) != want || ix.Files["a.txt"] == nil {
 		t.Errorf("files %v", ix)
 	}
 	in := Open(cache, filepath.Join(root, "nas"), "m")
