@@ -173,4 +173,4 @@ The interface texts are in English in the code; `internal/ui/i18n/<language>.jso
 
 ## License
 
-TwinFM is free software under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). The PDF preview uses [MuPDF](https://mupdf.com) through [go-fitz](https://github.com/gen2brain/go-fitz), which are licensed under the AGPL as well. Other dependencies use permissive licenses (BSD, MIT, Apache 2.0).
+TwinFM is free software under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). The PDF preview uses [MuPDF](https://mupdf.com) through [go-fitz](https://github.com/gen2brain/go-fitz), which are licensed under the AGPL as well. Other dependencies use permissive licenses (BSD, MIT, Apache 2.0). The list of towns that names where a photo was taken comes from [GeoNames](https://www.geonames.org) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

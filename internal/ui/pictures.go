@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/geo"
 	"twinfm/internal/pics"
 	"twinfm/internal/vfs"
 )
@@ -27,6 +28,11 @@ func (v *viewer) showExif() {
 			for i, l := range ls {
 				k, val, _ := strings.Cut(l, ": ")
 				ls[i] = tr(k) + ": " + val
+			}
+			if e.HasGPS {
+				if n, ok := geo.Nearest(e.Lat, e.Lon); ok {
+					ls = append(ls, tr("Place")+": "+placeText(n))
+				}
 			}
 			msg = strings.Join(ls, "\n")
 		}
@@ -191,4 +197,29 @@ func convertOne(sf vfs.FS, src string, df vfs.FS, ddir, name string, sameDir boo
 		return err
 	}
 	return w.Close()
+}
+
+// placeText says where in the interface language: "Химки, Moscow Oblast,
+// Russia (3 км); крупный город рядом: Moscow (19 км)". The names stay as
+// the list has them.
+func placeText(n geo.Near) string {
+	t := n.Town.Name
+	if n.Town.Region != "" && n.Town.Region != n.Town.Name {
+		t += ", " + n.Town.Region
+	}
+	t += ", " + n.Town.Country + " (" + kmText(n.Km) + ")"
+	if n.TooFar {
+		t = tr("far from towns; the nearest: ") + t
+	}
+	if n.City != nil {
+		t += "; " + tr("the nearest big city: ") + n.City.Name + " (" + kmText(n.CityKm) + ")"
+	}
+	return t
+}
+
+func kmText(d float64) string {
+	if d < 1 {
+		return tr("under 1 km")
+	}
+	return fmt.Sprintf(tr("%.0f km"), d)
 }

@@ -76,7 +76,7 @@ Commands work on the selection, or on the file under the cursor when nothing is 
 
 ## 5. Viewing and editing
 
-- **F3** views a file. Text with syntax colours and search (Ctrl+F); hex (H); Markdown rendered; images (Z zoom, F full screen, I EXIF data, ←/→ next picture); PDF; video and audio with tags.
+- **F3** views a file. Text with syntax colours and search (Ctrl+F); hex (H); Markdown rendered; images (Z zoom, F full screen, I EXIF data with the place the photo was taken, ←/→ next picture); PDF; video and audio with tags.
 - **JSON, YAML and TOML** show as a tree: ←/→ close and open, E / C expand or collapse everything, Ctrl+C copies the path of a value, T shows the text.
 - **SQLite databases** open as tables. Enter opens a table, Ctrl+Enter runs the SQL you type, Ctrl+I turns a question in plain words into SQL. TwinFM never writes to the database; when another program has it open, it reads a copy.
 - **Ctrl+Q** turns on **quick view**: the other panel shows the file under the cursor as you move.
@@ -131,7 +131,8 @@ Pull and push are in the **Git** menu. When git does not know your name and e-ma
 TwinFM's AI features work with Claude, Anthropic's AI, through the Anthropic API with **your own account**, or with a **local model** running on your computer in LM Studio, Ollama or any other OpenAI-compatible server. With Claude, or a model on another computer, TwinFM **asks before anything is sent**, showing what and how much; with a model on this computer nothing leaves it, so it does not ask.
 
 - **AI → AI settings**: choose Claude or Local model. For Claude: the API key (kept in the system keyring: Credential Manager on Windows, Secret Service on Linux) and the model; TwinFM also uses `ANTHROPIC_API_KEY` or the sign-in of `ant auth login`. For a local model, see below.
-- **Ctrl+I** asks about the file, the selection or the folder (for a folder only its list of files is sent). Pictures go along as pictures, for a model that sees them. The answer opens in the other panel; you can ask follow-up questions.
+- **Ctrl+I** asks about the file, the selection or the folder (for a folder only its list of files is sent). Pictures go along as pictures, for a model that sees them. The answer opens in the other panel; you can ask follow-up questions; Ctrl+1, Ctrl+2, Ctrl+3 ask the ready questions above the input.
+- **Where and when a photo was taken**: Ctrl+I on a photo, then Ctrl+1 ("Where and when was it taken?"). The date, the camera and the GPS position come from the photo's EXIF, and the position is named (town, region, country, the nearest big city) from a list of the world's towns built into TwinFM, so it is not sent anywhere to be named; the model is told these are facts. Without a position the model guesses the place from what the photo shows (writing, buildings, nature) and says it is a guess. With Claude, the consent says that the place goes along. The same place is shown in the viewer's EXIF data (F3, then I).
 - In the **command line**, type `?` and a task in plain words, for example `? find big log files`. The model proposes a command; you see it and decide whether to run it.
 - **Summary in quick view** (Ctrl+Q, then Alt+Shift+I or the button in its header): a few lines on what the file under the cursor is, also for pictures and folders. Once on, it follows the cursor; summaries are kept for the session.
 - **Write a script** (Alt+Shift+W): a task in words and a language (PowerShell, Python, Bash, cmd) give a script you read and edit. It is saved in the current folder only when you press Save (never over a file), and runs only when you press Run, in the terminal or on the SFTP server; how risky it is is said, as for commands.

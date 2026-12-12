@@ -82,7 +82,7 @@ it: check it, and where it says "add", write the Linux part. Take items into
 
 ### The new AI features on Linux
 - [ ] **Summary in quick view** (Alt+Shift+I): text, pictures, folders; the cache follows the cursor
-- [ ] **Pictures with a vision model**: Ctrl+I on photos, batch rename by what is in them; HEIC/WebP if `pics` reads them on Linux
+- [ ] *2026-12-12: Ctrl+I on a photo checked live with ministral-3:14b in Ollama: EXIF date and place (offline GeoNames list) given as facts, a guess from the picture without GPS; batch rename by content still to check.* **Pictures with a vision model**: Ctrl+I on photos, batch rename by what is in them; HEIC/WebP if `pics` reads them on Linux
 - [ ] **Write a script** (Alt+Shift+W): the default language on Linux should be Bash (`aiscript.go` picks by `runtime.GOOS`): check; saved with mode 755; "Run" in the embedded terminal (bash, zsh, fish: `runInTerminal` uses the shell's cd command); `python3` found; on an SFTP panel "Run on the server"
 - [ ] **Organize files** (Alt+Shift+O): "to the trash" goes through the freedesktop trash (`platform.trashFreedesktop`): files on another mount go to `<mount>/.Trash-<uid>`, restorable from the desktop's trash; on a panel over SFTP the trash is refused (only local folders)
 - [ ] **Search by meaning** (Alt+Shift+F): the index in `~/.cache/twinfm/semindex` (`XDG_CACHE_HOME` honoured); a home folder with thousands of files (the 5000-file limit; `node_modules`, `.git`, `target` skipped); PDFs through go-fitz; *added (2026-12-12): skipped, from `/proc/self/mountinfo` (nfs, cifs, smb3, sshfs, rclone, 9p, davfs, gvfs)*; **add** skipping `~/.local/share/Trash` and mounted network folders (`/proc/self/mountinfo`: nfs, cifs, fuse.sshfs) unless the search starts inside one

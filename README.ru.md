@@ -80,4 +80,4 @@ make test
 
 ## Лицензия
 
-TwinFM — свободная программа под лицензией [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+TwinFM — свободная программа под лицензией [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Список городов, по которому называется место съёмки фото, взят из [GeoNames](https://www.geonames.org) (лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

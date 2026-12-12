@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/ai"
+	"twinfm/internal/geo"
 	"twinfm/internal/ops"
 	"twinfm/internal/pics"
 	"twinfm/internal/vfs"
@@ -34,6 +35,7 @@ const askSystemPrompt = `You are the assistant inside TwinFM, a two-panel file m
 Answer in the language of the user's question. Be concise and concrete: refer to files by name, and to lines when it helps.
 Use Markdown: code blocks for code, configuration and shell commands; headings only for long answers.
 You cannot act on the files or run anything. When you suggest a command or an edit, say what it does and what to check before running it, and never claim that you ran or changed anything.
+A picture may come with what its own file says (EXIF): when and with what camera it was taken and its GPS position, with the nearest town found in a list built into TwinFM. That is about the same picture you see, not another one: give it as facts from the file, together with what the picture shows. Where the file has no position, you may guess the place from what the picture shows (writing, language, buildings, nature, weather) and the time of year or day from light and season; say plainly that it is a guess and what it rests on.
 Some contents may be left out (binary files, or a size limit); the material says so where it happens. Do not guess what they contain.`
 
 // askView is a conversation with Claude about files, shown in a panel.
@@ -53,9 +55,10 @@ type askView struct {
 	input  *dlgEntry
 	send   *widget.Button
 	status *widget.Label
-	last   string   // the last answer, for Copy
-	images [][]byte // pictures, sent with the first question
-	kind   string   // "chat", or "vision" with pictures
+	last   string          // the last answer, for Copy
+	images [][]byte        // pictures, sent with the first question
+	kind   string          // "chat", or "vision" with pictures
+	quick  *fyne.Container // the ready questions
 	// trimmed: characters of the material a local model's context had
 	// no room for
 	trimmed int
@@ -97,6 +100,7 @@ func (a *App) askClaude() {
 				}
 				v.setStatus("")
 				v.input.SetPlaceHolder(trAI("Ask about the picture (Claude sees it; Ctrl+Enter sends)"))
+				v.setQuick(tr("Where and when was it taken?"), tr("What is in the picture?"), tr("Explain what this is"))
 			}
 		}, nil
 	})
@@ -108,6 +112,8 @@ func askMaterial(ctx context.Context, f vfs.FS, items []ops.Item) (string, strin
 	var sb strings.Builder
 	var files, dirs int
 	var images [][]byte
+	placed := false // a photo says where it was taken
+	dated := false  // and when
 	budget := askTotalMax
 	for _, it := range items {
 		if !it.Entry.IsDir && pics.IsPicture(it.Entry.Name) && len(images) < askPicMax {
@@ -118,6 +124,11 @@ func askMaterial(ctx context.Context, f vfs.FS, items []ops.Item) (string, strin
 				fmt.Fprintf(&sb, "(picture %d of those attached)", len(images))
 			} else {
 				fmt.Fprintf(&sb, "(could not be read: %v)", err)
+			}
+			if facts, gps := photoFacts(f, it.Path); facts != "" {
+				sb.WriteString("\nThis same picture's file says (EXIF):\n" + facts)
+				placed = placed || gps
+				dated = true
 			}
 			sb.WriteString("</picture>\n\n")
 			continue
@@ -165,7 +176,16 @@ func askMaterial(ctx context.Context, f vfs.FS, items []ops.Item) (string, strin
 	if dirs > 0 {
 		parts = append(parts, plural(dirs, "folder"))
 	}
-	return sb.String(), strings.Join(parts, ", "), images, ctx.Err()
+	what := strings.Join(parts, ", ")
+	if dated {
+		// a model's own sense of "now" is its training: without this, last
+		// year's photo is "from the future"
+		sb.WriteString("Today's date: " + time.Now().Format("2006-01-02") + "\n")
+	}
+	if placed {
+		what += tr(", with the place where the photo was taken")
+	}
+	return sb.String(), what, images, ctx.Err()
 }
 
 // askPicture reads a picture the right way up, at most askPicSide pixels
@@ -263,10 +283,8 @@ func (a *App) showAsk(title, material, what string) *askView {
 	v.send = widget.NewButtonWithIcon(tr("Ask"), theme.MailSendIcon(), v.ask)
 	v.send.Importance = widget.HighImportance
 	quick := container.NewHBox()
-	for _, q := range []string{tr("Explain what this is"), tr("Find problems"), tr("Summarize")} {
-		q := q
-		quick.Add(low(q, nil, func() { v.input.SetText(q); v.ask() }))
-	}
+	v.quick = quick
+	v.setQuick(tr("Explain what this is"), tr("Find problems"), tr("Summarize"))
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
 	v.setStatus("")
@@ -276,6 +294,22 @@ func (a *App) showAsk(title, material, what string) *askView {
 	a.activePanel().other().openDoc(f)
 	f.focus()
 	return v
+}
+
+// setQuick puts the ready questions above the input.
+func (v *askView) setQuick(qs ...string) {
+	v.quick.RemoveAll()
+	if v.input.ctrlKeys == nil {
+		v.input.ctrlKeys = map[fyne.KeyName]func(){}
+	}
+	for i, q := range qs {
+		run := func() { v.input.SetText(q); v.ask() }
+		b := widget.NewButton(fmt.Sprintf("%s  Ctrl+%d", q, i+1), run)
+		b.Importance = widget.LowImportance
+		v.quick.Add(b)
+		v.input.ctrlKeys[fyne.KeyName(fmt.Sprint(i+1))] = run
+	}
+	v.quick.Refresh()
 }
 
 func (v *askView) focusInput() { v.a.win.Canvas().Focus(v.input) }
@@ -404,4 +438,30 @@ func (v *askView) ask() {
 		return
 	}
 	v.a.withAIFor(kind, v.what, v.size, run, v.focusInput)
+}
+
+// photoFacts is what a photo's EXIF says, for a model: the date, the
+// camera, the GPS position and the town nearest to it (from the list built
+// into TwinFM: the position is not sent anywhere to be named). gps tells
+// whether the photo has a position.
+func photoFacts(f vfs.FS, p string) (facts string, gps bool) {
+	r, err := f.Open(p)
+	if err != nil {
+		return "", false
+	}
+	defer r.Close()
+	e, err := pics.ReadExif(io.LimitReader(r, 4<<20))
+	if err != nil {
+		return "", false
+	}
+	ls := e.Lines()
+	if e.HasGPS {
+		if n, ok := geo.Nearest(e.Lat, e.Lon); ok {
+			ls = append(ls, "Place (nearest town): "+n.String())
+		}
+	}
+	if len(ls) == 0 {
+		return "", false
+	}
+	return strings.Join(ls, "\n") + "\n", e.HasGPS
 }
