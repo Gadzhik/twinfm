@@ -57,6 +57,10 @@ func (t *Translator) Piece(ctx context.Context, piece, from, to, prev string) (s
 	if retries <= 0 {
 		retries = 2
 	}
+	// code, links and names only: nothing for the model to translate
+	if letters(prose(piece)) == 0 {
+		return piece, nil, nil
+	}
 	best, bestProbs := "", []string(nil)
 	user := piece
 	for attempt := 0; attempt <= retries; attempt++ {

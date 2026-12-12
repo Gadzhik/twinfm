@@ -836,3 +836,67 @@ func TestLinkArticles(t *testing.T) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
+
+func TestDataFilesAndWordlessPieces(t *testing.T) {
+	for _, c := range []struct{ p, body, want string }{
+		{"/config-schema.json", "{}", "json"}, {"/a.yml", "a: 1", "yaml"}, {"/x", "{\"a\": [1, 2]}", "json"},
+		{"/x", "{not json", ""}, {"/notes.txt", "Plain words.", ""},
+	} {
+		if got := dataKind(c.p, c.body); got != c.want {
+			t.Errorf("dataKind(%q) = %q, want %q", c.p, got, c.want)
+		}
+	}
+	if got := fenced("json", "{\"a\": \"```\"}\n"); got != "````json\n{\"a\": \"```\"}\n````\n" {
+		t.Errorf("fenced: %q", got)
+	}
+	tr := &Translator{Ask: func(context.Context, string, string) (string, error) {
+		t.Fatal("asked the model")
+		return "", nil
+	}}
+	if out, probs, err := tr.Piece(context.Background(), "⟦1⟧\n\n- [--cacert](⟦2⟧)", "en", "ru", ""); err != nil || len(probs) != 0 || out != "⟦1⟧\n\n- [--cacert](⟦2⟧)" {
+		t.Errorf("wordless piece: %q %v %v", out, probs, err)
+	}
+	b := &builder{m: &manifest{Model: "small"}, opt: Options{Model: "big"}}
+	b.usedModel()
+	b.usedModel()
+	if b.m.Model != "small, big" {
+		t.Errorf("models: %q", b.m.Model)
+	}
+}
+
+// A piece still wrong after one more try is tried again only by another
+// model, and the notes then name both models.
+func TestRecheckOtherModel(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"a.md": "# Start\n\nRun `tool` to begin the work on the project today.\n"})
+	var asked atomic.Int32
+	bad := true
+	ask := func(_ context.Context, sys, user string) (string, error) {
+		asked.Add(1)
+		out := fakeTranslate(strings.SplitN(user, "\n\n---\n", 2)[0], "ru")
+		if bad {
+			out = tokenRe.ReplaceAllString(out, "")
+		}
+		return out, nil
+	}
+	opt := Options{Out: t.TempDir(), Name: "R", Items: []Item{{Title: "a.md", Source: filepath.Join(dir, "a.md"), Own: true, Rel: "a.md", On: true}}, Model: "small"}
+	for range 2 { // the first run, then the one more try
+		if _, err := Build(context.Background(), opt, Deps{Ask: ask}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asked.Store(0)
+	if res, err := Build(context.Background(), opt, Deps{Ask: ask}); err != nil || res.Problems == 0 || asked.Load() != 0 {
+		t.Fatalf("same model asked again: %v %+v %d", err, res, asked.Load())
+	}
+	bad = false
+	opt.Model = "big"
+	res, err := Build(context.Background(), opt, Deps{Ask: ask})
+	if err != nil || res.Problems != 0 || asked.Load() == 0 {
+		t.Fatalf("other model: %v %+v %d", err, res, asked.Load())
+	}
+	ru, _ := os.ReadFile(filepath.Join(opt.Out, "Guide-r", "guide.ru.md"))
+	if !strings.Contains(string(ru), "small, big") {
+		t.Errorf("notes do not name both models:\n%.300s", ru)
+	}
+}

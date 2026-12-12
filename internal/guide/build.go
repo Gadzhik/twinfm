@@ -98,6 +98,22 @@ type work struct {
 	Pieces []string   `json:"pieces"`
 	Probs  [][]string `json:"probs"`
 	Again  []bool     `json:"again,omitempty"` // translated once more on a later run
+	// AgainBy is the model that translated a piece once more: a run with
+	// another model tries the piece again
+	AgainBy []string `json:"again_by,omitempty"`
+}
+
+// triedBy tells which model already translated piece i once more, "" when
+// none did. Pieces retried before AgainBy existed were retried by the
+// guide's first model.
+func (w *work) triedBy(i int, first string) string {
+	if i < len(w.AgainBy) && w.AgainBy[i] != "" {
+		return w.AgainBy[i]
+	}
+	if i < len(w.Again) && w.Again[i] {
+		return first
+	}
+	return ""
 }
 
 type builder struct {
@@ -471,7 +487,12 @@ func (b *builder) original(ctx context.Context, c *chapter) error {
 			md = pdfMarkdown(t)
 		default:
 			md = stripFrontMatter(strings.TrimPrefix(strings.ReplaceAll(string(d.Body), "\r\n", "\n"), "\ufeff"))
-			md = rewriteTargets(md, func(t string, _ bool) string { return absolute(srcURL, t) })
+			if lang := dataKind(srcURL.Path, md); lang != "" {
+				// a schema or a config is code: kept whole, not translated
+				md = fenced(lang, md)
+			} else {
+				md = rewriteTargets(md, func(t string, _ bool) string { return absolute(srcURL, t) })
+			}
 		}
 	}
 	if strings.TrimSpace(md) == "" {
@@ -728,6 +749,55 @@ func (b *builder) linkArticles(md string, l string) string {
 	})
 }
 
+// dataKind tells a data file fetched as text (JSON, YAML, TOML, XML) by
+// its address or, for JSON, its contents: the language of its code block.
+func dataKind(p, body string) string {
+	switch strings.ToLower(path.Ext(p)) {
+	case ".json", ".jsonc", ".geojson":
+		return "json"
+	case ".yaml", ".yml":
+		return "yaml"
+	case ".toml":
+		return "toml"
+	case ".xml", ".xsd":
+		return "xml"
+	}
+	if t := strings.TrimSpace(body); (strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")) && json.Valid([]byte(t)) {
+		return "json"
+	}
+	return ""
+}
+
+// fenced puts text in a code block whose fence does not occur in it.
+func fenced(lang, s string) string {
+	fence := "```"
+	for strings.Contains(s, fence) {
+		fence += "`"
+	}
+	return fence + lang + "\n" + strings.TrimRight(s, "\n") + "\n" + fence + "\n"
+}
+
+// usedModel adds the model of this run to the guide's models when it
+// translated something there (pieces marked earlier, asked again of a
+// stronger model): the notes name every model the text came from.
+func (b *builder) usedModel() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.opt.Model == "" {
+		return
+	}
+	for _, m := range strings.Split(b.m.Model, ", ") {
+		if m == b.opt.Model {
+			return
+		}
+	}
+	if b.m.Model == "" {
+		b.m.Model = b.opt.Model
+	} else {
+		b.m.Model += ", " + b.opt.Model
+	}
+}
+
 func rewriteChapterLinks(md string, file func(n int) string) string {
 	return rewriteTargets(md, func(t string, image bool) string {
 		m := chapterLink.FindStringSubmatch(t)
@@ -961,7 +1031,7 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 			w.Pieces[i], w.Probs[i] = out, nil
 			continue
 		}
-		if i < len(w.Again) && w.Again[i] {
+		if w.triedBy(i, strings.SplitN(b.m.Model, ", ", 2)[0]) == b.opt.Model {
 			continue
 		}
 		prev := ""
@@ -972,6 +1042,7 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 		if err != nil {
 			return fmt.Errorf("%s, piece %d: %w", c.Title, i+1, err)
 		}
+		b.usedModel()
 		if len(probs) <= len(w.Probs[i]) {
 			w.Pieces[i], w.Probs[i] = out, probs
 		}
@@ -979,6 +1050,10 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 			w.Again = append(w.Again, false)
 		}
 		w.Again[i] = true
+		for len(w.AgainBy) <= i {
+			w.AgainBy = append(w.AgainBy, "")
+		}
+		w.AgainBy[i] = b.opt.Model
 		raw, _ := json.Marshal(w)
 		if err := os.WriteFile(wp, raw, 0o644); err != nil {
 			return err
@@ -999,6 +1074,7 @@ func (b *builder) translate(ctx context.Context, c *chapter, to string) error {
 		if err != nil {
 			return fmt.Errorf("%s, piece %d: %w", c.Title, i+1, err)
 		}
+		b.usedModel()
 		w.Pieces = append(w.Pieces, out)
 		w.Probs = append(w.Probs, probs)
 		raw, _ := json.Marshal(w)
