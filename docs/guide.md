@@ -165,7 +165,7 @@ TwinFM's AI features work with Claude, Anthropic's AI, through the Anthropic API
 | LFM2 24B A2B, LFM2.5 1.2B | 2 of 5 | 1 min |
 | Granite 4 H Tiny | 0 of 5 | 1.5 min |
 
-Pick **Ministral 3 14B Reasoning** when the computer has 16 GB of memory or more, **Ministral 3 3B** on a weaker one; both also see pictures. With a graphics card every model is many times faster (Qwen3.5 9B answers in seconds on 8 GB). The smallest models write scripts that do not parse: TwinFM checks a script before running it (bash -n, Python's and PowerShell's parsers) and says so.
+In Ollama the same model is `ministral-3:14b` (`ollama pull ministral-3:14b`, 9 GB): there it solved 5 of 6 in 3.5 min (the rename put Russian words in the names) and answered the settings' Test in 3 s. Pick **Ministral 3 14B Reasoning** when the computer has 16 GB of memory or more, **Ministral 3 3B** on a weaker one; both also see pictures. With a graphics card every model is many times faster (Qwen3.5 9B answers in seconds on 8 GB). The smallest models write scripts that do not parse: TwinFM checks a script before running it (bash -n, Python's and PowerShell's parsers) and says so.
 
 Models that think before answering (Qwen3, for example) show "… is thinking" in the status bar; their thoughts are not shown in the answer. Answers in JSON (commands, renames, plans) are asked for with a schema when the server supports it, and checked. A key is only needed when the server asks for one.
 

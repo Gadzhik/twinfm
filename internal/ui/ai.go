@@ -459,7 +459,7 @@ func (a *App) showAISettings(then, cancelled func()) {
 				lmodel.SetOptions(chat)
 				vision.SetOptions(see)
 				embed.SetOptions(emb)
-				s := fmt.Sprintf(tr("%d models: %d to chat with, %d see pictures, %d for search by meaning."), len(list), len(chat), len(see), len(emb))
+				s := fmt.Sprintf(tr("Models: %d; %d to chat with, %d see pictures, %d for search by meaning."), len(list), len(chat), len(see), len(emb))
 				if len(loaded) > 0 {
 					s += " " + tr("Loaded:") + " " + strings.Join(loaded, ", ")
 				}
