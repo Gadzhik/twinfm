@@ -900,3 +900,18 @@ func TestRecheckOtherModel(t *testing.T) {
 		t.Errorf("notes do not name both models:\n%.300s", ru)
 	}
 }
+
+func TestClockNumbers(t *testing.T) {
+	for _, c := range [][2]string{
+		{"Up to 40 hours, typically between 8am-5pm.", "До 40 часов, обычно с 8:00 до 17:00."},
+		{"Between 1 a.m. and 10 a.m. Pacific time.", "С 1:00 до 10:00 по тихоокеанскому времени."},
+		{"A table at 6:30pm, facts about 1k+ topics.", "Столик на 18:30, факты о 1000+ темах."},
+	} {
+		if p := Check(c[0], c[1], "ru"); len(p) != 0 {
+			t.Errorf("%q: %v", c[0], p)
+		}
+	}
+	if p := Check("Meet at 6pm.", "Встреча в 16:00.", "ru"); len(p) == 0 {
+		t.Error("a wrong hour passed")
+	}
+}

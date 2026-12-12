@@ -1,6 +1,7 @@
 package guide
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -296,6 +297,42 @@ func tokens(s string) string {
 // each language writes them, so they compare as one number.
 var thousands = regexp.MustCompile(`(\d)[,\x{00a0}\x{202f} ](\d{3})\b`)
 
+var (
+	clock12 = regexp.MustCompile(`(?i)\b(\d{1,2})(?::(\d\d))?\s?([ap])\.?\s?m\b\.?`)
+	clock24 = regexp.MustCompile(`\b(\d{1,2}):(\d\d)\b`)
+	kilo    = regexp.MustCompile(`(?i)\b(\d+)k\b`)
+)
+
+// plainNumbers writes numbers the way any language may: "6pm" and "18:00"
+// as 18, "8:30" as 8 30, "1k" as 1000, "4,000" as 4000.
+func plainNumbers(s string) string {
+	s = clock12.ReplaceAllStringFunc(s, func(m string) string {
+		g := clock12.FindStringSubmatch(m)
+		h, _ := strconv.Atoi(g[1])
+		if h > 12 {
+			return m
+		}
+		h %= 12
+		if strings.EqualFold(g[3], "p") {
+			h += 12
+		}
+		return " " + strconv.Itoa(h) + ":" + cmp.Or(g[2], "00") + " "
+	})
+	s = clock24.ReplaceAllStringFunc(s, func(m string) string {
+		g := clock24.FindStringSubmatch(m)
+		h, _ := strconv.Atoi(g[1])
+		if h > 24 {
+			return m
+		}
+		if g[2] == "00" {
+			return strconv.Itoa(h)
+		}
+		return strconv.Itoa(h) + " " + g[2]
+	})
+	s = kilo.ReplaceAllString(s, "${1}000")
+	return joinThousands(s)
+}
+
 func joinThousands(s string) string {
 	for {
 		t := thousands.ReplaceAllString(s, "$1$2")
@@ -307,7 +344,7 @@ func joinThousands(s string) string {
 }
 
 func numbers(s string) string {
-	s = joinThousands(tokenRe.ReplaceAllString(s, " "))
+	s = plainNumbers(tokenRe.ReplaceAllString(s, " "))
 	m := numberRe.FindAllString(s, -1)
 	sortStrings(m)
 	return strings.Join(m, ",")
@@ -334,7 +371,7 @@ var numberWords = map[string][]string{
 func sameNumbers(src, dst string) bool {
 	count := func(s string) map[string]int {
 		m := map[string]int{}
-		for _, n := range numberRe.FindAllString(joinThousands(tokenRe.ReplaceAllString(s, " ")), -1) {
+		for _, n := range numberRe.FindAllString(plainNumbers(tokenRe.ReplaceAllString(s, " ")), -1) {
 			m[n]++
 		}
 		return m
