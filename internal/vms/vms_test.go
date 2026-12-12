@@ -90,6 +90,9 @@ func TestListLive(t *testing.T) {
 // libvirt: both connections listed; without the group the system's is
 // read through the read-only socket and managed through pkexec.
 func TestLibvirt(t *testing.T) {
+	if windows {
+		t.Skip("libvirt is listed on Linux")
+	}
 	oldR, oldH, oldG := Runner, Have, InGroup
 	defer func() { Runner, Have, InGroup = oldR, oldH, oldG }()
 	var got [][]string
@@ -155,6 +158,9 @@ func TestIncus(t *testing.T) {
 	vs, err := ParseIncus(Incus, []byte(`[{"name":"web","status":"Running","type":"container","state":{"memory":{"usage":104857600}}},{"name":"win","status":"Stopped","type":"virtual-machine","state":null},{"name":"ice","status":"Frozen","type":"container"}]`))
 	if err != nil || len(vs) != 3 || vs[0].Info != "container, 100 MB" || !vs[0].Running() || vs[1].Info != "VM" || vs[2].State != "Paused" {
 		t.Fatalf("%+v %v", vs, err)
+	}
+	if windows {
+		return // Incus and LXD are listed on Linux
 	}
 	oldR, oldH := Runner, Have
 	defer func() { Runner, Have = oldR, oldH }()
