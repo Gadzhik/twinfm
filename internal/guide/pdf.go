@@ -109,7 +109,9 @@ func PrintPDF(ctx context.Context, browser, dir, title, md, lang, out string) er
 	abs, _ := filepath.Abs(tmp)
 	outAbs, _ := filepath.Abs(out)
 	_ = os.Remove(outAbs)
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	// a book of thousands of pages takes the browser a while: three
+	// minutes and two more per megabyte of text
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute+time.Duration(len(md)>>20)*2*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, browser,
 		"--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",

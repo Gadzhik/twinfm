@@ -812,3 +812,11 @@ func TestThousands(t *testing.T) {
 		t.Error("a wrong number passed")
 	}
 }
+
+func TestLanguageOfProseOnly(t *testing.T) {
+	src := "Localized versions of the **git-diff** manual\n\n1. [English](⟦2⟧)\n2. [Español](⟦3⟧)\n3. [Svenska](⟦4⟧)\n\n- [git](⟦10⟧)\n- [config](⟦11⟧)\n- [bugreport](⟦13⟧)\n- [Credential helpers](⟦14⟧)"
+	dst := "Локализованные версии руководства **git-diff**\n\n1. [English](⟦2⟧)\n2. [Español](⟦3⟧)\n3. [Svenska](⟦4⟧)\n\n- [git](⟦10⟧)\n- [config](⟦11⟧)\n- [bugreport](⟦13⟧)\n- [Помощники учётных данных](⟦14⟧)"
+	if p := Check(src, dst, "ru"); len(p) != 0 {
+		t.Errorf("flagged: %v", p)
+	}
+}

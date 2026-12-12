@@ -278,7 +278,8 @@ func Check(src, dst, to string) []string {
 		if r < 0.6 || r > 1.9 {
 			probs = append(probs, fmt.Sprintf("length %.0f%% of the source: something is left out or added", r*100))
 		}
-		if got := Lang(dst); got != to && got != "" {
+		// names in links and code-like words are Latin in any language
+		if got := Lang(prose(dst)); got != to && got != "" {
 			probs = append(probs, "not in "+LangName(to))
 		}
 	}

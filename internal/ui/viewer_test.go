@@ -180,7 +180,7 @@ func TestViewerModes(t *testing.T) {
 
 func waitFor(t *testing.T, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(10 * time.Second) // the whole suite at once is slow
 	for time.Now().Before(deadline) {
 		ok := false
 		uiDoWait(func() { ok = cond() })
