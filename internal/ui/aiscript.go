@@ -363,7 +363,15 @@ func scriptSyntaxError(ext, text string) string {
 		return ""
 	}
 	msg := strings.TrimSpace(string(out))
-	msg = strings.ReplaceAll(msg, "bash: ", "")
+	// "/usr/bin/bash: line 3: …" → "line 3: …"
+	var lines []string
+	for _, l := range strings.Split(msg, "\n") {
+		if i := strings.Index(l, "bash: "); i >= 0 && !strings.Contains(l[:i], " ") {
+			l = l[i+len("bash: "):]
+		}
+		lines = append(lines, l)
+	}
+	msg = strings.Join(lines, "\n")
 	if msg == "" {
 		msg = err.Error()
 	}

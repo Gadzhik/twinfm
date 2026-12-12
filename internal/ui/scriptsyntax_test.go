@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2/widget"
@@ -17,8 +18,8 @@ func TestScriptSyntax(t *testing.T) {
 		t.Skip("no bash")
 	}
 	bad := "#!/bin/bash\necho \"start\")\nfind . -type f\n"
-	if e := scriptSyntaxError(".sh", bad); e == "" {
-		t.Error("the bad script parsed")
+	if e := scriptSyntaxError(".sh", bad); !strings.HasPrefix(e, "line 2:") {
+		t.Errorf("the bad script: %q", e)
 	}
 	if e := scriptSyntaxError(".sh", "#!/bin/bash\nfor f in *; do echo \"$f\"; done\n"); e != "" {
 		t.Errorf("a good script: %s", e)

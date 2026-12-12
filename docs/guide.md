@@ -150,6 +150,23 @@ TwinFM's AI features work with Claude, Anthropic's AI, through the Anthropic API
 
 **Ollama on a graphics card with 8 GB**: Ollama's own context setting is often large (up to 256k), and then the model no longer fits the card and runs mostly on the processor, many times slower; TwinFM's Test says so. Set Ollama → Settings → Context length to 16k (on Linux: `OLLAMA_CONTEXT_LENGTH=16384` in the service's environment), and add the environment variables `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` (half the memory for the context) and `OLLAMA_MAX_LOADED_MODELS=1`, then restart Ollama. `ollama ps` should then say "100% GPU".
 
+**Which model** (TwinFM's tasks scored by code with `TestLiveCompare`, LM Studio on a laptop without a graphics card, Intel Core Ultra, 32 GB, December 2026: summary in Russian, a bash command, a script that must parse, sorting photos into folders, a rename, a picture):
+
+| Model | Tasks passed | Time for all |
+|---|---|---|
+| **Ministral 3 14B Reasoning** (9 GB, sees pictures) | 6 of 6 | 4 min |
+| **Gemma 4 E4B** (6 GB, sees pictures) | 6 of 6 | 8 min |
+| **Ministral 3 3B** (3 GB, sees pictures) | 5 of 6 (rename) | 1.5 min |
+| Qwen3.5 9B (sees pictures) | 5 of 6 (too slow to think without a GPU) | 17 min |
+| gpt-oss 20B | 4 of 5 (lost a file in the plan) | 2.5 min |
+| Gemma 4 26B A4B | 4 of 6 (too slow) | 22 min |
+| Nemotron 3 Nano 4B | 3 of 5 | 3.5 min |
+| Gemma 4 12B | 3 of 6 (too slow) | 28 min |
+| LFM2 24B A2B, LFM2.5 1.2B | 2 of 5 | 1 min |
+| Granite 4 H Tiny | 0 of 5 | 1.5 min |
+
+Pick **Ministral 3 14B Reasoning** when the computer has 16 GB of memory or more, **Ministral 3 3B** on a weaker one; both also see pictures. With a graphics card every model is many times faster (Qwen3.5 9B answers in seconds on 8 GB). The smallest models write scripts that do not parse: TwinFM checks a script before running it (bash -n, Python's and PowerShell's parsers) and says so.
+
 Models that think before answering (Qwen3, for example) show "… is thinking" in the status bar; their thoughts are not shown in the answer. Answers in JSON (commands, renames, plans) are asked for with a schema when the server supports it, and checked. A key is only needed when the server asks for one.
 
 ### Guides from links
