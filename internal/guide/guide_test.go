@@ -803,3 +803,12 @@ func TestGithubReadme(t *testing.T) {
 		}
 	}
 }
+
+func TestThousands(t *testing.T) {
+	if p := Check("It holds 4,000 rows and 2,048 columns in 60000 ms.", "Он содержит 4 000 строк и 2048 столбцов за 60000 мс.", "ru"); len(p) != 0 {
+		t.Errorf("thousands: %v", p)
+	}
+	if p := Check("Wait 3 seconds, then 10.", "Подождите 30 секунд, затем 10.", "ru"); len(p) == 0 {
+		t.Error("a wrong number passed")
+	}
+}

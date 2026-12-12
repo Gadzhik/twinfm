@@ -291,8 +291,22 @@ func tokens(s string) string {
 	return strings.Join(m, "")
 }
 
+// thousands joins groups of digits ("4,000", "4 000", "4 000") the way
+// each language writes them, so they compare as one number.
+var thousands = regexp.MustCompile(`(\d)[,\x{00a0}\x{202f} ](\d{3})\b`)
+
+func joinThousands(s string) string {
+	for {
+		t := thousands.ReplaceAllString(s, "$1$2")
+		if t == s {
+			return s
+		}
+		s = t
+	}
+}
+
 func numbers(s string) string {
-	s = tokenRe.ReplaceAllString(s, " ")
+	s = joinThousands(tokenRe.ReplaceAllString(s, " "))
 	m := numberRe.FindAllString(s, -1)
 	sortStrings(m)
 	return strings.Join(m, ",")
@@ -319,7 +333,7 @@ var numberWords = map[string][]string{
 func sameNumbers(src, dst string) bool {
 	count := func(s string) map[string]int {
 		m := map[string]int{}
-		for _, n := range numberRe.FindAllString(tokenRe.ReplaceAllString(s, " "), -1) {
+		for _, n := range numberRe.FindAllString(joinThousands(tokenRe.ReplaceAllString(s, " ")), -1) {
 			m[n]++
 		}
 		return m
