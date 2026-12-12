@@ -231,10 +231,12 @@ func Build(ctx context.Context, opt Options, deps Deps) (Result, error) {
 	close(next)
 	wg.Wait()
 	stop()
+	// stopped while the last pieces were being asked: no error came back
+	// from them, but the build stops all the same
+	if ctx.Err() != nil {
+		return Result{}, ctx.Err()
+	}
 	if firstErr != nil {
-		if ctx.Err() != nil {
-			return Result{}, ctx.Err()
-		}
 		return Result{}, firstErr
 	}
 	// 4. the frame: an introduction and a line before each chapter
