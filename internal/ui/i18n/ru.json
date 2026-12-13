@@ -539,7 +539,7 @@
  "Look up": "Найти",
  "Looking for files…": "Поиск файлов…",
  "Looking for files…  %d files, %s": "Поиск файлов…  файлов: %d, %s",
- "Looking up sends only the name or the address (not your files) to rdap.org, crt.sh, Shodan InternetDB, RIPEstat and the Internet Archive, never to the target itself; files, phone numbers and crypto addresses are read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run.": "Поиск отправляет только имя или адрес (не ваши файлы) в rdap.org, crt.sh, Shodan InternetDB, RIPEstat и Internet Archive, но никогда самой цели; файлы, номера телефонов и криптоадреса разбираются на этом компьютере. Ctrl+I спрашивает ИИ о найденном; Ctrl+N даёт ему выбрать следующий инструмент.",
+ "Looking up sends only the name or the address (not your files) to rdap.org, crt.sh, Shodan InternetDB, RIPEstat and the Internet Archive, never to the target itself; files, phone numbers and crypto addresses are read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run. Click a domain, an address or a link in the report to look it up in turn; Alt+Left goes back.": "Поиск отправляет только имя или адрес (не ваши файлы) в rdap.org, crt.sh, Shodan InternetDB, RIPEstat и Internet Archive, но никогда самой цели; файлы, номера телефонов и криптоадреса разбираются на этом компьютере. Ctrl+I спрашивает ИИ о найденном; Ctrl+N даёт ему выбрать следующий инструмент. Щёлкните домен, адрес или ссылку в отчёте, чтобы проверить и их; Alt+← возвращает назад.",
  "Looking up…": "Поиск…",
  "Lower its priority (nice %d → %d)": "Понизить приоритет (nice %d → %d)",
  "MB": "МБ",
@@ -1503,5 +1503,6 @@
  "↑/↓ PgUp/PgDn Home/End: scroll   F11: both panels   Esc: close": "↑/↓ PgUp/PgDn Home/End: прокрутка   F11: на обе панели   Esc: закрыть",
  "↑/↓ select   Space: pause / resume   Del: cancel   Ctrl+↑/↓: reorder queue   Esc: close": "↑/↓ выбор   Пробел: пауза / продолжить   Del: отменить   Ctrl+↑/↓: порядок очереди   Esc: закрыть",
  "☁ Cloud storage…": "☁ Облачные хранилища…",
- "🏠 Home": "🏠 Домашняя папка"
+ "🏠 Home": "🏠 Домашняя папка",
+ "Back": "Назад"
 }

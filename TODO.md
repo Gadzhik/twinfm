@@ -190,7 +190,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 
 The order is by use; 1, 2 and 4 first: they build on what is there and need no paid keys. Each needs tests with made-up targets only (example.com, doc IP ranges), the field explanations in `internal/osint/glossary.go` with Russian, the guide in both languages and the CHANGELOG.
 
-1. **Pivot from a finding**: every domain, IP, e-mail, AS and link in a report is clickable → "Look it up" (the same panel, the previous report kept as a step back), so an investigation goes domain → IP → network → neighbours without typing.
+1. [x] *(done on Windows kraens 2026-12-13, not clicked in a window yet: the screen was locked; `TestOSINTPivot`, `TestPivots`)* **Pivot from a finding**: every domain, IP, e-mail, AS and link in a report is clickable → "Look it up" (the same panel, the previous report kept as a step back), so an investigation goes domain → IP → network → neighbours without typing.
 2. **Related sites by shared infrastructure**: from a site's page take the favicon hash (Shodan's mmh3 of the base64 favicon), Google Analytics / AdSense / Yandex.Metrika ids and the certificate's other names; show them and link searches on Shodan (`http.favicon.hash:`), Censys and publicwww. Verify each search URL format before linking it.
 3. **Look-alike domains** (as dnstwist): typos, swapped and homoglyph letters, other TLDs of one's own domain; which are registered (DNS, RDAP date) and where they point. For defending one's own brand.
 4. **Timeline**: all dates of a report on one line — domain registration, certificates, archive copies, e-mail route, document metadata, EXIF — with what each comes from; contradictions stand out.

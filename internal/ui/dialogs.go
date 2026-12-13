@@ -29,6 +29,7 @@ type dlgEntry struct {
 	// plain Enter for new lines)
 	ctrlEnter func()
 	ctrlKeys  map[fyne.KeyName]func() // other Ctrl+key commands of the dialog
+	altKeys   map[fyne.KeyName]func() // Alt+key commands of the dialog (the OSINT panel's Alt+Left: back)
 	// tabTo, when set, is what Tab does (in a panel's view: to the other
 	// panel), instead of Fyne moving the focus to the next widget, which
 	// may be a toolbar button that then takes Escape and F10 for nothing
@@ -48,6 +49,12 @@ func (e *dlgEntry) TypedShortcut(s fyne.Shortcut) {
 	}
 	if cs, ok := s.(*desktop.CustomShortcut); ok && cs.Modifier == fyne.KeyModifierControl {
 		if f, ok := e.ctrlKeys[cs.KeyName]; ok {
+			f()
+			return
+		}
+	}
+	if cs, ok := s.(*desktop.CustomShortcut); ok && cs.Modifier == fyne.KeyModifierAlt {
+		if f, ok := e.altKeys[cs.KeyName]; ok {
 			f()
 			return
 		}

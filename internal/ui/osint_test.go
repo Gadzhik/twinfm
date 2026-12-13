@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/widget"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -632,4 +633,79 @@ func TestFixAround(t *testing.T) {
 			t.Errorf("%s: %s", in, got)
 		}
 	}
+}
+
+// pivotLinks are the findings of the report that can be clicked, by their
+// text.
+func pivotLinks(segs []widget.RichTextSegment) map[string]*widget.HyperlinkSegment {
+	m := map[string]*widget.HyperlinkSegment{}
+	var walk func([]widget.RichTextSegment)
+	walk = func(segs []widget.RichTextSegment) {
+		for _, s := range segs {
+			switch s := s.(type) {
+			case *widget.HyperlinkSegment:
+				m[s.Text] = s
+			case *widget.ParagraphSegment:
+				walk(s.Texts)
+			case *widget.ListSegment:
+				walk(s.Items)
+			}
+		}
+	}
+	walk(segs)
+	return m
+}
+
+// A finding in a report is a link: clicking it looks it up in the same
+// panel, and Back (Alt+Left) shows the report before.
+func TestOSINTPivot(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/ip/") {
+			w.Write([]byte(`{"name":"TEST-NET","country":"NL"}`))
+			return
+		}
+		http.Error(w, "down", 503)
+	}))
+	defer srv.Close()
+	oldR, oldI, oldS := osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase
+	defer func() { osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase = oldR, oldI, oldS }()
+	osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase = srv.URL, srv.URL, srv.URL
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	report := "# shop-example.net (domain)\n\n## DNS\n_rdap.org → the registry_\n\n- address: 192.0.2.7\n- name server: ns1.cheap-dns.net\n- TXT: google-site-verification=abc\n- abuse: abuse_team@registrar-example.com\n\n## Certificates\n\n- shop-example.net\n- admin.shop-example.net\n"
+	uiDoWait(func() {
+		v.kind, v.target = osint.KindDomain, "shop-example.net"
+		v.input.SetText("shop-example.net")
+		v.setReport(report)
+		links := pivotLinks(v.report.Segments)
+		for _, want := range []string{"192.0.2.7", "ns1.cheap-dns.net", "admin.shop-example.net", "abuse_team@registrar-example.com"} {
+			if links[want] == nil {
+				t.Errorf("%s is not a link", want)
+			}
+		}
+		for _, not := range []string{"shop-example.net", "rdap.org"} {
+			if links[not] != nil {
+				t.Errorf("%s is a link", not)
+			}
+		}
+		if !v.backBtn.Disabled() {
+			t.Error("Back with nothing to go back to")
+		}
+		if l := links["192.0.2.7"]; l != nil {
+			l.OnTapped()
+		}
+	})
+	waitFor(t, func() bool { return strings.Contains(v.text, "TEST-NET") })
+	uiDoWait(func() {
+		if v.kind != osint.KindIP || v.target != "192.0.2.7" || v.input.Text != "192.0.2.7" || v.backBtn.Disabled() {
+			t.Errorf("after the click: %s %s %q, back disabled %v", v.kind, v.target, v.input.Text, v.backBtn.Disabled())
+		}
+		v.input.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyLeft, Modifier: fyne.KeyModifierAlt})
+		if v.kind != osint.KindDomain || v.target != "shop-example.net" || v.text != report || v.input.Text != "shop-example.net" || !v.backBtn.Disabled() {
+			t.Errorf("after Back: %s %s %q, back disabled %v", v.kind, v.target, v.input.Text, v.backBtn.Disabled())
+		}
+		v.frame.Close()
+	})
 }

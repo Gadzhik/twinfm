@@ -119,7 +119,23 @@ type osintView struct {
 	pending *dialog.ConfirmDialog // the question before running the model's choice
 	ctx     context.Context
 	stop    context.CancelFunc
+
+	// the reports before a finding was clicked, for Back (Alt+Left)
+	back    []osintState
+	backBtn *widget.Button
 }
+
+// osintState is a report the panel showed: what Back returns to.
+type osintState struct {
+	kind                osint.Kind
+	target, text, input string
+	fs                  vfs.FS
+	path, local         string
+	exif                *pics.Exif
+}
+
+// maxBack is how many reports Back keeps.
+const maxBack = 50
 
 // showOSINT opens the OSINT panel: for a photo under the cursor, about
 // it; otherwise with the selection's name (or nothing) as the target.
@@ -169,7 +185,10 @@ func (a *App) showOSINT() {
 	showAI()
 	stopWatch := a.watchAI(showAI)
 	f.onClosed = func() { stopWatch(); v.stop() }
+	v.backBtn = low(tr("Back"), theme.NavigateBackIcon(), v.goBack)
+	v.backBtn.Disable()
 	header, _ := docHeader(tr("OSINT: open sources"),
+		v.backBtn,
 		low(tr("Save"), theme.DocumentSaveIcon(), v.saveReport),
 		low(tr("E-mail headers"), theme.MailComposeIcon(), v.askHeaders),
 		low(tr("My data"), theme.AccountIcon(), a.showMyData),
@@ -182,10 +201,11 @@ func (a *App) showOSINT() {
 	v.input.onEnter = v.lookup
 	v.input.onEsc = f.Close
 	v.input.keys = map[fyne.KeyName]func(){fyne.KeyF10: f.Close} // as in the other views: F10 closes the view first
+	v.input.altKeys = map[fyne.KeyName]func(){fyne.KeyLeft: v.goBack}
 	v.input.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: v.askAI, fyne.KeyN: v.nextStep, fyne.KeyH: v.askHeaders, fyne.KeyS: v.saveReport}
 	look := widget.NewButtonWithIcon(tr("Look up"), theme.SearchIcon(), v.lookup)
 	look.Importance = widget.HighImportance
-	note := widget.NewLabel(tr("Looking up sends only the name or the address (not your files) to rdap.org, crt.sh, Shodan InternetDB, RIPEstat and the Internet Archive, never to the target itself; files, phone numbers and crypto addresses are read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run."))
+	note := widget.NewLabel(tr("Looking up sends only the name or the address (not your files) to rdap.org, crt.sh, Shodan InternetDB, RIPEstat and the Internet Archive, never to the target itself; files, phone numbers and crypto addresses are read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run. Click a domain, an address or a link in the report to look it up in turn; Alt+Left goes back."))
 	note.Wrapping = fyne.TextWrapWord
 	note.Importance = widget.LowImportance
 	v.report = widget.NewRichTextFromMarkdown("")
@@ -299,10 +319,113 @@ func (v *osintView) openPhoto(f vfs.FS, p string) {
 
 func (v *osintView) setReport(md string) {
 	v.text = md
-	v.report.ParseMarkdown(md + glossaryMarkdown(md))
+	// the findings can be clicked; the explanations of the fields are
+	// not findings
+	v.report.ParseMarkdown(md)
+	segs := linkPivots(v.report.Segments, v.target, v.pivot)
+	if g := glossaryMarkdown(md); g != "" {
+		segs = append(segs, widget.NewRichTextFromMarkdown(g).Segments...)
+	}
+	v.report.Segments = segs
+	v.report.Refresh()
 	if v.column != nil {
 		v.column.Refresh()
 	}
+}
+
+// pivot looks a finding of the report up, keeping the report for Back.
+func (v *osintView) pivot(value string) {
+	v.back = append(v.back, osintState{v.kind, v.target, v.text, v.input.Text, v.fs, v.path, v.local, v.exif})
+	if len(v.back) > maxBack {
+		v.back = v.back[len(v.back)-maxBack:]
+	}
+	v.backBtn.Enable()
+	v.input.SetText(value)
+	v.lookup()
+	v.frame.focus() // the input again, not the link: Escape, F10 and Alt+Left work
+}
+
+// goBack shows the report before the last finding clicked.
+func (v *osintView) goBack() {
+	if len(v.back) == 0 {
+		return
+	}
+	s := v.back[len(v.back)-1]
+	v.back = v.back[:len(v.back)-1]
+	if len(v.back) == 0 {
+		v.backBtn.Disable()
+	}
+	v.kind, v.target, v.fs, v.path, v.local, v.exif = s.kind, s.target, s.fs, s.path, s.local, s.exif
+	v.input.SetText(s.input)
+	v.status.SetText("")
+	v.setReport(s.text)
+	v.showTools()
+}
+
+// linkPivots makes the findings in a report's text links that look them
+// up (see osint.Pivots); the target itself, headings, sources (in
+// italics) and code are left as they are.
+func linkPivots(segs []widget.RichTextSegment, self string, tap func(string)) []widget.RichTextSegment {
+	var out []widget.RichTextSegment
+	for _, s := range joinTexts(segs) {
+		switch s := s.(type) {
+		case *widget.TextSegment:
+			out = append(out, splitPivots(s, self, tap)...)
+			continue
+		case *widget.ParagraphSegment:
+			s.Texts = linkPivots(s.Texts, self, tap)
+		case *widget.ListSegment:
+			s.Items = linkPivots(s.Items, self, tap)
+		case *widget.TableSegment:
+			for _, row := range s.Rows {
+				for i := range row {
+					row[i] = linkPivots(row[i], self, tap)
+				}
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// joinTexts puts back together the pieces of text the Markdown reader
+// cut at an "_" or a "*" that marks nothing: "abuse_team@example.com"
+// comes as "abuse" and "_team@example.com", and only whole it is the
+// address.
+func joinTexts(segs []widget.RichTextSegment) []widget.RichTextSegment {
+	var out []widget.RichTextSegment
+	for _, s := range segs {
+		if t, ok := s.(*widget.TextSegment); ok && len(out) > 0 {
+			if prev, ok := out[len(out)-1].(*widget.TextSegment); ok && prev.Style == t.Style && t.Style.Inline {
+				out[len(out)-1] = &widget.TextSegment{Style: prev.Style, Text: prev.Text + t.Text}
+				continue
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func splitPivots(t *widget.TextSegment, self string, tap func(string)) []widget.RichTextSegment {
+	st := t.Style
+	ps := osint.Pivots(t.Text, self)
+	if !st.Inline || st.TextStyle.Italic || st.TextStyle.Monospace || len(ps) == 0 {
+		return []widget.RichTextSegment{t}
+	}
+	var out []widget.RichTextSegment
+	at := 0
+	for _, p := range ps {
+		if p.Start > at {
+			out = append(out, &widget.TextSegment{Style: st, Text: t.Text[at:p.Start]})
+		}
+		value := p.Value
+		out = append(out, &widget.HyperlinkSegment{Text: t.Text[p.Start:p.End], TextStyle: st.TextStyle, OnTapped: func() { tap(value) }})
+		at = p.End
+	}
+	if at < len(t.Text) {
+		out = append(out, &widget.TextSegment{Style: st, Text: t.Text[at:]})
+	}
+	return out
 }
 
 // lookup runs the built-in lookups for the typed target.
