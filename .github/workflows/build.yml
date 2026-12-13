@@ -5,12 +5,19 @@ on:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "What to build (a push builds both)"
+        type: choice
+        options: [both, linux, windows]
+        default: both
 
 permissions:
   contents: write
 
 jobs:
   linux:
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms != 'windows'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +42,7 @@ jobs:
   # Built natively with MSYS2 UCRT64: Ubuntu's MinGW is too old for the
   # MuPDF library go-fitz ships (undefined __intrinsic_setjmpex).
   windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms != 'linux'
     runs-on: windows-2025
     defaults:
       run:
