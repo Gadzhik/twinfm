@@ -450,17 +450,19 @@ func TestNetTools(t *testing.T) {
 		}
 		return tl.Command(target)
 	}
-	have["tracepath"] = true
-	if c := cmd("traceroute", "example.com"); c != "tracepath example.com" {
-		t.Error(c)
-	}
-	have["mtr"], have["traceroute"] = true, true
-	if c := cmd("traceroute", "192.0.2.1"); c != "traceroute 192.0.2.1" {
-		t.Error(c)
-	}
-	have["traceroute"], have["tracepath"] = false, false
-	if c := cmd("traceroute", "192.0.2.1"); c != "mtr -r -w -c 3 192.0.2.1" {
-		t.Error(c)
+	if runtime.GOOS != "windows" { // there it is tracert, checked below
+		have["tracepath"] = true
+		if c := cmd("traceroute", "example.com"); c != "tracepath example.com" {
+			t.Error(c)
+		}
+		have["mtr"], have["traceroute"] = true, true
+		if c := cmd("traceroute", "192.0.2.1"); c != "traceroute 192.0.2.1" {
+			t.Error(c)
+		}
+		have["traceroute"], have["tracepath"] = false, false
+		if c := cmd("traceroute", "192.0.2.1"); c != "mtr -r -w -c 3 192.0.2.1" {
+			t.Error(c)
+		}
 	}
 	have["dig"] = true
 	if c := cmd("dig", "192.0.2.1"); c != "dig '+noall' '+answer' -x 192.0.2.1" {
