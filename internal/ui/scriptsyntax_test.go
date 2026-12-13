@@ -188,3 +188,18 @@ func TestOrgNoTrashNote(t *testing.T) {
 		t.Errorf("home folder: %q", n)
 	}
 }
+
+// What a missing checker prints is not a syntax error of the script.
+func TestSyntaxLineOnly(t *testing.T) {
+	for msg, want := range map[string]bool{
+		"line 3: syntax error: unexpected end of file":                                    true,
+		"line 2: Unexpected token '}' in expression or statement.":                        true,
+		"Python was not found; run without arguments to install from the Microsoft Store": false,
+		"Windows Subsystem for Linux has no installed distributions.":                     false,
+		"exit status 1": false,
+	} {
+		if got := syntaxLine.MatchString(msg); got != want {
+			t.Errorf("%q: %v", msg, got)
+		}
+	}
+}

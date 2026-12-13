@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -513,8 +514,15 @@ func scriptSyntaxError(ext, text string) string {
 		lines = append(lines, l)
 	}
 	msg = strings.Join(lines, "\n")
-	if msg == "" {
-		msg = err.Error()
+	// a checker that is not really there answers too: bash.exe of WSL
+	// with no distribution installed, the Microsoft Store's python.exe
+	// ("Python was not found…"). Every real parser error names a line.
+	if !syntaxLine.MatchString(msg) {
+		return ""
 	}
 	return msg
 }
+
+// syntaxLine is how bash -n, Python's ast and PowerShell's parser (as
+// asked above) name the place of an error.
+var syntaxLine = regexp.MustCompile(`(?i)\bline \d+`)
