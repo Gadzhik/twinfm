@@ -703,3 +703,18 @@ func TestHeadersWorkspace(t *testing.T) {
 		}
 	}
 }
+
+// The fields of a report are explained once each, sections too.
+func TestGlossary(t *testing.T) {
+	md := "# x\n\n## Hosting of 192.0.2.1\n\n- Prefix: 192.0.2.0/24\n- AS64500: EXAMPLE\n- administrative, technical: Example\n\n## Route (oldest first)\n\n- Hop 1: a → b\n- Hop 2: b → c\n- signed by example.org (selector s1)\n- Author (XMP): A\n- Author: B\n- nonsense: here\n"
+	var names []string
+	for _, g := range Glossary(md) {
+		names = append(names, g.Name)
+		if g.Meaning == "" {
+			t.Error(g.Name)
+		}
+	}
+	if got := strings.Join(names, "|"); got != "Hosting|Prefix|AS64500|administrative|Route (oldest first)|Hop|signed by|Author (XMP)" {
+		t.Error(got)
+	}
+}

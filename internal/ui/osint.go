@@ -284,7 +284,7 @@ func (v *osintView) openPhoto(f vfs.FS, p string) {
 
 func (v *osintView) setReport(md string) {
 	v.text = md
-	v.report.ParseMarkdown(md)
+	v.report.ParseMarkdown(md + glossaryMarkdown(md))
 	if v.column != nil {
 		v.column.Refresh()
 	}
@@ -1191,4 +1191,19 @@ func osintPromptFor(k osint.Kind) string {
 		out = append(out, l)
 	}
 	return strings.Join(out, "\n")
+}
+
+// glossaryMarkdown explains the fields of a report, shown under it; it
+// is not part of the report that is saved or given to the AI.
+func glossaryMarkdown(md string) string {
+	terms := osint.Glossary(md)
+	if len(terms) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n\n## " + tr("What the fields mean") + "\n\n")
+	for _, t := range terms {
+		b.WriteString("- **" + t.Name + "**: " + tr(t.Meaning) + "\n")
+	}
+	return b.String()
 }

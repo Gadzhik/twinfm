@@ -505,3 +505,15 @@ func TestOSINTPromptFor(t *testing.T) {
 		t.Error("the user name's prompt is hardly shorter")
 	}
 }
+
+// Every explanation of a report's fields has its Russian.
+func TestGlossaryTranslated(t *testing.T) {
+	b, _ := os.ReadFile("i18n/ru.json")
+	ru := map[string]string{}
+	json.Unmarshal(b, &ru)
+	for _, m := range osint.Meanings() {
+		if ru[m] == "" {
+			t.Errorf("no Russian for %q", m)
+		}
+	}
+}
