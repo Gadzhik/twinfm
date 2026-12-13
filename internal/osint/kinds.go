@@ -191,20 +191,30 @@ func esc(s string) string { return url.PathEscape(s) }
 // its address form was checked (2026-12-13); else the home page.
 var moreSites = []Tool{
 	site("virustotal", "VirusTotal", "what 70 antivirus engines and URL scanners say about a domain, an IP or a file (by its hash: the file is not uploaded)", "https://www.virustotal.com",
-		[]Kind{KindDomain, KindIP, KindHash, KindFile}, nil),
+		[]Kind{KindDomain, KindIP, KindHash, KindFile, KindURL}, nil),
 	site("greynoise", "GreyNoise", "whether an IP scans the internet (background noise) or is a known service", "https://viz.greynoise.io",
 		[]Kind{KindIP}, func(s string) string { return "https://viz.greynoise.io/ips/" + esc(s) }),
 	site("ipinfo", "IPinfo", "where an IP is, its network (ASN) and company, and whether it is a VPN, proxy or hosting", "https://ipinfo.io",
 		[]Kind{KindIP}, func(s string) string { return "https://ipinfo.io/" + esc(s) }),
 	site("abuseipdb", "AbuseIPDB", "reports of attacks and spam from an IP (type it there)", "https://www.abuseipdb.com", []Kind{KindIP}, nil),
-	site("urlscan", "urlscan.io", "scans of the domain's pages: what they load, where they send data, screenshots", "https://urlscan.io",
-		[]Kind{KindDomain}, func(s string) string { return "https://urlscan.io/domain/" + esc(s) }),
+	site("urlscan", "urlscan.io", "scans of the domain's pages: what they load, where they send data, screenshots; a link can be submitted for a scan there (check the scan's visibility first: others can see public scans)", "https://urlscan.io",
+		[]Kind{KindDomain, KindURL}, func(s string) string {
+			if strings.Contains(s, "://") {
+				return "" // a link is submitted on the home page
+			}
+			return "https://urlscan.io/domain/" + esc(s)
+		}),
 	site("wayback", "Wayback Machine", "the domain's pages as they were in the past (Internet Archive)", "https://web.archive.org",
-		[]Kind{KindDomain}, func(s string) string { return "https://web.archive.org/web/*/" + s + "*" }),
+		[]Kind{KindDomain, KindURL}, func(s string) string {
+			if strings.Contains(s, "://") {
+				return "https://web.archive.org/web/*/" + s
+			}
+			return "https://web.archive.org/web/*/" + s + "*"
+		}),
 	site("crtsh", "crt.sh", "all certificates issued for the domain and its subdomains", "https://crt.sh",
 		[]Kind{KindDomain}, CrtShURL),
 	site("safebrowsing", "Google Safe Browsing", "whether Google marks the site as dangerous (phishing, malware)", "https://transparencyreport.google.com/safe-browsing/search",
-		[]Kind{KindDomain}, func(s string) string {
+		[]Kind{KindDomain, KindURL}, func(s string) string {
 			return "https://transparencyreport.google.com/safe-browsing/search?url=" + url.QueryEscape(s)
 		}),
 	site("securitytrails", "SecurityTrails", "the history of the domain's DNS records (type it there)", "https://securitytrails.com", []Kind{KindDomain}, nil),

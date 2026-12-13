@@ -58,6 +58,9 @@ func Detect(s string) (Kind, string) {
 	if a, err := netip.ParseAddr(s); err == nil {
 		return KindIP, a.String()
 	}
+	if u, ok := detectURL(s); ok { // before the domain: the link, not only its host
+		return KindURL, u
+	}
 	if k, v, ok := detectMore(s); ok { // before the phone: a hash may be all digits
 		return k, v
 	}

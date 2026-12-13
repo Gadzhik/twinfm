@@ -110,6 +110,12 @@ func LookupEach(ctx context.Context, kind Kind, target string, each func(*Report
 			func() Section { return hostingSection(ctx, target) },
 			func() Section { return waybackSection(ctx, target) },
 		}
+	case KindURL:
+		sec, reg := urlSection(target)
+		jobs = []func() Section{func() Section { return sec }}
+		if reg != "" {
+			jobs = append(jobs, func() Section { return domainAge(ctx, reg) })
+		}
 	case KindEmail:
 		d := target[strings.LastIndex(target, "@")+1:]
 		jobs = []func() Section{

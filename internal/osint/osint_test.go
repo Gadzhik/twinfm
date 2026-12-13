@@ -3,6 +3,7 @@ package osint
 import (
 	"context"
 	"errors"
+	"golang.org/x/net/idna"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
@@ -18,7 +19,9 @@ func TestDetect(t *testing.T) {
 		"1.2.3.4":                            {"ip", "1.2.3.4"},
 		"2001:db8::1":                        {"ip", "2001:db8::1"},
 		"Example.COM":                        {"domain", "example.com"},
-		"https://www.example.com/a?b=1":      {"domain", "example.com"},
+		"https://www.example.com/a?b=1":      {"url", "https://www.example.com/a?b=1"},
+		"https://www.example.com/":           {"domain", "example.com"},
+		"https://bit.ly":                     {"url", "https://bit.ly"},
 		"http://1.2.3.4:8080/":               {"ip", "1.2.3.4"},
 		"user@mail.example.org":              {"email", "user@mail.example.org"},
 		"@some_user":                         {"username", "some_user"},
@@ -589,5 +592,53 @@ func TestHeadersReport(t *testing.T) {
 	r, _ = HeadersReport("From: \"support@bank.example\" <x@attacker.example>\nDate: Tue, 2 Dec 2025 10:00:00 +0000\nSubject: hi\nMessage-ID: <1@attacker.example>\n")
 	if !strings.Contains(r.Markdown(), "WARNING: the name shown is the address support@bank.example, but the mail is from x@attacker.example") {
 		t.Error(r.Markdown())
+	}
+}
+
+// A link read without opening it: the tricks show in the link itself.
+func TestURLSection(t *testing.T) {
+	text := func(raw string) string { s, _ := urlSection(raw); return sectionText(s) }
+	puny, _ := idna.ToASCII("аpple.com") // the first letter is Cyrillic
+	for raw, wants := range map[string][]string{
+		"https://" + puny + "/login":                     {"internationalised name: it reads аpple.com", "mixes alphabets (Cyrillic, Latin)"},
+		"https://www.bank.example@login.evil.example/a":  {"(www.bank.example) is not the site: the link goes to login.evil.example"},
+		"http://198.51.100.7:8080/x":                     {"not encrypted", "unusual port: 8080", "a bare address"},
+		"https://bit.ly/abc":                             {"a link shortener"},
+		"https://secure.bank.example.co.uk.evil.ru/a":    {"Registered domain: evil.ru", "the site is evil.ru"},
+		"https://example.com/go?url=https://other.test/": {"passes on another link (url=https://other.test/)"},
+	} {
+		got := text(raw)
+		for _, w := range wants {
+			if !strings.Contains(got, w) {
+				t.Errorf("%s: no %q in\n%s", raw, w, got)
+			}
+		}
+	}
+}
+
+// Following a link: each redirect, a meta refresh, the last page's title.
+func TestFollowURL(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/s":
+			http.Redirect(w, r, "/mid", http.StatusMovedPermanently)
+		case "/mid":
+			w.Write([]byte(`<html><meta http-equiv="refresh" content="0; url=/end"></html>`))
+		case "/end":
+			w.Write([]byte(`<title>Sign in</title>`))
+		case "/loop":
+			http.Redirect(w, r, "/loop", http.StatusFound)
+		}
+	}))
+	defer srv.Close()
+	got := sectionText(FollowURL(context.Background(), srv.URL+"/s"))
+	for _, w := range []string{"1. " + srv.URL + "/s: 301 Moved Permanently →", "2. " + srv.URL + "/mid: 200 OK →", "3. " + srv.URL + "/end: 200 OK, title: Sign in"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("no %q in\n%s", w, got)
+		}
+	}
+	if got := sectionText(FollowURL(context.Background(), srv.URL+"/loop")); !strings.Contains(got, "circle") {
+		t.Error(got)
 	}
 }

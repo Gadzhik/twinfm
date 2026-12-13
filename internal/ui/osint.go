@@ -40,6 +40,7 @@ Method:
 - For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
 - A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
 - A file, a hash, a crypto or MAC address: the hashes, the address type and checksum, and the MAC's bits are read offline. Antivirus verdicts, sandbox reports, balances, transactions and the maker are only on the sites listed: until the user opens them there are none in the material. Who owns a crypto address is not on the network.
+- A link: what it shows (another site behind "@", look-alike letters, a bare address, a shortener, a new domain) is read offline; where it leads is known only after "Follow the link". Say whether it looks like phishing and why, from the warnings.
 - E-mail headers: they are read offline. Only the receiving server's verdicts (SPF, DKIM, DMARC) and the Received headers it and later servers added can be trusted; the sender writes everything else, the lower Received headers too. Say whether it looks like spoofing or phishing and why, from the warnings in the material.
 - Network programs (ping, traceroute, dig, nslookup, host, whois) only read what is public. Nmap actively scans the host: suggest it only for a host the user says is theirs or that they may test.
 - Search engine queries (dorks): the ready ones are listed; you may write others with Google's operators (site:, filetype:, inurl:, intitle:, ext:, intext:, OR). A query is not a result: say what it may find, never what it found.
@@ -357,6 +358,12 @@ func (v *osintView) showTools() {
 		what.Wrapping = fyne.TextWrapWord
 		visit := widget.NewButtonWithIcon(tr("Visit the site"), theme.SearchIcon(), v.visitSite)
 		v.tools.Objects = append([]fyne.CanvasObject{container.NewBorder(nil, nil, nil, visit, what)}, v.tools.Objects...)
+	}
+	if v.kind == osint.KindURL && v.target != "" {
+		what := widget.NewLabel(tr("Follow the link: each redirect, one by one, to the page it ends on and that page's title. The sites see this computer's address; nothing on the pages is run."))
+		what.Wrapping = fyne.TextWrapWord
+		follow := widget.NewButtonWithIcon(tr("Follow the link"), theme.NavigateNextIcon(), v.followLink)
+		v.tools.Objects = append([]fyne.CanvasObject{container.NewBorder(nil, nil, nil, follow, what)}, v.tools.Objects...)
 	}
 	if v.kind == osint.KindPhoto && v.exif != nil && v.exif.HasGPS {
 		lat, lon := v.exif.Lat, v.exif.Lon
@@ -1032,6 +1039,29 @@ func (v *osintView) openEML(f vfs.FS, p string) {
 				return
 			}
 			v.openHeaders(string(raw), vfs.Base(p))
+		})
+	}()
+}
+
+// followLink adds where the link leads to the report.
+func (v *osintView) followLink() {
+	u, ctx := v.target, v.ctx
+	if u == "" || strings.Contains(v.text, "\n## Where the link leads\n") {
+		return
+	}
+	v.status.SetText(tr("Following the link…"))
+	go func() {
+		r := &osint.Report{Kind: osint.KindURL, Target: u, Sections: []osint.Section{osint.FollowURL(ctx, u)}}
+		md := r.Markdown()
+		if i := strings.Index(md, "\n## "); i >= 0 {
+			md = md[i:]
+		}
+		uiDo(func() {
+			if ctx.Err() != nil || v.target != u {
+				return
+			}
+			v.setReport(v.text + md)
+			v.status.SetText("")
 		})
 	}()
 }
