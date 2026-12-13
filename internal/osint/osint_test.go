@@ -552,3 +552,42 @@ func TestProfileLinks(t *testing.T) {
 		t.Error(li.LinkFor(KindUsername, "jane-example"))
 	}
 }
+
+// A phishing-like message (all made up): the display name shows a bank's
+// address, replies go elsewhere, DMARC failed, a hop is out of order.
+func TestHeadersReport(t *testing.T) {
+	raw := "Received: by mx.example.net with SMTP id abc; Tue, 2 Dec 2025 10:00:09 +0000\r\n" +
+		"Received: from relay.example.org (relay.example.org [198.51.100.7])\r\n\tby mx.example.net with ESMTPS; Tue, 2 Dec 2025 10:00:05 +0000\r\n" +
+		"Received: from laptop (unknown [192.168.1.20])\r\n\tby relay.example.org with ESMTP; Tue, 2 Dec 2025 10:00:02 +0000\r\n" +
+		"Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=example.org; dkim=none; dmarc=fail (p=REJECT) header.from=bank.example\r\n" +
+		"DKIM-Signature: v=1; a=rsa-sha256; d=example.org; s=mail2025; h=from:to\r\n" +
+		"From: \"support@bank.example\" <alerts@bank.example>\r\n" +
+		"Reply-To: helpdesk@other.example\r\n" +
+		"Return-Path: <bounce@example.org>\r\n" +
+		"Subject: =?UTF-8?B?0J/RgNC+0LLQtdGA0LrQsA==?=\r\n" +
+		"Message-ID: <123@example.org>\r\n" +
+		"Date: Tue, 2 Dec 2025 10:00:00 +0000\r\n\r\nbody"
+	if !LooksLikeHeaders(raw) {
+		t.Fatal("not taken for headers")
+	}
+	r, err := HeadersReport(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	md := r.Markdown()
+	for _, w := range []string{"# alerts@bank.example (headers)", "Subject: Проверка", "replies go to another domain (other.example)",
+		"bounces go to example.org", "DMARC: fail — WARNING", "SPF: pass", "DKIM: none — WARNING", "signed by example.org (selector mail2025) — not the sender's domain bank.example",
+		"1. laptop [192.168.1.20] → relay.example.org, 2025-12-02 10:00:02 UTC", "2. relay.example.org [198.51.100.7] → mx.example.net, 2025-12-02 10:00:05 UTC (+3s)",
+		"The first public address on the route: 198.51.100.7"} {
+		if !strings.Contains(md, w) {
+			t.Errorf("no %q in\n%s", w, md)
+		}
+	}
+	if strings.Contains(md, "the name shown is the address") {
+		t.Error("the name shows an address of the same domain: no warning")
+	}
+	r, _ = HeadersReport("From: \"support@bank.example\" <x@attacker.example>\nDate: Tue, 2 Dec 2025 10:00:00 +0000\nSubject: hi\nMessage-ID: <1@attacker.example>\n")
+	if !strings.Contains(r.Markdown(), "WARNING: the name shown is the address support@bank.example, but the mail is from x@attacker.example") {
+		t.Error(r.Markdown())
+	}
+}

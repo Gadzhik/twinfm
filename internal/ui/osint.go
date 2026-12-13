@@ -40,6 +40,7 @@ Method:
 - For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
 - A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
 - A file, a hash, a crypto or MAC address: the hashes, the address type and checksum, and the MAC's bits are read offline. Antivirus verdicts, sandbox reports, balances, transactions and the maker are only on the sites listed: until the user opens them there are none in the material. Who owns a crypto address is not on the network.
+- E-mail headers: they are read offline. Only the receiving server's verdicts (SPF, DKIM, DMARC) and the Received headers it and later servers added can be trusted; the sender writes everything else, the lower Received headers too. Say whether it looks like spoofing or phishing and why, from the warnings in the material.
 - Network programs (ping, traceroute, dig, nslookup, host, whois) only read what is public. Nmap actively scans the host: suggest it only for a host the user says is theirs or that they may test.
 - Search engine queries (dorks): the ready ones are listed; you may write others with Google's operators (site:, filetype:, inurl:, intitle:, ext:, intext:, OR). A query is not a result: say what it may find, never what it found.
 - Suggest next steps with the tools below, the installed ones first, with the exact command or what to open; for a map search write an Overpass QL query in an "overpass" code block.
@@ -146,6 +147,7 @@ func (a *App) showOSINT() {
 		return b
 	}
 	header, _ := docHeader(tr("OSINT: open sources"),
+		low(tr("E-mail headers"), theme.MailComposeIcon(), v.askHeaders),
 		low(tr("My data"), theme.AccountIcon(), a.showMyData),
 		low(tr("AI: next step"), theme.MediaSkipNextIcon(), v.nextStep),
 		low(tr("Ask the AI"), theme.QuestionIcon(), v.askAI),
@@ -156,7 +158,7 @@ func (a *App) showOSINT() {
 	v.input.onEnter = v.lookup
 	v.input.onEsc = f.Close
 	v.input.keys = map[fyne.KeyName]func(){fyne.KeyF10: f.Close} // as in the other views: F10 closes the view first
-	v.input.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: v.askAI, fyne.KeyN: v.nextStep}
+	v.input.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: v.askAI, fyne.KeyN: v.nextStep, fyne.KeyH: v.askHeaders}
 	look := widget.NewButtonWithIcon(tr("Look up"), theme.SearchIcon(), v.lookup)
 	look.Importance = widget.HighImportance
 	note := widget.NewLabel(tr("Looking up sends only the name or the address (not your files) to rdap.org, crt.sh, Shodan InternetDB, RIPEstat and the Internet Archive, never to the target itself; files, phone numbers and crypto addresses are read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run."))
@@ -183,6 +185,10 @@ func (a *App) showOSINT() {
 	}
 	if len(items) == 1 && items[0].Entry.Name != ".." {
 		name := items[0].Entry.Name
+		if !items[0].Entry.IsDir && strings.HasSuffix(strings.ToLower(name), ".eml") {
+			v.openEML(t.fs, items[0].Path)
+			return
+		}
 		if !items[0].Entry.IsDir {
 			v.openFile(t.fs, items[0].Path)
 		}
@@ -958,6 +964,74 @@ func (v *osintView) visitSite() {
 			}
 			v.setReport(v.text + md)
 			v.status.SetText("")
+		})
+	}()
+}
+
+// askHeaders asks for an e-mail's headers, pasted.
+func (v *osintView) askHeaders() {
+	e := newDlgEntry()
+	e.MultiLine = true
+	e.Wrapping = fyne.TextWrapOff
+	e.SetMinRowsVisible(12)
+	e.SetPlaceHolder(tr("Paste the message's headers (in Gmail: ⋮ > Show original; in Outlook: File > Properties; in Thunderbird: Ctrl+U). Ctrl+Enter reads them."))
+	note := widget.NewLabel(tr("They are read on this computer; nothing is sent."))
+	note.Importance = widget.LowImportance
+	var d *dialog.ConfirmDialog
+	read := func() {
+		if raw := e.Text; strings.TrimSpace(raw) != "" {
+			d.Hide()
+			v.openHeaders(raw, "")
+		}
+	}
+	e.ctrlEnter = read
+	d = dialog.NewCustomConfirm(tr("E-mail headers"), tr("Read"), tr("Cancel"), container.NewBorder(nil, note, nil, nil, e), func(ok bool) {
+		if ok {
+			read()
+		}
+	}, v.a.win)
+	d.Resize(fyne.NewSize(760, 460))
+	showDialog(v.a.win, d)
+	v.a.win.Canvas().Focus(e)
+}
+
+// openHeaders shows what an e-mail's headers say; name is the .eml file's.
+func (v *osintView) openHeaders(raw, name string) {
+	r, err := osint.HeadersReport(raw)
+	if err != nil {
+		v.status.SetText(err.Error())
+		return
+	}
+	v.kind, v.target, v.fs, v.path, v.local, v.exif = osint.KindHeaders, r.Target, nil, "", "", nil
+	v.input.SetText("")
+	md := r.Markdown()
+	if name != "" {
+		md = strings.Replace(md, "\n", "\n\n"+tr("File: ")+name+"\n", 1)
+	}
+	v.setReport(md)
+	v.status.SetText("")
+	v.showTools()
+}
+
+// openEML reads a saved message's headers.
+func (v *osintView) openEML(f vfs.FS, p string) {
+	ctx := v.ctx
+	go func() {
+		var raw []byte
+		rc, err := f.Open(p)
+		if err == nil {
+			raw, err = io.ReadAll(io.LimitReader(rc, 1<<20)) // the headers are at the start
+			rc.Close()
+		}
+		uiDo(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				v.status.SetText(err.Error())
+				return
+			}
+			v.openHeaders(string(raw), vfs.Base(p))
 		})
 	}()
 }

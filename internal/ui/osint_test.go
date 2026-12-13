@@ -408,3 +408,26 @@ func TestSelfLinksTranslated(t *testing.T) {
 		}
 	}
 }
+
+// An .eml under the cursor: its headers are read, not hashed.
+func TestOSINTEml(t *testing.T) {
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "offer.eml"), []byte("Received: from relay.example.org (relay.example.org [198.51.100.7]) by mx.example.net; Tue, 2 Dec 2025 10:00:05 +0000\r\n"+
+		"From: Bank <alerts@bank.example>\r\nReply-To: x@other.example\r\nSubject: Hi\r\nDate: Tue, 2 Dec 2025 10:00:00 +0000\r\nMessage-ID: <1@bank.example>\r\n\r\nbody\r\n"))
+	a := duApp(t, dir)
+	cursorOn(t, a.panels[0], "offer.eml")
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	waitFor(t, func() bool {
+		var s string
+		uiDoWait(func() { s = v.text })
+		return strings.Contains(s, "replies go to another domain")
+	})
+	uiDoWait(func() {
+		if v.kind != osint.KindHeaders || !strings.Contains(v.text, "File: offer.eml") || !strings.Contains(v.text, "198.51.100.7") {
+			t.Errorf("%s\n%s", v.kind, v.text)
+		}
+		v.frame.Close()
+	})
+}
