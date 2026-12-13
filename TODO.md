@@ -183,6 +183,24 @@ The Windows work made these better on Windows; on Linux they were already there,
 - [ ] **winget**: manifests in `packaging/winget/manifests/g/Gadzhik/TwinFM/0.1.0` pass `winget validate`. **Needs the owner**: the first submission to microsoft/winget-pkgs is a PR from your GitHub account (`wingetcreate submit`, see `packaging/winget/README.md`); after it is merged, a CI step with `wingetcreate update` and a token secret can follow
 - [ ] **Code signing**, so the "Unknown Publisher" warning goes away: SignPath Foundation (free for open source, needs an application) or Azure Trusted Signing (paid, identity validation); sign `twinfm.exe` in the release job. Needs the owner's account either way
 
+## OSINT: next (proposed 2026-12-13, not started; any machine can take them)
+
+The order is by use; 1, 2 and 4 first: they build on what is there and need no paid keys. Each needs tests with made-up targets only (example.com, doc IP ranges), the field explanations in `internal/osint/glossary.go` with Russian, the guide in both languages and the CHANGELOG.
+
+1. **Pivot from a finding**: every domain, IP, e-mail, AS and link in a report is clickable → "Look it up" (the same panel, the previous report kept as a step back), so an investigation goes domain → IP → network → neighbours without typing.
+2. **Related sites by shared infrastructure**: from a site's page take the favicon hash (Shodan's mmh3 of the base64 favicon), Google Analytics / AdSense / Yandex.Metrika ids and the certificate's other names; show them and link searches on Shodan (`http.favicon.hash:`), Censys and publicwww. Verify each search URL format before linking it.
+3. **Look-alike domains** (as dnstwist): typos, swapped and homoglyph letters, other TLDs of one's own domain; which are registered (DNS, RDAP date) and where they point. For defending one's own brand.
+4. **Timeline**: all dates of a report on one line — domain registration, certificates, archive copies, e-mail route, document metadata, EXIF — with what each comes from; contradictions stand out.
+5. **Report as evidence**: export to HTML / PDF with, for each source, the time it was asked and the SHA-256 of what came back.
+6. **Batch**: a file with a list of domains or IPs → a table, CSV export.
+7. **Watch for changes**: look up again on a schedule and show what changed (new subdomains in certificate logs, DNS, registrar or owner).
+8. **Toolbox**: subfinder and amass (subdomains), waybackurls or gau (old URLs), httpx, SpiderFoot (all-in-one with a web interface). Passive tools only by default; active scans only for the user's own hosts, as with Nmap.
+9. **Video**: key frames with ffmpeg for a reverse image search, and the video file's metadata.
+10. **Crypto addresses**: balance and transaction count from Blockstream's free API (Bitcoin), not only links to explorers.
+11. **Geolocation helpers** for one's own photos and landscapes: time from a shadow's length, Mapillary and KartaView links, dates of Sentinel satellite images.
+
+Not to add (as before): face search for people, finding a phone number's owner, unmasking anonymous accounts of private persons.
+
 ## Later (ideas, not started)
 
 - Linux packages: AppImage, AUR
