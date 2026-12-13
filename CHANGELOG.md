@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **OSINT: look-alike domains**: for a domain, on request, the names squatters and phishers make from it (typos, swapped and look-alike letters, a hyphen, other endings) that exist, where they point and when they were registered; new ones are marked
 - **OSINT: related sites**: Visit the site lists the page's analytics and advertising ids (Google Analytics, Tag Manager, AdSense, Yandex.Metrika) with a PublicWWW search each, and the site's icon with its Shodan hash and SHA-256 with searches on Shodan and Censys for servers with the same icon
 - **OSINT: timeline**: all the dates of a report in one list under it, oldest first, with where each comes from; a date that does not fit (a domain registered after the site was archived, a document modified before it was created, an e-mail's Date far from its route, a date in the future) is in bold with the reason
 - **OSINT: follow a finding**: the domains, IP addresses, e-mail addresses, AS numbers and links in a report are links; a click looks one up in the same panel (domain → IP → network) and **Back** (Alt+Left) returns, up to 50 steps

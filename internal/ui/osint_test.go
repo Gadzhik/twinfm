@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -705,6 +706,38 @@ func TestOSINTPivot(t *testing.T) {
 		v.input.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyLeft, Modifier: fyne.KeyModifierAlt})
 		if v.kind != osint.KindDomain || v.target != "shop-example.net" || v.text != report || v.input.Text != "shop-example.net" || !v.backBtn.Disabled() {
 			t.Errorf("after Back: %s %s %q, back disabled %v", v.kind, v.target, v.input.Text, v.backBtn.Disabled())
+		}
+		v.frame.Close()
+	})
+}
+
+// "Look-alike domains" adds the ones that exist to the report, each a
+// link to look it up.
+func TestOSINTLookAlikes(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }))
+	defer srv.Close()
+	oldR := osint.RDAPBase
+	defer func() { osint.RDAPBase = oldR }()
+	osint.RDAPBase = srv.URL
+	defer osint.LookHostForTests(func(ctx context.Context, name string) ([]string, error) {
+		if name == "shop-exampel.net" {
+			return []string{"203.0.113.66"}, nil
+		}
+		return nil, errors.New("no such host")
+	})()
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.kind, v.target = osint.KindDomain, "shop-example.net"
+		v.setReport("# shop-example.net (domain)\n")
+		v.lookAlikes()
+	})
+	waitFor(t, func() bool { return strings.Contains(v.text, "## Look-alike domains") })
+	uiDoWait(func() {
+		if !strings.Contains(v.text, "- shop-exampel.net (letters swapped): points to 203.0.113.66") || pivotLinks(v.report.Segments)["shop-exampel.net"] == nil {
+			t.Error(v.text)
 		}
 		v.frame.Close()
 	})

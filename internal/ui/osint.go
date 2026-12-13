@@ -513,7 +513,10 @@ func (v *osintView) showTools() {
 		what := widget.NewLabel(tr("Visit the site, as a browser would: redirects, title, software, protective headers, certificate, robots.txt, security.txt. The site sees this computer's address; the other lookups do not touch it."))
 		what.Wrapping = fyne.TextWrapWord
 		visit := widget.NewButtonWithIcon(tr("Visit the site"), theme.SearchIcon(), v.visitSite)
-		v.tools.Objects = append([]fyne.CanvasObject{container.NewBorder(nil, nil, nil, visit, what)}, v.tools.Objects...)
+		alike := widget.NewLabel(tr("Look-alike domains: names made from this one as squatters and phishers do (typos, swapped and look-alike letters, other endings), which of them exist and since when. For your own domain or brand; each name is asked of your DNS resolver, the ones that exist of rdap.org."))
+		alike.Wrapping = fyne.TextWrapWord
+		check := widget.NewButtonWithIcon(tr("Look-alike domains"), theme.ContentCopyIcon(), v.lookAlikes)
+		v.tools.Objects = append([]fyne.CanvasObject{container.NewBorder(nil, nil, nil, visit, what), container.NewBorder(nil, nil, nil, check, alike)}, v.tools.Objects...)
 	}
 	if v.kind == osint.KindURL && v.target != "" {
 		what := widget.NewLabel(tr("Follow the link: each redirect, one by one, to the page it ends on and that page's title. The sites see this computer's address; nothing on the pages is run."))
@@ -1129,6 +1132,29 @@ func (v *osintView) visitSite() {
 	v.status.SetText(tr("Visiting the site…"))
 	go func() {
 		r := &osint.Report{Kind: osint.KindDomain, Target: d, Sections: []osint.Section{osint.Website(ctx, d)}}
+		md := r.Markdown()
+		if i := strings.Index(md, "\n## "); i >= 0 {
+			md = md[i:]
+		}
+		uiDo(func() {
+			if ctx.Err() != nil || v.target != d {
+				return
+			}
+			v.setReport(v.text + md)
+			v.status.SetText("")
+		})
+	}()
+}
+
+// lookAlikes adds which look-alikes of the domain exist to the report.
+func (v *osintView) lookAlikes() {
+	d, ctx := v.target, v.ctx
+	if d == "" || strings.Contains(v.text, "\n## Look-alike domains\n") {
+		return
+	}
+	v.status.SetText(fmt.Sprintf(tr("Checking %d look-alike names…"), len(osint.LookAlikes(d))))
+	go func() {
+		r := &osint.Report{Kind: osint.KindDomain, Target: d, Sections: []osint.Section{osint.LookAlikeSection(ctx, d, time.Now())}}
 		md := r.Markdown()
 		if i := strings.Index(md, "\n## "); i >= 0 {
 			md = md[i:]
