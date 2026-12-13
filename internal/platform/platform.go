@@ -87,6 +87,9 @@ func Trash(path string) error { return trash(path) }
 // (errors.ErrUnsupported elsewhere: there a dot in front of the name hides).
 func SetHidden(path string, hidden bool) error { return setHidden(path, hidden) }
 
+// otherDeviceOf is otherDevice; tests change it.
+var otherDeviceOf = otherDevice
+
 func trashFreedesktop(path string) error {
 	data := os.Getenv("XDG_DATA_HOME")
 	if data == "" {
@@ -94,6 +97,21 @@ func trashFreedesktop(path string) error {
 		data = filepath.Join(h, ".local", "share")
 	}
 	trash := filepath.Join(data, "Trash")
+	abs, _ := filepath.Abs(path)
+	// a file on another drive goes to that drive's trash: renaming it into
+	// the home trash would copy it, and the desktop looks there for it
+	// (the freedesktop.org trash specification)
+	shown := abs // Path= in the .trashinfo: relative to the drive's top folder there
+	if top, ok := otherDeviceOf(abs, data); ok {
+		t, err := topTrash(top)
+		if err != nil {
+			return fmt.Errorf("this drive (%s) has no trash we may use: %w", top, err)
+		}
+		trash = t
+		if rel, err := filepath.Rel(top, abs); err == nil {
+			shown = rel
+		}
+	}
 	files, info := filepath.Join(trash, "files"), filepath.Join(trash, "info")
 	if err := os.MkdirAll(files, 0o700); err != nil {
 		return err
@@ -101,7 +119,6 @@ func trashFreedesktop(path string) error {
 	if err := os.MkdirAll(info, 0o700); err != nil {
 		return err
 	}
-	abs, _ := filepath.Abs(path)
 	base := filepath.Base(abs)
 	name := base
 	for i := 2; ; i++ {
@@ -114,7 +131,7 @@ func trashFreedesktop(path string) error {
 		name = fmt.Sprintf("%s.%d%s", strings.TrimSuffix(base, ext), i, ext)
 	}
 	infoText := fmt.Sprintf("[Trash Info]\nPath=%s\nDeletionDate=%s\n",
-		urlEscapePath(abs), time.Now().Format("2006-01-02T15:04:05"))
+		urlEscapePath(shown), time.Now().Format("2006-01-02T15:04:05"))
 	infoPath := filepath.Join(info, name+".trashinfo")
 	if err := os.WriteFile(infoPath, []byte(infoText), 0o600); err != nil {
 		return err
