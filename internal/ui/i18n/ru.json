@@ -659,6 +659,8 @@
  "Owner": "Владелец",
  "PB": "ПБ",
  "PERMANENTLY delete %s?": "Удалить НАВСЕГДА: %s?",
+ "there is no trash on %s: nothing is deleted for good from a plan": "на %s нет корзины: по плану ничего не удаляется навсегда",
+ "There is no trash on %s: the desktop keeps none on system folders such as /tmp.\n\nPERMANENTLY delete %s?": "На %s нет корзины: рабочий стол не держит её на системных папках вроде /tmp.\n\nУдалить НАВСЕГДА: %s?",
  "PID": "PID",
  "Pack": "Упаковать",
  "Pack ": "Упаковать ",

@@ -395,7 +395,12 @@ func (a *App) runOrganize(f vfs.FS, dir string, todo []checkedOp) {
 			case "copy":
 				err = copyFileFS(f, abs(o.From), abs(o.To))
 			case "trash":
-				err = platform.Trash(f.(vfs.LocalPather).LocalPath(abs(o.From)))
+				lp := f.(vfs.LocalPather).LocalPath(abs(o.From))
+				if top, no := platform.NoTrash(lp); no {
+					err = fmt.Errorf(tr("there is no trash on %s: nothing is deleted for good from a plan"), top)
+				} else {
+					err = platform.Trash(lp)
+				}
 			}
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w\n\n%s", opLine(o), err, fmt.Sprintf(tr("%d of %d operations were done."), done, len(todo)))

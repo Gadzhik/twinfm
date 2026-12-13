@@ -3,6 +3,7 @@ package platform
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -87,15 +88,42 @@ func Trash(path string) error { return trash(path) }
 // (errors.ErrUnsupported elsewhere: there a dot in front of the name hides).
 func SetHidden(path string, hidden bool) error { return setHidden(path, hidden) }
 
-// otherDeviceOf is otherDevice; tests change it.
-var otherDeviceOf = otherDevice
+// otherDeviceOf and systemMountOf are otherDevice and systemMount; tests
+// change them.
+var (
+	otherDeviceOf = otherDevice
+	systemMountOf = systemMount
+)
+
+// ErrNoTrash: the file is on a drive the desktop keeps no trash on (a
+// system folder such as /tmp); it was left where it is.
+var ErrNoTrash = errors.New("there is no trash on this drive")
+
+// NoTrash tells whether a local file cannot go to the trash because its
+// drive keeps none (like the desktop: GLib refuses on system mounts such
+// as /tmp), and names the drive's top folder. Always false on Windows.
+func NoTrash(path string) (string, bool) {
+	if runtime.GOOS == "windows" {
+		return "", false
+	}
+	abs, _ := filepath.Abs(path)
+	if top, ok := otherDeviceOf(abs, trashData()); ok && systemMountOf(top) {
+		return top, true
+	}
+	return "", false
+}
+
+// trashData is the folder that holds the home trash.
+func trashData() string {
+	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
+		return d
+	}
+	h, _ := os.UserHomeDir()
+	return filepath.Join(h, ".local", "share")
+}
 
 func trashFreedesktop(path string) error {
-	data := os.Getenv("XDG_DATA_HOME")
-	if data == "" {
-		h, _ := os.UserHomeDir()
-		data = filepath.Join(h, ".local", "share")
-	}
+	data := trashData()
 	trash := filepath.Join(data, "Trash")
 	abs, _ := filepath.Abs(path)
 	// a file on another drive goes to that drive's trash: renaming it into
@@ -103,6 +131,10 @@ func trashFreedesktop(path string) error {
 	// (the freedesktop.org trash specification)
 	shown := abs // Path= in the .trashinfo: relative to the drive's top folder there
 	if top, ok := otherDeviceOf(abs, data); ok {
+		if systemMountOf(top) {
+			// a trash the desktop does not show would only hide the file
+			return fmt.Errorf("%w (%s)", ErrNoTrash, top)
+		}
 		t, err := topTrash(top)
 		if err != nil {
 			return fmt.Errorf("this drive (%s) has no trash we may use: %w", top, err)

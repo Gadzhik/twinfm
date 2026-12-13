@@ -331,6 +331,17 @@ func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after
 	if !useTrash {
 		msg = fmt.Sprintf(tr("PERMANENTLY delete %s?"), what)
 	}
+	if useTrash {
+		for _, it := range items {
+			// like the desktop, no trash on a system drive such as /tmp:
+			// say so, and never delete for good without asking
+			if top, no := platform.NoTrash(lp.LocalPath(it.Path)); no {
+				useTrash, ask = false, true
+				msg = fmt.Sprintf(tr("There is no trash on %s: the desktop keeps none on system folders such as /tmp.\n\nPERMANENTLY delete %s?"), top, what)
+				break
+			}
+		}
+	}
 	done := func(error) {
 		if after != nil {
 			after()
