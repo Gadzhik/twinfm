@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,23 +29,27 @@ import (
 )
 
 // osintPrompt is the one instruction every model gets for OSINT, Claude
-// and local ones alike: the method, the tools and the limits. The tools'
-// list is added from the catalogue, marked installed or not.
+// and local ones alike: the method, the tools and the limits. A bullet
+// starting "- [kind …]" is only for those kinds of target: osintPromptFor
+// keeps the ones that apply, so a small model's context holds the
+// material.
 const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. The user investigates a photo or another file, a domain, an IP address, an e-mail address, a phone number, a user name, a file hash, a Bitcoin or Ethereum address or a MAC address with open sources, and shows you what TwinFM has already found.
 
 Method:
 - Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB, RIPEstat's routing data, the Internet Archive, a visit to the site, the numbering plan of a phone number, a file's hashes, an address's own format). An IP's place from a geolocation database is a guess, often the company's seat: never where a person is. A guess says what it rests on and how sure it is (likely, possible, unlikely).
 - Never invent anything. Every name, account, profile link, address, e-mail, phone, port, date and place you state must be in the material word for word, and say where it is from (which tool's output or lookup). Never write what a search "would probably" find, never give example accounts or sample profiles. If a search has not been run yet, say so plainly and name the tool and exact command that searches; if a tool found nothing, say it found nothing.
-- Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret only check that a site answers for the name: many sites answer for any name, so their lists hold false positives. Call each "reported by Sherlock, not checked", never an account that exists, and say to open the links to check; a real account can still belong to another person with the same name. On the big social networks Sherlock is weak (checked in December 2026): it reports TikTok for any name, misses Instagram accounts and has no Facebook; Maigret got Instagram, Facebook, X and Snapchat right, so prefer it there. The profile links TwinFM lists are addresses, not findings. PhoneInfoga's links are search queries, not results. holehe's [+] means a site says the address is registered there.
+- Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret only check that a site answers for the name: many sites answer for any name, so their lists hold false positives. Call each "reported by Sherlock, not checked", never an account that exists, and say to open the links to check; a real account can still belong to another person with the same name. PhoneInfoga's links are search queries, not results. holehe's [+] means a site says the address is registered there.
+- [username] On the big social networks Sherlock is weak (checked in December 2026): it reports TikTok for any name, misses Instagram accounts and has no Facebook; Maigret got Instagram, Facebook, X and Snapchat right, so prefer it there. The profile links TwinFM lists are addresses, not findings.
 - Commands: give only the commands listed under the tools, with their programs; never make up a program, an option or a container command. For a web site, give its link.
-- Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
-- For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
-- A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
-- A file, a hash, a crypto or MAC address: the hashes, the address type and checksum, and the MAC's bits are read offline. Antivirus verdicts, sandbox reports, balances, transactions and the maker are only on the sites listed: until the user opens them there are none in the material. Who owns a crypto address is not on the network.
-- A link: what it shows (another site behind "@", look-alike letters, a bare address, a shortener, a new domain) is read offline; where it leads is known only after "Follow the link". Say whether it looks like phishing and why, from the warnings.
-- E-mail headers: they are read offline. Only the receiving server's verdicts (SPF, DKIM, DMARC) and the Received headers it and later servers added can be trusted; the sender writes everything else, the lower Received headers too. Say whether it looks like spoofing or phishing and why, from the warnings in the material.
-- Network programs (ping, traceroute, dig, nslookup, host, whois) only read what is public. Nmap actively scans the host: suggest it only for a host the user says is theirs or that they may test.
-- Search engine queries (dorks): the ready ones are listed; you may write others with Google's operators (site:, filetype:, inurl:, intitle:, ext:, intext:, OR). A query is not a result: say what it may find, never what it found.
+- [photo domain] Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
+- [photo] For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
+- [phone] A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
+- [file hash crypto mac] A file, a hash, a crypto or MAC address: the hashes, the address type and checksum, and the MAC's bits are read offline. Antivirus verdicts, sandbox reports, balances, transactions and the maker are only on the sites listed: until the user opens them there are none in the material. Who owns a crypto address is not on the network.
+- [asn org] An AS: its holder and announced blocks come from RIPEstat. A company's ИНН or ОГРН: only the check digit and what the number encodes are read; its name, address and director are in the register (the ЕГРЮЛ and Прозрачный бизнес links), not in the material until the user opens them.
+- [url] A link: what it shows (another site behind "@", look-alike letters, a bare address, a shortener, a new domain) is read offline; where it leads is known only after "Follow the link". Say whether it looks like phishing and why, from the warnings.
+- [headers] E-mail headers: they are read offline. Only the receiving server's verdicts (SPF, DKIM, DMARC) and the Received headers it and later servers added can be trusted; the sender writes everything else, the lower Received headers too. Say whether it looks like spoofing or phishing and why, from the warnings in the material.
+- [ip domain url] Network programs (ping, traceroute, dig, nslookup, host, whois) only read what is public. Nmap actively scans the host: suggest it only for a host the user says is theirs or that they may test.
+- [domain ip email username phone hash file crypto] Search engine queries (dorks): the ready ones are listed; you may write others with Google's operators (site:, filetype:, inurl:, intitle:, ext:, intext:, OR). A query is not a result: say what it may find, never what it found.
 - Suggest next steps with the tools below, the installed ones first, with the exact command or what to open; for a map search write an Overpass QL query in an "overpass" code block.
 
 Limits: searching open sources is the job: run the tools on user names, e-mail addresses, domains, IP addresses and photos and report what they found. Help with the user's own data, security work on systems they may test, journalism and research. Do not work out a private person's home address, daily routine, movements or family, do not try to find out who owns a private person's phone number beyond what the listed sites show the user, and do not help to get into anyone's accounts: say that part briefly, and still do the search that is acceptable (the public accounts with the user name, with the tools).
@@ -157,7 +162,7 @@ func (a *App) showOSINT() {
 		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),
 		low("", theme.CancelIcon(), f.Close))
 	v.input = newDlgEntry()
-	v.input.SetPlaceHolder(tr("domain, IP, e-mail, phone, @user name, hash, crypto or MAC address — Enter looks it up"))
+	v.input.SetPlaceHolder(tr("domain, link, IP, AS, e-mail, phone, @user name, ИНН/ОГРН, hash, crypto or MAC address — Enter looks it up"))
 	v.input.onEnter = v.lookup
 	v.input.onEsc = f.Close
 	v.input.keys = map[fyne.KeyName]func(){fyne.KeyF10: f.Close} // as in the other views: F10 closes the view first
@@ -494,7 +499,7 @@ func (v *osintView) askAINow() {
 		}
 	}
 	ask := v.a.showAsk("OSINT — "+v.target, material, what)
-	ask.system = osintPrompt
+	ask.system = osintPromptFor(v.kind)
 	ask.onAnswer = func(reply string) {
 		if missing := notInMaterial(reply, material, v.target); len(missing) > 0 {
 			l := widget.NewLabel(tr("Not in the data found, check it before trusting it: ") + strings.Join(missing, ", "))
@@ -706,7 +711,7 @@ func (v *osintView) nextStep() {
 		ctx := v.ctx
 		go func() {
 			var st osintStep
-			err := c.AskJSON(ctx, osintPrompt+"\n\n"+fmt.Sprintf(osintStepPrompt, langName()),
+			err := c.AskJSON(ctx, osintPromptFor(v.kind)+"\n\n"+fmt.Sprintf(osintStepPrompt, langName()),
 				[]ai.Turn{{User: true, Text: "<material>\n" + material + "</material>\n\nWhat to run next?"}}, "medium", osintStepSchema(v.kind), &st)
 			uiDo(func() {
 				if ctx.Err() != nil {
@@ -1159,4 +1164,21 @@ func (v *osintView) openSaved(raw string) bool {
 	v.setReport(strings.TrimRight(body, "\n"))
 	v.showTools()
 	return true
+}
+
+// osintPromptFor is osintPrompt for one kind of target ("" for all), its
+// kind marks taken out.
+func osintPromptFor(k osint.Kind) string {
+	var out []string
+	for _, l := range strings.Split(osintPrompt, "\n") {
+		if rest, ok := strings.CutPrefix(l, "- ["); ok {
+			tags, text, _ := strings.Cut(rest, "] ")
+			if k != "" && !slices.Contains(strings.Fields(tags), string(k)) {
+				continue
+			}
+			l = "- " + text
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
 }

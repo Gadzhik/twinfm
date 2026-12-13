@@ -110,6 +110,10 @@ func LookupEach(ctx context.Context, kind Kind, target string, each func(*Report
 			func() Section { return hostingSection(ctx, target) },
 			func() Section { return waybackSection(ctx, target) },
 		}
+	case KindASN:
+		jobs = []func() Section{func() Section { return asnSection(ctx, target) }}
+	case KindOrg:
+		jobs = []func() Section{func() Section { return orgSection(target) }}
 	case KindURL:
 		sec, reg := urlSection(target)
 		jobs = []func() Section{func() Section { return sec }}

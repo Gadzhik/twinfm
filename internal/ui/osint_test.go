@@ -69,8 +69,8 @@ func TestOSINTPhoto(t *testing.T) {
 	var ask *askView
 	waitFor(t, func() bool { ask = askOf(a); return ask != nil })
 	uiDoWait(func() {
-		if ask.system != osintPrompt || len(ask.images) != 1 || ask.kind != "vision" {
-			t.Errorf("system set %v, %d images, %s", ask.system == osintPrompt, len(ask.images), ask.kind)
+		if ask.system != osintPromptFor(osint.KindPhoto) || len(ask.images) != 1 || ask.kind != "vision" {
+			t.Errorf("system set %v, %d images, %s", ask.system == osintPromptFor(osint.KindPhoto), len(ask.images), ask.kind)
 		}
 		for _, want := range []string{"Sochi", "ExifTool", "SunCalc", "Overpass", "Today's date: "} {
 			if !strings.Contains(ask.context, want) {
@@ -487,4 +487,21 @@ func TestOSINTSaveAndReopen(t *testing.T) {
 		return ok
 	})
 	uiDoWait(func() { v.frame.Close() })
+}
+
+// The prompt keeps the bullets for the target's kind only, without marks.
+func TestOSINTPromptFor(t *testing.T) {
+	p := osintPromptFor(osint.KindPhone)
+	if !strings.Contains(p, "- A phone number:") || strings.Contains(p, "E-mail headers") || strings.Contains(p, "- [") || !strings.Contains(p, "Limits:") {
+		t.Error(p)
+	}
+	all := osintPromptFor("")
+	for _, w := range []string{"- A phone number:", "- E-mail headers:", "- For a photo without a position", "- On the big social networks"} {
+		if !strings.Contains(all, w) {
+			t.Errorf("no %q", w)
+		}
+	}
+	if len(osintPromptFor(osint.KindUsername)) > len(all)*3/4 {
+		t.Error("the user name's prompt is hardly shorter")
+	}
 }

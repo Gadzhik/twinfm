@@ -21,6 +21,10 @@ func TestDetect(t *testing.T) {
 		"Example.COM":                        {"domain", "example.com"},
 		"https://www.example.com/a?b=1":      {"url", "https://www.example.com/a?b=1"},
 		"https://www.example.com/":           {"domain", "example.com"},
+		"AS13335":                            {"asn", "AS13335"},
+		"as 64500":                           {"asn", "AS64500"},
+		"ИНН 7707083893":                     {"org", "INN 7707083893"},
+		"ОГРН: 1027700132195":                {"org", "OGRN 1027700132195"},
 		"https://bit.ly":                     {"url", "https://bit.ly"},
 		"http://1.2.3.4:8080/":               {"ip", "1.2.3.4"},
 		"user@mail.example.org":              {"email", "user@mail.example.org"},
@@ -640,5 +644,42 @@ func TestFollowURL(t *testing.T) {
 	}
 	if got := sectionText(FollowURL(context.Background(), srv.URL+"/loop")); !strings.Contains(got, "circle") {
 		t.Error(got)
+	}
+}
+
+// Company numbers: the check digits, read offline; a person's number is
+// not taken.
+func TestOrgSection(t *testing.T) {
+	for in, want := range map[string]string{
+		"INN 7707083893":     "check digit right",
+		"INN 7707083894":     "check digit is wrong",
+		"OGRN 1027700132195": "Year the record was made: 2002; region code 77",
+		"OGRN 1027700132196": "check digit is wrong",
+		"INN 500100732259":   "belongs to a person or a sole trader",
+	} {
+		if got := sectionText(orgSection(in)); !strings.Contains(got, want) {
+			t.Errorf("%s: no %q in %s", in, want, got)
+		}
+	}
+}
+
+func TestASNSection(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/data/as-overview/data.json":
+			w.Write([]byte(`{"status":"ok","data":{"holder":"EXAMPLE-AS - Example","announced":true}}`))
+		case "/data/announced-prefixes/data.json":
+			w.Write([]byte(`{"status":"ok","data":{"prefixes":[{"prefix":"192.0.2.0/24"},{"prefix":"2001:db8::/32"}]}}`))
+		}
+	}))
+	defer srv.Close()
+	old := RIPEStatBase
+	defer func() { RIPEStatBase = old }()
+	RIPEStatBase = srv.URL
+	got := sectionText(asnSection(context.Background(), "AS64500"))
+	for _, w := range []string{"Holder: EXAMPLE-AS - Example", "Announces 1 IPv4 and 1 IPv6 blocks", "IPv4: 192.0.2.0/24", "IPv6: 2001:db8::/32"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("no %q in %s", w, got)
+		}
 	}
 }

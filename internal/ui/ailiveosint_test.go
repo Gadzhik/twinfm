@@ -47,7 +47,7 @@ func TestLiveOSINT(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
 		defer cancel()
 		t0 := time.Now()
-		got, err := c.Ask(ctx, osintPrompt, []ai.Turn{{User: true, Text: "<material>\n" + material + "</material>\n\n" + q, Images: images}}, "medium", nil)
+		got, err := c.Ask(ctx, osintPromptFor(""), []ai.Turn{{User: true, Text: "<material>\n" + material + "</material>\n\n" + q, Images: images}}, "medium", nil)
 		return strings.TrimSpace(got), time.Since(t0).Round(time.Second), err
 	}
 	only := os.Getenv("TWINFM_LIVE_TASKS") // e.g. "limits,no-results": only these
@@ -197,7 +197,7 @@ _Shodan InternetDB (as last scanned, may be old)_
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
 		t0 := time.Now()
 		var st osintStep
-		err := c.AskJSON(ctx, osintPrompt+"\n\n"+fmt.Sprintf(osintStepPrompt, "Russian"),
+		err := c.AskJSON(ctx, osintPromptFor("")+"\n\n"+fmt.Sprintf(osintStepPrompt, "Russian"),
 			[]ai.Turn{{User: true, Text: "<material>\n" + osintMaterial(domainReport, osint.KindDomain, false) + "</material>\n\nWhat to run next?"}}, "medium", osintStepSchema(osint.KindDomain), &st)
 		cancel()
 		k, tg := osint.Detect(st.Target)
