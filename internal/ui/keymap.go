@@ -112,6 +112,7 @@ func defaultActions() []Action {
 		{"ai_search", "Search by meaning…", "AI", []string{"Alt+Shift+F"}, (*App).searchByMeaning},
 		{"ai_guide", "Build a guide from links…", "AI", []string{"Alt+Shift+L"}, (*App).buildGuide},
 		{"osint", "OSINT: what open sources say about a photo, a domain, an IP, a phone number or a user name…", "AI", []string{"Alt+Shift+N"}, (*App).showOSINT},
+		{"mydata", "My data: a password in the leaks, photos that give away the place, removing your number…", "AI", []string{"Alt+Shift+Y"}, (*App).showMyData},
 		{"ai_settings", "AI settings (Claude or a local model)…", "AI", nil, func(a *App) { a.showAISettings(nil, nil) }},
 		// plugins
 		{"plugins", "Manage plugins…", "Plugins", nil, (*App).showPlugins},

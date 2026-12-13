@@ -508,3 +508,24 @@ func TestTelegramLink(t *testing.T) {
 		}
 	}
 }
+
+// Only 5 hex digits of the SHA-1 are sent; the count is read here.
+func TestPwnedCount(t *testing.T) {
+	var asked string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.Path + " " + r.Header.Get("Add-Padding")
+		// SHA-1("password") = 5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8
+		w.Write([]byte("0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n1E4C9B93F3F0682250B6CF8331B7EE68FD8:52373976\r\n"))
+	}))
+	defer srv.Close()
+	old := PwnedBase
+	defer func() { PwnedBase = old }()
+	PwnedBase = srv.URL
+	n, err := PwnedCount(context.Background(), "password")
+	if err != nil || n != 52373976 || asked != "/range/5BAA6 true" {
+		t.Errorf("%d %v %q", n, err, asked)
+	}
+	if n, err := PwnedCount(context.Background(), "an-unlikely-passphrase-for-tests"); err != nil || n != 0 {
+		t.Errorf("%d %v", n, err)
+	}
+}

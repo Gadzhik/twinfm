@@ -25,6 +25,24 @@ type Exif struct {
 	Lat, Lon       float64
 	HasGPS         bool
 	Software, Lens string
+	// what tells who took the photo: the camera's and the lens's serial
+	// numbers, its owner, the author and the copyright line
+	Serial, LensSerial, Owner, Artist, Copyright string
+}
+
+// Private lists what in the EXIF data tells where the photo was taken or
+// whose it is, "" kinds left out.
+func (e *Exif) Private() []string {
+	var ls []string
+	if e.HasGPS {
+		ls = append(ls, fmt.Sprintf("place (GPS): %.5f, %.5f", e.Lat, e.Lon))
+	}
+	for _, kv := range [][2]string{{"camera serial number", e.Serial}, {"lens serial number", e.LensSerial}, {"camera owner", e.Owner}, {"author", e.Artist}, {"copyright", e.Copyright}} {
+		if kv[1] != "" {
+			ls = append(ls, kv[0]+": "+kv[1])
+		}
+	}
+	return ls
 }
 
 // ErrNoExif is returned for files without EXIF data.
@@ -174,6 +192,12 @@ func parseTIFF(b []byte) (*Exif, error) {
 	if tg, ok := ifd0[0x0112]; ok {
 		e.Orientation = t.int(tg)
 	}
+	if tg, ok := ifd0[0x013B]; ok {
+		e.Artist = t.str(tg)
+	}
+	if tg, ok := ifd0[0x8298]; ok {
+		e.Copyright = t.str(tg)
+	}
 	date := ""
 	if tg, ok := ifd0[0x0132]; ok {
 		date = t.str(tg)
@@ -212,6 +236,15 @@ func parseTIFF(b []byte) (*Exif, error) {
 		}
 		if tg, ok := sub[0xA434]; ok {
 			e.Lens = t.str(tg)
+		}
+		if tg, ok := sub[0xA430]; ok {
+			e.Owner = t.str(tg)
+		}
+		if tg, ok := sub[0xA431]; ok {
+			e.Serial = t.str(tg)
+		}
+		if tg, ok := sub[0xA435]; ok {
+			e.LensSerial = t.str(tg)
 		}
 	}
 	if date != "" {

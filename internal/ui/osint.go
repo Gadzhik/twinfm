@@ -134,6 +134,7 @@ func (a *App) showOSINT() {
 		return b
 	}
 	header, _ := docHeader(tr("OSINT: open sources"),
+		low(tr("My data"), theme.AccountIcon(), a.showMyData),
 		low(tr("AI: next step"), theme.MediaSkipNextIcon(), v.nextStep),
 		low(tr("Ask the AI"), theme.QuestionIcon(), v.askAI),
 		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),

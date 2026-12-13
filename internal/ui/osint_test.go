@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"twinfm/internal/pics"
 
 	"twinfm/internal/ai/aitest"
 	"twinfm/internal/osint"
@@ -338,4 +340,59 @@ func TestTabFromViewEntry(t *testing.T) {
 		b.TypedKey(&fyne.KeyEvent{Name: fyne.KeyEscape}) // as if b had the focus
 	})
 	waitFor(t, func() bool { return osintOf(a) == nil })
+}
+
+// My data: a photo with GPS in a subfolder is found, one without is not;
+// the clean copy has no place, the photo is unchanged, a second run does
+// not write over the copy.
+func TestMyDataPhotos(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "trip"), 0o755)
+	gps := picstest.JPEG(nil, picstest.Photo{Make: "Apple", Model: "iPhone 15", Lat: 43.5855, Lon: 39.7231, GPS: true})
+	put(t, filepath.Join(dir, "trip", "beach.jpg"), gps)
+	put(t, filepath.Join(dir, "plain.jpg"), picstest.JPEG(nil, picstest.Photo{Make: "Apple", Model: "iPhone 15"}))
+	a := duApp(t, dir)
+	uiDoWait(func() { a.runAction("mydata") })
+	var v *myDataView
+	waitFor(t, func() bool {
+		uiDoWait(func() {
+			if f := a.panels[1].doc; f != nil {
+				v, _ = f.owner.(*myDataView)
+			}
+		})
+		return v != nil
+	})
+	uiDoWait(v.scanPhotos)
+	waitFor(t, func() bool {
+		var n int
+		uiDoWait(func() { n = len(v.found) })
+		return n == 1
+	})
+	uiDoWait(func() {
+		if !strings.HasSuffix(v.found[0].path, "trip/beach.jpg") || !strings.Contains(strings.Join(v.found[0].what, " "), "place (GPS): 43.58550, 39.72310") {
+			t.Errorf("%+v", v.found)
+		}
+		v.saveClean()
+	})
+	clean := filepath.Join(dir, "trip", "beach_clean.jpg")
+	waitFor(t, func() bool { _, err := os.Stat(clean); return err == nil })
+	waitFor(t, func() bool {
+		var s string
+		uiDoWait(func() { s = v.status.Text })
+		return strings.Contains(s, "1 clean copies saved")
+	})
+	b, _ := os.ReadFile(clean)
+	if e, err := pics.ReadExif(bytes.NewReader(b)); err == nil && (e.HasGPS || e.Make != "") {
+		t.Errorf("the copy still has %+v", e)
+	}
+	if orig, _ := os.ReadFile(filepath.Join(dir, "trip", "beach.jpg")); !bytes.Equal(orig, gps) {
+		t.Error("the photo was changed")
+	}
+	uiDoWait(v.saveClean)
+	waitFor(t, func() bool {
+		var s string
+		uiDoWait(func() { s = v.status.Text })
+		return strings.Contains(s, "1 already had one")
+	})
+	uiDoWait(func() { v.frame.Close() })
 }
