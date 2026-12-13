@@ -1504,5 +1504,6 @@
  "↑/↓ select   Space: pause / resume   Del: cancel   Ctrl+↑/↓: reorder queue   Esc: close": "↑/↓ выбор   Пробел: пауза / продолжить   Del: отменить   Ctrl+↑/↓: порядок очереди   Esc: закрыть",
  "☁ Cloud storage…": "☁ Облачные хранилища…",
  "🏠 Home": "🏠 Домашняя папка",
- "Back": "Назад"
+ "Back": "Назад",
+ "All the dates of the report in one list, oldest first, with the field and the section each comes from. A date that does not fit with the others is in bold with the reason: a domain registered after the site was already archived (registered again, perhaps by someone else), a document modified before it was created, a message whose Date is days away from its route, a date in the future. Each date is only as good as its source.": "Все даты отчёта одним списком, от старых к новым, с полем и разделом, откуда каждая. Дата, которая не сходится с остальными, выделена жирным с причиной: домен зарегистрирован после того, как сайт уже был в архиве (зарегистрирован заново, возможно, другим человеком), документ изменён раньше, чем создан, Date письма на дни расходится с его маршрутом, дата в будущем. Каждая дата верна лишь настолько, насколько верен её источник."
 }

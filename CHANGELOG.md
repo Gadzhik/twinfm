@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **OSINT: timeline**: all the dates of a report in one list under it, oldest first, with where each comes from; a date that does not fit (a domain registered after the site was archived, a document modified before it was created, an e-mail's Date far from its route, a date in the future) is in bold with the reason
 - **OSINT: follow a finding**: the domains, IP addresses, e-mail addresses, AS numbers and links in a report are links; a click looks one up in the same panel (domain → IP → network) and **Back** (Alt+Left) returns, up to 50 steps
 - **Search by meaning across languages**: TwinFM prefers a multilingual embedding model (bge-m3 found 8 of 8 files for a query in another language, nomic-embed-text 1 of 8) and says when the model in use is English-only; ↑ ↓ mark a hit, Enter shows it in the panel
 - **Trash on another drive (Linux)**: a file on another drive or partition (a USB stick, a second disk) goes to that drive's `.Trash-<uid>` (or the administrator's `.Trash/<uid>`), as the freedesktop.org specification says, so the desktop's trash shows it; it failed before ("cannot move to trash (different volume?)"). On a system drive such as /tmp (tmpfs) the desktop keeps no trash (GLib refuses), so TwinFM says so and asks before deleting for good, even with the delete question turned off; restoring from the desktop's trash (`gio trash --restore`) checked

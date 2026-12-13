@@ -318,6 +318,7 @@ func (v *osintView) openPhoto(f vfs.FS, p string) {
 }
 
 func (v *osintView) setReport(md string) {
+	md = osint.WithTimeline(md, time.Now()) // all its dates in one list, put again as sections come
 	v.text = md
 	// the findings can be clicked; the explanations of the fields are
 	// not findings
