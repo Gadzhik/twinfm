@@ -244,3 +244,16 @@ func PhoneLink(id, s string) string {
 	}
 	return ""
 }
+
+// formatPhone writes a number: "e164", "intl" or "national".
+func formatPhone(n *phonenumbers.PhoneNumber, f string) string {
+	switch f {
+	case "e164":
+		return phonenumbers.Format(n, phonenumbers.E164)
+	case "intl":
+		return phonenumbers.Format(n, phonenumbers.INTERNATIONAL)
+	case "national":
+		return phonenumbers.Format(n, phonenumbers.NATIONAL)
+	}
+	return ""
+}

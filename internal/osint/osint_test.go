@@ -292,3 +292,23 @@ func TestNewKinds(t *testing.T) {
 		t.Error("the catalogue of tools is not last")
 	}
 }
+
+func TestDorks(t *testing.T) {
+	old := DefaultRegion
+	defer func() { DefaultRegion = old }()
+	DefaultRegion = "RU"
+	d := Dorks(KindDomain, "example.com")
+	if len(d) < 8 || d[0].Query != "site:example.com" || !d[0].Simple || d[3].Query != `site:example.com intitle:"index of"` || d[3].Simple {
+		t.Errorf("domain dorks %+v", d)
+	}
+	p := Dorks(KindPhone, "89031234567")
+	if len(p) == 0 || p[0].Query != `"+79031234567" OR "+7 903 123-45-67" OR "8 (903) 123-45-67" OR "79031234567"` {
+		t.Errorf("phone dorks %+v", p)
+	}
+	if got := SearchURL(Engines[0].Base, `site:example.com intitle:"index of"`); got != "https://www.google.com/search?q=site%3Aexample.com+intitle%3A%22index+of%22" {
+		t.Errorf("url %s", got)
+	}
+	if Dorks(KindMAC, "00:1A:2B:3C:4D:5E") != nil || Dorks(KindFile, "") != nil {
+		t.Error("dorks for a MAC address or a file not hashed yet")
+	}
+}

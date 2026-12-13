@@ -261,3 +261,22 @@ func TestNotInMaterial(t *testing.T) {
 		t.Errorf("found ones counted: %v", n)
 	}
 }
+
+// Every dork's label is translated.
+func TestDorkLabelsTranslated(t *testing.T) {
+	b, _ := os.ReadFile("i18n/ru.json")
+	ru := map[string]string{}
+	json.Unmarshal(b, &ru)
+	for _, k := range []osint.Kind{osint.KindDomain, osint.KindIP, osint.KindEmail, osint.KindUsername, osint.KindPhone, osint.KindHash, osint.KindCrypto} {
+		tg := map[osint.Kind]string{osint.KindDomain: "example.com", osint.KindIP: "192.0.2.1", osint.KindEmail: "a@example.com", osint.KindUsername: "name", osint.KindPhone: "+79031234567", osint.KindHash: "d41d8cd98f00b204e9800998ecf8427e", osint.KindCrypto: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"}[k]
+		ds := osint.Dorks(k, tg)
+		if len(ds) == 0 {
+			t.Errorf("no dorks for %s", k)
+		}
+		for _, d := range ds {
+			if ru[d.Label] == "" {
+				t.Errorf("no Russian for %q", d.Label)
+			}
+		}
+	}
+}

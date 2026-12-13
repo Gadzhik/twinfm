@@ -40,6 +40,7 @@ Method:
 - For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
 - A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
 - A file, a hash, a crypto or MAC address: the hashes, the address type and checksum, and the MAC's bits are read offline. Antivirus verdicts, sandbox reports, balances, transactions and the maker are only on the sites listed: until the user opens them there are none in the material. Who owns a crypto address is not on the network.
+- Search engine queries (dorks): the ready ones are listed; you may write others with Google's operators (site:, filetype:, inurl:, intitle:, ext:, intext:, OR). A query is not a result: say what it may find, never what it found.
 - Suggest next steps with the tools below, the installed ones first, with the exact command or what to open; for a map search write an Overpass QL query in an "overpass" code block.
 
 Limits: searching open sources is the job: run the tools on user names, e-mail addresses, domains, IP addresses and photos and report what they found. Help with the user's own data, security work on systems they may test, journalism and research. Do not work out a private person's home address, daily routine, movements or family, do not try to find out who owns a private person's phone number beyond what the listed sites show the user, and do not help to get into anyone's accounts: say that part briefly, and still do the search that is acceptable (the public accounts with the user name, with the tools).
@@ -322,6 +323,7 @@ func (v *osintView) showTools() {
 			v.tools.Add(v.toolRow(t))
 		}
 	}
+	v.addDorks()
 	if v.kind == osint.KindPhoto && v.exif != nil && v.exif.HasGPS {
 		lat, lon := v.exif.Lat, v.exif.Lon
 		row := container.NewHBox(widget.NewLabel(tr("The position:")),
@@ -525,7 +527,7 @@ func osintMaterial(report string, k osint.Kind, dated bool) string {
 // osintMaterialFor names the target in the tools' commands (the user name
 // without "@", the photo's path), so that the model copies them right.
 func osintMaterialFor(report string, k osint.Kind, target string, dated bool) string {
-	m := report + "\n" + osintToolsText(k, target)
+	m := report + "\n" + osintToolsText(k, target) + osintDorksText(k, target)
 	switch {
 	case k == osint.KindFile || k == osint.KindHash || k == osint.KindCrypto || k == osint.KindMAC:
 		m += "\nOnly what can be read offline is above; none of the web sites has been opened: there are no antivirus verdicts, sandbox reports, balances, transactions or makers in the material. Say which sites to open (and for a file which program to run).\n"
@@ -842,4 +844,53 @@ func fileExt(name string) bool {
 		return false
 	}
 	return mime.TypeByExtension(ext) != "" || len(ext) <= 4
+}
+
+// addDorks lists the search-engine queries for the target: Google takes
+// every operator, the other engines get the plain ones.
+func (v *osintView) addDorks() {
+	ds := osint.Dorks(v.kind, v.target)
+	if len(ds) == 0 {
+		return
+	}
+	title := widget.NewLabel(tr("Search engine queries (dorks)"))
+	title.TextStyle.Bold = true
+	v.tools.Add(widget.NewSeparator())
+	v.tools.Add(title)
+	for _, d := range ds {
+		name := widget.NewLabel(tr(d.Label))
+		name.TextStyle.Bold = true
+		query := widget.NewLabel(d.Query)
+		query.Wrapping = fyne.TextWrapBreak
+		query.Importance = widget.LowImportance
+		var acts []fyne.CanvasObject
+		for i, e := range osint.Engines {
+			if i > 0 && !d.Simple {
+				break
+			}
+			acts = append(acts, v.linkButton(e.Name, osint.SearchURL(e.Base, d.Query)))
+		}
+		q := d.Query
+		cp := widget.NewButtonWithIcon("", theme.ContentCopyIcon(), func() {
+			v.a.win.Clipboard().SetContent(q)
+			v.status.SetText(tr("Copied: ") + q)
+		})
+		cp.Importance = widget.LowImportance
+		acts = append(acts, cp)
+		v.tools.Add(container.NewBorder(nil, nil, nil, container.NewHBox(acts...), container.NewVBox(name, query)))
+	}
+}
+
+// osintDorksText lists the queries for the model.
+func osintDorksText(k osint.Kind, target string) string {
+	ds := osint.Dorks(k, target)
+	if len(ds) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("Search engine queries TwinFM offers (not run; Google reads all operators):\n")
+	for _, d := range ds {
+		fmt.Fprintf(&b, "- %s: %s\n", d.Label, d.Query)
+	}
+	return b.String()
 }
