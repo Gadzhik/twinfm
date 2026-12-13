@@ -982,8 +982,18 @@ func (a *App) openContainerAddress(p *Panel, s string) {
 		case !c.Running():
 			return nil, fmt.Errorf(tr("the container %s is not running: start it first (Containers, Ctrl+S)"), ref)
 		}
+		// like a local path: a file opens its folder with the cursor on it
+		f, dir := eng.Files(c), path.Clean(dir)
+		e, err := f.Stat(dir)
+		if err != nil {
+			return nil, err
+		}
 		return func() {
-			p.navigate(eng.Files(c), path.Clean(dir), nil, "")
+			if e.IsDir {
+				p.navigate(f, dir, nil, "")
+			} else {
+				p.navigate(f, f.Parent(dir), nil, e.Name)
+			}
 			p.focus()
 		}, nil
 	})

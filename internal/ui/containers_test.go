@@ -176,3 +176,33 @@ func TestContainersKeysAfterRowTap(t *testing.T) {
 		}
 	})
 }
+
+// docker://name/a/file typed in the address bar opens the file's folder
+// with the cursor on it, as a local path does (it failed with "cd: Not a
+// directory").
+func TestContainerAddressFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake container runs sh and stat")
+	}
+	dir := t.TempDir()
+	t.Setenv("FAKE_DOCKER_DIR", dir)
+	exe, _ := os.Executable()
+	containers.TestPath = exe
+	defer func() { containers.TestPath = "" }()
+	if err := containerstest.Setup(dir, []containerstest.Ctr{{ID: "aaa111", Name: "web", Image: "nginx:1.27", State: "running"}}); err != nil {
+		t.Fatal(err)
+	}
+	put(t, filepath.Join(containerstest.Root(dir, "web"), "etc", "app.conf"), []byte("port 80\n"))
+	a := duApp(t, t.TempDir())
+	p := a.panels[0]
+	uiDoWait(func() { a.navigateAddress(p, "docker://web/etc/app.conf") })
+	waitFor(t, func() bool {
+		ok := false
+		uiDoWait(func() {
+			if e, has := p.tab().current(); has && p.tab().fs.Scheme() == "container" {
+				ok = p.tab().path == "/etc" && e.Name == "app.conf"
+			}
+		})
+		return ok
+	})
+}
