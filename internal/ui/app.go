@@ -192,7 +192,26 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	// Nothing has the keyboard, e.g. after a click on a button (Fyne buttons
 	// drop the focus). Keys go to the viewer/editor shown in the active
 	// panel, if any, else to its file list.
-	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+	a.win.Canvas().SetOnTypedKey(a.typedKey)
+	a.win.Canvas().SetOnTypedRune(func(r rune) {
+		if a.win.Canvas().Overlays().Top() != nil {
+			return
+		}
+		if f := a.activeDoc(); f != nil {
+			f.focus()
+			if o := a.win.Canvas().Focused(); o != nil {
+				o.TypedRune(r)
+			}
+		}
+	})
+	a.setActive(a.panels[0])
+	return a
+}
+
+// typedKey is a key nothing has taken: a dialog's, a view's or the active
+// panel's.
+func (a *App) typedKey(ev *fyne.KeyEvent) {
+	{
 		if a.win.Canvas().Overlays().Top() != nil {
 			// a dialog or menu is open: not for the panels behind it
 			switch {
@@ -211,20 +230,45 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 			return
 		}
 		a.handleKey(a.activePanel(), ev.Name, currentModifiers())
-	})
-	a.win.Canvas().SetOnTypedRune(func(r rune) {
-		if a.win.Canvas().Overlays().Top() != nil {
-			return
-		}
-		if f := a.activeDoc(); f != nil {
-			f.focus()
-			if o := a.win.Canvas().Focused(); o != nil {
-				o.TypedRune(r)
-			}
-		}
-	})
-	a.setActive(a.panels[0])
-	return a
+	}
+}
+
+// keyButton is a toolbar or F-key button: Fyne's buttons can take the
+// focus (Tab) and then swallow every key; this one keeps only Space and
+// Enter and gives the rest (Escape, F10, arrows) to the window.
+type keyButton struct {
+	widget.Button
+	a *App
+}
+
+func (a *App) newKeyButton(label string, icon fyne.Resource, f func()) *keyButton {
+	b := &keyButton{a: a}
+	b.Text, b.Icon, b.OnTapped = label, icon, f
+	b.ExtendBaseWidget(b)
+	return b
+}
+
+func (b *keyButton) TypedKey(ev *fyne.KeyEvent) {
+	switch ev.Name {
+	case fyne.KeySpace, fyne.KeyReturn, fyne.KeyEnter:
+		b.Button.TypedKey(ev)
+		return
+	}
+	b.a.win.Canvas().Unfocus()
+	b.a.typedKey(ev)
+}
+
+// keyAction is a toolbar item made of a keyButton.
+type keyAction struct {
+	a    *App
+	icon fyne.Resource
+	f    func()
+}
+
+func (t keyAction) ToolbarObject() fyne.CanvasObject {
+	b := t.a.newKeyButton("", t.icon, t.f)
+	b.Importance = widget.LowImportance
+	return b
 }
 
 func (a *App) restoreTabs(p *Panel, st config.PanelState) {
@@ -406,23 +450,23 @@ func (a *App) info(title, msg string) {
 
 func (a *App) buildToolbar() fyne.CanvasObject {
 	tb := widget.NewToolbar(
-		widget.NewToolbarAction(theme.NavigateBackIcon(), func() { a.activePanel().back(); a.focusActive() }),
-		widget.NewToolbarAction(theme.NavigateNextIcon(), func() { a.activePanel().forward(); a.focusActive() }),
-		widget.NewToolbarAction(theme.MoveUpIcon(), func() { a.activePanel().goUp(); a.focusActive() }),
-		widget.NewToolbarAction(theme.ViewRefreshIcon(), func() { a.refreshBoth(); a.focusActive() }),
+		keyAction{a, theme.NavigateBackIcon(), func() { a.activePanel().back(); a.focusActive() }},
+		keyAction{a, theme.NavigateNextIcon(), func() { a.activePanel().forward(); a.focusActive() }},
+		keyAction{a, theme.MoveUpIcon(), func() { a.activePanel().goUp(); a.focusActive() }},
+		keyAction{a, theme.ViewRefreshIcon(), func() { a.refreshBoth(); a.focusActive() }},
 		widget.NewToolbarSeparator(),
-		widget.NewToolbarAction(theme.ContentAddIcon(), func() { a.newTab() }),
-		widget.NewToolbarAction(theme.SearchIcon(), func() { a.showSearch() }),
-		widget.NewToolbarAction(theme.ComputerIcon(), func() { a.showConnect(vfs.ConnParams{Proto: "sftp"}) }),
-		widget.NewToolbarAction(theme.ListIcon(), func() { a.compareDirs() }),
-		widget.NewToolbarAction(theme.DocumentCreateIcon(), func() { a.batchRename() }),
-		widget.NewToolbarAction(theme.MediaPlayIcon(), func() { a.term.toggleVisible() }),
+		keyAction{a, theme.ContentAddIcon(), func() { a.newTab() }},
+		keyAction{a, theme.SearchIcon(), func() { a.showSearch() }},
+		keyAction{a, theme.ComputerIcon(), func() { a.showConnect(vfs.ConnParams{Proto: "sftp"}) }},
+		keyAction{a, theme.ListIcon(), func() { a.compareDirs() }},
+		keyAction{a, theme.DocumentCreateIcon(), func() { a.batchRename() }},
+		keyAction{a, theme.MediaPlayIcon(), func() { a.term.toggleVisible() }},
 	)
 	// the operations indicator sits left of the right-hand tool icons
 	right := widget.NewToolbar(
-		widget.NewToolbarAction(theme.VisibilityIcon(), func() { a.toggleHidden() }),
-		widget.NewToolbarAction(theme.ColorPaletteIcon(), func() { a.toggleTheme() }),
-		widget.NewToolbarAction(theme.HelpIcon(), func() { a.showHelp() }),
+		keyAction{a, theme.VisibilityIcon(), func() { a.toggleHidden() }},
+		keyAction{a, theme.ColorPaletteIcon(), func() { a.toggleTheme() }},
+		keyAction{a, theme.HelpIcon(), func() { a.showHelp() }},
 	)
 	row := container.NewBorder(nil, nil, nil, container.NewHBox(a.jobsIndicator(), right), tb)
 	a.jobs.indBox = row // refreshed when the indicator changes width
@@ -430,9 +474,8 @@ func (a *App) buildToolbar() fyne.CanvasObject {
 }
 
 func (a *App) buildFKeyBar() fyne.CanvasObject {
-	mk := func(label string, f func()) *widget.Button {
-		b := widget.NewButton(tr(label), func() { f() })
-		return b
+	mk := func(label string, f func()) *keyButton {
+		return a.newKeyButton(tr(label), nil, f)
 	}
 	return container.NewGridWithColumns(9,
 		mk("F2 Rename", func() { a.rename() }),

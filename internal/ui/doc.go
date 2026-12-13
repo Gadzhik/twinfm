@@ -100,6 +100,9 @@ func (f *docFrame) focus() {
 		f.app.setActive(f.panel)
 	}
 	if f.focusObj != nil {
+		if e, ok := f.focusObj.(*dlgEntry); ok && e.tabTo == nil {
+			e.tabTo = func() { f.handleCommon(&fyne.KeyEvent{Name: fyne.KeyTab}) }
+		}
 		f.app.win.Canvas().Focus(f.focusObj)
 		return
 	}

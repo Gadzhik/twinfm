@@ -29,6 +29,15 @@ type dlgEntry struct {
 	// plain Enter for new lines)
 	ctrlEnter func()
 	ctrlKeys  map[fyne.KeyName]func() // other Ctrl+key commands of the dialog
+	// tabTo, when set, is what Tab does (in a panel's view: to the other
+	// panel), instead of Fyne moving the focus to the next widget, which
+	// may be a toolbar button that then takes Escape and F10 for nothing
+	tabTo func()
+}
+
+func (e *dlgEntry) AcceptsTab() bool {
+	_, own := e.keys[fyne.KeyTab]
+	return own || e.tabTo != nil || e.Entry.AcceptsTab()
 }
 
 func (e *dlgEntry) TypedShortcut(s fyne.Shortcut) {
@@ -64,6 +73,11 @@ func (e *dlgEntry) TypedKey(ev *fyne.KeyEvent) {
 		return
 	}
 	switch ev.Name {
+	case fyne.KeyTab:
+		if e.tabTo != nil && !e.MultiLine {
+			e.tabTo()
+			return
+		}
 	case fyne.KeyEscape:
 		if e.onEsc != nil {
 			e.onEsc()

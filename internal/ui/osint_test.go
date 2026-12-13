@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"fyne.io/fyne/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -311,4 +312,30 @@ func TestOSINTVisitSite(t *testing.T) {
 		}
 		v.frame.Close()
 	})
+}
+
+// Tab in a view's entry goes to the other panel, as from a file list, not
+// to a toolbar button; a toolbar or F-key button that has the focus still
+// lets Escape and F10 through.
+func TestTabFromViewEntry(t *testing.T) {
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.frame.focus()
+		if a.win.Canvas().Focused() != v.input || !v.input.AcceptsTab() {
+			t.Fatal("the entry does not take Tab")
+		}
+		p := a.activePanel()
+		v.input.TypedKey(&fyne.KeyEvent{Name: fyne.KeyTab})
+		if a.activePanel() == p {
+			t.Error("Tab did not go to the other panel")
+		}
+		b := a.newKeyButton("x", nil, func() {})
+		a.win.Canvas().Focus(b)
+		v.frame.focus()
+		b.TypedKey(&fyne.KeyEvent{Name: fyne.KeyEscape}) // as if b had the focus
+	})
+	waitFor(t, func() bool { return osintOf(a) == nil })
 }
