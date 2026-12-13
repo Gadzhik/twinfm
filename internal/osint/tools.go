@@ -30,6 +30,10 @@ const (
 	KindUsername Kind = "username"
 	KindEmail    Kind = "email"
 	KindPhone    Kind = "phone"
+	KindFile     Kind = "file"   // a file (not a photo): its hashes
+	KindHash     Kind = "hash"   // MD5, SHA-1 or SHA-256 of a file
+	KindCrypto   Kind = "crypto" // a Bitcoin or Ethereum address
+	KindMAC      Kind = "mac"
 	KindUnknown  Kind = ""
 )
 
@@ -53,6 +57,9 @@ func Detect(s string) (Kind, string) {
 	}
 	if a, err := netip.ParseAddr(s); err == nil {
 		return KindIP, a.String()
+	}
+	if k, v, ok := detectMore(s); ok { // before the phone: a hash may be all digits
+		return k, v
 	}
 	if p, ok := isPhone(s); ok { // digits only: "89161234567" is a number, not a user name
 		return KindPhone, p
@@ -116,7 +123,7 @@ func (t Tool) LinkFor(k Kind, target string) string {
 // Covers tells whether t is of use for this target: a phone site that
 // knows only some countries is not, for a number of another.
 func (t Tool) Covers(k Kind, target string) bool {
-	if k == KindPhone && t.link != nil && target != "" {
+	if (k == KindPhone || k == KindCrypto) && t.link != nil && target != "" {
 		return t.link(k, target) != ""
 	}
 	return true
@@ -135,7 +142,7 @@ func phoneSite(id, name, what, home string) Tool {
 
 // Tools is the catalogue, in the order they are offered.
 var Tools = []Tool{
-	{ID: "exiftool", Name: "ExifTool", Kinds: []Kind{KindPhoto}, Bins: []string{"exiftool"},
+	{ID: "exiftool", Name: "ExifTool", Kinds: []Kind{KindPhoto, KindFile}, Bins: []string{"exiftool"},
 		What: "all metadata of a photo or a document: EXIF, XMP, IPTC, maker notes, HEIC and video",
 		Install: map[string]string{"linux": "sudo pacman -S perl-image-exiftool   (Debian/Ubuntu: sudo apt install libimage-exiftool-perl)",
 			"windows": "winget install OliverBetz.ExifTool", "darwin": "brew install exiftool"},
@@ -160,6 +167,14 @@ var Tools = []Tool{
 		What:    "accounts by user name on 3000+ sites, Russian-language ones too, with what the profiles say",
 		Install: map[string]string{"": "pipx install maigret"},
 		URL:     "https://github.com/soxoj/maigret", args: []string{"%s", "--no-color", "--no-progressbar"}, inBox: true},
+	{ID: "holehe", Name: "holehe", Kinds: []Kind{KindEmail}, Bins: []string{"holehe"},
+		What:    "on which of 120 sites an e-mail address is registered (it writes nothing to the address)",
+		Install: map[string]string{"": "pipx install holehe"},
+		URL:     "https://github.com/megadose/holehe", args: []string{"--only-used", "--no-color", "--no-clear", "-NP", "%s"}, inBox: true},
+	{ID: "phoneinfoga", Name: "PhoneInfoga", Kinds: []Kind{KindPhone}, Bins: []string{"phoneinfoga"},
+		What:    "a phone number's country and carrier, and ready search-engine queries for where it is published",
+		Install: map[string]string{"": "download from https://github.com/sundowndev/phoneinfoga/releases"},
+		URL:     "https://github.com/sundowndev/phoneinfoga", args: []string{"scan", "-n", "%s"}, inBox: true},
 	{ID: "shodan", Name: "Shodan", Kinds: []Kind{KindIP, KindDomain}, What: "open ports, services and known vulnerabilities of servers on the internet",
 		URL: "https://www.shodan.io", link: func(k Kind, s string) string {
 			if k == KindIP {
@@ -197,8 +212,24 @@ var Tools = []Tool{
 	{ID: "maltego", Name: "Maltego", Kinds: []Kind{KindDomain, KindIP, KindEmail, KindUsername}, Bins: []string{"maltego"},
 		What:    "a graph of the links between people, domains, companies and addresses (a desktop program; the free edition is limited)",
 		Install: map[string]string{"": "download from https://www.maltego.com/downloads/"}, URL: "https://www.maltego.com"},
-	{ID: "osintframework", Name: "OSINT Framework", Kinds: []Kind{KindPhoto, KindDomain, KindIP, KindEmail, KindUsername, KindPhone},
+	{ID: "osintframework", Name: "OSINT Framework", Kinds: []Kind{KindPhoto, KindDomain, KindIP, KindEmail, KindUsername, KindPhone, KindFile, KindHash, KindCrypto, KindMAC},
 		What: "a catalogue of OSINT tools by task", URL: "https://osintframework.com"},
+}
+
+func init() {
+	for _, t := range moreSites {
+		if t.ID == "virustotal" {
+			t.link = virusTotalLink
+		}
+		Tools = append(Tools, t)
+	}
+	// the catalogue last: it lists the rest
+	for i, t := range Tools {
+		if t.ID == "osintframework" {
+			Tools = append(append(Tools[:i:i], Tools[i+1:]...), t)
+			break
+		}
+	}
 }
 
 // lookPath is exec.LookPath; tests replace it.

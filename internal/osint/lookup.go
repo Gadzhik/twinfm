@@ -108,6 +108,14 @@ func Lookup(ctx context.Context, kind Kind, target string) *Report {
 		}
 	case KindPhone:
 		jobs = []func() Section{func() Section { return phoneSection(target) }}
+	case KindCrypto:
+		jobs = []func() Section{func() Section { return cryptoSection(target) }}
+	case KindMAC:
+		jobs = []func() Section{func() Section { return macSection(target) }}
+	case KindHash:
+		jobs = []func() Section{func() Section {
+			return Section{Title: "The hash", Source: "typed", Lines: []string{fmt.Sprintf("%s, %d hex digits: %s", map[int]string{32: "MD5", 40: "SHA-1", 64: "SHA-256"}[len(target)], len(target), target)}}
+		}}
 	case KindIP:
 		jobs = []func() Section{
 			func() Section { return ptrSection(ctx, target) },

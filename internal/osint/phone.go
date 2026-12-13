@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/nyaruka/phonenumbers"
@@ -40,20 +41,93 @@ func isPhone(s string) (string, bool) {
 	return b.String(), true
 }
 
-// parsePhone reads a number in DefaultRegion unless it starts with "+".
-func parsePhone(s string) (*phonenumbers.PhoneNumber, error) {
-	region := strings.ToUpper(DefaultRegion)
-	if strings.HasPrefix(s, "+") {
-		region = ""
-	}
-	n, err := phonenumbers.Parse(s, region)
-	if err != nil {
-		if region == "" {
-			return nil, fmt.Errorf("the country is not known: type the number with its country code (+7…, +1…)")
+// phoneRead is a number and how it was read.
+type phoneRead struct {
+	n   *phonenumbers.PhoneNumber
+	how string // how the country was found, "" when the number had "+"
+	// others: the countries it is valid in, when it is valid in several
+	// and nothing says which
+	others []string
+}
+
+// regionName is "Russia (RU)".
+func regionName(code string) string {
+	if r, err := language.ParseRegion(code); err == nil {
+		if n := display.English.Regions().Name(r); n != "" && n != code {
+			return n + " (" + code + ")"
 		}
+	}
+	return code
+}
+
+// readPhone reads a number of any country. With "+" (or "00") its code
+// says the country. Without, it is read in the system's region; if it is
+// not valid there, as an international number without "+", then in every
+// country where it is valid.
+func readPhone(s string) (phoneRead, error) {
+	if strings.HasPrefix(s, "00") {
+		s = "+" + s[2:]
+	}
+	if strings.HasPrefix(s, "+") {
+		n, err := phonenumbers.Parse(s, "")
+		if err != nil {
+			return phoneRead{}, fmt.Errorf("not a phone number: %v", err)
+		}
+		return phoneRead{n: n}, nil
+	}
+	region := strings.ToUpper(DefaultRegion)
+	var home *phonenumbers.PhoneNumber
+	if region != "" {
+		if n, err := phonenumbers.Parse(s, region); err == nil {
+			if phonenumbers.IsValidNumber(n) {
+				return phoneRead{n: n, how: fmt.Sprintf("Typed without a country code, so read as a number of %s (the system's region); if it is from another country, type it with + and its code", regionName(region))}, nil
+			}
+			home = n
+		}
+	}
+	if n, err := phonenumbers.Parse("+"+s, ""); err == nil && phonenumbers.IsValidNumber(n) {
+		return phoneRead{n: n, how: "Read as an international number: its digits start with the country code"}, nil
+	}
+	var valid []*phonenumbers.PhoneNumber
+	seen := map[string]bool{}
+	for r := range phonenumbers.GetSupportedRegions() {
+		n, err := phonenumbers.Parse(s, r)
+		if err != nil || !phonenumbers.IsValidNumber(n) {
+			continue
+		}
+		e := phonenumbers.Format(n, phonenumbers.E164)
+		if !seen[e] {
+			seen[e] = true
+			valid = append(valid, n)
+		}
+	}
+	switch {
+	case len(valid) == 1:
+		r := phonenumbers.GetRegionCodeForNumber(valid[0])
+		return phoneRead{n: valid[0], how: fmt.Sprintf("Typed without a country code; of all countries' numbering plans it is valid only in that of %s, so read as such", regionName(r))}, nil
+	case len(valid) > 1:
+		var others []string
+		for _, n := range valid {
+			others = append(others, fmt.Sprintf("%s: %s", regionName(phonenumbers.GetRegionCodeForNumber(n)), phonenumbers.Format(n, phonenumbers.INTERNATIONAL)))
+		}
+		sort.Strings(others)
+		return phoneRead{others: others}, nil
+	case home != nil:
+		return phoneRead{n: home, how: fmt.Sprintf("Typed without a country code, so read as a number of %s (the system's region); it is valid in no country's plan", regionName(region))}, nil
+	}
+	return phoneRead{}, fmt.Errorf("valid in no country's numbering plan: type the number with + and its country code")
+}
+
+// parsePhone is the number read, when there is one reading.
+func parsePhone(s string) (*phonenumbers.PhoneNumber, error) {
+	r, err := readPhone(s)
+	if err != nil {
 		return nil, err
 	}
-	return n, nil
+	if r.n == nil {
+		return nil, fmt.Errorf("valid in several countries: type it with + and its country code")
+	}
+	return r.n, nil
 }
 
 // E164 is a number as +79161234567, "" if it cannot be read.
@@ -83,14 +157,20 @@ var phoneTypes = map[phonenumbers.PhoneNumberType]string{
 // Google's libphonenumber data: nothing is sent anywhere.
 func phoneSection(s string) Section {
 	sec := Section{Title: "The number", Source: "offline, from the numbering plans in Google's libphonenumber (no lookup on the internet)"}
-	n, err := parsePhone(s)
+	rd, err := readPhone(s)
 	if err != nil {
 		sec.Err = err.Error()
 		return sec
 	}
 	add := func(f string, a ...any) { sec.Lines = append(sec.Lines, fmt.Sprintf(f, a...)) }
-	if !strings.HasPrefix(s, "+") {
-		add("Typed without a country code, so read as a number of %s (the system's region); if it is from another country, type it with + and its code", strings.ToUpper(DefaultRegion))
+	if rd.n == nil {
+		add("Typed without a country code, and valid in the numbering plans of %d countries; type it with + and the code of the right one:", len(rd.others))
+		sec.Lines = append(sec.Lines, rd.others...)
+		return sec
+	}
+	n := rd.n
+	if rd.how != "" {
+		add("%s", rd.how)
 	}
 	add("International: %s (E.164: %s)", phonenumbers.Format(n, phonenumbers.INTERNATIONAL), phonenumbers.Format(n, phonenumbers.E164))
 	add("National: %s", phonenumbers.Format(n, phonenumbers.NATIONAL))
@@ -107,9 +187,9 @@ func phoneSection(s string) Section {
 	}
 	switch {
 	case where != "" && region != "":
-		add("Country: %s; area: %s", region, where)
+		add("Country: %s; area: %s", regionName(region), where)
 	case region != "":
-		add("Country: %s", region)
+		add("Country: %s", regionName(region))
 	}
 	t := phoneTypes[phonenumbers.GetNumberType(n)]
 	if t == "" {

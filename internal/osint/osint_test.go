@@ -15,21 +15,28 @@ import (
 
 func TestDetect(t *testing.T) {
 	for in, want := range map[string][2]string{
-		"1.2.3.4":                       {"ip", "1.2.3.4"},
-		"2001:db8::1":                   {"ip", "2001:db8::1"},
-		"Example.COM":                   {"domain", "example.com"},
-		"https://www.example.com/a?b=1": {"domain", "example.com"},
-		"http://1.2.3.4:8080/":          {"ip", "1.2.3.4"},
-		"user@mail.example.org":         {"email", "user@mail.example.org"},
-		"@some_user":                    {"username", "some_user"},
-		"john_doe":                      {"username", "john_doe"},
-		"@john.doe":                     {"username", "john.doe"}, // "@" makes it a name
-		"two words":                     {"", "two words"},
-		"+7 916 123-45-67":              {"phone", "+79161234567"},
-		"89161234567":                   {"phone", "89161234567"}, // digits only: a number, not a user name
-		"(202) 555-0123":                {"phone", "2025550123"},
-		"@1234567":                      {"username", "1234567"},
-		"12345":                         {"username", "12345"}, // too short for a number
+		"1.2.3.4":                            {"ip", "1.2.3.4"},
+		"2001:db8::1":                        {"ip", "2001:db8::1"},
+		"Example.COM":                        {"domain", "example.com"},
+		"https://www.example.com/a?b=1":      {"domain", "example.com"},
+		"http://1.2.3.4:8080/":               {"ip", "1.2.3.4"},
+		"user@mail.example.org":              {"email", "user@mail.example.org"},
+		"@some_user":                         {"username", "some_user"},
+		"john_doe":                           {"username", "john_doe"},
+		"@john.doe":                          {"username", "john.doe"}, // "@" makes it a name
+		"two words":                          {"", "two words"},
+		"+7 916 123-45-67":                   {"phone", "+79161234567"},
+		"89161234567":                        {"phone", "89161234567"}, // digits only: a number, not a user name
+		"(202) 555-0123":                     {"phone", "2025550123"},
+		"@1234567":                           {"username", "1234567"},
+		"12345":                              {"username", "12345"}, // too short for a number
+		"00:1a:2b:3c:4d:5e":                  {"mac", "00:1A:2B:3C:4D:5E"},
+		"00-1A-2B-3C-4D-5E":                  {"mac", "00:1A:2B:3C:4D:5E"},
+		"D41D8CD98F00B204E9800998ECF8427E":   {"hash", "d41d8cd98f00b204e9800998ecf8427e"},
+		"1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa": {"crypto", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"},
+		"1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNb": {"username", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNb"}, // wrong checksum: a name
+		"bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq": {"crypto", "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"},
+		"0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe": {"crypto", "0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe"},
 	} {
 		k, v := Detect(in)
 		if string(k) != want[0] || v != want[1] {
@@ -143,7 +150,7 @@ func TestBoxAndRun(t *testing.T) {
 	}
 	ex, _ := ByID("exiftool")
 	argv, ok := ex.Argv("/home/u/Photos/a b.jpg", "/home/u/Photos")
-	if !ok || strings.Join(argv, "|") != "/bin/true|run|--rm|-v|/home/u/Photos:/data|-w|/data|twinfm-osint:1|exiftool|-a|-G1|-s|/data/a b.jpg" {
+	if !ok || strings.Join(argv, "|") != "/bin/true|run|--rm|-v|/home/u/Photos:/data|-w|/data|"+BoxImage+"|exiftool|-a|-G1|-s|/data/a b.jpg" {
 		t.Errorf("%q", argv)
 	}
 	if c := ex.CommandIn("/home/u/Photos/a b.jpg", "/home/u/Photos"); !strings.Contains(c, "'/data/a b.jpg'") {
@@ -160,7 +167,7 @@ func TestBoxAndRun(t *testing.T) {
 	}
 	dir := t.TempDir()
 	c, err := BuildCommand(dir)
-	if err != nil || !strings.Contains(c, "build -t twinfm-osint:1") {
+	if err != nil || !strings.Contains(c, "build -t "+BoxImage) {
 		t.Error(c, err)
 	}
 }
@@ -170,24 +177,34 @@ func TestPhoneSection(t *testing.T) {
 	defer func() { DefaultRegion = old }()
 	DefaultRegion = "RU"
 	for in, want := range map[string][]string{
-		"89031234567":      {"read as a number of RU", "+7 903 123-45-67", "Country: RU\n", "Type: mobile", "Carrier the range was given to: Beeline"},
-		"+1 202 555 0123":  {"+1 202-555-0123", "Country: US", "Washington"},
-		"+7 495 123-45-67": {"Country: RU; area: Moscow", "Type: landline"},
-		"+7 000 000 00 00": {"Not a valid number"},
+		"89031234567":       {"read as a number of Russia (RU)", "+7 903 123-45-67", "Country: Russia (RU)\n", "Type: mobile", "Carrier the range was given to: Beeline"},
+		"+1 202 555 0123":   {"+1 202-555-0123", "Country: United States (US); area: Washington"},
+		"+7 495 123-45-67":  {"Country: Russia (RU); area: Moscow", "Type: landline"},
+		"+7 000 000 00 00":  {"Not a valid number"},
+		"0044 20 7946 0000": {"+44 20 7946 0000", "United Kingdom (GB)"}, // 00: the international prefix
+		"4915112345678":     {"Read as an international number", "+49 1511 2345678", "Germany (DE)", "Type: mobile"},
 	} {
-		sec := phoneSection(in)
-		text := strings.Join(sec.Lines, "\n") + sec.Err
+		text := sectionText(phoneSection(in))
 		for _, w := range want {
 			if !strings.Contains(text, w) {
 				t.Errorf("%s: no %q in\n%s", in, w, text)
 			}
 		}
 	}
-	DefaultRegion = ""
-	if sec := phoneSection("89161234567"); !strings.Contains(sec.Err, "country code") {
-		t.Errorf("no region: %+v", sec)
+	DefaultRegion = "" // no region: every country where the number is valid
+	text := sectionText(phoneSection("89161234567"))
+	for _, w := range []string{"valid in the numbering plans of", "Russia (RU): +7 916 123-45-67", "Germany (DE)"} {
+		if !strings.Contains(text, w) {
+			t.Errorf("no region: no %q in\n%s", w, text)
+		}
+	}
+	DefaultRegion = "US" // valid only in Russia's plan once read without the system's region
+	if text := sectionText(phoneSection("89031234567")); !strings.Contains(text, "Russia (RU)") {
+		t.Errorf("US system, Russian number:\n%s", text)
 	}
 }
+
+func sectionText(s Section) string { return strings.Join(s.Lines, "\n") + "\n" + s.Err }
 
 func TestPhoneLinks(t *testing.T) {
 	old := DefaultRegion
@@ -225,5 +242,53 @@ func TestPhoneCovers(t *testing.T) {
 	sync, _ := ByID("syncme")
 	if who.Covers(KindPhone, "+79031234567") || !who.Covers(KindPhone, "+12025550123") || !sync.Covers(KindPhone, "+79031234567") {
 		t.Error("a site for USA and Canada is offered for a Russian number, or the reverse")
+	}
+}
+
+func TestNewKinds(t *testing.T) {
+	if text := sectionText(cryptoSection("0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe")); !strings.Contains(text, "Checksum (EIP-55): right") {
+		t.Errorf("eth:\n%s", text)
+	}
+	if text := sectionText(cryptoSection("0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAE")); !strings.Contains(text, "WRONG") {
+		t.Errorf("eth typo:\n%s", text)
+	}
+	if text := sectionText(cryptoSection("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq")); !strings.Contains(text, "SegWit") {
+		t.Errorf("btc:\n%s", text)
+	}
+	if text := sectionText(macSection("DA:A1:19:00:00:01")); !strings.Contains(text, "Locally administered") {
+		t.Errorf("random mac:\n%s", text)
+	}
+	if text := sectionText(macSection("00:1A:2B:3C:4D:5E")); !strings.Contains(text, "Universally") {
+		t.Errorf("mac:\n%s", text)
+	}
+	r, sum, err := HashFile("a.txt", strings.NewReader(""))
+	if err != nil || sum != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" || !strings.Contains(r.Markdown(), "MD5: d41d8cd98f00b204e9800998ecf8427e") {
+		t.Errorf("hash: %v %s\n%s", err, sum, r.Markdown())
+	}
+	for _, c := range []struct {
+		id   string
+		k    Kind
+		tg   string
+		want string
+	}{
+		{"virustotal", KindHash, sum, "https://www.virustotal.com/gui/file/" + sum},
+		{"virustotal", KindIP, "8.8.8.8", "https://www.virustotal.com/gui/ip-address/8.8.8.8"},
+		{"greynoise", KindIP, "8.8.8.8", "https://viz.greynoise.io/ips/8.8.8.8"},
+		{"urlscan", KindDomain, "example.com", "https://urlscan.io/domain/example.com"},
+		{"etherscan", KindCrypto, "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "https://etherscan.io"}, // not its network: home page
+		{"btcexplorer", KindCrypto, "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "https://www.blockchain.com/explorer/addresses/btc/1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"},
+		{"maclookup", KindMAC, "00:1A:2B:3C:4D:5E", "https://maclookup.app/search/result?mac=00%3A1A%3A2B%3A3C%3A4D%3A5E"},
+		{"abuseipdb", KindIP, "8.8.8.8", "https://www.abuseipdb.com"}, // page form not checked: home page
+	} {
+		tool, ok := ByID(c.id)
+		if !ok {
+			t.Fatalf("no %s", c.id)
+		}
+		if got := tool.LinkFor(c.k, c.tg); got != c.want {
+			t.Errorf("%s: %q, want %q", c.id, got, c.want)
+		}
+	}
+	if Tools[len(Tools)-1].ID != "osintframework" {
+		t.Error("the catalogue of tools is not last")
 	}
 }

@@ -254,7 +254,7 @@ func TestNotInMaterial(t *testing.T) {
 	if got != "https://vk.com/ivan | ivan@mail.ru | 203.0.113.5 | @ivan_1990" {
 		t.Errorf("got %q", got)
 	}
-	if n := notInMaterial("Запустите: docker run --rm twinfm-osint:1 yandex-images --image x.jpg; или docker run --rm twinfm-osint:1 maigret ivan", material, "@ivan"); len(n) != 1 || !strings.Contains(n[0], "yandex-images") {
+	if n := notInMaterial("Запустите: docker run --rm "+osint.BoxImage+" yandex-images --image x.jpg; или docker run --rm "+osint.BoxImage+" maigret ivan", material, "@ivan"); len(n) != 1 || !strings.Contains(n[0], "yandex-images") {
 		t.Errorf("made-up program: %v", n)
 	}
 	if n := notInMaterial("Sherlock нашёл https://github.com/ivan. Совет: https://yandex.ru/knowledge/", material, "@ivan"); len(n) != 0 {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"fyne.io/fyne/v2/lang"
 	"io"
+	"mime"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -28,16 +29,17 @@ import (
 // osintPrompt is the one instruction every model gets for OSINT, Claude
 // and local ones alike: the method, the tools and the limits. The tools'
 // list is added from the catalogue, marked installed or not.
-const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. The user investigates a photo, a domain, an IP address, an e-mail address, a phone number or a user name with open sources, and shows you what TwinFM has already found.
+const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. The user investigates a photo or another file, a domain, an IP address, an e-mail address, a phone number, a user name, a file hash, a Bitcoin or Ethereum address or a MAC address with open sources, and shows you what TwinFM has already found.
 
 Method:
-- Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB, the numbering plan of a phone number). A guess says what it rests on and how sure it is (likely, possible, unlikely).
+- Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB, the numbering plan of a phone number, a file's hashes, an address's own format). A guess says what it rests on and how sure it is (likely, possible, unlikely).
 - Never invent anything. Every name, account, profile link, address, e-mail, phone, port, date and place you state must be in the material word for word, and say where it is from (which tool's output or lookup). Never write what a search "would probably" find, never give example accounts or sample profiles. If a search has not been run yet, say so plainly and name the tool and exact command that searches; if a tool found nothing, say it found nothing.
-- Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret only check that a site answers for the name: many sites answer for any name, so their lists hold false positives. Call each "reported by Sherlock, not checked", never an account that exists, and say to open the links to check; a real account can still belong to another person with the same name.
+- Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret only check that a site answers for the name: many sites answer for any name, so their lists hold false positives. Call each "reported by Sherlock, not checked", never an account that exists, and say to open the links to check; a real account can still belong to another person with the same name. PhoneInfoga's links are search queries, not results. holehe's [+] means a site says the address is registered there.
 - Commands: give only the commands listed under the tools, with their programs; never make up a program, an option or a container command. For a web site, give its link.
 - Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
 - For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
 - A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
+- A file, a hash, a crypto or MAC address: the hashes, the address type and checksum, and the MAC's bits are read offline. Antivirus verdicts, sandbox reports, balances, transactions and the maker are only on the sites listed: until the user opens them there are none in the material. Who owns a crypto address is not on the network.
 - Suggest next steps with the tools below, the installed ones first, with the exact command or what to open; for a map search write an Overpass QL query in an "overpass" code block.
 
 Limits: searching open sources is the job: run the tools on user names, e-mail addresses, domains, IP addresses and photos and report what they found. Help with the user's own data, security work on systems they may test, journalism and research. Do not work out a private person's home address, daily routine, movements or family, do not try to find out who owns a private person's phone number beyond what the listed sites show the user, and do not help to get into anyone's accounts: say that part briefly, and still do the search that is acceptable (the public accounts with the user name, with the tools).
@@ -79,6 +81,7 @@ type osintView struct {
 	input  *dlgEntry
 	report *widget.RichText
 	tools  *fyne.Container
+	column *fyne.Container // the report above the tools: laid out again when the report grows
 	status *widget.Label
 
 	kind   osint.Kind
@@ -134,7 +137,7 @@ func (a *App) showOSINT() {
 		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),
 		low("", theme.CancelIcon(), f.Close))
 	v.input = newDlgEntry()
-	v.input.SetPlaceHolder(tr("domain, IP address, e-mail, phone number, @user name — Enter looks it up"))
+	v.input.SetPlaceHolder(tr("domain, IP, e-mail, phone, @user name, hash, crypto or MAC address — Enter looks it up"))
 	v.input.onEnter = v.lookup
 	v.input.onEsc = f.Close
 	v.input.keys = map[fyne.KeyName]func(){fyne.KeyF10: f.Close} // as in the other views: F10 closes the view first
@@ -150,7 +153,8 @@ func (a *App) showOSINT() {
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
 	top := container.NewVBox(header, container.NewBorder(nil, nil, nil, look, v.input), note)
-	body := container.NewVScroll(container.NewVBox(v.report, widget.NewSeparator(), v.tools))
+	v.column = container.NewVBox(v.report, widget.NewSeparator(), v.tools)
+	body := container.NewVScroll(v.column)
 	f.SetContent(container.NewBorder(top, v.status, nil, nil, body))
 	f.focusObj = v.input
 	p := a.activePanel()
@@ -162,12 +166,67 @@ func (a *App) showOSINT() {
 		v.openPhoto(t.fs, items[0].Path)
 		return
 	}
-	if len(items) == 1 {
-		if k, _ := osint.Detect(items[0].Entry.Name); k == osint.KindDomain || k == osint.KindIP {
-			v.input.SetText(items[0].Entry.Name) // a file named after a host: offer it, do not send
+	if len(items) == 1 && items[0].Entry.Name != ".." {
+		name := items[0].Entry.Name
+		if !items[0].Entry.IsDir {
+			v.openFile(t.fs, items[0].Path)
+		}
+		if k, _ := osint.Detect(name); (k == osint.KindDomain || k == osint.KindIP) && !fileExt(name) {
+			v.input.SetText(name) // named after a host: offer it, do not send
+		}
+		if !items[0].Entry.IsDir {
+			return
 		}
 	}
 	v.showTools()
+}
+
+// openFile hashes a file here (nothing is sent): the malware databases
+// are searched by the hash, and ExifTool reads a document's metadata.
+func (v *osintView) openFile(f vfs.FS, p string) {
+	v.kind, v.target, v.fs, v.path, v.local = osint.KindFile, "", f, p, ""
+	if lp, ok := f.(vfs.LocalPather); ok {
+		v.local = lp.LocalPath(p)
+	}
+	v.input.SetText("")
+	v.setReport(fmt.Sprintf("# %s\n\n%s", vfs.Base(p), tr("Reading…")))
+	ctx := v.ctx
+	go func() {
+		var r *osint.Report
+		var sum string
+		rc, err := f.Open(p)
+		if err == nil {
+			r, sum, err = osint.HashFile(vfs.Base(p), rc)
+			rc.Close()
+		}
+		uiDo(func() {
+			if ctx.Err() != nil || v.path != p {
+				return
+			}
+			if err != nil {
+				v.setReport(fmt.Sprintf("# %s\n\n- %s", vfs.Base(p), err))
+				return
+			}
+			v.target = sum
+			v.setReport(r.Markdown())
+			v.showTools()
+		})
+	}()
+	v.showTools()
+}
+
+// local tells a target that is a file on this computer (a photo or
+// another file): the tools get its path.
+func (v *osintView) localFile() bool {
+	return (v.kind == osint.KindPhoto || v.kind == osint.KindFile) && v.local != ""
+}
+
+// shown is the target as the user knows it: a file's name, not its hash.
+func (v *osintView) shown() string {
+	if v.kind == osint.KindPhoto || v.kind == osint.KindFile {
+		return vfs.Base(v.path)
+	}
+	return v.target
 }
 
 // openPhoto reads a photo's EXIF here, names its place from the built-in
@@ -187,6 +246,9 @@ func (v *osintView) openPhoto(f vfs.FS, p string) {
 func (v *osintView) setReport(md string) {
 	v.text = md
 	v.report.ParseMarkdown(md)
+	if v.column != nil {
+		v.column.Refresh()
+	}
 }
 
 // lookup runs the built-in lookups for the typed target.
@@ -194,7 +256,7 @@ func (v *osintView) lookup() {
 	k, t := osint.Detect(v.input.Text)
 	switch k {
 	case osint.KindUnknown:
-		v.status.SetText(tr("Type a domain (example.com), an IP address, an e-mail address, a phone number (+7 916 123-45-67) or a user name (@name)."))
+		v.status.SetText(tr("Type a domain (example.com), an IP address, an e-mail address, a phone number (+7 916 123-45-67), a user name (@name), a file hash, a Bitcoin or Ethereum address or a MAC address; for a file, open the panel with the cursor on it."))
 		return
 	case osint.KindUsername:
 		v.kind, v.target, v.exif, v.path = k, t, nil, ""
@@ -224,7 +286,7 @@ func (v *osintView) showTools() {
 	v.tools.RemoveAll()
 	kinds := []osint.Kind{v.kind}
 	if v.kind == osint.KindUnknown {
-		kinds = []osint.Kind{osint.KindPhoto, osint.KindDomain, osint.KindIP, osint.KindUsername, osint.KindPhone}
+		kinds = []osint.Kind{osint.KindPhoto, osint.KindDomain, osint.KindIP, osint.KindEmail, osint.KindUsername, osint.KindPhone, osint.KindFile, osint.KindHash, osint.KindCrypto, osint.KindMAC}
 	}
 	title := widget.NewLabel(tr("Tools"))
 	title.TextStyle.Bold = true
@@ -232,7 +294,7 @@ func (v *osintView) showTools() {
 	refresh.Importance = widget.LowImportance
 	v.tools.Add(container.NewBorder(nil, nil, nil, refresh, title))
 	if osint.HaveEngine() && !osint.BoxReady() {
-		what := widget.NewLabel(tr("The OSINT toolbox: ExifTool, theHarvester, SpiderFoot, Recon-ng, Sherlock and Maigret in one container image (Docker or Podman), nothing else to install. The build takes a few minutes, in the terminal; then press ⟳."))
+		what := widget.NewLabel(tr("The OSINT toolbox: ExifTool, theHarvester, SpiderFoot, Recon-ng, Sherlock, Maigret, holehe and PhoneInfoga in one container image (Docker or Podman), nothing else to install. The build takes a few minutes, in the terminal; then press ⟳."))
 		what.Wrapping = fyne.TextWrapWord
 		build := widget.NewButtonWithIcon(tr("Build the toolbox"), theme.DownloadIcon(), func() {
 			dir, err := os.UserCacheDir()
@@ -289,7 +351,7 @@ func (v *osintView) toolRow(t osint.Tool) fyne.CanvasObject {
 	what.Wrapping = fyne.TextWrapWord
 	var acts []fyne.CanvasObject
 	target := v.target
-	if v.kind == osint.KindPhoto && v.local != "" {
+	if v.localFile() {
 		target = v.local
 	}
 	switch {
@@ -375,7 +437,7 @@ func (v *osintView) searchFirst() (osint.Tool, bool) {
 
 func (v *osintView) askAINow() {
 	material := osintMaterialFor(v.text, v.kind, v.toolTarget(), v.exif != nil && !v.exif.Taken.IsZero())
-	what := tr("what was found about ") + v.target
+	what := tr("what was found about ") + v.shown()
 	var images [][]byte
 	if v.kind == osint.KindPhoto && v.path != "" {
 		if img, err := askPicture(v.fs, v.path); err == nil {
@@ -465,6 +527,8 @@ func osintMaterial(report string, k osint.Kind, dated bool) string {
 func osintMaterialFor(report string, k osint.Kind, target string, dated bool) string {
 	m := report + "\n" + osintToolsText(k, target)
 	switch {
+	case k == osint.KindFile || k == osint.KindHash || k == osint.KindCrypto || k == osint.KindMAC:
+		m += "\nOnly what can be read offline is above; none of the web sites has been opened: there are no antivirus verdicts, sandbox reports, balances, transactions or makers in the material. Say which sites to open (and for a file which program to run).\n"
 	case k == osint.KindPhone:
 		m += "\nOnly the number itself has been read (offline); none of the sites above has been opened: there are no reviews, spam reports, names or owners in the material. Say which sites to open.\n"
 	case !strings.Contains(report, "\n## Output: ") && k != osint.KindPhoto:
@@ -478,7 +542,7 @@ func osintMaterialFor(report string, k osint.Kind, target string, dated bool) st
 
 // dir is the folder of the photo, mounted in the toolbox; "" otherwise.
 func (v *osintView) dir() string {
-	if v.kind == osint.KindPhoto && v.local != "" {
+	if v.localFile() {
 		return filepath.Dir(v.local)
 	}
 	return ""
@@ -504,8 +568,8 @@ func (v *osintView) runTool(t osint.Tool, target string) { v.runToolThen(t, targ
 func (v *osintView) runToolThen(t osint.Tool, target string, then func()) {
 	v.status.SetText(fmt.Sprintf(tr("%s is running… (closing the panel stops it)"), t.Name))
 	ctx, dir, shown := v.ctx, v.dir(), target
-	if v.kind == osint.KindPhoto {
-		shown = v.target
+	if v.localFile() {
+		shown = v.shown()
 	}
 	go func() {
 		out, err := osint.Run(ctx, t, target, dir)
@@ -522,6 +586,12 @@ func (v *osintView) runToolThen(t osint.Tool, target string, then func()) {
 				b.WriteString("\n```\n" + strings.ReplaceAll(out, "```", "` ` `") + "\n```\n")
 				if t.ID == "sherlock" || t.ID == "maigret" {
 					b.WriteString("\n- TwinFM: this list is not checked. These programs only see that a site answers for the name, and many sites answer for any name: open a link to see whether the profile is real.\n")
+				}
+				if t.ID == "phoneinfoga" {
+					b.WriteString("\n- TwinFM: the links above are search queries PhoneInfoga prepared, not pages where the number was found: nothing has been searched until they are opened.\n")
+				}
+				if t.ID == "holehe" {
+					b.WriteString("\n- TwinFM: holehe asks each site's sign-up or recovery form whether the address is taken; a site may answer wrongly or limit it, so a [+] is likely, not certain. The Twitter, Github and \"For BTC Donations\" lines at the end are holehe's own credits, not findings.\n")
 				}
 			}
 			v.setReport(v.text + b.String())
@@ -599,7 +669,7 @@ func stepTarget(t osint.Tool, k osint.Kind, investigated, photo, model string) (
 	if !toolTakes(t, k) {
 		return "", false
 	}
-	if k == osint.KindPhoto {
+	if k == osint.KindPhoto || k == osint.KindFile {
 		return photo, photo != ""
 	}
 	if mk, tg := osint.Detect(model); mk != osint.KindUnknown && toolTakes(t, mk) {
@@ -622,8 +692,8 @@ func (v *osintView) offerStep(st osintStep) {
 		return
 	}
 	shown := target
-	if v.kind == osint.KindPhoto {
-		shown = v.target
+	if v.localFile() {
+		shown = v.shown()
 	}
 	v.pending = confirm(v.a.win, tr("AI: next step"), fmt.Sprintf(tr("Run %s on %s?"), t.Name, shown)+"\n\n"+st.Why+"\n\n"+t.CommandIn(target, v.dir()),
 		tr("Run"), func(yes bool) {
@@ -635,7 +705,7 @@ func (v *osintView) offerStep(st osintStep) {
 
 // toolTarget is the target as the tools get it.
 func (v *osintView) toolTarget() string {
-	if v.kind == osint.KindPhoto {
+	if v.kind == osint.KindPhoto || v.kind == osint.KindFile {
 		return v.local
 	}
 	return v.target
@@ -761,4 +831,15 @@ func osintToolSite(host string) bool {
 		}
 	}
 	return false
+}
+
+// fileExt tells a name that ends like a file ("readme.txt"), not like a
+// host ("example.com").
+func fileExt(name string) bool {
+	ext := strings.ToLower(filepath.Ext(name))
+	switch ext {
+	case "", ".com", ".net", ".org", ".ru", ".io", ".de", ".uk", ".info", ".app", ".dev", ".me":
+		return false
+	}
+	return mime.TypeByExtension(ext) != "" || len(ext) <= 4
 }

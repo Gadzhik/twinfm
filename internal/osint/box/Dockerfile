@@ -1,7 +1,7 @@
 # TwinFM's OSINT toolbox: the command-line OSINT programs in one image,
 # each in its own Python environment with the Python it needs (uv fetches
 # it), so that their libraries do not clash.
-# Built by TwinFM (OSINT panel → Build the toolbox) as twinfm-osint:1.
+# Built by TwinFM (OSINT panel → Build the toolbox) as twinfm-osint:2.
 FROM debian:trixie-slim
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
@@ -32,9 +32,24 @@ RUN git clone --depth 1 https://github.com/lanmaster53/recon-ng /opt/recon-ng \
  && printf '#!/bin/sh\ncd /opt/recon-ng && exec /opt/recon-ng/venv/bin/python recon-ng "$@"\n' > /usr/local/bin/recon-ng \
  && chmod +x /usr/local/bin/recon-ng
 
+# holehe: on which sites an e-mail address is registered (it does not
+# write to the address; -NP skips the password-recovery checks)
+RUN uv tool install --python 3.12 holehe
+
+# PhoneInfoga: a phone number's numbering plan and where search engines
+# find it; the release binary, its checksum checked
+ARG TARGETARCH
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
+ && case "${TARGETARCH:-amd64}" in arm64) a=arm64 ;; *) a=x86_64 ;; esac \
+ && cd /tmp && base=https://github.com/sundowndev/phoneinfoga/releases/download/v2.11.0 \
+ && curl -fsSLO "$base/phoneinfoga_Linux_$a.tar.gz" && curl -fsSLO "$base/phoneinfoga_checksums.txt" \
+ && grep " phoneinfoga_Linux_$a.tar.gz\$" phoneinfoga_checksums.txt | sha256sum -c - \
+ && tar -xzf "phoneinfoga_Linux_$a.tar.gz" -C /usr/local/bin phoneinfoga \
+ && rm -f phoneinfoga_*
+
 # a check that every program starts
 RUN exiftool -ver && sherlock --version && maigret --version && theHarvester -h > /dev/null \
- && spiderfoot -h > /dev/null && recon-ng --version
+ && spiderfoot -h > /dev/null && recon-ng --version && holehe -h > /dev/null && phoneinfoga version
 
-LABEL io.twinfm.osint="1"
+LABEL io.twinfm.osint="2"
 WORKDIR /data
