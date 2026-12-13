@@ -40,6 +40,7 @@ Method:
 - For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
 - A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
 - A file, a hash, a crypto or MAC address: the hashes, the address type and checksum, and the MAC's bits are read offline. Antivirus verdicts, sandbox reports, balances, transactions and the maker are only on the sites listed: until the user opens them there are none in the material. Who owns a crypto address is not on the network.
+- Network programs (ping, traceroute, dig, nslookup, host, whois) only read what is public. Nmap actively scans the host: suggest it only for a host the user says is theirs or that they may test.
 - Search engine queries (dorks): the ready ones are listed; you may write others with Google's operators (site:, filetype:, inurl:, intitle:, ext:, intext:, OR). A query is not a result: say what it may find, never what it found.
 - Suggest next steps with the tools below, the installed ones first, with the exact command or what to open; for a map search write an Overpass QL query in an "overpass" code block.
 
@@ -271,7 +272,14 @@ func (v *osintView) lookup() {
 	v.showTools() // the target's tools at once, not the last one's
 	ctx := v.ctx
 	go func() {
-		r := osint.Lookup(ctx, k, t)
+		r := osint.LookupEach(ctx, k, t, func(part *osint.Report) {
+			md := part.Markdown()
+			uiDo(func() {
+				if ctx.Err() == nil && v.target == t && v.status.Text != "" {
+					v.setReport(md + "\n…")
+				}
+			})
+		})
 		uiDo(func() {
 			if ctx.Err() != nil || v.target != t {
 				return

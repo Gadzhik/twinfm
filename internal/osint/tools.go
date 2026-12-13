@@ -105,6 +105,9 @@ type Tool struct {
 	// console: an interactive program, started without a target, only in
 	// the terminal
 	console bool
+	// argsFor, when set, gives the arguments by the program found (its
+	// name without .exe) and the target's kind
+	argsFor func(bin string, k Kind) []string
 	// link is the site's page about a target ("" when it has none for it)
 	link func(k Kind, target string) string
 }
@@ -271,7 +274,7 @@ func (t Tool) Argv(target, dir string) (argv []string, ok bool) {
 	}
 	fill := func(tg string) []string {
 		var a []string
-		for _, x := range t.args {
+		for _, x := range t.argsOf(t.Bin(), tg) {
 			if x == "%s" {
 				a = append(a, tg)
 			} else {

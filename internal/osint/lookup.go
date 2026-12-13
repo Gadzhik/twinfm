@@ -90,6 +90,14 @@ func getJSON(ctx context.Context, u string, v any) error {
 // Lookup runs the lookups for a domain, an e-mail's domain or an IP
 // address, at the same time; each that fails says so in its section.
 func Lookup(ctx context.Context, kind Kind, target string) *Report {
+	return LookupEach(ctx, kind, target, nil)
+}
+
+// LookupEach is Lookup that calls each, when it is not nil, with the
+// report so far every time a section is done: a slow service (crt.sh can
+// take its whole timeout) does not hold back the others. The sections
+// keep their order; the last call has them all.
+func LookupEach(ctx context.Context, kind Kind, target string, each func(*Report)) *Report {
 	r := &Report{Kind: kind, Target: target}
 	var jobs []func() Section
 	switch kind {
@@ -127,10 +135,27 @@ func Lookup(ctx context.Context, kind Kind, target string) *Report {
 		}
 	}
 	r.Sections = make([]Section, len(jobs))
+	done := make([]bool, len(jobs))
+	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for i, j := range jobs {
 		wg.Add(1)
-		go func() { defer wg.Done(); r.Sections[i] = j() }()
+		go func() {
+			defer wg.Done()
+			s := j()
+			mu.Lock()
+			defer mu.Unlock()
+			r.Sections[i], done[i] = s, true
+			if each != nil {
+				part := &Report{Kind: kind, Target: target}
+				for k, d := range done {
+					if d {
+						part.Sections = append(part.Sections, r.Sections[k])
+					}
+				}
+				each(part)
+			}
+		}()
 	}
 	wg.Wait()
 	return r

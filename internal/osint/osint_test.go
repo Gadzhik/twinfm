@@ -402,3 +402,91 @@ func TestWebsite(t *testing.T) {
 		}
 	}
 }
+
+// The report grows section by section; a slow service holds back nothing.
+func TestLookupEach(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/192.0.2.10" { // InternetDB is slow
+			<-release
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	defer close(release)
+	oldR, oldI, oldS := RDAPBase, InternetDBBase, RIPEStatBase
+	defer func() { RDAPBase, InternetDBBase, RIPEStatBase = oldR, oldI, oldS }()
+	RDAPBase, InternetDBBase, RIPEStatBase = srv.URL, srv.URL, srv.URL
+	got := make(chan int, 10)
+	go LookupEach(context.Background(), KindIP, "192.0.2.10", func(p *Report) { got <- len(p.Sections) })
+	for want := 1; want <= 3; want++ {
+		select {
+		case n := <-got:
+			if n != want {
+				t.Fatalf("%d sections, want %d", n, want)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("the slow service held back section %d", want)
+		}
+	}
+}
+
+// The network programs: arguments by the program found, the kind of
+// target and the system.
+func TestNetTools(t *testing.T) {
+	old := lookPath
+	defer func() { lookPath = old }()
+	have := map[string]bool{}
+	lookPath = func(n string) (string, error) {
+		if have[n] {
+			return "/usr/bin/" + n, nil
+		}
+		return "", errors.New("no")
+	}
+	cmd := func(id, target string) string {
+		tl, ok := ByID(id)
+		if !ok {
+			t.Fatalf("no %s", id)
+		}
+		return tl.Command(target)
+	}
+	have["tracepath"] = true
+	if c := cmd("traceroute", "example.com"); c != "tracepath example.com" {
+		t.Error(c)
+	}
+	have["mtr"], have["traceroute"] = true, true
+	if c := cmd("traceroute", "192.0.2.1"); c != "traceroute 192.0.2.1" {
+		t.Error(c)
+	}
+	have["traceroute"], have["tracepath"] = false, false
+	if c := cmd("traceroute", "192.0.2.1"); c != "mtr -r -w -c 3 192.0.2.1" {
+		t.Error(c)
+	}
+	have["dig"] = true
+	if c := cmd("dig", "192.0.2.1"); c != "dig '+noall' '+answer' -x 192.0.2.1" {
+		t.Error(c)
+	}
+	if c := cmd("dig", "example.com"); c != "dig '+noall' '+answer' example.com A example.com AAAA example.com MX example.com NS example.com TXT example.com SOA example.com CAA" {
+		t.Error(c)
+	}
+	if c := cmd("nmap", "example.com"); c != "" {
+		t.Errorf("nmap is not installed: %q", c)
+	}
+	var win []Tool = netTools("windows")
+	for _, tl := range win {
+		switch tl.ID {
+		case "ping":
+			if strings.Join(tl.args, " ") != "-n 4 %s" {
+				t.Error(tl.args)
+			}
+		case "traceroute":
+			if tl.Bins[0] != "tracert" || strings.Join(tl.argsOf(`C:\Windows\System32\TRACERT.EXE`, "example.com"), " ") != "-d %s" {
+				t.Error(tl.Bins)
+			}
+		}
+	}
+	tools := For(KindIP)
+	if len(tools) < 10 || tools[0].Bins == nil {
+		t.Error("catalogue order")
+	}
+}
