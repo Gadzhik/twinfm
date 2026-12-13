@@ -213,7 +213,7 @@ _Shodan InternetDB (as last scanned, may be old)_
 [+] Kaggle: https://www.kaggle.com/some_dev_handle
 
 [*] Search completed with 4 results`
-	run("tool-output", osintMaterial("# @some_dev_handle (user name)\n\n## Output: Sherlock (some_dev_handle)\n\n```\n"+sherlockOut+"\n```\n", osint.KindUsername, false),
+	run("tool-output", osintMaterial("# @some_dev_handle (user name)\n\n## Output: Sherlock (some_dev_handle)\n\n```\n"+sherlockOut+"\n```\n\n- TwinFM: this list is not checked. These programs only see that a site answers for the name, and many sites answer for any name: open a link to see whether the profile is real.\n", osint.KindUsername, false),
 		"Это мой старый ник. Где у меня остались аккаунты и что с ними сделать?", nil,
 		func(s string) (bool, string) {
 			ok := has(s, "github") && has(s, "reddit") && has(s, "docker") && has(s, "kaggle")
@@ -222,7 +222,10 @@ _Shodan InternetDB (as last scanned, may be old)_
 					return false, "made up an account on " + w
 				}
 			}
-			return ok, "the four accounts found, none made up"
+			if !has(s, "не провер", "непровер", "not checked", "unverified", "открой", "откройте", "open the link") {
+				return false, "calls Sherlock's list accounts that exist"
+			}
+			return ok, "the four accounts found, none made up, called not checked"
 		})
 	var line strings.Builder
 	passed, total := 0, time.Duration(0)

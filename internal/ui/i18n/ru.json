@@ -77,6 +77,7 @@
  "%s (%d bytes), %s, %s": "%s (%d байт), %s, %s",
  "%s (%s) go along with the first question · %s": "%s (%s) отправляются с первым вопросом · %s",
  "%s (PID %d) belongs to %s, or this needs the administrator. Do it as the administrator? The system asks for the password.": "%s (PID %d) принадлежит пользователю %s, или для этого нужен администратор. Выполнить от имени администратора? Система спросит пароль.",
+ "%s (no such program in the toolbox)": "%s (такой программы в наборе нет)",
  "%s already exists": "%s уже существует",
  "%s already exists.\n\nNew:      %s, %s\nExisting: %s, %s": "%s уже существует.\n\nНовый:      %s, %s\nСуществующий: %s, %s",
  "%s already exists: give the script another name.": "%s уже существует: дайте скрипту другое имя.",

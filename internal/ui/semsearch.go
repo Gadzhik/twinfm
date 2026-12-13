@@ -34,8 +34,8 @@ type semView struct {
 	qpre   string
 	ready  bool
 	hits   []semindex.Hit
-	sel    int    // the marked hit: Enter shows it; -1 none
-	asked  string // the query the hits answer
+	sel    int      // the marked hit: Enter shows it; -1 none
+	asked  string   // the query the hits answer
 	words  []string // the question's words, to light up in the snippets
 	ctx    context.Context
 	cancel context.CancelFunc

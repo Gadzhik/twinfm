@@ -32,7 +32,8 @@ const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. 
 Method:
 - Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB). A guess says what it rests on and how sure it is (likely, possible, unlikely).
 - Never invent anything. Every name, account, profile link, address, e-mail, phone, port, date and place you state must be in the material word for word, and say where it is from (which tool's output or lookup). Never write what a search "would probably" find, never give example accounts or sample profiles. If a search has not been run yet, say so plainly and name the tool and exact command that searches; if a tool found nothing, say it found nothing.
-- Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret find accounts by the same user name; a match can belong to another person with that name, so call them "accounts with this user name", not proof that they are the same person, unless the profiles themselves link to each other.
+- Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret only check that a site answers for the name: many sites answer for any name, so their lists hold false positives. Call each "reported by Sherlock, not checked", never an account that exists, and say to open the links to check; a real account can still belong to another person with the same name.
+- Commands: give only the commands listed under the tools, with their programs; never make up a program, an option or a container command. For a web site, give its link.
 - Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
 - For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
 - Suggest next steps with the tools below, the installed ones first, with the exact command or what to open; for a map search write an Overpass QL query in an "overpass" code block.
@@ -494,6 +495,9 @@ func (v *osintView) runToolThen(t osint.Tool, target string, then func()) {
 			}
 			if out != "" {
 				b.WriteString("\n```\n" + strings.ReplaceAll(out, "```", "` ` `") + "\n```\n")
+				if t.ID == "sherlock" || t.ID == "maigret" {
+					b.WriteString("\n- TwinFM: this list is not checked. These programs only see that a site answers for the name, and many sites answer for any name: open a link to see whether the profile is real.\n")
+				}
 			}
 			v.setReport(v.text + b.String())
 			v.status.SetText(fmt.Sprintf(tr("%s is done: its output is in the report."), t.Name))
@@ -698,7 +702,28 @@ func notInMaterial(answer, material, target string) []string {
 	for _, m := range factHandle.FindAllStringSubmatch(factEmailRe.ReplaceAllString(answerNoURL, " "), -1) {
 		add("@"+m[1], m[1])
 	}
+	// a program run from the toolbox that the toolbox does not have
+	for _, m := range boxProgRe.FindAllStringSubmatch(answer, -1) {
+		if !boxProgram(m[1]) && !seen[m[1]] {
+			seen[m[1]] = true
+			out = append(out, fmt.Sprintf(tr("%s (no such program in the toolbox)"), osint.BoxImage+" "+m[1]))
+		}
+	}
 	return out
+}
+
+var boxProgRe = regexp.MustCompile(regexp.QuoteMeta(osint.BoxImage) + `\s+([A-Za-z][\w.-]*)`)
+
+// boxProgram tells a program of the OSINT toolbox.
+func boxProgram(name string) bool {
+	for _, t := range osint.Tools {
+		for _, b := range t.Bins {
+			if strings.EqualFold(b, name) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // osintToolSite tells a tool's web site (a link to it is advice, not a
