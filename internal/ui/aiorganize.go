@@ -140,13 +140,26 @@ func orgListing(f vfs.FS, dir string) (string, map[string]bool, error) {
 	return sb.String(), have, nil
 }
 
+// orgNoTrashNote tells the model when the folder has no trash (a server,
+// a cloud, a system drive such as /tmp), so that it proposes no "trash"
+// that would only be skipped.
+func orgNoTrashNote(f vfs.FS, dir string) string {
+	lp, local := f.(vfs.LocalPather)
+	if local {
+		if _, no := platform.NoTrash(lp.LocalPath(dir)); !no {
+			return ""
+		}
+	}
+	return "\nThis folder has no trash (it is on a server, in a cloud or on a system drive): never use the trash operation. If the task asks to delete files, move them into a new folder named \"To delete\" (in the task's language) instead, and say in note that deleting them is left to the user.\n"
+}
+
 func (a *App) askOrganize(f vfs.FS, dir, task string) {
 	a.runQuick(tr("Reading…"), func() (func(), error) {
 		listing, have, err := orgListing(f, dir)
 		if err != nil {
 			return nil, err
 		}
-		req := "Today's date: " + todayISO() + "\nFolder listing (path, size in bytes, modified):\n" + listing + "\nTask: " + task + "\n\n" + textLang(task)
+		req := "Today's date: " + todayISO() + "\nFolder listing (path, size in bytes, modified):\n" + listing + orgNoTrashNote(f, dir) + "\nTask: " + task + "\n\n" + textLang(task)
 		return func() {
 			a.withAI(tr("your task and the folder's listing (names, sizes, dates)"), len(req), func(c *ai.Client) {
 				a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {

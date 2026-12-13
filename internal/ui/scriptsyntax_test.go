@@ -169,3 +169,17 @@ func TestScriptFix(t *testing.T) {
 		t.Errorf("request:\n%s", m)
 	}
 }
+
+// The organize request says when there is no trash: on a server (or a
+// system drive) the model is told to move into a folder instead.
+func TestOrgNoTrashNote(t *testing.T) {
+	dir := t.TempDir()
+	a := duApp(t, dir)
+	if n := orgNoTrashNote(runnerFS{a.local}, dir); !strings.Contains(n, "no trash") {
+		t.Errorf("server: %q", n)
+	}
+	home, _ := os.UserHomeDir()
+	if n := orgNoTrashNote(a.local, home); n != "" {
+		t.Errorf("home folder: %q", n)
+	}
+}
