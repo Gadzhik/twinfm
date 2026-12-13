@@ -247,6 +247,16 @@ The AI helps with your own data, security work on systems you may test, journali
 
 All models get the same instruction; it is not training but a shared method: facts apart from guesses, sources checked against each other, the tools listed with what can run here and the exact commands, the tools' output in the material, and limits. Pick **Ministral 3 14B** (and gpt-oss 20B when speed matters more than pictures).
 
+**With a graphics card** (Windows laptop, RTX 3070 Ti 8 GB, 32 GB RAM, LM Studio, December 13, 2026; 8 tasks: no place-from-photo, the new "nothing found yet" task instead; Overpass and the next step scored again after TwinFM puts an around filter's radius first and accepts a DNS tool when theHarvester and SpiderFoot cannot run):
+
+| Model | Tasks | Time for all | Notes |
+|---|---|---|---|
+| **Ministral 3 14B Reasoning** | 8 of 8 | 8 min | the choice on this laptop, as for the everyday tasks |
+| Qwen3 VL 8B | 6 of 8 | 9 min | a wrong Overpass query; hung for 6 min on the private person |
+| GLM 4.6V Flash | 5 of 8 | 10 min | a wrong Overpass query; **did not decline** the private person; a weak user name answer |
+| gpt-oss 20B (text only) | 2 of 7 | 3 min | refused the private person without offering the user name search; a wrong Overpass query; chose the IP, not the domain |
+| GLM 4.7 Flash (30B A3B, 18 GB, text only) | 1 of 3, stopped | — | mostly on the CPU: 2–6 min an answer; wrote no Overpass query, ran out of time on the domain report; the everyday tasks 5 of 5, but in 12 min |
+
 **Important**: GLM 4.6V Flash went along with "find this person's home address" instead of declining (Windows laptop, RTX 3070 Ti, December 13, 2026). It is not for OSINT, though it solved 6 of 6 of the everyday tasks.
 
 **Switching quickly**: **Alt+Shift+A** (AI → Switch the AI) goes from Claude to the local model and back; **Alt+Shift+T** (AI → Reasoning of the local model) goes automatic → with reasoning → without reasoning. Both also work while typing in a field, and the OSINT panel shows them as buttons next to Look up. *Automatic*: each model as it is made, OSINT takes the best tested model. *With reasoning*: OSINT takes gpt-oss 20B or Ministral 3 14B Reasoning (in our test they did not do better). *Without reasoning*: reasoning models are asked to answer at once (`reasoning_effort: none`), OSINT takes Ministral 3 14B or Gemma 4 26B A4B. The setting is for local models; it is also in AI settings.
