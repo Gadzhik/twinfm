@@ -490,3 +490,19 @@ func TestNetTools(t *testing.T) {
 		t.Error("catalogue order")
 	}
 }
+
+// The t.me link only for a name Telegram allows.
+func TestTelegramLink(t *testing.T) {
+	tg, ok := ByID("telegram")
+	if !ok {
+		t.Fatal("no telegram")
+	}
+	if u := tg.LinkFor(KindUsername, "some_dev"); u != "https://t.me/some_dev" || !tg.Covers(KindUsername, "some_dev") {
+		t.Error(u)
+	}
+	for _, bad := range []string{"abc", "john.doe", "_name1", "name_", "1name"} {
+		if tg.Covers(KindUsername, bad) {
+			t.Errorf("%q is no Telegram name", bad)
+		}
+	}
+}

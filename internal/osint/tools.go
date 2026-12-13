@@ -126,7 +126,7 @@ func (t Tool) LinkFor(k Kind, target string) string {
 // Covers tells whether t is of use for this target: a phone site that
 // knows only some countries is not, for a number of another.
 func (t Tool) Covers(k Kind, target string) bool {
-	if (k == KindPhone || k == KindCrypto) && t.link != nil && target != "" {
+	if (k == KindPhone || k == KindCrypto || k == KindUsername) && t.link != nil && target != "" {
 		return t.link(k, target) != ""
 	}
 	return true

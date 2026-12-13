@@ -64,6 +64,8 @@ func Dorks(k Kind, target string) []Dork {
 			{"Pages with the user name", q(t), true},
 			{"Profile pages with it in the address", "inurl:" + t, false},
 			{"On forums and code hosts", q(t) + " (site:reddit.com OR site:github.com OR site:gitlab.com OR site:stackoverflow.com OR site:habr.com)", false},
+			{"On social networks", q(t) + " (site:vk.com OR site:x.com OR site:instagram.com OR site:tiktok.com OR site:youtube.com OR site:facebook.com OR site:linkedin.com)", false},
+			{"Mentions in Telegram channels and their web copies", q("@"+t) + " (site:t.me OR site:tgstat.ru OR site:telemetr.io)", false},
 		}
 	case KindPhone:
 		if e := E164(t); e != "" {

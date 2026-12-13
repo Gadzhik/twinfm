@@ -209,6 +209,13 @@ var moreSites = []Tool{
 		}),
 	site("securitytrails", "SecurityTrails", "the history of the domain's DNS records (type it there)", "https://securitytrails.com", []Kind{KindDomain}, nil),
 	site("hibp", "Have I Been Pwned", "in which known data breaches an e-mail address was (type it there)", "https://haveibeenpwned.com", []Kind{KindEmail}, nil),
+	site("telegram", "Telegram (t.me)", "the public page of a Telegram user, channel or group with this name: its title, description and, for a channel, the latest posts; a name nobody has gets a plain \"Contact\" page", "https://t.me",
+		[]Kind{KindUsername}, func(s string) string {
+			if !telegramRe.MatchString(s) {
+				return "" // Telegram's names: 5-32 letters, digits and _
+			}
+			return "https://t.me/" + s
+		}),
 	site("whatsmyname", "WhatsMyName", "accounts with a user name on 600+ sites, in the browser", "https://whatsmyname.app",
 		[]Kind{KindUsername}, func(s string) string { return "https://whatsmyname.app/?q=" + url.QueryEscape(s) }),
 	site("hybrid", "Hybrid Analysis", "reports of a file run in a sandbox, by its hash", "https://www.hybrid-analysis.com",
@@ -245,3 +252,5 @@ func virusTotalLink(k Kind, s string) string {
 	}
 	return ""
 }
+
+var telegramRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{3,30}[A-Za-z0-9]$`)
