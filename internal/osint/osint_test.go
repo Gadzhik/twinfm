@@ -3,6 +3,7 @@ package osint
 import (
 	"context"
 	"errors"
+	"fmt"
 	"golang.org/x/net/idna"
 	"net/http"
 	"net/http/httptest"
@@ -379,7 +380,10 @@ func TestWebsite(t *testing.T) {
 			w.Header().Set("Server", "nginx/1.25")
 			w.Header().Set("X-Powered-By", "PHP/8.3")
 			w.Header().Set("Strict-Transport-Security", "max-age=1")
-			w.Write([]byte(`<html><head><title> Example &amp; Co </title><meta name="generator" content="WordPress 6.7"></head></html>`))
+			w.Write([]byte(`<html><head><title> Example &amp; Co </title><meta name="generator" content="WordPress 6.7"><link rel="icon" href="/fav.png"></head><script>gtag('config', 'G-AB12CD34EF')</script></html>`))
+		case "/fav.png":
+			w.Header().Set("Content-Type", "image/png")
+			w.Write([]byte("\x89PNG fake icon"))
 		case "/robots.txt":
 			w.Header().Set("Content-Type", "text/plain")
 			w.Write([]byte("User-agent: *\nDisallow: /admin/\nDisallow: /backup/\n"))
@@ -403,7 +407,9 @@ func TestWebsite(t *testing.T) {
 	text := sectionText(Website(context.Background(), "example.com"))
 	for _, w := range []string{"HTTPS: ", "Redirect: " + plain.URL + " → 301 → " + tlsSrv.URL + "/", "Answer: 200 OK", "Title: Example & Co", "Server: nginx/1.25", "X-Powered-By: PHP/8.3",
 		"Made with (meta generator): WordPress 6.7", "Protective headers sent: Strict-Transport-Security", "Protective headers missing: Content-Security-Policy",
-		"Certificate: for ", "does NOT check out", "robots.txt: 2 closed paths: /admin/ /backup/", "security.txt: none"} {
+		"Certificate: for ", "does NOT check out", "robots.txt: 2 closed paths: /admin/ /backup/", "security.txt: none",
+		"Tracking ids: G-AB12CD34EF ([PublicWWW](https://publicwww.com/websites/%22G-AB12CD34EF%22/))",
+		"Favicon: " + tlsSrv.URL + "/fav.png, Shodan hash " + fmt.Sprint(FaviconHash([]byte("\x89PNG fake icon"))) + " ([Shodan](https://www.shodan.io/search?query=http.favicon.hash%3A"} {
 		if !strings.Contains(text, w) {
 			t.Errorf("no %q in\n%s", w, text)
 		}

@@ -242,6 +242,13 @@ func websiteSection(ctx context.Context, d string) Section {
 	if m := generatorRe.FindSubmatch(body); m != nil {
 		add("Made with (meta generator): %s", trimTo(string(m[1]), 120))
 	}
+	if ids := TrackingIDs(body); len(ids) > 0 {
+		var ps []string
+		for _, id := range ids {
+			ps = append(ps, fmt.Sprintf("%s ([PublicWWW](%s))", id, TrackingSearch(id)))
+		}
+		add("Tracking ids: %s", strings.Join(ps, ", "))
+	}
 	var have, miss []string
 	for _, h := range securityHeaders {
 		if resp.Header.Get(h) != "" {
@@ -258,6 +265,12 @@ func websiteSection(ctx context.Context, d string) Section {
 	}
 	if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 {
 		sec.Lines = append(sec.Lines, certLines(resp.TLS.PeerCertificates[0], resp.TLS.PeerCertificates, hostOf(u))...)
+	}
+	if pageURL, err := url.Parse(u); err == nil {
+		fu := FaviconURL(body, pageURL)
+		if r, b, err := get(fu); err == nil && r.StatusCode == 200 && len(b) > 0 && !strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "html") {
+			add("Favicon: %s, %s", fu, FaviconSearches(b))
+		}
 	}
 	base, _ := url.Parse(u)
 	base.Path, base.RawQuery, base.Fragment = "", "", ""
