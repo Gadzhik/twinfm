@@ -193,3 +193,59 @@ func TestLooked(t *testing.T) {
 		t.Errorf("Looked:\n%s", got)
 	}
 }
+
+func TestVBoxStates(t *testing.T) {
+	vs := ParseVBox("\"lab\" {aaaa-1}\n\"lab\" {bbbb-2}\n", "\"lab\" {bbbb-2}\n")
+	if len(vs) != 2 || vs[0].ID != "aaaa-1" || vs[0].Running() || !vs[1].Running() || vs[0].Key() == vs[1].Key() {
+		t.Fatalf("two machines of one name: %+v", vs)
+	}
+	info := "name=\"lab\"\nUUID=\"aaaa-1\"\nostype=\"Ubuntu (64-bit)\"\nmemory=2048\nVMState=\"saved\"\nVMStateChangeTime=\"2026-12-13T09:00:00.000000000\"\n"
+	v := ParseVBoxInfo(info, vs[0])
+	if v.State != "Saved" || v.Info != "2048 MB · Ubuntu (64-bit)" {
+		t.Errorf("%+v", v)
+	}
+	for st, want := range map[string]string{"poweroff": "Stopped", "paused": "Paused", "aborted": "Aborted", "running": "Running", "aborted-saved": "Saved"} {
+		if got := ParseVBoxInfo("VMState=\""+st+"\"\n", VM{}).State; got != want {
+			t.Errorf("%s: %s", st, got)
+		}
+	}
+
+	var got []string
+	old, oldHave := Runner, Have
+	defer func() { Runner, Have = old, oldHave }()
+	Have = func(name string) bool { return name == "VBoxManage" }
+	Runner = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		got = append(got, strings.Join(args, " "))
+		switch {
+		case args[0] == "list" && args[1] == "vms":
+			return []byte("\"lab\" {aaaa-1}\n"), nil
+		case args[0] == "list":
+			return nil, nil
+		case args[0] == "showvminfo":
+			return []byte("VMState=\"paused\"\nmemory=1024\n"), nil
+		case args[0] == "startvm":
+			return nil, errors.New("VBoxManage: error: VirtualBox can't operate in VMX root mode. Please disable the KVM kernel extension, recompile your kernel and reboot (VERR_VMX_IN_VMX_ROOT_MODE)")
+		}
+		return nil, nil
+	}
+	ctx := context.Background()
+	list, _ := List(ctx)
+	if len(list) != 1 || list[0].State != "Paused" || list[0].ID != "aaaa-1" {
+		t.Fatalf("%+v", list)
+	}
+	got = nil
+	_ = Do(ctx, list[0], "start") // paused: resume
+	_ = Do(ctx, list[0], "stop")  // paused: resume, then the power button
+	if strings.Join(got, "|") != "controlvm aaaa-1 resume|controlvm aaaa-1 resume|controlvm aaaa-1 acpipowerbutton" {
+		t.Errorf("%q", got)
+	}
+	if err := Do(ctx, VM{Kind: VBox, Name: "x", ID: "c", State: "Saved"}, "stop"); !errors.Is(err, ErrVBoxSaved) {
+		t.Errorf("stop a saved one: %v", err)
+	}
+	if err := Do(ctx, VM{Kind: VBox, Name: "x", ID: "c", State: "Stopped"}, "start"); !errors.Is(err, ErrVBoxKVM) {
+		t.Errorf("KVM: %v", err)
+	}
+	if err := vboxErr(errors.New("Kernel driver not installed (rc=-1908)")); !errors.Is(err, ErrVBoxDriver) {
+		t.Errorf("driver: %v", err)
+	}
+}

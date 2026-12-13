@@ -41,10 +41,11 @@ type VM struct {
 	Info    string // WSL version, memory, uptime
 	Default bool   // the default WSL distribution
 	URI     string // libvirt: the connection (qemu:///system or qemu:///session)
+	ID      string // VirtualBox: the machine's UUID (names may repeat)
 }
 
 // Key tells the machine apart from others of the same name.
-func (v VM) Key() string { return v.Kind + "/" + v.URI + "/" + v.Name }
+func (v VM) Key() string { return v.Kind + "/" + v.URI + "/" + v.ID + "/" + v.Name }
 
 // Running tells whether it runs.
 func (v VM) Running() bool { return strings.EqualFold(v.State, "running") }
@@ -93,9 +94,8 @@ func List(ctx context.Context) (list []VM, errs map[string]error) {
 		}
 	}
 	if Have("VBoxManage") {
-		all, err := Runner(ctx, "VBoxManage", "list", "vms")
-		run, _ := Runner(ctx, "VBoxManage", "list", "runningvms")
-		add(VBox, ParseVBox(string(all), string(run)), err)
+		vs, err := listVBox(ctx)
+		add(VBox, vs, err)
 	}
 	if !windows && Have("virsh") {
 		vs, err := listLibvirt(ctx)
@@ -230,35 +230,114 @@ func ParseWSL(b []byte) []VM {
 	return out
 }
 
-// ParseVBox reads `VBoxManage list vms` and `list runningvms`.
+// ParseVBox reads `VBoxManage list vms` and `list runningvms`: lines
+// "name" {uuid}.
 func ParseVBox(all, running string) []VM {
-	name := func(line string) string {
+	parse := func(line string) (string, string) {
 		line = strings.TrimSpace(line)
 		if !strings.HasPrefix(line, `"`) {
-			return ""
+			return "", ""
 		}
 		if i := strings.LastIndex(line, `" {`); i > 0 {
-			return line[1:i]
+			return line[1:i], strings.TrimSuffix(line[i+3:], "}")
 		}
-		return ""
+		return "", ""
 	}
 	on := map[string]bool{}
 	for _, l := range strings.Split(running, "\n") {
-		if n := name(l); n != "" {
-			on[n] = true
+		if n, id := parse(l); n != "" {
+			on[id+"/"+n] = true
 		}
 	}
 	var out []VM
 	for _, l := range strings.Split(all, "\n") {
-		if n := name(l); n != "" {
+		if n, id := parse(l); n != "" {
 			st := "Stopped"
-			if on[n] {
+			if on[id+"/"+n] {
 				st = "Running"
 			}
-			out = append(out, VM{Kind: VBox, Name: n, State: st})
+			out = append(out, VM{Kind: VBox, Name: n, ID: id, State: st})
 		}
 	}
 	return out
+}
+
+// listVBox lists VirtualBox's machines with their state (saved and
+// paused too), memory and guest system from showvminfo.
+func listVBox(ctx context.Context) ([]VM, error) {
+	all, err := Runner(ctx, "VBoxManage", "list", "vms")
+	if err != nil {
+		return nil, vboxErr(err)
+	}
+	run, _ := Runner(ctx, "VBoxManage", "list", "runningvms")
+	vs := ParseVBox(string(all), string(run))
+	for i, v := range vs {
+		ref := v.ID
+		if ref == "" {
+			ref = v.Name
+		}
+		if b, err := Runner(ctx, "VBoxManage", "showvminfo", ref, "--machinereadable"); err == nil {
+			vs[i] = ParseVBoxInfo(string(b), v)
+		}
+	}
+	return vs, nil
+}
+
+// ParseVBoxInfo reads `VBoxManage showvminfo --machinereadable` (key=value
+// lines) into v: the state, the memory and the guest system.
+func ParseVBoxInfo(s string, v VM) VM {
+	kv := map[string]string{}
+	for _, l := range strings.Split(s, "\n") {
+		k, val, ok := strings.Cut(strings.TrimSpace(l), "=")
+		if ok {
+			kv[strings.Trim(k, `"`)] = strings.Trim(val, `"`)
+		}
+	}
+	switch st := kv["VMState"]; st {
+	case "":
+	case "poweroff":
+		v.State = "Stopped"
+	case "aborted":
+		v.State = "Aborted"
+	case "saved", "aborted-saved":
+		v.State = "Saved"
+	default: // running, paused, starting, saving…
+		v.State = strings.ToUpper(st[:1]) + st[1:]
+	}
+	var info []string
+	if m := kv["memory"]; m != "" {
+		info = append(info, m+" MB")
+	}
+	if o := kv["ostype"]; o != "" {
+		info = append(info, o)
+	}
+	v.Info = strings.Join(info, " · ")
+	return v
+}
+
+// ErrVBoxDriver and ErrVBoxKVM are VirtualBox failing to start a machine
+// on Linux: its kernel module is not loaded, or KVM (QEMU, libvirt) holds
+// the processor's virtualization.
+var (
+	ErrVBoxDriver = errors.New("VirtualBox's kernel driver is not loaded: sudo modprobe vboxdrv (it comes with the virtualbox-host-modules or virtualbox-host-dkms package; after a kernel update reboot or rebuild it)")
+	ErrVBoxKVM    = errors.New("KVM holds the processor's virtualization (QEMU, libvirt, GNOME Boxes): VirtualBox cannot start a machine at the same time; stop the KVM machines and unload kvm_intel or kvm_amd (sudo modprobe -r kvm_intel), or boot with kvm.enable_virt_at_load=0")
+	ErrVBoxSaved  = errors.New("the machine is saved: start it (Ctrl+S) to restore it, then stop it")
+)
+
+// vboxErr names VirtualBox's usual failures on Linux.
+func vboxErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	s := err.Error()
+	switch {
+	case strings.Contains(s, "VERR_VM_DRIVER_NOT_INSTALLED") || strings.Contains(s, "VERR_VM_DRIVER_NOT_ACCESSIBLE") ||
+		strings.Contains(s, "Kernel driver not installed") || strings.Contains(s, "vboxdrv"):
+		return fmt.Errorf("%w (%s)", ErrVBoxDriver, s)
+	case strings.Contains(s, "VERR_VMX_IN_VMX_ROOT_MODE") || strings.Contains(s, "VERR_SVM_IN_USE"):
+		return fmt.Errorf("%w (%s)", ErrVBoxKVM, s)
+	}
+	return err
 }
 
 // libvirt's connections: the system's machines (virt-manager's) and the
@@ -421,16 +500,33 @@ func Do(ctx context.Context, v VM, verb string) error {
 			return elevated(ctx, "Save-VM -Name "+n)
 		}
 	case VBox:
+		ref := v.ID
+		if ref == "" {
+			ref = v.Name
+		}
+		st := strings.ToLower(v.State)
 		switch verb {
 		case "start":
-			_, err := Runner(ctx, "VBoxManage", "startvm", v.Name, "--type", "gui")
-			return err
+			if st == "paused" {
+				_, err := Runner(ctx, "VBoxManage", "controlvm", ref, "resume")
+				return vboxErr(err)
+			}
+			_, err := Runner(ctx, "VBoxManage", "startvm", ref, "--type", "gui")
+			return vboxErr(err)
 		case "stop":
-			_, err := Runner(ctx, "VBoxManage", "controlvm", v.Name, "acpipowerbutton")
-			return err
+			if st == "saved" {
+				return ErrVBoxSaved
+			}
+			if st == "paused" { // a paused guest does not hear the power button
+				if _, err := Runner(ctx, "VBoxManage", "controlvm", ref, "resume"); err != nil {
+					return vboxErr(err)
+				}
+			}
+			_, err := Runner(ctx, "VBoxManage", "controlvm", ref, "acpipowerbutton")
+			return vboxErr(err)
 		case "save":
-			_, err := Runner(ctx, "VBoxManage", "controlvm", v.Name, "savestate")
-			return err
+			_, err := Runner(ctx, "VBoxManage", "controlvm", ref, "savestate")
+			return vboxErr(err)
 		}
 	case Incus, LXD:
 		switch verb {

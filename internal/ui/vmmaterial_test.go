@@ -29,3 +29,12 @@ func TestVMMaterial(t *testing.T) {
 		t.Error("none found with a machine")
 	}
 }
+
+func TestVMStateText(t *testing.T) {
+	if got := vmStateText("Running"); got != "Running" { // English: the state as it is, no "vmstate:"
+		t.Error(got)
+	}
+	if got := vmStateText("Weird"); got != "Weird" {
+		t.Error(got)
+	}
+}

@@ -101,7 +101,7 @@ func (a *App) showVMs() *vmView {
 			}
 			grid.Objects[0].(*widget.Label).SetText(name)
 			right.Objects[0].(*widget.Label).SetText(m.Kind)
-			right.Objects[1].(*widget.Label).SetText(m.State)
+			right.Objects[1].(*widget.Label).SetText(vmStateText(m.State))
 			right.Objects[2].(*widget.Label).SetText(m.Info)
 		})
 	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focusAfterTap(v.list) }
@@ -182,7 +182,7 @@ func (v *vmView) apply() {
 	f := strings.ToLower(v.filter)
 	v.items = v.items[:0:0]
 	for _, m := range v.all {
-		if f == "" || strings.Contains(strings.ToLower(m.Name+" "+m.Kind+" "+m.State), f) {
+		if f == "" || strings.Contains(strings.ToLower(m.Name+" "+m.Kind+" "+m.State+" "+vmStateText(m.State)), f) {
 			v.items = append(v.items, m)
 		}
 	}
@@ -282,7 +282,7 @@ func (v *vmView) do(verb string) {
 		uiDo(func() {
 			v.busy = ""
 			if err != nil && v.ctx.Err() == nil {
-				v.a.showError(err)
+				v.a.showError(errors.New(vmErrText(err)))
 			}
 			v.updateStatus()
 		})
@@ -466,6 +466,15 @@ func shellArg(s string) string {
 	return s
 }
 
+// vmStateText is a machine's state in the interface's language
+// ("vmstate:Running" in the catalog; the state itself when not there).
+func vmStateText(st string) string {
+	if t := tr("vmstate:" + st); t != "vmstate:"+st {
+		return t
+	}
+	return st
+}
+
 // vmErrText is err in the interface's language where it is one of vms'.
 func vmErrText(err error) string {
 	var parts []string
@@ -473,6 +482,12 @@ func vmErrText(err error) string {
 		switch {
 		case errors.Is(e, vms.ErrNotInLibvirtGroup):
 			parts = append(parts, tr("you are not in the libvirt group: the system's machines are listed read-only and starting or stopping them asks for the administrator's password (sudo usermod -aG libvirt $USER, then log in again, to manage them freely)"))
+		case errors.Is(e, vms.ErrVBoxDriver):
+			parts = append(parts, tr("VirtualBox's kernel driver is not loaded: sudo modprobe vboxdrv (it comes with the virtualbox-host-modules or virtualbox-host-dkms package; after a kernel update reboot or rebuild it)"))
+		case errors.Is(e, vms.ErrVBoxKVM):
+			parts = append(parts, tr("KVM holds the processor's virtualization (QEMU, libvirt, GNOME Boxes): VirtualBox cannot start a machine at the same time; stop the KVM machines and unload kvm_intel or kvm_amd (sudo modprobe -r kvm_intel), or boot with kvm.enable_virt_at_load=0"))
+		case errors.Is(e, vms.ErrVBoxSaved):
+			parts = append(parts, tr("the machine is saved: start it (Ctrl+S) to restore it, then stop it"))
 		case errors.Is(e, vms.ErrNeedsAdmin):
 			parts = append(parts, tr("machines are listed only for administrators and the Hyper-V Administrators group"))
 		default:
