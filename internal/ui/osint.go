@@ -154,6 +154,21 @@ func (a *App) showOSINT() {
 		b.Importance = widget.LowImportance
 		return b
 	}
+	aiBtn := low("", theme.ComputerIcon(), a.toggleAIProvider)
+	reasonBtn := low("", theme.MediaReplayIcon(), a.cycleReasoning)
+	showAI := func() {
+		if a.aiLocal() {
+			aiBtn.SetText(tr("Local model"))
+			reasonBtn.SetText(tr("Reasoning: ") + map[string]string{"": tr("auto"), "on": tr("on"), "off": tr("off")}[a.reasoning()])
+			reasonBtn.Show()
+		} else {
+			aiBtn.SetText("Claude")
+			reasonBtn.Hide()
+		}
+	}
+	showAI()
+	stopWatch := a.watchAI(showAI)
+	f.onClosed = func() { stopWatch(); v.stop() }
 	header, _ := docHeader(tr("OSINT: open sources"),
 		low(tr("Save"), theme.DocumentSaveIcon(), v.saveReport),
 		low(tr("E-mail headers"), theme.MailComposeIcon(), v.askHeaders),
@@ -178,7 +193,7 @@ func (a *App) showOSINT() {
 	v.tools = container.NewVBox()
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
-	top := container.NewVBox(header, container.NewBorder(nil, nil, nil, look, v.input), note)
+	top := container.NewVBox(header, container.NewBorder(nil, nil, nil, container.NewHBox(look, aiBtn, reasonBtn), v.input), note)
 	v.column = container.NewVBox(v.report, widget.NewSeparator(), v.tools)
 	body := container.NewVScroll(v.column)
 	f.SetContent(container.NewBorder(top, v.status, nil, nil, body))

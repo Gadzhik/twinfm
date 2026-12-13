@@ -114,6 +114,8 @@ func defaultActions() []Action {
 		{"osint", "OSINT: what open sources say about a photo, a domain, an IP, a phone number or a user name…", "AI", []string{"Alt+Shift+N"}, (*App).showOSINT},
 		{"mydata", "My data: a password in the leaks, photos that give away the place, removing your number…", "AI", []string{"Alt+Shift+Y"}, (*App).showMyData},
 		{"ai_settings", "AI settings (Claude or a local model)…", "AI", nil, func(a *App) { a.showAISettings(nil, nil) }},
+		{"ai_switch", "Switch the AI: Claude or the local model", "AI", []string{"Alt+Shift+A"}, (*App).toggleAIProvider},
+		{"ai_reasoning", "Reasoning of the local model: automatic, with, without", "AI", []string{"Alt+Shift+T"}, (*App).cycleReasoning},
 		// plugins
 		{"plugins", "Manage plugins…", "Plugins", nil, (*App).showPlugins},
 		{"plugins_reload", "Reload plugins", "Plugins", nil, (*App).reloadPlugins},
@@ -306,6 +308,13 @@ func (a *App) registerCanvasShortcuts() {
 		return
 	}
 	c := a.win.Canvas()
+	altShortcut = func(s fyne.Shortcut) bool {
+		if _, ok := a.bindings[normalizeKey(shortcutKey(s))]; !ok {
+			return false
+		}
+		a.canvasShortcut(s)
+		return true
+	}
 	for _, s := range []fyne.Shortcut{&fyne.ShortcutSelectAll{}, &fyne.ShortcutCopy{}, &fyne.ShortcutPaste{}, &fyne.ShortcutCut{},
 		// a dialog's main action (onCtrlEnter), when no entry has the keyboard
 		&desktop.CustomShortcut{KeyName: fyne.KeyReturn, Modifier: fyne.KeyModifierControl},

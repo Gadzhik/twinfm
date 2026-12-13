@@ -52,8 +52,17 @@ func (e *dlgEntry) TypedShortcut(s fyne.Shortcut) {
 			return
 		}
 	}
+	// an entry does nothing with Alt: the window's Alt+Shift+… commands
+	// (OSINT, My data, switching the AI) work while typing too
+	if cs, ok := s.(*desktop.CustomShortcut); ok && cs.Modifier&fyne.KeyModifierAlt != 0 && altShortcut != nil && altShortcut(s) {
+		return
+	}
 	e.Entry.TypedShortcut(s)
 }
+
+// altShortcut runs a bound window command with Alt from an entry; false
+// when nothing is bound to it. The App sets it.
+var altShortcut func(fyne.Shortcut) bool
 
 func newDlgEntry() *dlgEntry {
 	e := &dlgEntry{}

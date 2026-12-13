@@ -134,34 +134,53 @@ func pickLocal(list []ai.ModelInfo, kind string) string {
 // gpt-oss 20B all 6 text tasks. The reasoning Ministral and the 3B one did
 // worse and are not taken; nor are retrained copies (uncensored and the
 // like), which were not tested.
-var osintRanking = []struct {
-	parts  []string // the id contains one of these
-	vision bool
-}{
-	{[]string{"ministral-3-14b", "ministral-3:14b"}, true},
-	{[]string{"gemma-4-26b-a4b", "gemma4:26b"}, true},
-	{[]string{"gpt-oss-20b", "gpt-oss:20b"}, false},
+type osintModel struct {
+	parts       []string // the id contains one of these
+	vision      bool     // it sees pictures
+	reasoningID bool     // the reasoning build: its id says "reasoning" (others must not)
 }
 
-// bestOSINT is the best tested model for OSINT on the server, one that
-// sees pictures when vision is wanted; a loaded one of two copies first.
-func bestOSINT(list []ai.ModelInfo, vision bool) string {
+var (
+	osintMinistral   = osintModel{[]string{"ministral-3-14b", "ministral-3:14b"}, true, false}
+	osintGemma       = osintModel{[]string{"gemma-4-26b-a4b", "gemma4:26b"}, true, false}
+	osintGPTOSS      = osintModel{[]string{"gpt-oss-20b", "gpt-oss:20b"}, false, false} // it always reasons
+	osintMinistralRe = osintModel{[]string{"ministral-3-14b-reasoning"}, true, true}
+)
+
+// osintRanking is the order for a reasoning mode: automatic takes the
+// best results (8 of 8, 8 of 8, 6 of 6); "on" the reasoning models
+// (gpt-oss 20B 6 of 6 text tasks, Ministral 3 14B Reasoning 6 of 8);
+// "off" those that answer at once.
+func osintRanking(mode string) []osintModel {
+	switch mode {
+	case "on":
+		return []osintModel{osintGPTOSS, osintMinistralRe}
+	case "off":
+		return []osintModel{osintMinistral, osintGemma}
+	}
+	return []osintModel{osintMinistral, osintGemma, osintGPTOSS}
+}
+
+// bestOSINT is the best tested model for OSINT on the server for the
+// reasoning mode, one that sees pictures when vision is wanted; a loaded
+// one of two copies first.
+func bestOSINT(list []ai.ModelInfo, vision bool, mode string) string {
 	untested := func(id string) bool {
-		for _, w := range []string{"reasoning", "uncensored", "heretic", "abliterated"} {
+		for _, w := range []string{"uncensored", "heretic", "abliterated"} {
 			if strings.Contains(id, w) {
 				return true
 			}
 		}
 		return false
 	}
-	for _, r := range osintRanking {
+	for _, r := range osintRanking(mode) {
 		if vision && !r.vision {
 			continue
 		}
 		best := ""
 		for _, m := range list {
 			id := strings.ToLower(m.ID)
-			if untested(id) || (vision && m.Kind != "vlm") || m.Kind == "embeddings" {
+			if untested(id) || (vision && m.Kind != "vlm") || m.Kind == "embeddings" || strings.Contains(id, "reasoning") != r.reasoningID {
 				continue
 			}
 			for _, p := range r.parts {
@@ -189,7 +208,7 @@ func (a *App) localModel(kind string) string {
 			}
 		}
 		localModels.Lock()
-		best := bestOSINT(localModels.list, vision)
+		best := bestOSINT(localModels.list, vision, a.reasoning())
 		localModels.Unlock()
 		if best != "" {
 			return best
@@ -236,7 +255,7 @@ func (a *App) aiClientFor(kind string) *ai.Client {
 		}
 	}
 	c := ai.NewLocal(ai.LocalConfig{URL: a.aiLocalURL(), Model: model, Key: aiLocalKey(), Context: ctxLen})
-	c.SetNoThinking(a.cfg.AILocalNoThink)
+	c.SetNoThinking(a.reasoning() == "off")
 	thinking := fmt.Sprintf(tr("%s is thinking…"), c.Name())
 	c.OnThinking = func() { uiDo(func() { a.setStatusNote(thinking) }) }
 	c.OnDone = func() { uiDo(func() { a.clearStatusNote(thinking) }) }
@@ -490,8 +509,15 @@ func (a *App) showAISettings(then, cancelled func()) {
 		ctxE.SetText(strconv.Itoa(a.cfg.AILocalContext))
 	}
 	ctxE.SetPlaceHolder(tr("as the server loaded the model"))
-	noThink := widget.NewCheck(tr("Answer without thinking first: many times faster on a computer without a graphics card (models that always think are not affected)"), nil)
-	noThink.SetChecked(a.cfg.AILocalNoThink)
+	var reasonNames []string
+	for _, r := range reasoningModes {
+		reasonNames = append(reasonNames, reasoningName(r))
+	}
+	reason := widget.NewSelect(reasonNames, nil)
+	reason.SetSelected(reasoningName(a.reasoning()))
+	reasonWhat := widget.NewLabel(tr("Automatic: each model as it is made; OSINT takes the best tested model. With reasoning: the model thinks before it answers, which takes longer; OSINT takes gpt-oss 20B or Ministral 3 14B Reasoning (in our OSINT test they were not better than the automatic choice). Without reasoning: reasoning models are asked to answer at once, many times faster without a graphics card (models that always think, such as gpt-oss, still think a little); OSINT takes Ministral 3 14B or Gemma 4 26B A4B. The setting is for local models only."))
+	reasonWhat.Wrapping = fyne.TextWrapWord
+	reasonWhat.Importance = widget.LowImportance
 	lkey := newDlgPassword()
 	lkey.SetPlaceHolder(tr("usually none"))
 	if aiLocalKey() != "" {
@@ -598,7 +624,8 @@ func (a *App) showAISettings(then, cancelled func()) {
 		widget.NewFormItem(tr("OSINT"), osintM),
 		widget.NewFormItem(tr("Search by meaning"), embed),
 		widget.NewFormItem(tr("Context, tokens"), ctxE),
-		widget.NewFormItem("", noThink),
+		widget.NewFormItem(tr("Reasoning"), reason),
+		widget.NewFormItem("", reasonWhat),
 		widget.NewFormItem(tr("Key"), lkey)), result)
 
 	listed := false
@@ -645,7 +672,11 @@ func (a *App) showAISettings(then, cancelled func()) {
 		a.cfg.AILocalOSINT = strings.TrimSpace(osintM.Text)
 		a.cfg.AILocalEmbed = strings.TrimSpace(embed.Text)
 		a.cfg.AILocalContext, _ = strconv.Atoi(strings.TrimSpace(ctxE.Text))
-		a.cfg.AILocalNoThink = noThink.Checked
+		for _, r := range reasoningModes {
+			if reasoningName(r) == reason.Selected {
+				a.cfg.AILocalReasoning, a.cfg.AILocalNoThink = r, r == "off"
+			}
+		}
 		_ = a.cfg.Save()
 		if k := strings.TrimSpace(lkey.Text); k != "" {
 			_ = keyring.Set(keyringService, keyringLocal, k)
@@ -707,4 +738,83 @@ func slowHint(url, key, model string) string {
 		}
 	}
 	return ""
+}
+
+// reasoning is the local models' reasoning mode: "" automatic, "on", "off".
+func (a *App) reasoning() string {
+	if r := a.cfg.AILocalReasoning; r != "" {
+		return r
+	}
+	if a.cfg.AILocalNoThink {
+		return "off"
+	}
+	return ""
+}
+
+// reasoningName names a reasoning mode in the interface.
+func reasoningName(r string) string {
+	switch r {
+	case "on":
+		return tr("with reasoning")
+	case "off":
+		return tr("without reasoning")
+	}
+	return tr("automatic")
+}
+
+var reasoningModes = []string{"", "on", "off"}
+
+// aiWatchers are told when the AI or its reasoning mode changes.
+var aiWatchers = map[*int]func(){}
+
+func (a *App) watchAI(fn func()) (stop func()) {
+	k := new(int)
+	aiWatchers[k] = fn
+	return func() { delete(aiWatchers, k) }
+}
+
+func (a *App) aiChanged(note string) {
+	_ = a.cfg.Save()
+	a.setAIName()
+	for _, fn := range aiWatchers {
+		fn()
+	}
+	a.setStatusNote(note)
+}
+
+// aiNow says which AI answers now.
+func (a *App) aiNow() string {
+	if a.aiLocal() {
+		return fmt.Sprintf(tr("AI: the local model (%s), reasoning: %s"), a.aiModel(), reasoningName(a.reasoning()))
+	}
+	return fmt.Sprintf(tr("AI: Claude (%s) through the Anthropic API"), a.aiModel())
+}
+
+// toggleAIProvider switches between Claude and the local model server.
+func (a *App) toggleAIProvider() {
+	if a.aiLocal() {
+		a.cfg.AIProvider = ""
+	} else {
+		a.cfg.AIProvider = "local"
+	}
+	a.aiChanged(a.aiNow())
+}
+
+// setReasoning sets the local models' reasoning mode.
+func (a *App) setReasoning(r string) {
+	a.cfg.AILocalReasoning = r
+	a.cfg.AILocalNoThink = r == "off"
+	a.aiChanged(a.aiNow())
+}
+
+// cycleReasoning goes automatic → with → without reasoning.
+func (a *App) cycleReasoning() {
+	cur := a.reasoning()
+	for i, r := range reasoningModes {
+		if r == cur {
+			a.setReasoning(reasoningModes[(i+1)%len(reasoningModes)])
+			return
+		}
+	}
+	a.setReasoning("")
 }

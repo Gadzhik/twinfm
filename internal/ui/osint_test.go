@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -530,17 +531,17 @@ func TestBestOSINT(t *testing.T) {
 		{ID: "google/gemma-4-26b-a4b-qat", Kind: "vlm"},
 		{ID: "mistralai/ministral-3-3b", Kind: "vlm", Loaded: true},
 	}
-	if got := bestOSINT(lm, false); got != "google/gemma-4-26b-a4b-qat" {
+	if got := bestOSINT(lm, false, ""); got != "google/gemma-4-26b-a4b-qat" {
 		t.Error(got)
 	}
-	if got := bestOSINT(lm[:3], false); got != "openai/gpt-oss-20b" {
+	if got := bestOSINT(lm[:3], false, ""); got != "openai/gpt-oss-20b" {
 		t.Error(got)
 	}
-	if got := bestOSINT(lm[:3], true); got != "" {
+	if got := bestOSINT(lm[:3], true, ""); got != "" {
 		t.Error("a text model for a photo:", got)
 	}
 	ol := []ai.ModelInfo{{ID: "gemma4:26b", Kind: "vlm", Loaded: true}, {ID: "ministral-3:14b", Kind: "vlm"}}
-	if got := bestOSINT(ol, true); got != "ministral-3:14b" {
+	if got := bestOSINT(ol, true, ""); got != "ministral-3:14b" {
 		t.Error(got)
 	}
 
@@ -555,6 +556,68 @@ func TestBestOSINT(t *testing.T) {
 	}
 	a.cfg.AILocalOSINT = "openai/gpt-oss-20b"
 	if got := a.localModel("osint"); got != "openai/gpt-oss-20b" {
+		t.Error(got)
+	}
+}
+
+// The reasoning mode picks reasoning models for OSINT, or those that
+// answer at once; switching the AI and the mode is kept in the settings.
+func TestReasoningModes(t *testing.T) {
+	lm := []ai.ModelInfo{
+		{ID: "mistralai/ministral-3-14b-reasoning", Kind: "vlm"},
+		{ID: "openai/gpt-oss-20b", Kind: "llm"},
+		{ID: "google/gemma-4-26b-a4b-qat", Kind: "vlm"},
+	}
+	for _, c := range []struct {
+		mode   string
+		vision bool
+		want   string
+	}{
+		{"", false, "google/gemma-4-26b-a4b-qat"},
+		{"on", false, "openai/gpt-oss-20b"},
+		{"on", true, "mistralai/ministral-3-14b-reasoning"},
+		{"off", false, "google/gemma-4-26b-a4b-qat"},
+		{"off", true, "google/gemma-4-26b-a4b-qat"},
+	} {
+		if got := bestOSINT(lm, c.vision, c.mode); got != c.want {
+			t.Errorf("%q vision %v: %s", c.mode, c.vision, got)
+		}
+	}
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() {
+		a.cfg.AIProvider, a.cfg.AILocalNoThink, a.cfg.AILocalReasoning = "", true, ""
+		if a.reasoning() != "off" {
+			t.Error("the old setting is not read")
+		}
+		a.toggleAIProvider()
+		if !a.aiLocal() {
+			t.Error("not switched to local")
+		}
+		a.cycleReasoning() // off → automatic
+		if a.reasoning() != "" || a.cfg.AILocalNoThink {
+			t.Error("not automatic:", a.reasoning())
+		}
+		a.cycleReasoning()
+		if a.reasoning() != "on" {
+			t.Error(a.reasoning())
+		}
+		a.toggleAIProvider()
+		if a.aiLocal() {
+			t.Error("not switched back")
+		}
+	})
+}
+
+// An entry passes the window's Alt commands on; its own keys stay its.
+func TestEntryPassesAlt(t *testing.T) {
+	old := altShortcut
+	defer func() { altShortcut = old }()
+	var got []string
+	altShortcut = func(s fyne.Shortcut) bool { got = append(got, s.ShortcutName()); return true }
+	e := newDlgEntry()
+	e.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyA, Modifier: fyne.KeyModifierAlt | fyne.KeyModifierShift})
+	e.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyA, Modifier: fyne.KeyModifierControl})
+	if len(got) != 1 {
 		t.Error(got)
 	}
 }
