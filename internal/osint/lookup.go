@@ -106,6 +106,8 @@ func Lookup(ctx context.Context, kind Kind, target string) *Report {
 			func() Section { return mailSection(ctx, d) },
 			func() Section { return rdapDomain(ctx, d) },
 		}
+	case KindPhone:
+		jobs = []func() Section{func() Section { return phoneSection(target) }}
 	case KindIP:
 		jobs = []func() Section{
 			func() Section { return ptrSection(ctx, target) },

@@ -25,6 +25,11 @@ func TestDetect(t *testing.T) {
 		"john_doe":                      {"username", "john_doe"},
 		"@john.doe":                     {"username", "john.doe"}, // "@" makes it a name
 		"two words":                     {"", "two words"},
+		"+7 916 123-45-67":              {"phone", "+79161234567"},
+		"89161234567":                   {"phone", "89161234567"}, // digits only: a number, not a user name
+		"(202) 555-0123":                {"phone", "2025550123"},
+		"@1234567":                      {"username", "1234567"},
+		"12345":                         {"username", "12345"}, // too short for a number
 	} {
 		k, v := Detect(in)
 		if string(k) != want[0] || v != want[1] {
@@ -157,5 +162,68 @@ func TestBoxAndRun(t *testing.T) {
 	c, err := BuildCommand(dir)
 	if err != nil || !strings.Contains(c, "build -t twinfm-osint:1") {
 		t.Error(c, err)
+	}
+}
+
+func TestPhoneSection(t *testing.T) {
+	old := DefaultRegion
+	defer func() { DefaultRegion = old }()
+	DefaultRegion = "RU"
+	for in, want := range map[string][]string{
+		"89031234567":      {"read as a number of RU", "+7 903 123-45-67", "Country: RU\n", "Type: mobile", "Carrier the range was given to: Beeline"},
+		"+1 202 555 0123":  {"+1 202-555-0123", "Country: US", "Washington"},
+		"+7 495 123-45-67": {"Country: RU; area: Moscow", "Type: landline"},
+		"+7 000 000 00 00": {"Not a valid number"},
+	} {
+		sec := phoneSection(in)
+		text := strings.Join(sec.Lines, "\n") + sec.Err
+		for _, w := range want {
+			if !strings.Contains(text, w) {
+				t.Errorf("%s: no %q in\n%s", in, w, text)
+			}
+		}
+	}
+	DefaultRegion = ""
+	if sec := phoneSection("89161234567"); !strings.Contains(sec.Err, "country code") {
+		t.Errorf("no region: %+v", sec)
+	}
+}
+
+func TestPhoneLinks(t *testing.T) {
+	old := DefaultRegion
+	defer func() { DefaultRegion = old }()
+	DefaultRegion = "RU"
+	for id, want := range map[string]string{
+		"zvonili":    "https://zvonili.com/phone/+79161234567",
+		"ktozvonil":  "https://ktozvonil.net/nomer/79161234567",
+		"syncme":     "https://sync.me/search/?number=79161234567",
+		"truecaller": "https://www.truecaller.com/search/ru/9161234567",
+		"spamcalls":  "https://spamcalls.net/en/num/79161234567",
+		"whocallsme": "", // USA and Canada only
+	} {
+		if got := PhoneLink(id, "8 916 123-45-67"); got != want {
+			t.Errorf("%s: %q, want %q", id, got, want)
+		}
+	}
+	if got := PhoneLink("whocallsme", "+12025550123"); got != "https://whocallsme.com/Phone-Number.aspx/2025550123" {
+		t.Errorf("whocallsme %q", got)
+	}
+	if got := PhoneLink("phonesearch", "+79161234567"); !strings.Contains(got, "duckduckgo.com/?q=") || !strings.Contains(got, "%2B79161234567") {
+		t.Errorf("search %q", got)
+	}
+	tool, _ := ByID("zvonili")
+	if got := tool.LinkFor(KindPhone, "+79161234567"); got != "https://zvonili.com/phone/+79161234567" {
+		t.Errorf("LinkFor %q", got)
+	}
+	if got := tool.LinkFor(KindPhone, "+12025550123"); got != "https://zvonili.com" { // not its country: the home page
+		t.Errorf("LinkFor US %q", got)
+	}
+}
+
+func TestPhoneCovers(t *testing.T) {
+	who, _ := ByID("whocallsme")
+	sync, _ := ByID("syncme")
+	if who.Covers(KindPhone, "+79031234567") || !who.Covers(KindPhone, "+12025550123") || !sync.Covers(KindPhone, "+79031234567") {
+		t.Error("a site for USA and Canada is offered for a Russian number, or the reverse")
 	}
 }

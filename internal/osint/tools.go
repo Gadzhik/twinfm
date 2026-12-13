@@ -29,6 +29,7 @@ const (
 	KindIP       Kind = "ip"
 	KindUsername Kind = "username"
 	KindEmail    Kind = "email"
+	KindPhone    Kind = "phone"
 	KindUnknown  Kind = ""
 )
 
@@ -40,7 +41,8 @@ var (
 )
 
 // Detect says what a typed target is: "1.2.3.4", "example.com",
-// "https://example.com/x", "user@example.com", "@name" or "name".
+// "https://example.com/x", "user@example.com", "+7 916 123-45-67",
+// "@name" or "name".
 func Detect(s string) (Kind, string) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -51,6 +53,9 @@ func Detect(s string) (Kind, string) {
 	}
 	if a, err := netip.ParseAddr(s); err == nil {
 		return KindIP, a.String()
+	}
+	if p, ok := isPhone(s); ok { // digits only: "89161234567" is a number, not a user name
+		return KindPhone, p
 	}
 	if m := emailRe.FindStringSubmatch(s); m != nil && domainRe.MatchString(m[1]) {
 		return KindEmail, strings.ToLower(s)
@@ -93,6 +98,39 @@ type Tool struct {
 	// console: an interactive program, started without a target, only in
 	// the terminal
 	console bool
+	// link is the site's page about a target ("" when it has none for it)
+	link func(k Kind, target string) string
+}
+
+// LinkFor is the page to open for a target of kind k: the site's page
+// about it when it has one, else its home page.
+func (t Tool) LinkFor(k Kind, target string) string {
+	if t.link != nil && target != "" {
+		if u := t.link(k, target); u != "" {
+			return u
+		}
+	}
+	return t.URL
+}
+
+// Covers tells whether t is of use for this target: a phone site that
+// knows only some countries is not, for a number of another.
+func (t Tool) Covers(k Kind, target string) bool {
+	if k == KindPhone && t.link != nil && target != "" {
+		return t.link(k, target) != ""
+	}
+	return true
+}
+
+// phoneSite is a site with a page per number.
+func phoneSite(id, name, what, home string) Tool {
+	return Tool{ID: id, Name: name, Kinds: []Kind{KindPhone}, What: what, URL: home,
+		link: func(k Kind, s string) string {
+			if k != KindPhone {
+				return ""
+			}
+			return PhoneLink(id, s)
+		}}
 }
 
 // Tools is the catalogue, in the order they are offered.
@@ -123,9 +161,26 @@ var Tools = []Tool{
 		Install: map[string]string{"": "pipx install maigret"},
 		URL:     "https://github.com/soxoj/maigret", args: []string{"%s", "--no-color", "--no-progressbar"}, inBox: true},
 	{ID: "shodan", Name: "Shodan", Kinds: []Kind{KindIP, KindDomain}, What: "open ports, services and known vulnerabilities of servers on the internet",
-		URL: "https://www.shodan.io"},
+		URL: "https://www.shodan.io", link: func(k Kind, s string) string {
+			if k == KindIP {
+				return ShodanURL(s)
+			}
+			return ""
+		}},
 	{ID: "censys", Name: "Censys", Kinds: []Kind{KindIP, KindDomain}, What: "hosts and certificates seen on the internet",
-		URL: "https://search.censys.io"},
+		URL: "https://search.censys.io", link: func(k Kind, s string) string {
+			if k == KindIP {
+				return CensysURL(s)
+			}
+			return ""
+		}},
+	phoneSite("phonesearch", "Web search for the number", "where the number is published: companies, ads, forums (DuckDuckGo, in all its formats)", "https://duckduckgo.com"),
+	phoneSite("zvonili", "Zvonili", "reviews of numbers that called (spam, debt collectors, sales): Russia, Belarus, Ukraine", "https://zvonili.com"),
+	phoneSite("ktozvonil", "KtoZvonil", "reviews of Russian numbers that called: spam, scams, companies", "https://ktozvonil.net"),
+	phoneSite("spamcalls", "SpamCalls", "spam reports for numbers of many countries", "https://spamcalls.net"),
+	phoneSite("whocallsme", "WhoCallsMe", "reports of numbers that called, USA and Canada", "https://whocallsme.com"),
+	phoneSite("syncme", "Sync.ME", "caller ID: the name and spam reports its users saw for the number", "https://sync.me"),
+	phoneSite("truecaller", "Truecaller", "caller ID and spam reports (signing in is needed for the result)", "https://www.truecaller.com"),
 	{ID: "lens", Name: "Google Lens", Kinds: []Kind{KindPhoto}, What: "reverse image search: where else the picture is and what is in it",
 		URL: "https://lens.google.com"},
 	{ID: "yandex", Name: "Yandex Images", Kinds: []Kind{KindPhoto}, What: "reverse image search, often the best at buildings, places and faces of public people",
@@ -142,7 +197,7 @@ var Tools = []Tool{
 	{ID: "maltego", Name: "Maltego", Kinds: []Kind{KindDomain, KindIP, KindEmail, KindUsername}, Bins: []string{"maltego"},
 		What:    "a graph of the links between people, domains, companies and addresses (a desktop program; the free edition is limited)",
 		Install: map[string]string{"": "download from https://www.maltego.com/downloads/"}, URL: "https://www.maltego.com"},
-	{ID: "osintframework", Name: "OSINT Framework", Kinds: []Kind{KindPhoto, KindDomain, KindIP, KindEmail, KindUsername},
+	{ID: "osintframework", Name: "OSINT Framework", Kinds: []Kind{KindPhoto, KindDomain, KindIP, KindEmail, KindUsername, KindPhone},
 		What: "a catalogue of OSINT tools by task", URL: "https://osintframework.com"},
 }
 

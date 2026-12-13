@@ -163,6 +163,7 @@ The Windows work made these better on Windows; on Linux they were already there,
     - an Overpass query in an answer gets "Open the query in Overpass Turbo": it opens in the default browser with the query filled in
     - F10 in the panel's input closes the panel; the tools' descriptions are in Russian with the Russian interface
     - `TestLiveOSINT` now has a "no-results" task and checks the limits task for made-up data; `TWINFM_LIVE_TASKS` runs some tasks only: add the laptop's GPU column to "Which model for OSINT" in the guide
+  - **OSINT: phone numbers** (2026-12-13): with Windows' region set to Russia, `89031234567` is read as +7 903…, Beeline, Europe/Moscow; with the US region the report says it was read as a US number; the spam sites' links open the number's page in the browser; WhoCallsMe shows only for +1 numbers. `nyaruka/phonenumbers` adds about 1.6 MB of data: note the exe's size
   - **`docker://name/path`** with Docker Desktop: a path to a file (`docker://web/etc/hostname`) opens /etc with the cursor on hostname (it failed with "cd: Not a directory")
 
 ### Distribution

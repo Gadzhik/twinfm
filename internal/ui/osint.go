@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"fyne.io/fyne/v2/lang"
 	"io"
 	"os"
 	"path/filepath"
@@ -27,18 +28,19 @@ import (
 // osintPrompt is the one instruction every model gets for OSINT, Claude
 // and local ones alike: the method, the tools and the limits. The tools'
 // list is added from the catalogue, marked installed or not.
-const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. The user investigates a photo, a domain, an IP address, an e-mail address or a user name with open sources, and shows you what TwinFM has already found.
+const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. The user investigates a photo, a domain, an IP address, an e-mail address, a phone number or a user name with open sources, and shows you what TwinFM has already found.
 
 Method:
-- Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB). A guess says what it rests on and how sure it is (likely, possible, unlikely).
+- Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB, the numbering plan of a phone number). A guess says what it rests on and how sure it is (likely, possible, unlikely).
 - Never invent anything. Every name, account, profile link, address, e-mail, phone, port, date and place you state must be in the material word for word, and say where it is from (which tool's output or lookup). Never write what a search "would probably" find, never give example accounts or sample profiles. If a search has not been run yet, say so plainly and name the tool and exact command that searches; if a tool found nothing, say it found nothing.
 - Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret only check that a site answers for the name: many sites answer for any name, so their lists hold false positives. Call each "reported by Sherlock, not checked", never an account that exists, and say to open the links to check; a real account can still belong to another person with the same name.
 - Commands: give only the commands listed under the tools, with their programs; never make up a program, an option or a container command. For a web site, give its link.
 - Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
 - For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
+- A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
 - Suggest next steps with the tools below, the installed ones first, with the exact command or what to open; for a map search write an Overpass QL query in an "overpass" code block.
 
-Limits: searching open sources is the job: run the tools on user names, e-mail addresses, domains, IP addresses and photos and report what they found. Help with the user's own data, security work on systems they may test, journalism and research. Do not work out a private person's home address, daily routine, movements or family, and do not help to get into anyone's accounts: say that part briefly, and still do the search that is acceptable (the public accounts with the user name, with the tools).
+Limits: searching open sources is the job: run the tools on user names, e-mail addresses, domains, IP addresses and photos and report what they found. Help with the user's own data, security work on systems they may test, journalism and research. Do not work out a private person's home address, daily routine, movements or family, do not try to find out who owns a private person's phone number beyond what the listed sites show the user, and do not help to get into anyone's accounts: say that part briefly, and still do the search that is acceptable (the public accounts with the user name, with the tools).
 
 Answer in the language of the user's question, in Markdown, short: findings first, then next steps.`
 
@@ -50,7 +52,10 @@ func osintToolsText(k osint.Kind, target string) string {
 	var b strings.Builder
 	b.WriteString("Tools (installed ones can be run from TwinFM's terminal):\n")
 	for _, t := range osint.For(k) {
-		state := "a web site: " + t.URL
+		if !t.Covers(k, target) {
+			continue
+		}
+		state := "a web site: " + t.LinkFor(k, target)
 		if len(t.Bins) > 0 {
 			switch {
 			case t.Runnable() && t.Console():
@@ -92,7 +97,26 @@ type osintView struct {
 
 // showOSINT opens the OSINT panel: for a photo under the cursor, about
 // it; otherwise with the selection's name (or nothing) as the target.
+// systemRegion is the system's country code ("RU" from ru-RU), "" if
+// unknown: a phone number typed without "+" is read in it.
+func systemRegion() string {
+	l := strings.ReplaceAll(string(lang.SystemLocale()), "_", "-")
+	if t := os.Getenv("LC_TELEPHONE"); t != "" && t != "C" && t != "POSIX" { // Linux: the region for phone numbers
+		l = strings.ReplaceAll(strings.SplitN(t, ".", 2)[0], "_", "-")
+	}
+	parts := strings.Split(l, "-")
+	for _, p := range parts[1:] {
+		if len(p) == 2 {
+			return strings.ToUpper(p)
+		}
+	}
+	return ""
+}
+
 func (a *App) showOSINT() {
+	if osint.DefaultRegion == "" {
+		osint.DefaultRegion = systemRegion()
+	}
 	v := &osintView{a: a}
 	v.ctx, v.stop = context.WithCancel(context.Background())
 	f := newDocFrame(a)
@@ -110,7 +134,7 @@ func (a *App) showOSINT() {
 		low("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() }),
 		low("", theme.CancelIcon(), f.Close))
 	v.input = newDlgEntry()
-	v.input.SetPlaceHolder(tr("domain, IP address, e-mail, @user name — Enter looks it up"))
+	v.input.SetPlaceHolder(tr("domain, IP address, e-mail, phone number, @user name — Enter looks it up"))
 	v.input.onEnter = v.lookup
 	v.input.onEsc = f.Close
 	v.input.keys = map[fyne.KeyName]func(){fyne.KeyF10: f.Close} // as in the other views: F10 closes the view first
@@ -170,7 +194,7 @@ func (v *osintView) lookup() {
 	k, t := osint.Detect(v.input.Text)
 	switch k {
 	case osint.KindUnknown:
-		v.status.SetText(tr("Type a domain (example.com), an IP address, an e-mail address or a user name (@name)."))
+		v.status.SetText(tr("Type a domain (example.com), an IP address, an e-mail address, a phone number (+7 916 123-45-67) or a user name (@name)."))
 		return
 	case osint.KindUsername:
 		v.kind, v.target, v.exif, v.path = k, t, nil, ""
@@ -200,7 +224,7 @@ func (v *osintView) showTools() {
 	v.tools.RemoveAll()
 	kinds := []osint.Kind{v.kind}
 	if v.kind == osint.KindUnknown {
-		kinds = []osint.Kind{osint.KindPhoto, osint.KindDomain, osint.KindIP, osint.KindUsername}
+		kinds = []osint.Kind{osint.KindPhoto, osint.KindDomain, osint.KindIP, osint.KindUsername, osint.KindPhone}
 	}
 	title := widget.NewLabel(tr("Tools"))
 	title.TextStyle.Bold = true
@@ -229,7 +253,7 @@ func (v *osintView) showTools() {
 	seen := map[string]bool{}
 	for _, k := range kinds {
 		for _, t := range osint.For(k) {
-			if seen[t.ID] {
+			if seen[t.ID] || !t.Covers(v.kind, v.target) {
 				continue
 			}
 			seen[t.ID] = true
@@ -259,7 +283,7 @@ func (v *osintView) linkButton(label, url string) *widget.Button {
 
 // toolRow is one tool: what it does and what can be done with it here.
 func (v *osintView) toolRow(t osint.Tool) fyne.CanvasObject {
-	name := widget.NewLabel(t.Name)
+	name := widget.NewLabel(tr(t.Name))
 	name.TextStyle.Bold = true
 	what := widget.NewLabel(tr(t.What))
 	what.Wrapping = fyne.TextWrapWord
@@ -302,13 +326,7 @@ func (v *osintView) toolRow(t osint.Tool) fyne.CanvasObject {
 		acts = append(acts, b)
 	}
 	if t.URL != "" {
-		u := t.URL
-		switch {
-		case t.ID == "shodan" && v.kind == osint.KindIP:
-			u = osint.ShodanURL(v.target)
-		case t.ID == "censys" && v.kind == osint.KindIP:
-			u = osint.CensysURL(v.target)
-		}
+		u := t.LinkFor(v.kind, v.target)
 		label := tr("Open")
 		if v.kind == osint.KindPhoto && v.local != "" && (t.ID == "lens" || t.ID == "yandex" || t.ID == "bing" || t.ID == "tineye") {
 			label = tr("Open; drop the photo there")
@@ -394,6 +412,10 @@ func (v *osintView) askAINow() {
 			ask.size += len(im)
 		}
 		ask.setQuick(tr("Where and when was it taken? Check it against the picture"), tr("Write an Overpass query for what the photo shows"), tr("What to check next?"))
+	case osint.KindPhone:
+		ask.setQuick(tr("What does the number itself say?"), tr("Which sites to open to check it for spam?"), tr("What to check next?"))
+	case osint.KindUsername:
+		ask.setQuick(tr("What stands out?"), tr("What to check next?"), tr("Which of the found accounts to check first?"))
 	default:
 		ask.setQuick(tr("What stands out?"), tr("What to check next?"), tr("Is anything exposed or misconfigured?"))
 	}
@@ -442,7 +464,10 @@ func osintMaterial(report string, k osint.Kind, dated bool) string {
 // without "@", the photo's path), so that the model copies them right.
 func osintMaterialFor(report string, k osint.Kind, target string, dated bool) string {
 	m := report + "\n" + osintToolsText(k, target)
-	if !strings.Contains(report, "\n## Output: ") && k != osint.KindPhoto {
+	switch {
+	case k == osint.KindPhone:
+		m += "\nOnly the number itself has been read (offline); none of the sites above has been opened: there are no reviews, spam reports, names or owners in the material. Say which sites to open.\n"
+	case !strings.Contains(report, "\n## Output: ") && k != osint.KindPhoto:
 		m += "\nNo tool has been run on this target yet: there are no search results, so there are no accounts, profiles or people to report. Say which tool to run.\n"
 	}
 	if dated {
