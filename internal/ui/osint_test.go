@@ -431,3 +431,60 @@ func TestOSINTEml(t *testing.T) {
 		v.frame.Close()
 	})
 }
+
+// Ctrl+S saves the report beside; opening the file takes it up again.
+func TestOSINTSaveAndReopen(t *testing.T) {
+	old := osint.DefaultRegion
+	defer func() { osint.DefaultRegion = old }()
+	osint.DefaultRegion = "RU"
+	dir := t.TempDir()
+	a := duApp(t, dir)
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.input.SetText("+7 903 123-45-67")
+		v.lookup()
+	})
+	waitFor(t, func() bool {
+		var s string
+		uiDoWait(func() { s = v.status.Text })
+		return s == ""
+	})
+	var text string
+	uiDoWait(func() {
+		text = v.text
+		v.saveReport()
+		v.saveReport() // the same minute: not written over
+		v.frame.Close()
+	})
+	ms, _ := filepath.Glob(filepath.Join(dir, "osint-+79031234567-*.md"))
+	if len(ms) != 1 {
+		t.Fatalf("saved: %v", ms)
+	}
+	b, _ := os.ReadFile(ms[0])
+	if !strings.HasPrefix(string(b), "<!-- twinfm-osint kind=phone target=%2B79031234567 ") {
+		t.Errorf("%.120s", b)
+	}
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() {
+			a.refreshBoth()
+			for _, e := range a.panels[0].tab().items {
+				ok = ok || e.Name == filepath.Base(ms[0])
+			}
+		})
+		return ok
+	})
+	cursorOn(t, a.panels[0], filepath.Base(ms[0]))
+	uiDoWait(func() { a.runAction("osint") })
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() {
+			ok = v.kind == osint.KindPhone && v.target == "+79031234567" && v.text == strings.TrimRight(text, "\n")
+		})
+		return ok
+	})
+	uiDoWait(func() { v.frame.Close() })
+}

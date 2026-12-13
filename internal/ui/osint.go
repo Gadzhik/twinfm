@@ -6,6 +6,7 @@ import (
 	"fyne.io/fyne/v2/lang"
 	"io"
 	"mime"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -148,6 +149,7 @@ func (a *App) showOSINT() {
 		return b
 	}
 	header, _ := docHeader(tr("OSINT: open sources"),
+		low(tr("Save"), theme.DocumentSaveIcon(), v.saveReport),
 		low(tr("E-mail headers"), theme.MailComposeIcon(), v.askHeaders),
 		low(tr("My data"), theme.AccountIcon(), a.showMyData),
 		low(tr("AI: next step"), theme.MediaSkipNextIcon(), v.nextStep),
@@ -159,7 +161,7 @@ func (a *App) showOSINT() {
 	v.input.onEnter = v.lookup
 	v.input.onEsc = f.Close
 	v.input.keys = map[fyne.KeyName]func(){fyne.KeyF10: f.Close} // as in the other views: F10 closes the view first
-	v.input.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: v.askAI, fyne.KeyN: v.nextStep, fyne.KeyH: v.askHeaders}
+	v.input.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: v.askAI, fyne.KeyN: v.nextStep, fyne.KeyH: v.askHeaders, fyne.KeyS: v.saveReport}
 	look := widget.NewButtonWithIcon(tr("Look up"), theme.SearchIcon(), v.lookup)
 	look.Importance = widget.HighImportance
 	note := widget.NewLabel(tr("Looking up sends only the name or the address (not your files) to rdap.org, crt.sh, Shodan InternetDB, RIPEstat and the Internet Archive, never to the target itself; files, phone numbers and crypto addresses are read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run."))
@@ -186,8 +188,8 @@ func (a *App) showOSINT() {
 	}
 	if len(items) == 1 && items[0].Entry.Name != ".." {
 		name := items[0].Entry.Name
-		if !items[0].Entry.IsDir && strings.HasSuffix(strings.ToLower(name), ".eml") {
-			v.openEML(t.fs, items[0].Path)
+		if !items[0].Entry.IsDir && (strings.HasSuffix(strings.ToLower(name), ".eml") || strings.HasPrefix(name, "osint-") && strings.HasSuffix(name, ".md")) {
+			v.openEML(t.fs, items[0].Path) // a saved report too: openEML tells them apart
 			return
 		}
 		if !items[0].Entry.IsDir {
@@ -1038,6 +1040,9 @@ func (v *osintView) openEML(f vfs.FS, p string) {
 				v.status.SetText(err.Error())
 				return
 			}
+			if v.openSaved(string(raw)) {
+				return
+			}
 			v.openHeaders(string(raw), vfs.Base(p))
 		})
 	}()
@@ -1064,4 +1069,94 @@ func (v *osintView) followLink() {
 			v.status.SetText("")
 		})
 	}()
+}
+
+// osintMark opens a saved report: TwinFM finds the target again from it.
+const osintMark = "<!-- twinfm-osint "
+
+// saveReport writes the report as Markdown into the folder of the panel
+// beside, as osint-<target>-<date>.md; opening that file in the OSINT
+// panel takes the investigation up again.
+func (v *osintView) saveReport() {
+	if v.text == "" {
+		v.status.SetText(tr("Look something up first, or open the panel on a photo."))
+		return
+	}
+	p := v.frame.panel
+	if p == nil {
+		p = v.a.activePanel()
+	}
+	t := p.other().tab()
+	if t.fs.ReadOnly() {
+		v.status.SetText(tr("This place cannot be written to: ") + locDisplay(t.fs, t.path))
+		return
+	}
+	name := fmt.Sprintf("osint-%s-%s.md", fileSafe(v.shown()), time.Now().Format("2006-01-02-1504"))
+	head := fmt.Sprintf("%skind=%s target=%s saved=%s -->\n", osintMark, v.kind, url.QueryEscape(v.target), time.Now().Format(time.RFC3339))
+	dst := t.fs.Join(t.path, name)
+	if _, err := t.fs.Stat(dst); err == nil {
+		v.status.SetText(tr("Already saved: ") + name)
+		return
+	}
+	w, err := t.fs.Create(dst)
+	if err == nil {
+		_, err = io.WriteString(w, head+v.text+"\n")
+		if cerr := w.Close(); err == nil {
+			err = cerr
+		}
+	}
+	if err != nil {
+		v.status.SetText(tr("Not saved: ") + err.Error())
+		return
+	}
+	v.status.SetText(tr("Saved: ") + name)
+	v.a.refreshBoth()
+}
+
+// fileSafe makes a target fit a file name.
+func fileSafe(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '/' || r == '\\' || r == ':' || r == '*' || r == '?' || r == '"' || r == '<' || r == '>' || r == '|' || r < ' ':
+			b.WriteRune('_')
+		default:
+			b.WriteRune(r)
+		}
+		if b.Len() > 60 {
+			break
+		}
+	}
+	if b.Len() == 0 {
+		return "report"
+	}
+	return b.String()
+}
+
+// openSaved takes a saved report up again.
+func (v *osintView) openSaved(raw string) bool {
+	if !strings.HasPrefix(raw, osintMark) {
+		return false
+	}
+	head, body, ok := strings.Cut(raw, "\n")
+	if !ok {
+		return false
+	}
+	var kind, target string
+	for _, f := range strings.Fields(strings.TrimSuffix(strings.TrimPrefix(head, osintMark), "-->")) {
+		k, val, _ := strings.Cut(f, "=")
+		switch k {
+		case "kind":
+			kind = val
+		case "target":
+			target, _ = url.QueryUnescape(val)
+		}
+	}
+	v.kind, v.target, v.fs, v.path, v.local, v.exif = osint.Kind(kind), target, nil, "", "", nil
+	if v.kind != osint.KindPhoto && v.kind != osint.KindFile && v.kind != osint.KindHeaders {
+		v.input.SetText(target)
+	}
+	v.setReport(strings.TrimRight(body, "\n"))
+	v.showTools()
+	return true
 }
