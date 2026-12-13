@@ -216,6 +216,13 @@ var moreSites = []Tool{
 			}
 			return "https://t.me/" + s
 		}),
+	profile("instagram", "Instagram", `^[A-Za-z0-9._]{1,30}$`, "https://www.instagram.com/%s/"),
+	profile("facebook", "Facebook", `^[A-Za-z0-9.]{5,50}$`, "https://www.facebook.com/%s"),
+	profile("vk", "VK", `^[A-Za-z0-9_.]{2,32}$`, "https://vk.com/%s"),
+	profile("tiktok", "TikTok", `^[A-Za-z0-9_.]{2,24}$`, "https://www.tiktok.com/@%s"),
+	profile("x", "X (Twitter)", `^[A-Za-z0-9_]{1,15}$`, "https://x.com/%s"),
+	profile("linkedin", "LinkedIn", `^[A-Za-z0-9-]{3,100}$`, "https://www.linkedin.com/in/%s"),
+	profile("snapchat", "Snapchat", `^[A-Za-z][A-Za-z0-9._-]{1,13}[A-Za-z0-9]$`, "https://www.snapchat.com/add/%s"),
 	site("whatsmyname", "WhatsMyName", "accounts with a user name on 600+ sites, in the browser", "https://whatsmyname.app",
 		[]Kind{KindUsername}, func(s string) string { return "https://whatsmyname.app/?q=" + url.QueryEscape(s) }),
 	site("hybrid", "Hybrid Analysis", "reports of a file run in a sandbox, by its hash", "https://www.hybrid-analysis.com",
@@ -254,3 +261,18 @@ func virusTotalLink(k Kind, s string) string {
 }
 
 var telegramRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{3,30}[A-Za-z0-9]$`)
+
+// profile is a social network's public profile page by user name, offered
+// only when the name fits the network's rules. A page that opens proves
+// little: many networks show a sign-in page or "not found" in the same
+// place.
+func profile(id, name, rule, page string) Tool {
+	re := regexp.MustCompile(rule)
+	return site(id, name, "the public profile with this user name, if there is one (the network may ask to sign in first)", "https://"+strings.SplitN(strings.TrimPrefix(page, "https://"), "/", 2)[0],
+		[]Kind{KindUsername}, func(s string) string {
+			if !re.MatchString(s) {
+				return ""
+			}
+			return fmt.Sprintf(page, s)
+		})
+}

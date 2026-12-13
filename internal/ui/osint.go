@@ -53,26 +53,27 @@ func osintToolsText(k osint.Kind, target string) string {
 	if target == "" {
 		target = "TARGET"
 	}
-	var b strings.Builder
-	b.WriteString("Tools (installed ones can be run from TwinFM's terminal):\n")
+	// what can be run first, then the sites, then what is not installed:
+	// a small model's context may cut the end of the list
+	var run, sites, absent strings.Builder
 	for _, t := range osint.For(k) {
 		if !t.Covers(k, target) {
 			continue
 		}
-		state := "a web site: " + t.LinkFor(k, target)
+		w, state := &sites, "a web site: "+t.LinkFor(k, target)
 		if len(t.Bins) > 0 {
 			switch {
 			case t.Runnable() && t.Console():
-				state = "can be run (interactive, in the terminal): " + t.Command("")
+				w, state = &run, "can be run (interactive, in the terminal): "+t.Command("")
 			case t.Runnable():
-				state = "can be run by TwinFM, id " + t.ID + "; command: " + t.Command(target)
+				w, state = &run, "can be run by TwinFM, id "+t.ID+"; command: "+t.Command(target)
 			default:
-				state = "not installed; install: " + t.InstallHint()
+				w, state = &absent, "not installed; install: "+t.InstallHint()
 			}
 		}
-		fmt.Fprintf(&b, "- %s: %s (%s)\n", t.Name, t.What, state)
+		fmt.Fprintf(w, "- %s: %s (%s)\n", t.Name, t.What, state)
 	}
-	return b.String()
+	return "Tools (installed ones can be run from TwinFM's terminal):\n" + run.String() + sites.String() + absent.String()
 }
 
 // osintView is the OSINT panel: a target, what the lookups found, the

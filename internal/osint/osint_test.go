@@ -529,3 +529,26 @@ func TestPwnedCount(t *testing.T) {
 		t.Errorf("%d %v", n, err)
 	}
 }
+
+// A profile link per network, only for a name the network allows.
+func TestProfileLinks(t *testing.T) {
+	want := map[string]string{"instagram": "https://www.instagram.com/some_dev/", "facebook": "", "vk": "https://vk.com/some_dev",
+		"tiktok": "https://www.tiktok.com/@some_dev", "x": "https://x.com/some_dev", "linkedin": "", "snapchat": "https://www.snapchat.com/add/some_dev"}
+	for id, w := range want {
+		tl, ok := ByID(id)
+		if !ok {
+			t.Fatalf("no %s", id)
+		}
+		if got := tl.LinkFor(KindUsername, "some_dev"); tl.Covers(KindUsername, "some_dev") && got != w || !tl.Covers(KindUsername, "some_dev") && w != "" {
+			t.Errorf("%s: %q", id, got)
+		}
+	}
+	x, _ := ByID("x")
+	if x.Covers(KindUsername, "a_name_longer_than_15") {
+		t.Error("X allows 15 characters")
+	}
+	li, _ := ByID("linkedin")
+	if li.LinkFor(KindUsername, "jane-example") != "https://www.linkedin.com/in/jane-example" {
+		t.Error(li.LinkFor(KindUsername, "jane-example"))
+	}
+}

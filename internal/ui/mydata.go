@@ -91,7 +91,16 @@ func (a *App) showMyData() {
 
 	// pages
 	links := container.NewVBox()
+	social := false
 	for _, l := range osint.SelfLinks {
+		if l.Social && !social {
+			social = true
+			links.Add(widget.NewSeparator())
+			links.Add(bold(tr("Social networks and messengers: who sees you and who can find you by your number or e-mail")))
+			names := wrap(tr("The steps are those of each service's help page (Open); apps change their menus, and in another language a menu may be named differently."))
+			names.Importance = widget.LowImportance
+			links.Add(names)
+		}
 		u := l.URL
 		b := widget.NewButtonWithIcon(tr("Open"), theme.ComputerIcon(), func() {
 			if err := platform.OpenDefault(u); err != nil {

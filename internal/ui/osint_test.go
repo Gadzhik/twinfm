@@ -396,3 +396,15 @@ func TestMyDataPhotos(t *testing.T) {
 	})
 	uiDoWait(func() { v.frame.Close() })
 }
+
+// Every page of My data has its Russian text.
+func TestSelfLinksTranslated(t *testing.T) {
+	b, _ := os.ReadFile("i18n/ru.json")
+	ru := map[string]string{}
+	json.Unmarshal(b, &ru)
+	for _, l := range osint.SelfLinks {
+		if ru[l.What] == "" || !strings.HasPrefix(l.URL, "https://") {
+			t.Errorf("%s: %q", l.Name, l.What)
+		}
+	}
+}
