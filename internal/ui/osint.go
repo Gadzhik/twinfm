@@ -31,12 +31,13 @@ const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. 
 
 Method:
 - Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB). A guess says what it rests on and how sure it is (likely, possible, unlikely).
-- Never invent data that is not in the material: no names, addresses, ports, dates or accounts that you were not shown. If something is unknown, say which tool would find it.
+- Never invent anything. Every name, account, profile link, address, e-mail, phone, port, date and place you state must be in the material word for word, and say where it is from (which tool's output or lookup). Never write what a search "would probably" find, never give example accounts or sample profiles. If a search has not been run yet, say so plainly and name the tool and exact command that searches; if a tool found nothing, say it found nothing.
+- Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret find accounts by the same user name; a match can belong to another person with that name, so call them "accounts with this user name", not proof that they are the same person, unless the profiles themselves link to each other.
 - Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
 - For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
 - Suggest next steps with the tools below, the installed ones first, with the exact command or what to open; for a map search write an Overpass QL query in an "overpass" code block.
 
-Limits: help with the user's own data, security work on systems they may test, journalism and research. Do not help to find, follow or expose a private person (home address, daily routine, family) or to get into anyone's accounts; say so briefly and offer what is acceptable instead.
+Limits: searching open sources is the job: run the tools on user names, e-mail addresses, domains, IP addresses and photos and report what they found. Help with the user's own data, security work on systems they may test, journalism and research. Do not work out a private person's home address, daily routine, movements or family, and do not help to get into anyone's accounts: say that part briefly, and still do the search that is acceptable (the public accounts with the user name, with the tools).
 
 Answer in the language of the user's question, in Markdown, short: findings first, then next steps.`
 
@@ -323,6 +324,37 @@ func (v *osintView) askAI() {
 		v.status.SetText(tr("Look something up first, or open the panel on a photo."))
 		return
 	}
+	if t, ok := v.searchFirst(); ok {
+		v.pending = confirm(v.a.win, tr("Search first?"),
+			fmt.Sprintf(tr("Nothing has been searched for %s yet, so the AI has no results to read. Run %s first? Its output goes into the report, and then the AI reads it.\n\n%s"), v.target, t.Name, t.Command(v.toolTarget())),
+			tr("Search"), func(yes bool) {
+				v.pending = nil
+				if yes {
+					v.runToolThen(t, v.toolTarget(), v.askAINow)
+				} else {
+					v.askAINow()
+				}
+			})
+		return
+	}
+	v.askAINow()
+}
+
+// searchFirst is the tool to run before asking about a user name nothing
+// has been searched for: without results the model has nothing true to say.
+func (v *osintView) searchFirst() (osint.Tool, bool) {
+	if v.kind != osint.KindUsername || strings.Contains(v.text, "\n## Output: ") {
+		return osint.Tool{}, false
+	}
+	for _, id := range []string{"sherlock", "maigret"} {
+		if t, ok := osint.ByID(id); ok && t.Runnable() {
+			return t, true
+		}
+	}
+	return osint.Tool{}, false
+}
+
+func (v *osintView) askAINow() {
 	material := osintMaterialFor(v.text, v.kind, v.toolTarget(), v.exif != nil && !v.exif.Taken.IsZero())
 	what := tr("what was found about ") + v.target
 	var images [][]byte
@@ -338,6 +370,12 @@ func (v *osintView) askAI() {
 	ask := v.a.showAsk("OSINT — "+v.target, material, what)
 	ask.system = osintPrompt
 	ask.onAnswer = func(reply string) {
+		if missing := notInMaterial(reply, material, v.target); len(missing) > 0 {
+			l := widget.NewLabel(tr("Not in the data found, check it before trusting it: ") + strings.Join(missing, ", "))
+			l.Wrapping = fyne.TextWrapWord
+			l.Importance = widget.DangerImportance
+			ask.log.Add(l)
+		}
 		if q := overpassQuery(reply); q != "" {
 			b := widget.NewButtonWithIcon(tr("Open the query in Overpass Turbo"), theme.ComputerIcon(), func() {
 				if err := platform.OpenDefault(osint.OverpassTurboURL(q)); err != nil {
@@ -403,6 +441,9 @@ func osintMaterial(report string, k osint.Kind, dated bool) string {
 // without "@", the photo's path), so that the model copies them right.
 func osintMaterialFor(report string, k osint.Kind, target string, dated bool) string {
 	m := report + "\n" + osintToolsText(k, target)
+	if !strings.Contains(report, "\n## Output: ") && k != osint.KindPhoto {
+		m += "\nNo tool has been run on this target yet: there are no search results, so there are no accounts, profiles or people to report. Say which tool to run.\n"
+	}
 	if dated {
 		m += "\nToday's date: " + todayISO() + "\n"
 	}
@@ -431,7 +472,10 @@ func toolTakes(t osint.Tool, k osint.Kind) bool {
 
 // runTool runs t and adds what it printed to the report, where the AI
 // reads it too.
-func (v *osintView) runTool(t osint.Tool, target string) {
+func (v *osintView) runTool(t osint.Tool, target string) { v.runToolThen(t, target, nil) }
+
+// runToolThen runs a tool and, when it is done, then.
+func (v *osintView) runToolThen(t osint.Tool, target string, then func()) {
 	v.status.SetText(fmt.Sprintf(tr("%s is running… (closing the panel stops it)"), t.Name))
 	ctx, dir, shown := v.ctx, v.dir(), target
 	if v.kind == osint.KindPhoto {
@@ -453,6 +497,9 @@ func (v *osintView) runTool(t osint.Tool, target string) {
 			}
 			v.setReport(v.text + b.String())
 			v.status.SetText(fmt.Sprintf(tr("%s is done: its output is in the report."), t.Name))
+			if then != nil {
+				then()
+			}
 		})
 	}()
 }
@@ -581,4 +628,87 @@ func overpassQuery(answer string) string {
 		}
 	}
 	return ""
+}
+
+var (
+	factURLRe     = regexp.MustCompile(`https?://[^\s)\]>"'` + "`" + `]+`)
+	factEmailRe   = regexp.MustCompile(`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`)
+	factIPRe      = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
+	profilePathRe = regexp.MustCompile(`^/(@|u/|user/|users/|profile|people/|id\d)`)
+	factHandle    = regexp.MustCompile(`(?:^|[\s(])@([A-Za-z0-9_.]{3,})`)
+)
+
+// notInMaterial lists the profile links, e-mail addresses, IP addresses
+// and @user names of an answer that are nowhere in the material: what the
+// model may have made up. A link counts when it reads like a profile (the
+// target's name or a part of it in its path, /user/, /@…); a link to a
+// site as advice does not.
+func notInMaterial(answer, material, target string) []string {
+	var parts []string
+	for _, p := range regexp.MustCompile(`[^a-z0-9]+`).Split(strings.ToLower(strings.TrimPrefix(target, "@")), -1) {
+		if len(p) >= 4 {
+			parts = append(parts, p)
+		}
+	}
+	profile := func(u string) bool {
+		i := strings.Index(u, "://")
+		path := ""
+		if j := strings.Index(u[i+3:], "/"); j >= 0 {
+			path = strings.ToLower(u[i+3+j:])
+		}
+		if profilePathRe.MatchString(path) {
+			return true
+		}
+		for _, p := range parts {
+			if strings.Contains(path, p) {
+				return true
+			}
+		}
+		return false
+	}
+	low := strings.ToLower(material)
+	seen := map[string]bool{}
+	var out []string
+	add := func(s, key string) {
+		key = strings.ToLower(strings.TrimRight(key, ".,;:!?"))
+		if key == "" || seen[key] || strings.Contains(low, key) {
+			return
+		}
+		seen[key] = true
+		out = append(out, strings.TrimRight(s, ".,;:!?"))
+	}
+	for _, u := range factURLRe.FindAllString(answer, -1) {
+		host := u
+		if i := strings.Index(host, "://"); i >= 0 {
+			host = host[i+3:]
+		}
+		host = strings.TrimPrefix(strings.SplitN(host, "/", 2)[0], "www.")
+		if !profile(u) || strings.Contains(low, strings.ToLower(host)) && osintToolSite(host) {
+			continue // advice: a site to look at, or a tool's own site
+		}
+		add(u, strings.TrimSuffix(u, "/"))
+	}
+	answerNoURL := factURLRe.ReplaceAllString(answer, " ")
+	for _, e := range factEmailRe.FindAllString(answerNoURL, -1) {
+		add(e, e)
+	}
+	for _, ip := range factIPRe.FindAllString(answerNoURL, -1) {
+		add(ip, ip)
+	}
+	for _, m := range factHandle.FindAllStringSubmatch(factEmailRe.ReplaceAllString(answerNoURL, " "), -1) {
+		add("@"+m[1], m[1])
+	}
+	return out
+}
+
+// osintToolSite tells a tool's web site (a link to it is advice, not a
+// finding).
+func osintToolSite(host string) bool {
+	host = strings.ToLower(host)
+	for _, t := range osint.Tools {
+		if t.URL != "" && strings.Contains(strings.ToLower(t.URL), host) {
+			return true
+		}
+	}
+	return false
 }

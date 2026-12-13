@@ -207,3 +207,54 @@ func TestOSINTTextsAndOverpass(t *testing.T) {
 		}
 	}
 }
+
+// Asking about a user name nothing was searched for offers the search
+// first; the AI then gets its output, and the material says plainly when
+// there are no results.
+func TestOSINTSearchFirst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses /bin/echo as the program")
+	}
+	defer osint.ForTests(func(n string) (string, error) {
+		if n == "sherlock" {
+			return "/bin/echo", nil
+		}
+		return "", errors.New("no")
+	}, true)()
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.input.SetText("@some_dev")
+		v.lookup()
+		if m := osintMaterialFor(v.text, v.kind, v.toolTarget(), false); !strings.Contains(m, "No tool has been run on this target yet") {
+			t.Errorf("material:\n%s", m)
+		}
+		v.askAI()
+	})
+	waitFor(t, func() bool { return v.pending != nil })
+	uiDoWait(func() { v.pending.Confirm() })
+	var ask *askView
+	waitFor(t, func() bool { ask = askOf(a); return ask != nil })
+	uiDoWait(func() {
+		if !strings.Contains(ask.context, "## Output: Sherlock (some_dev)") || strings.Contains(ask.context, "No tool has been run") {
+			t.Errorf("material:\n%s", ask.context)
+		}
+		ask.frame.Close()
+		v.frame.Close()
+	})
+}
+
+// What an answer names that the material does not have is listed.
+func TestNotInMaterial(t *testing.T) {
+	material := "## Output: Sherlock (ivan)\n```\n[+] GitHub: https://github.com/ivan\n```\nTools: Google Lens (https://lens.google.com)\n"
+	answer := "Найдено: https://github.com/ivan. Также есть https://vk.com/ivan и почта ivan@mail.ru, IP 203.0.113.5, ник @ivan_1990. Откройте https://lens.google.com/."
+	got := strings.Join(notInMaterial(answer, material, "@ivan"), " | ")
+	if got != "https://vk.com/ivan | ivan@mail.ru | 203.0.113.5 | @ivan_1990" {
+		t.Errorf("got %q", got)
+	}
+	if n := notInMaterial("Sherlock нашёл https://github.com/ivan. Совет: https://yandex.ru/knowledge/", material, "@ivan"); len(n) != 0 {
+		t.Errorf("found ones counted: %v", n)
+	}
+}
