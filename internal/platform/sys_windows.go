@@ -117,6 +117,10 @@ func trash(path string) error {
 	if err != nil {
 		return err
 	}
+	if root, no := noRecycleBin(abs); no {
+		// FOF_ALLOWUNDO there deletes for good, silently with these flags
+		return fmt.Errorf("%w (%s)", ErrNoTrash, root)
+	}
 	from, err := windows.UTF16FromString(filepath.Clean(abs))
 	if err != nil {
 		return err

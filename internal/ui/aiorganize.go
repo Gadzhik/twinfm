@@ -150,7 +150,7 @@ func orgNoTrashNote(f vfs.FS, dir string) string {
 			return ""
 		}
 	}
-	return "\nThis folder has no trash (it is on a server, in a cloud or on a system drive): never use the trash operation. If the task asks to delete files, move them into a new folder named \"To delete\" (in the task's language) instead, and say in note that deleting them is left to the user.\n"
+	return "\nThis folder has no trash (it is on a server, in a cloud, on a system drive, a USB stick or a network folder): never use the trash operation. If the task asks to delete files, move them into a new folder named \"To delete\" (in the task's language) instead, and say in note that deleting them is left to the user.\n"
 }
 
 func (a *App) askOrganize(f vfs.FS, dir, task string) {

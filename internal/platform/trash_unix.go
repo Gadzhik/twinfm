@@ -155,3 +155,5 @@ func unescapeMount(s string) string {
 }
 
 func isOct(c byte) bool { return c >= '0' && c <= '7' }
+
+func driveType(root string) uint32 { return 0 }

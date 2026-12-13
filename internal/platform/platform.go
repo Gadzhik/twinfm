@@ -100,13 +100,15 @@ var (
 var ErrNoTrash = errors.New("there is no trash on this drive")
 
 // NoTrash tells whether a local file cannot go to the trash because its
-// drive keeps none (like the desktop: GLib refuses on system mounts such
-// as /tmp), and names the drive's top folder. Always false on Windows.
+// drive keeps none, and names the drive's top folder. Linux: like the
+// desktop, GLib refuses on system mounts such as /tmp. Windows has no
+// Recycle Bin on USB sticks, memory cards and network folders, and there
+// SHFileOperation would delete for good without a word.
 func NoTrash(path string) (string, bool) {
-	if runtime.GOOS == "windows" {
-		return "", false
-	}
 	abs, _ := filepath.Abs(path)
+	if runtime.GOOS == "windows" {
+		return noRecycleBin(abs)
+	}
 	if top, ok := otherDeviceOf(abs, trashData()); ok && systemMountOf(top) {
 		return top, true
 	}
@@ -194,3 +196,51 @@ func HideWindow(cmd *exec.Cmd) { hideWindow(cmd) }
 // DecodeOutput converts the output of a console program to UTF-8 (on
 // Windows it may be in the OEM code page).
 func DecodeOutput(b []byte) string { return decodeOutput(b) }
+
+// Windows drive types (GetDriveTypeW).
+const (
+	driveRemovable = 2
+	driveRemote    = 4
+	driveCDROM     = 5
+	driveRAMDisk   = 6
+)
+
+// driveTypeOf is GetDriveTypeW of a volume's root (0 off Windows); tests
+// replace it.
+var driveTypeOf = driveType
+
+// noRecycleBin: whether a Windows path is on a drive without a Recycle
+// Bin, and that drive's root.
+func noRecycleBin(abs string) (string, bool) {
+	root := winVolume(abs)
+	if root == "" {
+		return "", false
+	}
+	switch driveTypeOf(root) {
+	case driveRemovable, driveRemote, driveCDROM, driveRAMDisk:
+		return root, true
+	}
+	return "", false
+}
+
+// winVolume is the root of a Windows path: `C:\`, `\\server\share\` for
+// a network folder ("\\?\" long forms included), "" if it has none.
+func winVolume(p string) string {
+	p = strings.ReplaceAll(p, "/", `\`)
+	switch {
+	case strings.HasPrefix(p, `\\?\UNC\`):
+		p = `\\` + p[len(`\\?\UNC\`):]
+	case strings.HasPrefix(p, `\\?\`), strings.HasPrefix(p, `\\.\`):
+		p = p[4:]
+	}
+	if len(p) >= 2 && p[1] == ':' && (p[0]|0x20 >= 'a' && p[0]|0x20 <= 'z') {
+		return strings.ToUpper(p[:1]) + `:\`
+	}
+	if strings.HasPrefix(p, `\\`) {
+		parts := strings.SplitN(p[2:], `\`, 3)
+		if len(parts) >= 2 && parts[0] != "" && parts[1] != "" {
+			return `\\` + parts[0] + `\` + parts[1] + `\`
+		}
+	}
+	return ""
+}

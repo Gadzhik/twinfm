@@ -26,3 +26,34 @@ func TestRunShellQuotedPaths(t *testing.T) {
 		t.Fatalf("output %q", out)
 	}
 }
+
+func TestWinVolume(t *testing.T) {
+	for in, want := range map[string]string{
+		`C:\Users\a\x.txt`:       `C:\`,
+		`e:/photos`:              `E:\`,
+		`\\nas\share\docs\a.txt`: `\\nas\share\`,
+		`\\?\C:\very\long`:       `C:\`,
+		`\\?\UNC\nas\share\a`:    `\\nas\share\`,
+		`\\nas`:                  ``,
+		`/home/a`:                ``,
+	} {
+		if got := winVolume(in); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Windows keeps no Recycle Bin on USB sticks and network folders: there
+// F8 must ask before deleting for good, never delete silently.
+func TestNoRecycleBin(t *testing.T) {
+	old := driveTypeOf
+	defer func() { driveTypeOf = old }()
+	types := map[string]uint32{`C:\`: 3, `E:\`: driveRemovable, `Z:\`: driveRemote, `\\nas\share\`: driveRemote}
+	driveTypeOf = func(root string) uint32 { return types[root] }
+	for p, want := range map[string]string{`C:\a.txt`: "", `E:\a.txt`: `E:\`, `Z:\x\a`: `Z:\`, `\\nas\share\a`: `\\nas\share\`} {
+		root, no := noRecycleBin(p)
+		if no != (want != "") || root != want {
+			t.Errorf("%s: %q %v", p, root, no)
+		}
+	}
+}

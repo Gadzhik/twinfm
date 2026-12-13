@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -338,6 +339,9 @@ func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after
 			if top, no := platform.NoTrash(lp.LocalPath(it.Path)); no {
 				useTrash, ask = false, true
 				msg = fmt.Sprintf(tr("There is no trash on %s: the desktop keeps none on system folders such as /tmp.\n\nPERMANENTLY delete %s?"), top, what)
+				if runtime.GOOS == "windows" {
+					msg = fmt.Sprintf(tr("There is no Recycle Bin on %s: Windows keeps none on USB sticks, memory cards and network folders.\n\nPERMANENTLY delete %s?"), top, what)
+				}
 				break
 			}
 		}
