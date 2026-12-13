@@ -180,3 +180,16 @@ func TestIncus(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 }
+
+func TestLooked(t *testing.T) {
+	old := Have
+	defer func() { Have = old }()
+	Have = func(name string) bool { return name == "virsh" }
+	got := strings.Join(Looked(), "\n")
+	if !strings.Contains(got, "VirtualBox: not installed") {
+		t.Errorf("Looked:\n%s", got)
+	}
+	if !windows && (!strings.Contains(got, "libvirt: listed with `virsh -c qemu:///session list --all`") || !strings.Contains(got, "Incus: not installed")) {
+		t.Errorf("Looked:\n%s", got)
+	}
+}

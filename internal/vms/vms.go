@@ -124,6 +124,35 @@ func List(ctx context.Context) (list []VM, errs map[string]error) {
 	return list, errs
 }
 
+// Looked says where List looks on this system, one line each, and which
+// of those programs are not installed (for the AI: "none found" means
+// these were asked).
+func Looked() []string {
+	var out []string
+	note := func(what, bin, cmd string) {
+		if Have(bin) {
+			out = append(out, what+": listed with "+cmd)
+		} else {
+			out = append(out, what+": not installed ("+bin+" not found)")
+		}
+	}
+	if windows {
+		note(WSL, "wsl.exe", "`wsl -l -v`")
+		if hyperVPresent() {
+			out = append(out, HyperV+": listed with PowerShell's Get-VM")
+		} else {
+			out = append(out, HyperV+": not enabled")
+		}
+	}
+	note(VBox, "VBoxManage", "`VBoxManage list vms` and `VBoxManage list runningvms`")
+	if !windows {
+		note(Libvirt, "virsh", "`virsh -c qemu:///session list --all` and `virsh -c qemu:///system list --all` (stopped machines included)")
+		note(Incus, Bin(Incus), "`incus list` (stopped instances included)")
+		note(LXD, Bin(LXD), "`lxc list` (stopped instances included)")
+	}
+	return out
+}
+
 // ErrNeedsAdmin is Hyper-V refusing a user without the rights.
 var ErrNeedsAdmin = errors.New("machines are listed only for administrators and the Hyper-V Administrators group")
 

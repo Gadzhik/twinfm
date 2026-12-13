@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 
@@ -258,7 +259,11 @@ func (v *vmView) updateStatus() {
 		}
 	}
 	if len(v.all) == 0 && len(v.errs) == 0 {
-		s += "\n" + tr("No virtual machines found: Hyper-V, WSL, VirtualBox, libvirt, Incus and LXD are looked for.")
+		if runtime.GOOS == "windows" {
+			s += "\n" + tr("No virtual machines found: Hyper-V, WSL and VirtualBox are looked for.")
+		} else {
+			s += "\n" + tr("No virtual machines found: VirtualBox, libvirt, Incus and LXD are looked for.")
+		}
 	}
 	v.status.SetText(s + "\n" + trAI("type to filter   Enter: connect (WSL: shell in the terminal)   Ctrl+S: start / stop   Ctrl+P: save state   Ctrl+O: files   Ctrl+H: Hyper-V as administrator   Ctrl+I: ask Claude"))
 }
@@ -413,19 +418,44 @@ func (v *vmView) hyperVAdmin() {
 }
 
 func (v *vmView) askAI() {
-	var sb strings.Builder
-	sb.WriteString("<virtual_machines>\n")
-	for _, m := range v.all {
-		fmt.Fprintf(&sb, "%s\t%s\t%s\t%s\tdefault=%v\n", m.Kind, m.Name, m.State, m.Info, m.Default)
-	}
-	for kind, err := range v.errs {
-		fmt.Fprintf(&sb, "error listing %s: %v\n", kind, err)
-	}
-	sb.WriteString("</virtual_machines>\n")
-	ask := v.a.showAsk(tr("Virtual machines"), sb.String(), tr("the list of virtual machines and WSL distributions (names and states)"))
+	ask := v.a.showAsk(tr("Virtual machines"), vmMaterial(v.all, v.errs, vms.Looked()), tr("the list of virtual machines and WSL distributions (names and states)"))
 	if m, ok := v.current(); ok {
 		ask.input.SetText(fmt.Sprintf(tr("Tell me about %s: what it is, how to use it, what to look out for."), m.Name))
 	}
+}
+
+// vmMaterial is the machine list for the AI: what it is, where TwinFM
+// looked (so that an empty list is not taken for one nobody checked), the
+// machines, and what could not be listed.
+func vmMaterial(all []vms.VM, errs map[string]error, looked []string) string {
+	var sb strings.Builder
+	sb.WriteString("The virtual machines (and WSL distributions) TwinFM listed on this computer just now. Where it looked:\n")
+	for _, l := range looked {
+		sb.WriteString("- " + l + "\n")
+	}
+	sb.WriteString("<virtual_machines>\n")
+	if len(all) == 0 {
+		sb.WriteString("(none found)\n")
+	}
+	for _, m := range all {
+		fmt.Fprintf(&sb, "kind=%s\tname=%s\tstate=%s", m.Kind, m.Name, m.State)
+		if m.Info != "" {
+			sb.WriteString("\t" + m.Info)
+		}
+		if m.URI != "" {
+			sb.WriteString("\tconnection=" + m.URI)
+		}
+		if m.Default {
+			sb.WriteString("\tdefault WSL distribution")
+		}
+		sb.WriteByte('\n')
+	}
+	for kind, err := range errs {
+		fmt.Fprintf(&sb, "could not list %s: %v\n", kind, err)
+	}
+	sb.WriteString("</virtual_machines>\n")
+	sb.WriteString("These listings were just run: do not tell the user to run them again, and do not suggest the commands of a program that is not installed.\n")
+	return sb.String()
 }
 
 // shellArg quotes a name for the terminal's shell when it needs it.
