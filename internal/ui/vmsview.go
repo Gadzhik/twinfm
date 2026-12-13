@@ -38,10 +38,19 @@ type vmView struct {
 	busy    string
 	ctx     context.Context
 	cancel  context.CancelFunc
+	// stopAsked: when a clean shutdown was asked of each machine (Key);
+	// Ctrl+S on one still running then offers to turn it off at once
+	stopAsked map[string]time.Time
+	note      viewNote
 }
+
+func (v *vmView) showNote(s string) { v.note.set(s); v.updateStatus() }
 
 // vmList is what the view lists; tests replace it.
 var vmList = vms.List
+
+// vmConfirm asks before stopping a machine (tests answer at once).
+var vmConfirm = func(win fyne.Window, title, msg, okText string, cb func(bool)) { confirm(win, title, msg, okText, cb) }
 
 func (a *App) openVMs() { a.showVMs() }
 
@@ -265,7 +274,7 @@ func (v *vmView) updateStatus() {
 			s += "\n" + tr("No virtual machines found: VirtualBox, libvirt, Incus and LXD are looked for.")
 		}
 	}
-	v.status.SetText(s + "\n" + trAI("type to filter   Enter: connect (WSL: shell in the terminal)   Ctrl+S: start / stop   Ctrl+P: save state   Ctrl+O: files   Ctrl+H: Hyper-V as administrator   Ctrl+I: ask Claude"))
+	v.status.SetText(v.note.prefix() + s + "\n" + trAI("type to filter   Enter: connect (WSL: shell in the terminal)   Ctrl+S: start / stop   Ctrl+P: save state   Ctrl+O: files   Ctrl+H: Hyper-V as administrator   Ctrl+I: ask Claude"))
 }
 
 func (v *vmView) do(verb string) {
@@ -299,13 +308,32 @@ func (v *vmView) startStop() {
 		v.do("start")
 		return
 	}
+	if t, ok := v.stopAsked[m.Key()]; ok && time.Since(t) < 30*time.Minute && m.Kind != vms.WSL {
+		// the guest did not hear the power button (no system, hung, or
+		// it asks its user): offer to pull the plug
+		vmConfirm(v.a.win, tr("Turn the machine off"), fmt.Sprintf(tr("%s did not shut down. Turn it off at once, like pulling the plug? What is not saved in it is lost."), m.Name), tr("Turn off"), func(ok bool) {
+			if ok {
+				delete(v.stopAsked, m.Key())
+				v.do("poweroff")
+			}
+			v.frame.focus()
+		})
+		return
+	}
 	msg := fmt.Sprintf(tr("Shut down %s? Programs running in it are closed."), m.Name)
 	if m.Kind == vms.WSL {
 		msg = fmt.Sprintf(tr("Stop %s? Everything running in it, terminals included, ends at once."), m.Name)
 	}
-	confirm(v.a.win, tr("Stop the machine"), msg, tr("Stop"), func(ok bool) {
+	vmConfirm(v.a.win, tr("Stop the machine"), msg, tr("Stop"), func(ok bool) {
 		if ok {
+			if v.stopAsked == nil {
+				v.stopAsked = map[string]time.Time{}
+			}
+			v.stopAsked[m.Key()] = time.Now()
 			v.do("stop")
+			if m.Kind != vms.WSL {
+				v.a.setStatusNote(fmt.Sprintf(tr("%s was asked to shut down: its system does it by itself. If it keeps running, Ctrl+S again turns it off at once."), m.Name))
+			}
 		}
 		v.frame.focus()
 	})
@@ -337,6 +365,10 @@ func (v *vmView) connect() {
 	case vms.HyperV:
 		v.start("vmconnect.exe", "localhost", m.Name)
 	case vms.VBox:
+		if m.Running() { // startvm again fails: "already locked by a session"
+			v.showNote(fmt.Sprintf(tr("%s is already running: its window is open (if it was started without one, open it from VirtualBox)"), m.Name))
+			return
+		}
 		v.do("start")
 	case vms.Incus, vms.LXD:
 		if !m.Running() {

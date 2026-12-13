@@ -249,3 +249,21 @@ func TestVBoxStates(t *testing.T) {
 		t.Errorf("driver: %v", err)
 	}
 }
+
+func TestPowerOff(t *testing.T) {
+	var got []string
+	old := Runner
+	defer func() { Runner = old }()
+	Runner = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		got = append(got, name+" "+strings.Join(args, " "))
+		return nil, nil
+	}
+	ctx := context.Background()
+	_ = Do(ctx, VM{Kind: VBox, Name: "a", ID: "u"}, "poweroff")
+	_ = Do(ctx, VM{Kind: Libvirt, Name: "b", URI: LibvirtSession}, "poweroff")
+	_ = Do(ctx, VM{Kind: Incus, Name: "c"}, "poweroff")
+	want := []string{"VBoxManage controlvm u poweroff", "virsh -c qemu:///session destroy b", "incus stop --force c"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("%q", got)
+	}
+}

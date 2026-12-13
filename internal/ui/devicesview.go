@@ -31,6 +31,7 @@ type devView struct {
 	busy   string // the action running, for the status line
 	list   *docList
 	status *widget.Label
+	note   viewNote
 }
 
 // showDevices opens the disks and partitions in the other panel.
@@ -248,7 +249,7 @@ func (v *devView) updateStatus() {
 			s += trAI("Enter: open   E: safely remove   Ctrl+I: ask Claude   Esc: close")
 		}
 	}
-	v.status.SetText(s)
+	v.status.SetText(v.note.prefix() + s)
 }
 
 // act runs fn off the UI thread with a note in the status line, then
@@ -452,3 +453,5 @@ func whoHolds(err error, mounts []string) error {
 	}
 	return fmt.Errorf("%w\n\n%s\n%s%s", err, tr("It is used by:"), sb.String(), tr("Close them (or end them in Processes, Ctrl+Shift+E) and try again."))
 }
+
+func (v *devView) showNote(s string) { v.note.set(s); v.updateStatus() }

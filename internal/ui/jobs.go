@@ -636,7 +636,31 @@ func (a *App) clearStatusNote(s string) {
 }
 
 func (a *App) setStatusNote(s string) {
+	// a tool shown over the panel (processes, machines, devices) shows it
+	// in its own status line: the panel's is hidden under it
+	if f := a.activeDoc(); f != nil {
+		if n, ok := f.owner.(interface{ showNote(string) }); ok {
+			n.showNote(s)
+			return
+		}
+	}
 	if p := a.activePanel(); p != nil {
 		p.status.SetText(s)
 	}
 }
+
+// viewNote is a short message a tool's status line shows for a while.
+type viewNote struct {
+	text string
+	at   time.Time
+}
+
+// prefix is the note and a new line while it is fresh, else "".
+func (n *viewNote) prefix() string {
+	if n.text == "" || time.Since(n.at) > 20*time.Second {
+		return ""
+	}
+	return n.text + "\n"
+}
+
+func (n *viewNote) set(s string) { n.text, n.at = s, time.Now() }

@@ -102,6 +102,7 @@ type procView struct {
 	err     error
 	ctx     context.Context
 	cancel  context.CancelFunc
+	note    viewNote
 }
 
 func (a *App) showProcesses() { a.openProcesses() }
@@ -392,7 +393,7 @@ func (v *procView) updateStatus() {
 	if runtime.GOOS == "linux" {
 		keys += "   " + tr("Ctrl+O: its /proc folder   Ctrl+Y: its service   Ctrl+K: signal, pause, priority")
 	}
-	v.status.SetText(s + "   " + keys)
+	v.status.SetText(v.note.prefix() + s + "   " + keys)
 }
 
 // end asks, then ends the process: politely, or at once with force.
@@ -695,3 +696,5 @@ func currentUser() string {
 	}
 	return ""
 }
+
+func (v *procView) showNote(s string) { v.note.set(s); v.updateStatus() }

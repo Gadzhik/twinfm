@@ -476,8 +476,9 @@ func IsInstance(kind string) bool { return kind == Incus || kind == LXD }
 // psQuote is s as a PowerShell single-quoted string.
 func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
-// Do starts, stops ("stop": a clean shutdown; WSL: terminate) or saves a
-// machine. Hyper-V asks Windows for the administrator (UAC).
+// Do starts, stops ("stop": a clean shutdown; WSL: terminate), turns off
+// ("poweroff": at once, like pulling the plug, for a guest that does not
+// shut down) or saves a machine. Hyper-V asks Windows for the administrator (UAC).
 func Do(ctx context.Context, v VM, verb string) error {
 	switch v.Kind {
 	case WSL:
@@ -485,7 +486,7 @@ func Do(ctx context.Context, v VM, verb string) error {
 		case "start":
 			_, err := Runner(ctx, "wsl.exe", "-d", v.Name, "--exec", "true")
 			return err
-		case "stop":
+		case "stop", "poweroff":
 			_, err := Runner(ctx, "wsl.exe", "--terminate", v.Name)
 			return err
 		}
@@ -496,6 +497,8 @@ func Do(ctx context.Context, v VM, verb string) error {
 			return elevated(ctx, "Start-VM -Name "+n)
 		case "stop":
 			return elevated(ctx, "Stop-VM -Name "+n)
+		case "poweroff":
+			return elevated(ctx, "Stop-VM -TurnOff -Name "+n)
 		case "save":
 			return elevated(ctx, "Save-VM -Name "+n)
 		}
@@ -527,15 +530,21 @@ func Do(ctx context.Context, v VM, verb string) error {
 		case "save":
 			_, err := Runner(ctx, "VBoxManage", "controlvm", ref, "savestate")
 			return vboxErr(err)
+		case "poweroff":
+			_, err := Runner(ctx, "VBoxManage", "controlvm", ref, "poweroff")
+			return vboxErr(err)
 		}
 	case Incus, LXD:
 		switch verb {
 		case "start", "stop":
 			_, err := Runner(ctx, Bin(v.Kind), verb, v.Name)
 			return err
+		case "poweroff":
+			_, err := Runner(ctx, Bin(v.Kind), "stop", "--force", v.Name)
+			return err
 		}
 	case Libvirt:
-		cmd := map[string]string{"start": "start", "stop": "shutdown", "save": "managedsave"}[verb]
+		cmd := map[string]string{"start": "start", "stop": "shutdown", "save": "managedsave", "poweroff": "destroy"}[verb]
 		if cmd == "" {
 			break
 		}
