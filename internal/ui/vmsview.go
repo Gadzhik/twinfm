@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -111,7 +112,7 @@ func (a *App) showVMs() *vmView {
 			grid.Objects[0].(*widget.Label).SetText(name)
 			right.Objects[0].(*widget.Label).SetText(m.Kind)
 			right.Objects[1].(*widget.Label).SetText(vmStateText(m.State))
-			right.Objects[2].(*widget.Label).SetText(m.Info)
+			right.Objects[2].(*widget.Label).SetText(vmInfoText(m.Info))
 		})
 	v.list.OnSelected = func(i widget.ListItemID) { v.cur = i; v.updateStatus(); fr.focusAfterTap(v.list) }
 	v.filterL = widget.NewLabel("")
@@ -546,4 +547,11 @@ var instanceFiles = func(kind, name string) vfs.FS {
 	}
 	scheme := strings.ToLower(kind)
 	return containers.InstanceFiles(bin, scheme, name)
+}
+
+var vmMB = regexp.MustCompile(`(\d) MB\b`)
+
+// vmInfoText is a machine's details in the interface's units ("2048 МБ").
+func vmInfoText(info string) string {
+	return vmMB.ReplaceAllString(info, "$1 "+tr("MB"))
 }

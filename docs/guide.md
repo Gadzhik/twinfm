@@ -148,6 +148,7 @@ TwinFM's AI features work with Claude, Anthropic's AI, through the Anthropic API
 2. Start the server: in LM Studio, Developer → Start server, or `lms server start`; Ollama runs it by itself.
 3. In TwinFM, AI → AI settings → **Local model**; press **LM Studio** or **Ollama** to fill in the address, then **Refresh**. The lists show the downloaded models, loaded ones first; leave "the loaded model" to use whatever the server has loaded, or pick one (LM Studio loads it when asked). Pick a model for **pictures** and one for **search by meaning** if you have them. **Test** asks the model for one sentence.
 4. **Context, tokens**: how much text the model takes at once. Left empty, TwinFM uses what the server loaded the model with; longer material is shortened, and the status bar says so.
+5. **Answer without thinking first**: a reasoning model answers at once. Without a graphics card that is many times faster, and often no worse (see the table below); some models (DeepSeek R1, Inkling) think anyway.
 
 **Ollama on a graphics card with 8 GB**: Ollama's own context setting is often large (up to 256k), and then the model no longer fits the card and runs mostly on the processor, many times slower; TwinFM's Test says so. Set Ollama → Settings → Context length to 16k (on Linux: `OLLAMA_CONTEXT_LENGTH=16384` in the service's environment), and add the environment variables `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` (half the memory for the context) and `OLLAMA_MAX_LOADED_MODELS=1`, then restart Ollama. `ollama ps` should then say "100% GPU".
 
@@ -165,6 +166,17 @@ TwinFM's AI features work with Claude, Anthropic's AI, through the Anthropic API
 | Gemma 4 12B | 3 of 6 (too slow) | 28 min |
 | LFM2 24B A2B, LFM2.5 1.2B | 2 of 5 | 1 min |
 | Granite 4 H Tiny | 0 of 5 | 1.5 min |
+
+Newer models, with and without thinking (the setting "Answer without thinking first"; December 13, 2026, same laptop):
+
+| Model | Thinking | Without thinking |
+|---|---|---|
+| **Qwen3.8 27B** (18 GB, sees pictures) | 5 of 6, 17 min (the script timed out) | **5 of 6, 6 min** (the picture: "a red shape", without naming it) |
+| Bonsai 27B (5 GB, sees pictures) | 1 of 6, 30 min | 4 of 6, 6 min (a script that does not parse, the rename) |
+| DeepSeek R1 0528 Qwen3 8B | 2 of 5, 20 min | 3 of 5, 10 min (thinks anyway) |
+| Inkling 2 Mini (18 GB, sees pictures) | 1 of 6, 35 min | 1 of 6, 34 min (thinks anyway) |
+
+Qwen4 35B A3B (37 GB) and Flint (24 GB) were not tried: they do not fit in 32 GB of memory beside the rest.
 
 In Ollama the same model is `ministral-3:14b` (`ollama pull ministral-3:14b`, 9 GB): there it solved 5 of 6 in 3.5 min (the rename put Russian words in the names) and answered the settings' Test in 3 s. Pick **Ministral 3 14B Reasoning** when the computer has 16 GB of memory or more, **Ministral 3 3B** on a weaker one; both also see pictures. With a graphics card every model is many times faster (Qwen3.5 9B answers in seconds on 8 GB). The smallest models write scripts that do not parse: TwinFM checks a script before running it (bash -n, Python's and PowerShell's parsers) and says so.
 

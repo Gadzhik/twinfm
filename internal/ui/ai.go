@@ -170,6 +170,7 @@ func (a *App) aiClientFor(kind string) *ai.Client {
 		}
 	}
 	c := ai.NewLocal(ai.LocalConfig{URL: a.aiLocalURL(), Model: model, Key: aiLocalKey(), Context: ctxLen})
+	c.SetNoThinking(a.cfg.AILocalNoThink)
 	thinking := fmt.Sprintf(tr("%s is thinking…"), c.Name())
 	c.OnThinking = func() { uiDo(func() { a.setStatusNote(thinking) }) }
 	c.OnDone = func() { uiDo(func() { a.clearStatusNote(thinking) }) }
@@ -420,6 +421,8 @@ func (a *App) showAISettings(then, cancelled func()) {
 		ctxE.SetText(strconv.Itoa(a.cfg.AILocalContext))
 	}
 	ctxE.SetPlaceHolder(tr("as the server loaded the model"))
+	noThink := widget.NewCheck(tr("Answer without thinking first: many times faster on a computer without a graphics card (models that always think are not affected)"), nil)
+	noThink.SetChecked(a.cfg.AILocalNoThink)
 	lkey := newDlgPassword()
 	lkey.SetPlaceHolder(tr("usually none"))
 	if aiLocalKey() != "" {
@@ -524,6 +527,7 @@ func (a *App) showAISettings(then, cancelled func()) {
 		widget.NewFormItem(tr("Pictures"), vision),
 		widget.NewFormItem(tr("Search by meaning"), embed),
 		widget.NewFormItem(tr("Context, tokens"), ctxE),
+		widget.NewFormItem("", noThink),
 		widget.NewFormItem(tr("Key"), lkey)), result)
 
 	listed := false
@@ -569,6 +573,7 @@ func (a *App) showAISettings(then, cancelled func()) {
 		a.cfg.AILocalVision = strings.TrimSpace(vision.Text)
 		a.cfg.AILocalEmbed = strings.TrimSpace(embed.Text)
 		a.cfg.AILocalContext, _ = strconv.Atoi(strings.TrimSpace(ctxE.Text))
+		a.cfg.AILocalNoThink = noThink.Checked
 		_ = a.cfg.Save()
 		if k := strings.TrimSpace(lkey.Text); k != "" {
 			_ = keyring.Set(keyringService, keyringLocal, k)

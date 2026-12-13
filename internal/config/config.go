@@ -55,15 +55,16 @@ type Config struct {
 	AIModel      string            `json:"ai_model,omitempty"`   // "" = ai.DefaultModel
 	AISendOK     bool              `json:"ai_send_ok,omitempty"` // do not ask before sending files to Claude
 	// a local model server (LM Studio, Ollama…) instead of Claude
-	AIProvider     string    `json:"ai_provider,omitempty"`      // "" = Claude, "local"
-	AILocalURL     string    `json:"ai_local_url,omitempty"`     // "" = LM Studio's
-	AILocalModel   string    `json:"ai_local_model,omitempty"`   // "" = the loaded one
-	AILocalVision  string    `json:"ai_local_vision,omitempty"`  // for pictures; "" = AILocalModel
-	AILocalEmbed   string    `json:"ai_local_embed,omitempty"`   // for search by meaning; "" = the first embedding model
-	AIGuideModel   string    `json:"ai_guide_model,omitempty"`   // for guides from links (translation); "" = AILocalModel
-	AILocalContext int       `json:"ai_local_context,omitempty"` // tokens; 0 = as the server says
-	Language       string    `json:"language,omitempty"`         // "" = English, "ru", "system" = the system's
-	Theme          string    `json:"theme"`                      // "dark", "light", "" = system
+	AIProvider     string    `json:"ai_provider,omitempty"`       // "" = Claude, "local"
+	AILocalURL     string    `json:"ai_local_url,omitempty"`      // "" = LM Studio's
+	AILocalModel   string    `json:"ai_local_model,omitempty"`    // "" = the loaded one
+	AILocalVision  string    `json:"ai_local_vision,omitempty"`   // for pictures; "" = AILocalModel
+	AILocalEmbed   string    `json:"ai_local_embed,omitempty"`    // for search by meaning; "" = the first embedding model
+	AIGuideModel   string    `json:"ai_guide_model,omitempty"`    // for guides from links (translation); "" = AILocalModel
+	AILocalContext int       `json:"ai_local_context,omitempty"`  // tokens; 0 = as the server says
+	AILocalNoThink bool      `json:"ai_local_no_think,omitempty"` // ask reasoning models to answer at once
+	Language       string    `json:"language,omitempty"`          // "" = English, "ru", "system" = the system's
+	Theme          string    `json:"theme"`                       // "dark", "light", "" = system
 	UseTrash       bool      `json:"use_trash"`
 	ConfirmDelete  bool      `json:"confirm_delete"`
 	WindowW        float32   `json:"window_w"`

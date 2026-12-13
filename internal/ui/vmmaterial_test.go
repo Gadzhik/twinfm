@@ -92,3 +92,9 @@ func TestVMPowerOff(t *testing.T) {
 		t.Errorf("asked %q", asked)
 	}
 }
+
+func TestVMInfoText(t *testing.T) {
+	if got := vmInfoText("2048 MB · Ubuntu_64, 12 MB"); got != "2048 "+tr("MB")+" · Ubuntu_64, 12 "+tr("MB") {
+		t.Errorf("%q", got)
+	}
+}

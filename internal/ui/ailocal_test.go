@@ -645,3 +645,26 @@ func TestPickLocalEmbeddings(t *testing.T) {
 		t.Errorf("chat: %s", m)
 	}
 }
+
+// "Answer without thinking" in the AI settings goes into every request.
+func TestLocalNoThinkSetting(t *testing.T) {
+	srv := aitest.NewLocal("")
+	defer srv.Close()
+	srv.LMStudio = true
+	srv.Reply = func(aitest.Request) (string, string, int) { return "ok", "", 0 }
+	a := duApp(t, t.TempDir())
+	a.cfg.AIProvider, a.cfg.AILocalURL = "local", srv.API()
+	defer func() { aiName = "Claude" }()
+	for _, on := range []bool{false, true} {
+		a.cfg.AILocalNoThink = on
+		c := a.aiClientFor("chat")
+		if _, err := c.Ask(context.Background(), "s", []ai.Turn{{User: true, Text: "hi"}}, "", nil); err != nil {
+			t.Fatal(err)
+		}
+		rs := srv.Requests()
+		got, has := rs[len(rs)-1].Body["reasoning_effort"]
+		if on != has || (on && got != "none") {
+			t.Errorf("setting %v: reasoning_effort %v %v", on, got, has)
+		}
+	}
+}

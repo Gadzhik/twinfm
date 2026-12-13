@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unicode"
@@ -28,6 +29,11 @@ func TestLiveCompare(t *testing.T) {
 		t.Skip("TWINFM_LIVE_LOCAL / TWINFM_LIVE_MODEL not set")
 	}
 	c := ai.NewLocal(ai.LocalConfig{URL: base, Model: model, Context: 16384})
+	// TWINFM_LIVE_NOTHINK=1: ask a reasoning model to answer at once
+	noThink := os.Getenv("TWINFM_LIVE_NOTHINK") != ""
+	c.SetNoThinking(noThink)
+	var thoughts atomic.Int32 // tasks in which the model still thought
+	c.OnThinking = func() { thoughts.Add(1) }
 	type res struct {
 		name string
 		ok   bool
@@ -158,6 +164,9 @@ func TestLiveCompare(t *testing.T) {
 		}
 		total += r.d
 		fmt.Fprintf(&line, " %s%s %v", mark, r.name, r.d)
+	}
+	if noThink {
+		model += fmt.Sprintf(" (no thinking asked; thought in %d answers)", thoughts.Load())
 	}
 	t.Logf("RESULT %s | %d/%d | load %v | tasks %v |%s", model, passed, len(rs)-1, rs[0].d, total, line.String())
 }

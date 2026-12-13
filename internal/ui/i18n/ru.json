@@ -658,6 +658,7 @@
  "Owner": "Владелец",
  "PB": "ПБ",
  "PERMANENTLY delete %s?": "Удалить НАВСЕГДА: %s?",
+ "Answer without thinking first: many times faster on a computer without a graphics card (models that always think are not affected)": "Отвечать без размышлений: в разы быстрее на компьютере без видеокарты (на модели, которые думают всегда, не влияет)",
  "There is no Recycle Bin on %s: Windows keeps none on USB sticks, memory cards and network folders.\n\nPERMANENTLY delete %s?": "На %s нет корзины: Windows не ведёт её на флешках, картах памяти и в сетевых папках.\n\nУдалить %s НАВСЕГДА?",
  "%s is already running: its window is open (if it was started without one, open it from VirtualBox)": "%s уже работает: её окно открыто (если машину запустили без окна, откройте его из VirtualBox)",
  "Turn the machine off": "Выключить машину",
