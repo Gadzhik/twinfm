@@ -34,7 +34,7 @@ const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. 
 Method:
 - Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB, RIPEstat's routing data, the Internet Archive, a visit to the site, the numbering plan of a phone number, a file's hashes, an address's own format). An IP's place from a geolocation database is a guess, often the company's seat: never where a person is. A guess says what it rests on and how sure it is (likely, possible, unlikely).
 - Never invent anything. Every name, account, profile link, address, e-mail, phone, port, date and place you state must be in the material word for word, and say where it is from (which tool's output or lookup). Never write what a search "would probably" find, never give example accounts or sample profiles. If a search has not been run yet, say so plainly and name the tool and exact command that searches; if a tool found nothing, say it found nothing.
-- Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret only check that a site answers for the name: many sites answer for any name, so their lists hold false positives. Call each "reported by Sherlock, not checked", never an account that exists, and say to open the links to check; a real account can still belong to another person with the same name. PhoneInfoga's links are search queries, not results. holehe's [+] means a site says the address is registered there.
+- Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret only check that a site answers for the name: many sites answer for any name, so their lists hold false positives. Call each "reported by Sherlock, not checked", never an account that exists, and say to open the links to check; a real account can still belong to another person with the same name. On the big social networks Sherlock is weak (checked in December 2026): it reports TikTok for any name, misses Instagram accounts and has no Facebook; Maigret got Instagram, Facebook, X and Snapchat right, so prefer it there. The profile links TwinFM lists are addresses, not findings. PhoneInfoga's links are search queries, not results. holehe's [+] means a site says the address is registered there.
 - Commands: give only the commands listed under the tools, with their programs; never make up a program, an option or a container command. For a web site, give its link.
 - Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
 - For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
@@ -50,6 +50,14 @@ Answer in the language of the user's question, in Markdown, short: findings firs
 
 // osintToolsText lists the tools for a kind of target for the model.
 func osintToolsText(k osint.Kind, target string) string {
+	run, rest := osintToolsParts(k, target)
+	return run + rest
+}
+
+// osintToolsParts is the list in two: the programs that can be run here
+// (they go at the very start of the material, which a small model's
+// context keeps when it cuts the middle), and the rest.
+func osintToolsParts(k osint.Kind, target string) (runnable, rest string) {
 	if target == "" {
 		target = "TARGET"
 	}
@@ -73,7 +81,10 @@ func osintToolsText(k osint.Kind, target string) string {
 		}
 		fmt.Fprintf(w, "- %s: %s (%s)\n", t.Name, t.What, state)
 	}
-	return "Tools (installed ones can be run from TwinFM's terminal):\n" + run.String() + sites.String() + absent.String()
+	if run.Len() > 0 {
+		runnable = "Tools that can be run here:\n" + run.String() + "\n"
+	}
+	return runnable, "Tools (installed ones can be run from TwinFM's terminal):\n" + sites.String() + absent.String()
 }
 
 // osintView is the OSINT panel: a target, what the lookups found, the
@@ -544,7 +555,26 @@ func osintMaterial(report string, k osint.Kind, dated bool) string {
 // osintMaterialFor names the target in the tools' commands (the user name
 // without "@", the photo's path), so that the model copies them right.
 func osintMaterialFor(report string, k osint.Kind, target string, dated bool) string {
-	m := report + "\n" + osintToolsText(k, target) + osintDorksText(k, target)
+	run, rest := osintToolsParts(k, target)
+	m := run + report + "\n" + rest + osintDorksText(k, target) + osintNote(report, k)
+	if dated {
+		m += "\nToday's date: " + todayISO() + "\n"
+	}
+	return m
+}
+
+// osintStepMaterial is the material for choosing the next tool: the
+// programs that can be run and the report, without the sites and the
+// search queries, which the choice does not use and a small context
+// cannot hold.
+func osintStepMaterial(report string, k osint.Kind, target string) string {
+	run, _ := osintToolsParts(k, target)
+	return run + report + "\n" + osintNote(report, k)
+}
+
+// osintNote says what has not been looked at yet.
+func osintNote(report string, k osint.Kind) string {
+	m := ""
 	switch {
 	case k == osint.KindFile || k == osint.KindHash || k == osint.KindCrypto || k == osint.KindMAC:
 		m += "\nOnly what can be read offline is above; none of the web sites has been opened: there are no antivirus verdicts, sandbox reports, balances, transactions or makers in the material. Say which sites to open (and for a file which program to run).\n"
@@ -552,9 +582,6 @@ func osintMaterialFor(report string, k osint.Kind, target string, dated bool) st
 		m += "\nOnly the number itself has been read (offline); none of the sites above has been opened: there are no reviews, spam reports, names or owners in the material. Say which sites to open.\n"
 	case !strings.Contains(report, "\n## Output: ") && k != osint.KindPhoto:
 		m += "\nNo tool has been run on this target yet: there are no search results, so there are no accounts, profiles or people to report. Say which tool to run.\n"
-	}
-	if dated {
-		m += "\nToday's date: " + todayISO() + "\n"
 	}
 	return m
 }
@@ -658,7 +685,7 @@ func (v *osintView) nextStep() {
 		v.status.SetText(tr("Look something up first, or open the panel on a photo."))
 		return
 	}
-	material := osintMaterialFor(v.text, v.kind, v.toolTarget(), false)
+	material := osintStepMaterial(v.text, v.kind, v.toolTarget())
 	v.a.withAIFor("chat", tr("what was found about ")+v.target, len(material), func(c *ai.Client) {
 		v.status.SetText(fmt.Sprintf(tr("%s is choosing the next step…"), c.Name()))
 		ctx := v.ctx
