@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"io"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -34,11 +35,16 @@ type myDataView struct {
 	stop     context.CancelFunc
 }
 
-// photoLeak is a photo and what in it is private.
+// photoLeak is a photo or a document and what in it is private.
 type photoLeak struct {
 	path string
 	what []string
+	doc  bool // a document (PDF, Office, OpenDocument), not a photo
 }
+
+// myDataMaxDoc is the biggest document read: metadata is read from the
+// whole file.
+const myDataMaxDoc = 100 << 20
 
 // myDataMaxPhotos bounds a folder's check.
 const myDataMaxPhotos = 5000
@@ -85,8 +91,8 @@ func (a *App) showMyData() {
 
 	// photos
 	v.photos = container.NewVBox()
-	scan := widget.NewButtonWithIcon(tr("Check the photos"), theme.SearchIcon(), v.scanPhotos)
-	photoWhat := wrap(fmt.Sprintf(tr("Photos in %s and its folders that tell where they were taken (GPS), carry the camera's serial number, its owner or an author's name. They are read on this computer."), locDisplay(v.fs, v.dir)))
+	scan := widget.NewButtonWithIcon(tr("Check the photos and documents"), theme.SearchIcon(), v.scanPhotos)
+	photoWhat := wrap(fmt.Sprintf(tr("Photos in %s and its folders that tell where they were taken (GPS), carry the camera's serial number, its owner or an author's name; PDF, Office and OpenDocument files that name their author, who saved them, the company or the authors of changes and comments. They are read on this computer."), locDisplay(v.fs, v.dir)))
 	photoWhat.Importance = widget.LowImportance
 
 	// pages
@@ -120,7 +126,7 @@ func (a *App) showMyData() {
 	col := container.NewVBox(
 		bold(tr("Password")), passWhat, container.NewBorder(nil, nil, nil, check, v.pass), v.passNote,
 		widget.NewSeparator(),
-		bold(tr("Photos")), photoWhat, container.NewHBox(scan), v.photos,
+		bold(tr("Photos and documents")), photoWhat, container.NewHBox(scan), v.photos,
 		widget.NewSeparator(),
 		bold(tr("Your e-mail address, number and name")), osintHint, links,
 	)
@@ -160,11 +166,11 @@ func (v *myDataView) checkPassword() {
 func (v *myDataView) scanPhotos() {
 	v.photos.RemoveAll()
 	v.found = nil
-	v.status.SetText(tr("Reading the photos…"))
+	v.status.SetText(tr("Reading the photos and documents…"))
 	ctx, fsys, dir := v.ctx, v.fs, v.dir
 	go func() {
 		var found []photoLeak
-		seen := 0
+		seen, docs := 0, 0
 		var walk func(d string, depth int)
 		walk = func(d string, depth int) {
 			if ctx.Err() != nil || seen >= myDataMaxPhotos || depth > 20 {
@@ -186,6 +192,13 @@ func (v *myDataView) scanPhotos() {
 					continue
 				}
 				n := strings.ToLower(e.Name)
+				if osint.IsDocument(n) && e.Size <= myDataMaxDoc && docs < myDataMaxPhotos {
+					docs++
+					if w := docLeaks(fsys, p, e.Name); len(w) > 0 {
+						found = append(found, photoLeak{p, w, true})
+					}
+					continue
+				}
 				if !strings.HasSuffix(n, ".jpg") && !strings.HasSuffix(n, ".jpeg") {
 					continue
 				}
@@ -201,7 +214,7 @@ func (v *myDataView) scanPhotos() {
 				rc.Close()
 				if err == nil {
 					if w := ex.Private(); len(w) > 0 {
-						found = append(found, photoLeak{p, w})
+						found = append(found, photoLeak{p, w, false})
 					}
 				}
 			}
@@ -212,20 +225,44 @@ func (v *myDataView) scanPhotos() {
 				return
 			}
 			v.found = found
-			v.showPhotos(seen)
+			v.showPhotos(seen, docs)
 		})
 	}()
 }
 
-func (v *myDataView) showPhotos(seen int) {
+// docLeaks reads a document's metadata and keeps what names people.
+func docLeaks(fsys vfs.FS, p, name string) []string {
+	rc, err := fsys.Open(p)
+	if err != nil {
+		return nil
+	}
+	data, err := io.ReadAll(io.LimitReader(rc, myDataMaxDoc))
+	rc.Close()
+	if err != nil {
+		return nil
+	}
+	fs, err := osint.DocMeta(name, data)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, f := range fs {
+		if f.Private {
+			out = append(out, f.Name+": "+f.Value)
+		}
+	}
+	return out
+}
+
+func (v *myDataView) showPhotos(seen, docs int) {
 	v.photos.RemoveAll()
 	more := ""
 	if seen > myDataMaxPhotos {
 		more = fmt.Sprintf(tr(" (stopped after %d)"), myDataMaxPhotos)
 	}
-	v.status.SetText(fmt.Sprintf(tr("%d JPEG photos read%s; %d give something away"), min(seen, myDataMaxPhotos), more, len(v.found)))
+	v.status.SetText(fmt.Sprintf(tr("%d JPEG photos%s and %d documents read; %d give something away"), min(seen, myDataMaxPhotos), more, docs, len(v.found)))
 	if len(v.found) == 0 {
-		v.photos.Add(widget.NewLabel(tr("None of the photos tells where it was taken or whose it is.")))
+		v.photos.Add(widget.NewLabel(tr("None of the photos or documents tells where it was made or whose it is.")))
 		return
 	}
 	for _, l := range v.found {
@@ -248,7 +285,8 @@ func (v *myDataView) showPhotos(seen int) {
 	}
 	clean := widget.NewButtonWithIcon(tr("Save copies without the metadata"), theme.DocumentSaveIcon(), v.saveClean)
 	clean.Importance = widget.HighImportance
-	note := widget.NewLabel(tr("Each copy is saved next to the photo as name_clean.jpg: no place, camera, serial numbers, owner or dates; the picture is not encoded again and stays upright. The photos themselves are not changed."))
+	note := widget.NewLabel(tr("Each copy is saved next to the photo as name_clean.jpg: no place, camera, serial numbers, owner or dates; the picture is not encoded again and stays upright. The photos themselves are not changed.") + "\n" +
+		tr("An Office or OpenDocument copy (name_clean.docx and so on) loses its author, who saved it, the company, the comments field and the custom properties; the text stays as it is, so the authors of tracked changes and comments stay: accept the changes and delete the comments in the program first. A PDF is not cleaned here: remove the author in the document it was made from and export it again."))
 	note.Wrapping = fyne.TextWrapWord
 	note.Importance = widget.LowImportance
 	v.photos.Add(container.NewVBox(note, container.NewHBox(clean)))
@@ -278,7 +316,14 @@ func (v *myDataView) saveClean() {
 				skipped++ // never over a file that is there
 				continue
 			}
-			if err := stripTo(fsys, l.path, dst); err != nil {
+			if l.doc && !osint.CanClean(l.path) {
+				continue // a PDF: the note says what to do
+			}
+			clean := stripTo
+			if l.doc {
+				clean = cleanDocTo
+			}
+			if err := clean(fsys, l.path, dst); err != nil {
 				errs = append(errs, vfs.Base(l.path)+": "+err.Error())
 				fsys.Remove(dst)
 				continue
@@ -313,6 +358,34 @@ func stripTo(fsys vfs.FS, src, dst string) error {
 		return err
 	}
 	if err := pics.Strip(r, w); err != nil {
+		w.Close()
+		return err
+	}
+	return w.Close()
+}
+
+func cleanDocTo(fsys vfs.FS, src, dst string) error {
+	r, err := fsys.Open(src)
+	if err != nil {
+		return err
+	}
+	data, err := io.ReadAll(io.LimitReader(r, myDataMaxDoc+1))
+	r.Close()
+	if err != nil {
+		return err
+	}
+	if len(data) > myDataMaxDoc {
+		return fmt.Errorf("bigger than %d MB", myDataMaxDoc>>20)
+	}
+	out, err := osint.CleanDoc(vfs.Base(src), data)
+	if err != nil {
+		return err
+	}
+	w, err := fsys.Create(dst)
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write(out); err != nil {
 		w.Close()
 		return err
 	}

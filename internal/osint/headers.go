@@ -131,6 +131,8 @@ func HeadersReport(raw string) (*Report, error) {
 	for _, k := range []string{"spf", "dkim", "dmarc"} {
 		v, ok := verdicts[k]
 		switch {
+		case !ok && k == "dmarc" && len(h["Authentication-Results"]) > 0:
+			add(&chk, "DMARC: no verdict from the receiving server: the sender's domain has no DMARC policy, or one it cannot use (two records at once make it void); dig TXT _dmarc.%s shows it", orDash(fromDomain))
 		case !ok:
 			add(&chk, "%s: not in the headers", strings.ToUpper(k))
 		case v == "pass":
@@ -151,6 +153,9 @@ func HeadersReport(raw string) (*Report, error) {
 		line := fmt.Sprintf("signed by %s (selector %s)", d, s)
 		if fromDomain != "" && d != "" && !sameOrg(strings.ToLower(d), fromDomain) {
 			line += fmt.Sprintf(" — not the sender's domain %s", fromDomain)
+			if strings.HasSuffix(strings.ToLower(d), ".gappssmtp.com") {
+				line += ": Google Workspace's own key, used when the domain has not set up its DKIM; it proves the mail went through Google, not that it is the domain's"
+			}
 		}
 		add(&chk, "%s", line)
 	}
@@ -186,7 +191,11 @@ func HeadersReport(raw string) (*Report, error) {
 	route := Section{Title: "Route (oldest first)", Source: "Received headers: each server adds one on top; the lower ones can be forged by the sender"}
 	var origin string
 	for i, hp := range hops {
-		line := fmt.Sprintf("%d. %s", i+1, orDash(hp.from))
+		from := orDash(hp.from)
+		if hp.from == "" && hp.ip == "" && i > 0 {
+			from = "(within the receiving service)"
+		}
+		line := fmt.Sprintf("Hop %d: %s", i+1, from)
 		if hp.ip != "" {
 			line += " [" + hp.ip + "]"
 		}

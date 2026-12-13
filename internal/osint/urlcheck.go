@@ -167,7 +167,7 @@ func FollowURL(ctx context.Context, raw string) Section {
 		req.Header.Set("User-Agent", UserAgent)
 		resp, err := siteClient.Do(req)
 		if err != nil {
-			add("%d. %s: %s", i+1, cur, shortErr(err))
+			add("Step %d: %s: %s", i+1, cur, shortErr(err))
 			return sec
 		}
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
@@ -179,7 +179,7 @@ func FollowURL(ctx context.Context, raw string) Section {
 			next = string(m[1])
 		}
 		if next == "" {
-			line := fmt.Sprintf("%d. %s: %s", i+1, cur, resp.Status)
+			line := fmt.Sprintf("Step %d: %s: %s", i+1, cur, resp.Status)
 			if m := titleRe.FindSubmatch(body); m != nil {
 				if t := strings.Join(strings.Fields(string(m[1])), " "); t != "" {
 					line += ", title: " + trimTo(t, 120)
@@ -195,10 +195,10 @@ func FollowURL(ctx context.Context, raw string) Section {
 		}
 		nu, err := resp.Request.URL.Parse(next)
 		if err != nil {
-			add("%d. %s: %s, to a broken address", i+1, cur, resp.Status)
+			add("Step %d: %s: %s, to a broken address", i+1, cur, resp.Status)
 			return sec
 		}
-		add("%d. %s: %s →", i+1, cur, resp.Status)
+		add("Step %d: %s: %s →", i+1, cur, resp.Status)
 		cur = nu.String()
 	}
 	add("stopped after 15 redirects")

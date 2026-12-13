@@ -44,6 +44,7 @@ Method:
 - [photo domain] Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
 - [photo] For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
 - [phone] A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
+- [file] A document's metadata (author, who saved it, company, programs, dates) is what the file says, and anyone can write it: a name there is not proof of who wrote the text.
 - [file hash crypto mac] A file, a hash, a crypto or MAC address: the hashes, the address type and checksum, and the MAC's bits are read offline. Antivirus verdicts, sandbox reports, balances, transactions and the maker are only on the sites listed: until the user opens them there are none in the material. Who owns a crypto address is not on the network.
 - [asn org] An AS: its holder and announced blocks come from RIPEstat. A company's ИНН or ОГРН: only the check digit and what the number encodes are read; its name, address and director are in the register (the ЕГРЮЛ and Прозрачный бизнес links), not in the material until the user opens them.
 - [url] A link: what it shows (another site behind "@", look-alike letters, a bare address, a shortener, a new domain) is read offline; where it leads is known only after "Follow the link". Say whether it looks like phishing and why, from the warnings.
@@ -227,6 +228,15 @@ func (v *osintView) openFile(f vfs.FS, p string) {
 		if err == nil {
 			r, sum, err = osint.HashFile(vfs.Base(p), rc)
 			rc.Close()
+		}
+		if err == nil && osint.IsDocument(vfs.Base(p)) {
+			if rc, err := f.Open(p); err == nil {
+				data, rerr := io.ReadAll(io.LimitReader(rc, myDataMaxDoc))
+				rc.Close()
+				if rerr == nil {
+					r.Sections = append(r.Sections, osint.DocSection(vfs.Base(p), data))
+				}
+			}
 		}
 		uiDo(func() {
 			if ctx.Err() != nil || v.path != p {

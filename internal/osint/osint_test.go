@@ -584,7 +584,7 @@ func TestHeadersReport(t *testing.T) {
 	md := r.Markdown()
 	for _, w := range []string{"# alerts@bank.example (headers)", "Subject: Проверка", "replies go to another domain (other.example)",
 		"bounces go to example.org", "DMARC: fail — WARNING", "SPF: pass", "DKIM: none — WARNING", "signed by example.org (selector mail2025) — not the sender's domain bank.example",
-		"1. laptop [192.168.1.20] → relay.example.org, 2025-12-02 10:00:02 UTC", "2. relay.example.org [198.51.100.7] → mx.example.net, 2025-12-02 10:00:05 UTC (+3s)",
+		"Hop 1: laptop [192.168.1.20] → relay.example.org, 2025-12-02 10:00:02 UTC", "Hop 2: relay.example.org [198.51.100.7] → mx.example.net, 2025-12-02 10:00:05 UTC (+3s)",
 		"The first public address on the route: 198.51.100.7"} {
 		if !strings.Contains(md, w) {
 			t.Errorf("no %q in\n%s", w, md)
@@ -637,7 +637,7 @@ func TestFollowURL(t *testing.T) {
 	}))
 	defer srv.Close()
 	got := sectionText(FollowURL(context.Background(), srv.URL+"/s"))
-	for _, w := range []string{"1. " + srv.URL + "/s: 301 Moved Permanently →", "2. " + srv.URL + "/mid: 200 OK →", "3. " + srv.URL + "/end: 200 OK, title: Sign in"} {
+	for _, w := range []string{"Step 1: " + srv.URL + "/s: 301 Moved Permanently →", "Step 2: " + srv.URL + "/mid: 200 OK →", "Step 3: " + srv.URL + "/end: 200 OK, title: Sign in"} {
 		if !strings.Contains(got, w) {
 			t.Errorf("no %q in\n%s", w, got)
 		}
@@ -680,6 +680,26 @@ func TestASNSection(t *testing.T) {
 	for _, w := range []string{"Holder: EXAMPLE-AS - Example", "Announces 1 IPv4 and 1 IPv6 blocks", "IPv4: 192.0.2.0/24", "IPv6: 2001:db8::/32"} {
 		if !strings.Contains(got, w) {
 			t.Errorf("no %q in %s", w, got)
+		}
+	}
+}
+
+// A domain that sends through Google Workspace without its own DKIM key
+// and gets no DMARC verdict; the last hop is inside the receiving service.
+func TestHeadersWorkspace(t *testing.T) {
+	raw := "Received: by 2001:db8::1 with SMTP id x1;\r\n        Thu, 10 Dec 2026 10:00:02 +0000\r\n" +
+		"Authentication-Results: mx.example.net;\r\n       dkim=pass header.i=@example-org.20260707.gappssmtp.com;\r\n       spf=pass smtp.mailfrom=a@mail.example.org\r\n" +
+		"Received: from mail-sor-f1.example.net (mail-sor-f1.example.net [192.0.2.10])\r\n        by mx.example.net with SMTPS id y2; Thu, 10 Dec 2026 10:00:01 +0000\r\n" +
+		"DKIM-Signature: v=1; a=rsa-sha256; d=example-org.20260707.gappssmtp.com; s=20260707; b=x\r\n" +
+		"From: A <a@mail.example.org>\r\nSubject: hi\r\n\r\nbody\r\n"
+	r, err := HeadersReport(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := r.Markdown()
+	for _, w := range []string{"DMARC: no verdict from the receiving server", "Google Workspace's own key", "Hop 2: (within the receiving service) → 2001:db8::1"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("no %q in\n%s", w, got)
 		}
 	}
 }
