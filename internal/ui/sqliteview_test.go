@@ -54,13 +54,17 @@ func TestSQLiteView(t *testing.T) {
 		})
 		return
 	}
-	// the first table opens by itself: notes (empty), then users
-	uiDoWait(func() {
+	// the first table opens by itself: notes (empty), then users, once
+	// the list of tables has come (it is read in the background)
+	waitFor(t, func() bool {
+		found := false
 		for i, o := range v.objs {
 			if o.Name == "users" {
 				v.tables.Select(i)
+				found = true
 			}
 		}
+		return found
 	})
 	waitFor(t, func() bool { n, c := rows(); return n == 3 && c == "id,name,age" })
 

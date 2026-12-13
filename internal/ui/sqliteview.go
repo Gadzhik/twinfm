@@ -33,6 +33,7 @@ type sqlView struct {
 	top    int    // first row scrolled to, for PgUp / PgDn
 	note   string // Claude's explanation, shown with the next result
 	auto   string // the query put in by opening a table
+	runs   int    // queries started: only the latest one's answer is shown
 	ctx    context.Context
 	cancel context.CancelFunc
 }
@@ -204,12 +205,16 @@ func (v *sqlView) run() {
 	note := v.note
 	v.note = ""
 	v.status.SetText(tr("Running…"))
+	v.runs++
+	run := v.runs
 	go func() {
 		ctx, cancel := context.WithTimeout(v.ctx, time.Minute)
 		res, err := v.db.Query(ctx, q, sqlLimit)
 		cancel()
 		uiDo(func() {
-			if v.ctx.Err() != nil {
+			// a later query (the next table under the cursor) is the one
+			// to show, though this one answered last
+			if v.ctx.Err() != nil || run != v.runs {
 				return
 			}
 			if err != nil {

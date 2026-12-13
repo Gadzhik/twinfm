@@ -207,7 +207,17 @@ const (
 
 // driveTypeOf is GetDriveTypeW of a volume's root (0 off Windows); tests
 // replace it.
-var driveTypeOf = driveType
+var (
+	driveTypeOf     = driveType
+	recycleBinOffOf = recycleBinOff
+)
+
+// RecycleBinOff tells whether the Recycle Bin is turned off for the
+// Windows drive a NoTrash answer named (always false elsewhere): the
+// question then says so, not "Windows keeps none on USB sticks".
+func RecycleBinOff(root string) bool {
+	return runtime.GOOS == "windows" && root != "" && recycleBinOffOf(root)
+}
 
 // noRecycleBin: whether a Windows path is on a drive without a Recycle
 // Bin, and that drive's root.
@@ -218,6 +228,11 @@ func noRecycleBin(abs string) (string, bool) {
 	}
 	switch driveTypeOf(root) {
 	case driveRemovable, driveRemote, driveCDROM, driveRAMDisk:
+		return root, true
+	}
+	// a drive whose Recycle Bin is turned off: "moving to the Recycle
+	// Bin" deletes there for good
+	if recycleBinOffOf(root) {
 		return root, true
 	}
 	return "", false

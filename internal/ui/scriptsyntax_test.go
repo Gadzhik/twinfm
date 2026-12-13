@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"twinfm/internal/platform"
 
 	"fyne.io/fyne/v2/widget"
 
@@ -179,7 +180,11 @@ func TestOrgNoTrashNote(t *testing.T) {
 		t.Errorf("server: %q", n)
 	}
 	home, _ := os.UserHomeDir()
-	if n := orgNoTrashNote(a.local, home); n != "" {
+	// a home folder has a trash, unless this machine keeps none there
+	// (a Windows drive with its Recycle Bin turned off)
+	if _, no := platform.NoTrash(home); no {
+		t.Logf("no trash in %s on this machine", home)
+	} else if n := orgNoTrashNote(a.local, home); n != "" {
 		t.Errorf("home folder: %q", n)
 	}
 }

@@ -931,6 +931,7 @@
  "caller ID and spam reports (signing in is needed for the result)": "определитель номера и жалобы на спам (для результата нужно войти)",
  "Web search for the number": "Поиск номера в интернете",
  "There is no Recycle Bin on %s: Windows keeps none on USB sticks, memory cards and network folders.\n\nPERMANENTLY delete %s?": "На %s нет корзины: Windows не ведёт её на флешках, картах памяти и в сетевых папках.\n\nУдалить %s НАВСЕГДА?",
+ "The Recycle Bin is turned off for %s (its Properties: \"Don't move files to the Recycle Bin\"), so Windows would delete for good.\n\nPERMANENTLY delete %s?": "Корзина на %s отключена (в её свойствах: «Уничтожать файлы сразу после удаления, не помещая их в корзину»), поэтому Windows удалила бы навсегда.\n\nУдалить %s НАВСЕГДА?",
  "%s is already running: its window is open (if it was started without one, open it from VirtualBox)": "%s уже работает: её окно открыто (если машину запустили без окна, откройте его из VirtualBox)",
  "Turn the machine off": "Выключить машину",
  "%s did not shut down. Turn it off at once, like pulling the plug? What is not saved in it is lost.": "%s не выключилась. Выключить её сразу, как выдернуть вилку из розетки? Всё, что в ней не сохранено, пропадёт.",

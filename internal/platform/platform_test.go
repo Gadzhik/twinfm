@@ -46,11 +46,13 @@ func TestWinVolume(t *testing.T) {
 // Windows keeps no Recycle Bin on USB sticks and network folders: there
 // F8 must ask before deleting for good, never delete silently.
 func TestNoRecycleBin(t *testing.T) {
-	old := driveTypeOf
-	defer func() { driveTypeOf = old }()
-	types := map[string]uint32{`C:\`: 3, `E:\`: driveRemovable, `Z:\`: driveRemote, `\\nas\share\`: driveRemote}
+	oldType, oldOff := driveTypeOf, recycleBinOffOf
+	defer func() { driveTypeOf, recycleBinOffOf = oldType, oldOff }()
+	types := map[string]uint32{`C:\`: 3, `D:\`: 3, `E:\`: driveRemovable, `Z:\`: driveRemote, `\\nas\share\`: driveRemote}
 	driveTypeOf = func(root string) uint32 { return types[root] }
-	for p, want := range map[string]string{`C:\a.txt`: "", `E:\a.txt`: `E:\`, `Z:\x\a`: `Z:\`, `\\nas\share\a`: `\\nas\share\`} {
+	// D: is a fixed disk with its Recycle Bin turned off
+	recycleBinOffOf = func(root string) bool { return root == `D:\` }
+	for p, want := range map[string]string{`C:\a.txt`: "", `D:\a.txt`: `D:\`, `E:\a.txt`: `E:\`, `Z:\x\a`: `Z:\`, `\\nas\share\a`: `\\nas\share\`} {
 		root, no := noRecycleBin(p)
 		if no != (want != "") || root != want {
 			t.Errorf("%s: %q %v", p, root, no)
