@@ -608,7 +608,9 @@ func TestCtrlEnterInPanel(t *testing.T) {
 	os.Mkdir(filepath.Join(dir, "sub"), 0o755)
 	a := duApp(t, dir)
 	cursorOn(t, a.panels[0], "sub")
-	uiDoWait(func() { a.canvasShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyReturn, Modifier: fyne.KeyModifierControl}) })
+	uiDoWait(func() {
+		a.canvasShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyReturn, Modifier: fyne.KeyModifierControl})
+	})
 	waitFor(t, func() bool {
 		var p string
 		uiDoWait(func() { p = a.panels[0].tab().path })
