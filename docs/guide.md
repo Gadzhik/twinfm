@@ -176,6 +176,24 @@ Newer models, with and without thinking (the setting "Answer without thinking fi
 | DeepSeek R1 0528 Qwen3 8B | 2 of 5, 20 min | 3 of 5, 10 min (thinks anyway) |
 | Inkling 2 Mini (18 GB, sees pictures) | 1 of 6, 35 min | 1 of 6, 34 min (thinks anyway) |
 
+With a graphics card (`TestLiveCompare` on a Windows laptop, RTX 3070 Ti 8 GB, 32 GB, LM Studio, context 16384, December 13, 2026; a model larger than 8 GB runs partly on the processor):
+
+| Model | Tasks passed | Time for all |
+|---|---|---|
+| **Ministral 3 14B Reasoning** (9 GB, sees pictures) | **6 of 6** | 1.5 min |
+| **GLM 4.6V Flash** (8 GB, sees pictures) | **6 of 6** | 3 min |
+| **Qwen3 VL 8B** (6 GB, sees pictures) | 5 of 6 (left a photo out of the plan) | **15 s** |
+| gpt-oss 20B (text only) | 5 of 5 text tasks | 46 s |
+| Gemma 4 E4B | 5 of 6 (a command for 6 files, not 5) | 1.5 min |
+| Gemma 4 26B A4B | 5 of 6 (rename kept ".JPG") | 13 min |
+| Qwen3.5 9B | 4 of 6 (an empty plan, rename) | 5.5 min |
+| Gemma 4 12B | 4 of 6 (script, rename) | 6.5 min |
+| Ministral 3 3B | 4 of 6 (a read-only command called "changes", rename) | 11 s |
+| Bonsai 27B | 4 of 6 (summary, rename) | 9.5 min |
+| Nemotron 3 Nano 4B | 3 of 6 | 30 s |
+
+With 8 GB of video memory pick **Ministral 3 14B Reasoning**; **Qwen3 VL 8B** when speed matters more than the odd mistake.
+
 Qwen4 35B A3B (37 GB) and Flint (24 GB) were not tried: they do not fit in 32 GB of memory beside the rest.
 
 In Ollama the same model is `ministral-3:14b` (`ollama pull ministral-3:14b`, 9 GB): there it solved 5 of 6 in 3.5 min (the rename put Russian words in the names) and answered the settings' Test in 3 s. Pick **Ministral 3 14B Reasoning** when the computer has 16 GB of memory or more, **Ministral 3 3B** on a weaker one; both also see pictures. With a graphics card every model is many times faster (Qwen3.5 9B answers in seconds on 8 GB). The smallest models write scripts that do not parse: TwinFM checks a script before running it (bash -n, Python's and PowerShell's parsers) and says so.
