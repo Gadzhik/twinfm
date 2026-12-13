@@ -44,6 +44,32 @@ var scriptLangs = []scriptLang{
 	{"cmd (batch)", ".cmd", func(n string) string { return "cmd /c " + quoteArg(n) }},
 }
 
+// langInTask finds a language named in a task ("на питоне", "in
+// PowerShell", "a bash script").
+func langInTask(task string) (int, bool) {
+	t := " " + strings.ToLower(task) + " "
+	for _, c := range []struct {
+		name  string
+		words []string
+	}{
+		{"Python", []string{"python", "питон", " py "}},
+		{"PowerShell", []string{"powershell", "pwsh"}},
+		{"Bash", []string{"bash", " sh ", "shell script", "баш"}},
+		{"cmd (batch)", []string{".bat", ".cmd", "batch", "батник", " cmd "}},
+	} {
+		for _, w := range c.words {
+			if strings.Contains(t, w) {
+				for i, l := range scriptLangs {
+					if l.Name == c.name {
+						return i, true
+					}
+				}
+			}
+		}
+	}
+	return 0, false
+}
+
 // quoteArg quotes a file name for the shells the terminal runs.
 func quoteArg(n string) string {
 	if !strings.ContainsAny(n, " &()[]{};'\"$`!^%") {
@@ -117,6 +143,17 @@ func (a *App) writeScript() {
 			}
 			a.askScript(strings.TrimSpace(task.Text), scriptLangs[lang.SelectedIndex()])
 		}, a.win)
+	picked := false // the user chose the language: the task's words no longer do
+	lang.OnChanged = func(string) { picked = true }
+	task.OnChanged = func(s string) {
+		if i, ok := langInTask(s); ok && !picked && i != lang.SelectedIndex() {
+			lang.OnChanged = nil
+			lang.SetSelectedIndex(i)
+			lang.OnChanged = func(string) { picked = true }
+		}
+	}
+	// Tab leaves the task for the language (a long text would take a tab)
+	task.keys = map[fyne.KeyName]func(){fyne.KeyTab: func() { a.win.Canvas().Focus(lang) }}
 	task.ctrlEnter = func() { d.Confirm() }
 	task.onEsc = func() { d.Dismiss() }
 	d.Resize(fyne.NewSize(640, 0))
@@ -266,7 +303,9 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 		syntax.SetText(tr("The script does not parse: ") + e)
 		syntax.Show()
 	}
-	if strings.TrimSpace(s.Script) != "" && !remote {
+	// the text is checked here even for a server: only bash, Python or
+	// PowerShell on this computer read it, nothing runs
+	if strings.TrimSpace(s.Script) != "" {
 		go func() {
 			e := scriptSyntaxError(lang.Ext, s.Script)
 			uiDo(func() { showSyntax(e) })
@@ -274,14 +313,12 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 	}
 	var run *widget.Button
 	run = widget.NewButtonWithIcon(runLabel, theme.MediaPlayIcon(), func() {
-		if !remote {
-			if e := scriptSyntaxError(lang.Ext, body.Text); e != "" && run.Importance != widget.DangerImportance {
-				// first press: say so; a second press runs it anyway
-				showSyntax(e)
-				run.Importance = widget.DangerImportance
-				run.SetText(tr("Run anyway"))
-				return
-			}
+		if e := scriptSyntaxError(lang.Ext, body.Text); e != "" && run.Importance != widget.DangerImportance {
+			// first press: say so; a second press runs it anyway
+			showSyntax(e)
+			run.Importance = widget.DangerImportance
+			run.SetText(tr("Run anyway"))
+			return
 		}
 		n, ok := write()
 		if !ok {
