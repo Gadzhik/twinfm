@@ -9,9 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2/widget"
 
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"twinfm/internal/vfs"
 )
 
@@ -40,7 +43,7 @@ func TestScriptSyntax(t *testing.T) {
 	bash := scriptLangs[2]
 	var sd *scriptDialog
 	uiDoWait(func() {
-		sd = a.showScript("list", bash, a.local, vfs.FromOS(dir), aiScript{FileName: "list.sh", Script: bad, Risk: "read_only"})
+		sd = a.showScript("list", bash, a.local, vfs.FromOS(dir), aiScript{FileName: "list.sh", Script: bad, Risk: "read_only"}, nil)
 	})
 	uiDoWait(func() { sd.body.ctrlEnter() }) // Ctrl+Enter presses the run button
 	uiDoWait(func() {
@@ -93,7 +96,7 @@ func TestScriptSyntaxRemote(t *testing.T) {
 	a := duApp(t, dir)
 	var sd *scriptDialog
 	uiDoWait(func() {
-		sd = a.showScript("count", scriptLangs[2], runnerFS{a.local}, vfs.FromOS(dir), aiScript{FileName: "count.sh", Script: "#!/bin/bash\nP=\"*.*\")\n", Risk: "read_only"})
+		sd = a.showScript("count", scriptLangs[2], runnerFS{a.local}, vfs.FromOS(dir), aiScript{FileName: "count.sh", Script: "#!/bin/bash\nP=\"*.*\")\n", Risk: "read_only"}, nil)
 	})
 	uiDoWait(func() { sd.body.ctrlEnter() })
 	uiDoWait(func() {
@@ -103,5 +106,66 @@ func TestScriptSyntaxRemote(t *testing.T) {
 	})
 	if _, err := os.Stat(filepath.Join(dir, "count.sh")); err == nil {
 		t.Error("saved and run on the first press")
+	}
+}
+
+// "Ask to fix": a syntax error goes to the model as it is, otherwise the
+// user says what is wrong; the fixed script replaces the old one and the
+// run button is itself again.
+func TestScriptFix(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("no bash")
+	}
+	dir := t.TempDir()
+	a := duApp(t, dir)
+	var problems []string
+	fixed := "#!/bin/bash\nwc -lw a.txt\n"
+	fix := func(script, problem string, then func(aiScript)) {
+		problems = append(problems, problem)
+		then(aiScript{Script: fixed, Explanation: "counts", Risk: "read_only", Note: "removed the stray )"})
+	}
+	var sd *scriptDialog
+	uiDoWait(func() {
+		sd = a.showScript("count", scriptLangs[2], a.local, vfs.FromOS(dir), aiScript{FileName: "count.sh", Script: "#!/bin/bash\nP=\"*.*\")\n", Risk: "read_only"}, fix)
+	})
+	uiDoWait(func() { sd.body.ctrlEnter() }) // first press: the error, "Run anyway"
+	uiDoWait(func() {
+		if sd.fix.Hidden {
+			t.Fatal("no fix button")
+		}
+		sd.fix.OnTapped()
+	})
+	if len(problems) != 1 || !strings.Contains(problems[0], "bash -n") || !strings.Contains(problems[0], "syntax error") {
+		t.Fatalf("problem sent: %q", problems)
+	}
+	uiDoWait(func() {
+		if sd.body.Text != fixed || sd.run.Text == tr("Run anyway") || sd.note.Hidden {
+			t.Errorf("after the fix: body %q, run %q, note hidden %v", sd.body.Text, sd.run.Text, sd.note.Hidden)
+		}
+	})
+	time.Sleep(300 * time.Millisecond) // the new script's check
+	uiDoWait(func() {
+		if sd.syntax.Visible() {
+			t.Errorf("the old error is still shown: %s", sd.syntax.Text)
+		}
+	})
+	// no syntax error: the user says what is wrong
+	sd.askWhatsWrong = func(send func(string)) { send("the table shows \\t") }
+	uiDoWait(func() {
+		sd.body.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyR, Modifier: fyne.KeyModifierControl})
+	})
+	if len(problems) != 2 || problems[1] != `the table shows \t` {
+		t.Errorf("problem sent: %q", problems)
+	}
+	// without a model to ask (or no script) there is no button
+	uiDoWait(func() {
+		sd2 := a.showScript("count", scriptLangs[2], a.local, vfs.FromOS(dir), aiScript{FileName: "c.sh", Script: "echo"}, nil)
+		if sd2.fix.Visible() {
+			t.Error("a fix button without a fixer")
+		}
+		sd2.d.Hide()
+	})
+	if m := scriptFixRequest("Task: count", "echo $x", "bash -n says: oops", "count"); !strings.Contains(m, "echo $x") || !strings.Contains(m, "oops") || !strings.Contains(m, "Task: count") {
+		t.Errorf("request:\n%s", m)
 	}
 }

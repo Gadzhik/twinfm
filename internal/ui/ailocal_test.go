@@ -219,7 +219,7 @@ func TestWriteScript(t *testing.T) {
 	// the dialog again, to press its buttons
 	uiDoWait(func() {
 		dismissTop(a.win)
-		sd = a.showScript("sort", scriptLangs[0], a.local, vfs.FromOS(dir), aiScript{FileName: "sort-photos.ps1", Script: "$src = '.'\nWrite-Host 'sorting'\n", Risk: "changes"})
+		sd = a.showScript("sort", scriptLangs[0], a.local, vfs.FromOS(dir), aiScript{FileName: "sort-photos.ps1", Script: "$src = '.'\nWrite-Host 'sorting'\n", Risk: "changes"}, nil)
 	})
 	uiDoWait(func() { sd.save.OnTapped() })
 	b, err := os.ReadFile(filepath.Join(dir, "sort-photos.ps1"))
@@ -228,7 +228,7 @@ func TestWriteScript(t *testing.T) {
 	}
 	// the same name again: refused, the file stays
 	uiDoWait(func() {
-		sd = a.showScript("sort", scriptLangs[0], a.local, vfs.FromOS(dir), aiScript{FileName: "sort-photos.ps1", Script: "other", Risk: "changes"})
+		sd = a.showScript("sort", scriptLangs[0], a.local, vfs.FromOS(dir), aiScript{FileName: "sort-photos.ps1", Script: "other", Risk: "changes"}, nil)
 		sd.save.OnTapped()
 	})
 	if b2, _ := os.ReadFile(filepath.Join(dir, "sort-photos.ps1")); string(b2) != string(b) {

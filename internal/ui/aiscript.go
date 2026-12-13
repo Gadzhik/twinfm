@@ -189,20 +189,51 @@ func (a *App) askScript(task string, lang scriptLang) {
 			if err := c.AskJSON(context.Background(), aiScriptPrompt, []ai.Turn{{User: true, Text: req}}, "high", aiScriptSchema, &out); err != nil {
 				return func() { a.aiError(err) }, nil
 			}
-			return func() { a.showScript(task, lang, f, dir, out) }, nil
+			return func() { a.showScript(task, lang, f, dir, out, a.scriptFixer(req, task)) }, nil
 		})
 	}, a.focusActive)
 }
 
+// scriptFixFn asks the model to fix script for problem (a syntax error
+// found here, or what the user says is wrong); then gets the new one.
+type scriptFixFn func(script, problem string, then func(aiScript))
+
+// scriptFixRequest is the request for fixing script: the first request,
+// the script, its problem.
+func scriptFixRequest(req, script, problem, task string) string {
+	return req + "\n\nThe script written for it:\n```\n" + script + "\n```\n\nIt has this problem:\n" + problem +
+		"\n\nFix it: give the whole corrected script in the same JSON. Change only what the problem needs and keep the rest as it is; say in note what you changed.\n\n" + textLang(task)
+}
+
+// scriptFixer fixes scripts written for the request req.
+func (a *App) scriptFixer(req, task string) scriptFixFn {
+	return func(script, problem string, then func(aiScript)) {
+		msg := scriptFixRequest(req, script, problem, task)
+		a.withAI(tr("the script and what is wrong with it"), len(msg), func(c *ai.Client) {
+			a.runQuick(trAI("Claude is fixing the script…"), func() (func(), error) {
+				var out aiScript
+				if err := c.AskJSON(context.Background(), aiScriptPrompt, []ai.Turn{{User: true, Text: msg}}, "high", aiScriptSchema, &out); err != nil {
+					return func() { a.aiError(err) }, nil
+				}
+				return func() { then(out) }, nil
+			})
+		}, nil)
+	}
+}
+
 // scriptDialog is the proposed script's dialog (its parts, for tests).
 type scriptDialog struct {
-	d          *dialog.CustomDialog
-	name, body *dlgEntry
-	save, run  *widget.Button
+	d              *dialog.CustomDialog
+	name, body     *dlgEntry
+	save, run, fix *widget.Button
+	note, syntax   *widget.Label
+	askWhatsWrong  func(send func(string)) // the user says what is wrong (tests replace it)
 }
 
 // showScript shows the script to edit, save, and run if wanted.
-func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s aiScript) *scriptDialog {
+// fix, when not nil, asks the model to fix the script.
+func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s aiScript, fix scriptFixFn) *scriptDialog {
+	sd := &scriptDialog{}
 	name := newDlgEntry()
 	fn := strings.TrimSpace(vfs.Base(strings.ReplaceAll(s.FileName, `\`, "/")))
 	if fn == "" || fn == "." || fn == "/" {
@@ -224,17 +255,21 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 	expl.Wrapping = fyne.TextWrapWord
 	risk := widget.NewLabel("")
 	risk.Wrapping = fyne.TextWrapWord
-	switch s.Risk {
-	case "read_only":
-		risk.SetText(tr("Only reads: changes nothing."))
-		risk.Importance = widget.SuccessImportance
-	case "dangerous":
-		risk.SetText(tr("Dangerous: what it does is hard or impossible to undo. Read it before running."))
-		risk.Importance = widget.DangerImportance
-	default:
-		risk.SetText(tr("Changes files or settings."))
-		risk.Importance = widget.WarningImportance
+	setRisk := func(r string) {
+		switch r {
+		case "read_only":
+			risk.SetText(tr("Only reads: changes nothing."))
+			risk.Importance = widget.SuccessImportance
+		case "dangerous":
+			risk.SetText(tr("Dangerous: what it does is hard or impossible to undo. Read it before running."))
+			risk.Importance = widget.DangerImportance
+		default:
+			risk.SetText(tr("Changes files or settings."))
+			risk.Importance = widget.WarningImportance
+		}
+		risk.Refresh()
 	}
+	setRisk(s.Risk)
 	note := widget.NewLabel(s.Note)
 	note.Wrapping = fyne.TextWrapWord
 	if s.Note == "" {
@@ -305,12 +340,16 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 	}
 	// the text is checked here even for a server: only bash, Python or
 	// PowerShell on this computer read it, nothing runs
-	if strings.TrimSpace(s.Script) != "" {
+	check := func(text string) {
+		if strings.TrimSpace(text) == "" {
+			return
+		}
 		go func() {
-			e := scriptSyntaxError(lang.Ext, s.Script)
+			e := scriptSyntaxError(lang.Ext, text)
 			uiDo(func() { showSyntax(e) })
 		}()
 	}
+	check(s.Script)
 	var run *widget.Button
 	run = widget.NewButtonWithIcon(runLabel, theme.MediaPlayIcon(), func() {
 		if e := scriptSyntaxError(lang.Ext, body.Text); e != "" && run.Importance != widget.DangerImportance {
@@ -331,9 +370,63 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 		}
 		a.runInTerminal(f.(vfs.LocalPather).LocalPath(dir), cmd)
 	})
-	run.Importance = widget.HighImportance
-	if s.Risk == "dangerous" {
-		run.Importance = widget.DangerImportance
+	resetRun := func(r string) {
+		run.SetText(runLabel)
+		run.Importance = widget.HighImportance
+		if r == "dangerous" {
+			run.Importance = widget.DangerImportance
+		}
+		run.Refresh()
+	}
+	resetRun(s.Risk)
+	fixB := widget.NewButtonWithIcon(trAI("Ask Claude to fix it (Ctrl+R)"), theme.ViewRefreshIcon(), nil)
+	sd.askWhatsWrong = func(send func(string)) {
+		what := newDlgEntry()
+		what.SetPlaceHolder(tr("For example: the table shows \\t instead of spaces"))
+		fd := dialog.NewForm(trAI("Ask Claude to fix it"), tr("Send"), tr("Cancel"),
+			[]*widget.FormItem{widget.NewFormItem(tr("What is wrong?"), what)}, func(ok bool) {
+				if p := strings.TrimSpace(what.Text); ok && p != "" {
+					send(p)
+				} else {
+					a.win.Canvas().Focus(body)
+				}
+			}, a.win)
+		what.onEnter = fd.Submit
+		fd.Resize(fyne.NewSize(620, 160))
+		showDialog(a.win, fd)
+		a.win.Canvas().Focus(what)
+	}
+	fixB.OnTapped = func() {
+		send := func(problem string) {
+			fix(body.Text, problem, func(out aiScript) {
+				if strings.TrimSpace(out.Script) == "" {
+					note.SetText(fmt.Sprintf(trAI("Claude did not fix the script: %s"), out.Note))
+					note.Show()
+					a.win.Canvas().Focus(body)
+					return
+				}
+				body.SetText(out.Script)
+				expl.SetText(out.Explanation)
+				setRisk(out.Risk)
+				note.SetText(out.Note)
+				note.Hidden = out.Note == ""
+				note.Refresh()
+				resetRun(out.Risk)
+				showSyntax("")
+				check(out.Script)
+				a.win.Canvas().Focus(body)
+			})
+		}
+		// a syntax error found here goes along as it is; otherwise the
+		// user says what is wrong
+		if e := scriptSyntaxError(lang.Ext, body.Text); e != "" {
+			send("A syntax check before running (" + map[string]string{".sh": "bash -n", ".py": "Python's compiler", ".ps1": "PowerShell's parser"}[lang.Ext] + ") says:\n" + e)
+			return
+		}
+		sd.askWhatsWrong(send)
+	}
+	if fix == nil || strings.TrimSpace(s.Script) == "" {
+		fixB.Hide()
 	}
 	if !remote && !local {
 		run.Disable() // an archive, a cloud: nowhere to run it
@@ -350,7 +443,7 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 	}
 	hint := widget.NewLabel(fmt.Sprintf(tr("Nothing runs until you press the button (Ctrl+Enter: %s). Esc: cancel"), runLabel))
 	top := container.NewVBox(taskL, widget.NewForm(widget.NewFormItem(tr("File"), name)))
-	bottom := container.NewVBox(expl, risk, note, syntax, hint, container.NewHBox(layout.NewSpacer(), cancel, save, edit, run))
+	bottom := container.NewVBox(expl, risk, note, syntax, hint, container.NewHBox(fixB, layout.NewSpacer(), cancel, save, edit, run))
 	content := container.NewBorder(top, bottom, nil, nil, body)
 	for _, e := range []*dlgEntry{name, body} {
 		e.onEsc = func() { d.Hide() }
@@ -359,13 +452,19 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 				run.OnTapped()
 			}
 		}
+		e.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyR: func() {
+			if fixB.Visible() {
+				fixB.OnTapped()
+			}
+		}}
 	}
 	d = dialog.NewCustomWithoutButtons(fmt.Sprintf(trAI("Script from Claude (%s)"), lang.Name), content, a.win)
 	d.SetOnClosed(a.focusActive)
 	d.Resize(fyne.NewSize(820, 640))
 	showDialog(a.win, d)
 	a.win.Canvas().Focus(body)
-	return &scriptDialog{d: d, name: name, body: body, save: save, run: run}
+	sd.d, sd.name, sd.body, sd.save, sd.run, sd.fix, sd.note, sd.syntax = d, name, body, save, run, fixB, note, syntax
+	return sd
 }
 
 // scriptSyntaxError checks a script without running it: bash -n, Python's
