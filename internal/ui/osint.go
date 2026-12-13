@@ -32,7 +32,7 @@ import (
 const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. The user investigates a photo or another file, a domain, an IP address, an e-mail address, a phone number, a user name, a file hash, a Bitcoin or Ethereum address or a MAC address with open sources, and shows you what TwinFM has already found.
 
 Method:
-- Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB, the numbering plan of a phone number, a file's hashes, an address's own format). A guess says what it rests on and how sure it is (likely, possible, unlikely).
+- Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB, RIPEstat's routing data, the Internet Archive, a visit to the site, the numbering plan of a phone number, a file's hashes, an address's own format). An IP's place from a geolocation database is a guess, often the company's seat: never where a person is. A guess says what it rests on and how sure it is (likely, possible, unlikely).
 - Never invent anything. Every name, account, profile link, address, e-mail, phone, port, date and place you state must be in the material word for word, and say where it is from (which tool's output or lookup). Never write what a search "would probably" find, never give example accounts or sample profiles. If a search has not been run yet, say so plainly and name the tool and exact command that searches; if a tool found nothing, say it found nothing.
 - Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret only check that a site answers for the name: many sites answer for any name, so their lists hold false positives. Call each "reported by Sherlock, not checked", never an account that exists, and say to open the links to check; a real account can still belong to another person with the same name. PhoneInfoga's links are search queries, not results. holehe's [+] means a site says the address is registered there.
 - Commands: give only the commands listed under the tools, with their programs; never make up a program, an option or a container command. For a web site, give its link.
@@ -145,7 +145,7 @@ func (a *App) showOSINT() {
 	v.input.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: v.askAI, fyne.KeyN: v.nextStep}
 	look := widget.NewButtonWithIcon(tr("Look up"), theme.SearchIcon(), v.lookup)
 	look.Importance = widget.HighImportance
-	note := widget.NewLabel(tr("Looking up sends only the name or the address (not your files) to rdap.org, crt.sh and Shodan InternetDB; a photo is read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run."))
+	note := widget.NewLabel(tr("Looking up sends only the name or the address (not your files) to rdap.org, crt.sh, Shodan InternetDB, RIPEstat and the Internet Archive, never to the target itself; files, phone numbers and crypto addresses are read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run."))
 	note.Wrapping = fyne.TextWrapWord
 	note.Importance = widget.LowImportance
 	v.report = widget.NewRichTextFromMarkdown("")
@@ -268,6 +268,7 @@ func (v *osintView) lookup() {
 	v.kind, v.target, v.exif, v.path = k, t, nil, ""
 	v.status.SetText(tr("Looking up…"))
 	v.setReport(fmt.Sprintf("# %s\n\n…", t))
+	v.showTools() // the target's tools at once, not the last one's
 	ctx := v.ctx
 	go func() {
 		r := osint.Lookup(ctx, k, t)
@@ -324,6 +325,12 @@ func (v *osintView) showTools() {
 		}
 	}
 	v.addDorks()
+	if v.kind == osint.KindDomain && v.target != "" {
+		what := widget.NewLabel(tr("Visit the site, as a browser would: redirects, title, software, protective headers, certificate, robots.txt, security.txt. The site sees this computer's address; the other lookups do not touch it."))
+		what.Wrapping = fyne.TextWrapWord
+		visit := widget.NewButtonWithIcon(tr("Visit the site"), theme.SearchIcon(), v.visitSite)
+		v.tools.Objects = append([]fyne.CanvasObject{container.NewBorder(nil, nil, nil, visit, what)}, v.tools.Objects...)
+	}
 	if v.kind == osint.KindPhoto && v.exif != nil && v.exif.HasGPS {
 		lat, lon := v.exif.Lat, v.exif.Lon
 		row := container.NewHBox(widget.NewLabel(tr("The position:")),
@@ -893,4 +900,27 @@ func osintDorksText(k osint.Kind, target string) string {
 		fmt.Fprintf(&b, "- %s: %s\n", d.Label, d.Query)
 	}
 	return b.String()
+}
+
+// visitSite adds what the domain's site itself shows to the report.
+func (v *osintView) visitSite() {
+	d, ctx := v.target, v.ctx
+	if d == "" || strings.Contains(v.text, "\n## Website\n") {
+		return
+	}
+	v.status.SetText(tr("Visiting the site…"))
+	go func() {
+		r := &osint.Report{Kind: osint.KindDomain, Target: d, Sections: []osint.Section{osint.Website(ctx, d)}}
+		md := r.Markdown()
+		if i := strings.Index(md, "\n## "); i >= 0 {
+			md = md[i:]
+		}
+		uiDo(func() {
+			if ctx.Err() != nil || v.target != d {
+				return
+			}
+			v.setReport(v.text + md)
+			v.status.SetText("")
+		})
+	}()
 }

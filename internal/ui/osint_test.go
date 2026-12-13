@@ -92,9 +92,9 @@ func TestOSINTLookup(t *testing.T) {
 		http.Error(w, "down", 503)
 	}))
 	defer srv.Close()
-	oldR, oldI := osint.RDAPBase, osint.InternetDBBase
-	defer func() { osint.RDAPBase, osint.InternetDBBase = oldR, oldI }()
-	osint.RDAPBase, osint.InternetDBBase = srv.URL, srv.URL
+	oldR, oldI, oldS := osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase
+	defer func() { osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase = oldR, oldI, oldS }()
+	osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase = srv.URL, srv.URL, srv.URL
 	a := duApp(t, t.TempDir())
 	uiDoWait(func() { a.runAction("osint") })
 	var v *osintView
@@ -279,4 +279,36 @@ func TestDorkLabelsTranslated(t *testing.T) {
 			}
 		}
 	}
+}
+
+// "Visit the site" adds what the site itself shows, once.
+func TestOSINTVisitSite(t *testing.T) {
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Server", "test-server")
+		w.Write([]byte("<title>Shop</title>"))
+	}))
+	defer site.Close()
+	defer osint.SiteForTests(func(d, scheme string) string { return site.URL })()
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.kind, v.target = osint.KindDomain, "shop.example"
+		v.setReport("# shop.example (domain)\n")
+		v.visitSite()
+	})
+	waitFor(t, func() bool {
+		var s string
+		uiDoWait(func() { s = v.text })
+		return strings.Contains(s, "## Website") && strings.Contains(s, "Title: Shop") && strings.Contains(s, "Server: test-server")
+	})
+	uiDoWait(func() {
+		n := strings.Count(v.text, "## Website")
+		v.visitSite() // a second press adds nothing
+		if n != 1 || strings.Count(v.text, "## Website") != 1 {
+			t.Errorf("visited twice:\n%s", v.text)
+		}
+		v.frame.Close()
+	})
 }

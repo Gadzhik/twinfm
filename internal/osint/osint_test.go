@@ -94,9 +94,9 @@ func TestLookupIP(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	oldR, oldI := RDAPBase, InternetDBBase
-	defer func() { RDAPBase, InternetDBBase = oldR, oldI }()
-	RDAPBase, InternetDBBase = srv.URL, srv.URL
+	oldR, oldI, oldS := RDAPBase, InternetDBBase, RIPEStatBase
+	defer func() { RDAPBase, InternetDBBase, RIPEStatBase = oldR, oldI, oldS }()
+	RDAPBase, InternetDBBase, RIPEStatBase = srv.URL, srv.URL, srv.URL
 	r := Lookup(context.Background(), KindIP, "192.0.2.10")
 	md := r.Markdown()
 	for _, want := range []string{"network name: EXAMPLE-NET", "range: 192.0.2.0 – 192.0.2.255", "country: NL", "registration: 2010-01-02",
@@ -310,5 +310,95 @@ func TestDorks(t *testing.T) {
 	}
 	if Dorks(KindMAC, "00:1A:2B:3C:4D:5E") != nil || Dorks(KindFile, "") != nil {
 		t.Error("dorks for a MAC address or a file not hashed yet")
+	}
+}
+
+// RIPEstat's answers: the network, its holder, the abuse contact and the
+// place, with a word that the place is a database guess.
+func TestNetworkSection(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/data/") && r.URL.Query().Get("sourceapp") != "twinfm" {
+			http.Error(w, "no sourceapp", 400)
+			return
+		}
+		switch r.URL.Path {
+		case "/data/network-info/data.json":
+			w.Write([]byte(`{"status":"ok","data":{"asns":["64500"],"prefix":"192.0.2.0/24"}}`))
+		case "/data/as-overview/data.json":
+			w.Write([]byte(`{"status":"ok","data":{"holder":"EXAMPLE-AS - Example Hosting"}}`))
+		case "/data/abuse-contact-finder/data.json":
+			w.Write([]byte(`{"status":"ok","data":{"abuse_contacts":["abuse@example.net"],"authoritative_rir":"ripe"}}`))
+		case "/data/maxmind-geo-lite/data.json":
+			if r.URL.Query().Get("resource") == "192.0.2.99" {
+				w.Write([]byte(`{"status":"ok","data":{"located_resources":[{"locations":[{"country":"?","city":""}]}]}}`))
+				return
+			}
+			w.Write([]byte(`{"status":"ok","data":{"located_resources":[{"locations":[{"country":"NL","city":"Amsterdam","covered_percentage":100}]}]}}`))
+		case "/cdx/search/cdx":
+			if r.URL.Query().Get("limit") == "1" {
+				w.Write([]byte(`[["timestamp","statuscode"],["20020120142510","200"]]`))
+			} else {
+				w.Write([]byte(`[["timestamp","statuscode"],["20261213054514","200"]]`))
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	oldS, oldW := RIPEStatBase, WaybackBase
+	defer func() { RIPEStatBase, WaybackBase = oldS, oldW }()
+	RIPEStatBase, WaybackBase = srv.URL, srv.URL
+	text := sectionText(networkSection(context.Background(), "192.0.2.10"))
+	for _, w := range []string{"Prefix: 192.0.2.0/24", "AS64500: EXAMPLE-AS - Example Hosting", "Abuse contact (for reports of attacks, spam): abuse@example.net", "Registry: RIPE", "Amsterdam, Netherlands (NL)", "database guess"} {
+		if !strings.Contains(text, w) {
+			t.Errorf("no %q in\n%s", w, text)
+		}
+	}
+	if text := sectionText(networkSection(context.Background(), "192.0.2.99")); !strings.Contains(text, "not in the geolocation database") || strings.Contains(text, "?") {
+		t.Errorf("anycast:\n%s", text)
+	}
+	if text := sectionText(waybackSection(context.Background(), "example.com")); !strings.Contains(text, "First saved: 2002-01-20") || !strings.Contains(text, "Last saved: 2026-12-13") {
+		t.Errorf("wayback:\n%s", text)
+	}
+}
+
+// A visit to a site: the redirect to HTTPS, the answer, title, software,
+// protective headers present and missing, the certificate (not trusted
+// here: a test one), robots.txt and security.txt.
+func TestWebsite(t *testing.T) {
+	tlsSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			w.Header().Set("Server", "nginx/1.25")
+			w.Header().Set("X-Powered-By", "PHP/8.3")
+			w.Header().Set("Strict-Transport-Security", "max-age=1")
+			w.Write([]byte(`<html><head><title> Example &amp; Co </title><meta name="generator" content="WordPress 6.7"></head></html>`))
+		case "/robots.txt":
+			w.Header().Set("Content-Type", "text/plain")
+			w.Write([]byte("User-agent: *\nDisallow: /admin/\nDisallow: /backup/\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer tlsSrv.Close()
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, tlsSrv.URL+"/", http.StatusMovedPermanently)
+	}))
+	defer plain.Close()
+	old := siteURL
+	defer func() { siteURL = old }()
+	siteURL = func(d, scheme string) string {
+		if scheme == "https" {
+			return "https://127.0.0.1:1" // nothing listens: HTTPS fails, HTTP is tried
+		}
+		return plain.URL
+	}
+	text := sectionText(Website(context.Background(), "example.com"))
+	for _, w := range []string{"HTTPS: ", "Redirect: " + plain.URL + " → 301 → " + tlsSrv.URL + "/", "Answer: 200 OK", "Title: Example & Co", "Server: nginx/1.25", "X-Powered-By: PHP/8.3",
+		"Made with (meta generator): WordPress 6.7", "Protective headers sent: Strict-Transport-Security", "Protective headers missing: Content-Security-Policy",
+		"Certificate: for ", "does NOT check out", "robots.txt: 2 closed paths: /admin/ /backup/", "security.txt: none"} {
+		if !strings.Contains(text, w) {
+			t.Errorf("no %q in\n%s", w, text)
+		}
 	}
 }

@@ -99,6 +99,8 @@ func Lookup(ctx context.Context, kind Kind, target string) *Report {
 			func() Section { return rdapDomain(ctx, target) },
 			func() Section { return mailSection(ctx, target) },
 			func() Section { return crtSection(ctx, target) },
+			func() Section { return hostingSection(ctx, target) },
+			func() Section { return waybackSection(ctx, target) },
 		}
 	case KindEmail:
 		d := target[strings.LastIndex(target, "@")+1:]
@@ -121,6 +123,7 @@ func Lookup(ctx context.Context, kind Kind, target string) *Report {
 			func() Section { return ptrSection(ctx, target) },
 			func() Section { return rdapIP(ctx, target) },
 			func() Section { return internetDB(ctx, target) },
+			func() Section { return networkSection(ctx, target) },
 		}
 	}
 	r.Sections = make([]Section, len(jobs))
