@@ -39,7 +39,7 @@ func TestScriptSyntax(t *testing.T) {
 	uiDoWait(func() {
 		sd = a.showScript("list", bash, a.local, vfs.FromOS(dir), aiScript{FileName: "list.sh", Script: bad, Risk: "read_only"})
 	})
-	uiDoWait(func() { sd.run.OnTapped() })
+	uiDoWait(func() { sd.body.ctrlEnter() }) // Ctrl+Enter presses the run button
 	uiDoWait(func() {
 		if sd.run.Text != tr("Run anyway") || sd.run.Importance != widget.DangerImportance {
 			t.Errorf("run button %q", sd.run.Text)

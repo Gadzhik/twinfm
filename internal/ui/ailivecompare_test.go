@@ -60,7 +60,7 @@ func TestLiveCompare(t *testing.T) {
 	})
 	run("summary", func(ctx context.Context) (bool, string) {
 		text := "# Garden planner\n\nA small web app to plan vegetable beds: draw beds on a grid, pick plants, and get watering reminders by e-mail. Runs with `npm start`; data is kept in SQLite. Licence: MIT."
-		got, err := c.Ask(ctx, fmt.Sprintf(summaryPrompt, "Russian"), []ai.Turn{{User: true, Text: "README.md:\n" + text}}, "low", nil)
+		got, err := c.Ask(ctx, fmt.Sprintf(summaryPrompt, "Russian", todayISO()), []ai.Turn{{User: true, Text: "README.md:\n" + text}}, "low", nil)
 		got = strings.TrimSpace(got)
 		ok := err == nil && cyrillic(got) && len([]rune(got)) < 700 && !strings.Contains(got, "<think") &&
 			(strings.Contains(strings.ToLower(got), "гряд") || strings.Contains(strings.ToLower(got), "огород") || strings.Contains(strings.ToLower(got), "сад"))

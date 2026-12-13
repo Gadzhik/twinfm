@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **AI summaries are exact**: the file name is never translated, a photo's EXIF date and place come along as facts (and a picture without EXIF is said to have none, so a date seen on the screen is not passed off as EXIF), today's date is given so a past trip is not "upcoming"; guesses are marked. EXIF dates before 1980 (a camera without a set clock) are ignored
+- **Ctrl+Enter** runs the AI's script from its dialog and does the ticked operations of an organize plan; the organize plan knows today's date
 - **OSINT: nothing made up**: it reports only what the tools found, Ctrl+I on a user name offers to search with Sherlock first, and links, e-mail addresses, IP addresses and user names not in the data are listed in red under the answer.
 - **OSINT panel** (Alt+Shift+N): a photo (EXIF, the place, map, SunCalc, PeakVisor, reverse image search), a domain or e-mail (DNS, RDAP registration, MX/SPF/DMARC, subdomains from crt.sh), an IP (owner, reverse DNS, Shodan InternetDB ports and vulnerabilities), a user name. ExifTool, theHarvester, SpiderFoot, Recon-ng, Sherlock and Maigret run from the panel with their output in the report, installed or from the OSINT toolbox image TwinFM builds with Docker or Podman. The AI gets one instruction for all models (facts apart from guesses, nothing made up, sources checked against each other, private people left alone), reads the tools' output, and with Ctrl+N chooses the next tool, run only when you agree
 - **Batch rename of photos** gets their EXIF date and town, and each name is tied to its picture (small models mixed them up)

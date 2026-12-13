@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -317,7 +319,8 @@ func TestOrganize(t *testing.T) {
 		if od.checks[2].Checked || !od.checks[2].Disabled() {
 			t.Error("the bad move is ticked")
 		}
-		od.do.OnTapped()
+		// Ctrl+Enter does the ticked ones, though Ctrl+Enter is a panel key too
+		a.canvasShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyReturn, Modifier: fyne.KeyModifierControl})
 	})
 	waitFor(t, func() bool { _, err := os.Stat(filepath.Join(dir, "2024", "a.jpg")); return err == nil })
 	if _, err := os.Stat(filepath.Join(dir, "b.jpg")); err != nil {
@@ -596,4 +599,19 @@ func TestGuide(t *testing.T) {
 			break
 		}
 	}
+}
+
+// Ctrl+Enter with no dialog still opens what is under the cursor, as it
+// did before it became a window shortcut.
+func TestCtrlEnterInPanel(t *testing.T) {
+	dir := t.TempDir()
+	os.Mkdir(filepath.Join(dir, "sub"), 0o755)
+	a := duApp(t, dir)
+	cursorOn(t, a.panels[0], "sub")
+	uiDoWait(func() { a.canvasShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyReturn, Modifier: fyne.KeyModifierControl}) })
+	waitFor(t, func() bool {
+		var p string
+		uiDoWait(func() { p = a.panels[0].tab().path })
+		return strings.HasSuffix(p, "sub")
+	})
 }

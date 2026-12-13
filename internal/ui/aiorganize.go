@@ -146,7 +146,7 @@ func (a *App) askOrganize(f vfs.FS, dir, task string) {
 		if err != nil {
 			return nil, err
 		}
-		req := "Folder listing (path, size in bytes, modified):\n" + listing + "\nTask: " + task + "\n\n" + textLang(task)
+		req := "Today's date: " + todayISO() + "\nFolder listing (path, size in bytes, modified):\n" + listing + "\nTask: " + task + "\n\n" + textLang(task)
 		return func() {
 			a.withAI(tr("your task and the folder's listing (names, sizes, dates)"), len(req), func(c *ai.Client) {
 				a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {
@@ -361,12 +361,17 @@ func (a *App) showOrganize(f vfs.FS, dir, task string, plan orgPlan, have map[st
 	scroll := container.NewVScroll(list)
 	scroll.SetMinSize(fyne.NewSize(0, 300))
 	top := container.NewVBox(taskL, sum, note)
-	bottom := container.NewVBox(widget.NewLabel(tr("Nothing is deleted for good and nothing is overwritten. Untick what you do not want.")),
+	bottom := container.NewVBox(widget.NewLabel(tr("Nothing is deleted for good and nothing is overwritten. Untick what you do not want. Ctrl+Enter: do the ticked ones.")),
 		container.NewHBox(layout.NewSpacer(), cancel, do))
 	d = dialog.NewCustomWithoutButtons(trAI("Plan from Claude"), container.NewBorder(top, bottom, nil, nil, scroll), a.win)
 	d.SetOnClosed(a.focusActive)
 	d.Resize(fyne.NewSize(760, 600))
 	showDialog(a.win, d)
+	onCtrlEnter(a.win, func() {
+		if !do.Disabled() {
+			do.OnTapped()
+		}
+	})
 	return &orgDialog{d: d, ops: ops, checks: checks, do: do}
 }
 

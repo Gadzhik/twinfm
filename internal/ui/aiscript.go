@@ -311,12 +311,17 @@ func (a *App) showScript(task string, lang scriptLang, f vfs.FS, dir string, s a
 			note.Show()
 		}
 	}
-	hint := widget.NewLabel(tr("Nothing runs until you press the button. Esc: cancel"))
+	hint := widget.NewLabel(fmt.Sprintf(tr("Nothing runs until you press the button (Ctrl+Enter: %s). Esc: cancel"), runLabel))
 	top := container.NewVBox(taskL, widget.NewForm(widget.NewFormItem(tr("File"), name)))
 	bottom := container.NewVBox(expl, risk, note, syntax, hint, container.NewHBox(layout.NewSpacer(), cancel, save, edit, run))
 	content := container.NewBorder(top, bottom, nil, nil, body)
 	for _, e := range []*dlgEntry{name, body} {
 		e.onEsc = func() { d.Hide() }
+		e.ctrlEnter = func() { // the main button, as in the task's dialog
+			if !run.Disabled() {
+				run.OnTapped()
+			}
+		}
 	}
 	d = dialog.NewCustomWithoutButtons(fmt.Sprintf(trAI("Script from Claude (%s)"), lang.Name), content, a.win)
 	d.SetOnClosed(a.focusActive)

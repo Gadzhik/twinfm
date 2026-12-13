@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -90,5 +92,31 @@ func TestPhotoBrief(t *testing.T) {
 	m := aiRenameMaterialWith([]vfs.Entry{{Name: "IMG_1.jpg"}, {Name: "IMG_2.jpg"}}, []string{"taken 2025-07-14 18:05", ""}, "by date")
 	if !strings.Contains(m, "IMG_1.jpg\t0\t") || !strings.Contains(m, "\ttaken 2025-07-14 18:05\n") || strings.Count(m, "taken") != 1 {
 		t.Errorf("material:\n%s", m)
+	}
+}
+
+// A picture's summary gets its EXIF facts, or is told there are none; the
+// instruction carries today's date and asks for exact names.
+func TestSummaryMaterialFacts(t *testing.T) {
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "a.jpg"), picstest.JPEG(nil, picstest.Photo{Taken: time.Date(2025, 7, 14, 18, 5, 0, 0, time.Local), Lat: 43.5855, Lon: 39.7231, GPS: true}))
+	put(t, filepath.Join(dir, "b.jpg"), picstest.JPEG(nil, picstest.Photo{}))
+	f := vfs.NewLocal()
+	for name, want := range map[string]string{"a.jpg": "Sochi", "b.jpg": "no EXIF date or position"} {
+		p := vfs.FromOS(filepath.Join(dir, name))
+		e, err := f.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		turn, what, err := summaryMaterial(context.Background(), f, p, e)
+		if err != nil || !strings.Contains(turn.Text, want) {
+			t.Errorf("%s: %v\n%s", name, err, turn.Text)
+		}
+		if gps := strings.Contains(what, tr(", with the place where the photo was taken")); gps != (name == "a.jpg") {
+			t.Errorf("%s consent: %q", name, what)
+		}
+	}
+	if p := fmt.Sprintf(summaryPrompt, "Russian", todayISO()); !strings.Contains(p, todayISO()) || !strings.Contains(p, "never translated") {
+		t.Error(p)
 	}
 }

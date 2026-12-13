@@ -195,8 +195,11 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
 		if a.win.Canvas().Overlays().Top() != nil {
 			// a dialog or menu is open: not for the panels behind it
-			if ev.Name == fyne.KeyEscape {
+			switch {
+			case ev.Name == fyne.KeyEscape:
 				dismissTop(a.win)
+			case (ev.Name == fyne.KeyReturn || ev.Name == fyne.KeyEnter) && currentModifiers()&fyne.KeyModifierControl != 0:
+				ctrlEnterTop(a.win)
 			}
 			return
 		}

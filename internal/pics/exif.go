@@ -215,7 +215,8 @@ func parseTIFF(b []byte) (*Exif, error) {
 		}
 	}
 	if date != "" {
-		if tm, err := time.ParseInLocation("2006:01:02 15:04:05", date, time.Local); err == nil {
+		// a camera without a set clock writes 0000:00:00 or its epoch: no date
+		if tm, err := time.ParseInLocation("2006:01:02 15:04:05", date, time.Local); err == nil && tm.Year() >= 1980 {
 			e.Taken = tm
 		}
 	}

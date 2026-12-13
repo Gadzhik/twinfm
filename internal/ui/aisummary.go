@@ -22,7 +22,9 @@ import (
 // is, in a few lines, under its preview. Turned on, every file the cursor
 // stays on gets one: free and private with a local model.
 
-const summaryPrompt = `You summarize files for someone browsing them in a file manager. Say what the file is and what is in it, in 2 to 4 short sentences or up to 5 short bullet points. No preamble, no headings. Reply in %s.`
+const summaryPrompt = `You summarize files for someone browsing them in a file manager. Say what the file is and what is in it, in 2 to 4 short sentences or up to 5 short bullet points. No preamble, no headings. Reply in %s.
+
+Be exact: state only what the file shows. Write the file's name exactly as given, never translated. Numbers, dates, names and places come from the file as they are written. A photo's EXIF data (date, place) are facts about that same photo; do not contradict them from how the picture looks. Whether a date is past or future, judge only by today's date: %s. Anything you infer is marked as a guess ("probably").`
 
 // summaries are kept for the session: file + size + time + model → text.
 var summaries = struct {
@@ -163,7 +165,7 @@ func (s *summaryPane) run() {
 				}
 				go func() {
 					var sb strings.Builder
-					reply, err := c.Ask(ctx, fmt.Sprintf(summaryPrompt, langName()), []ai.Turn{turn}, "low", func(p string) {
+					reply, err := c.Ask(ctx, fmt.Sprintf(summaryPrompt, langName(), todayISO()), []ai.Turn{turn}, "low", func(p string) {
 						sb.WriteString(p)
 						txt := sb.String()
 						uiDo(func() {
@@ -228,7 +230,16 @@ func summaryMaterial(ctx context.Context, f vfs.FS, full string, e vfs.Entry) (a
 			return t, "", err
 		}
 		t.Text, t.Images = fmt.Sprintf("The picture %s. What does it show?", e.Name), [][]byte{img}
-		return t, tr("the picture, made smaller"), nil
+		what := tr("the picture, made smaller")
+		if facts, gps := photoFacts(f, full); facts != "" {
+			t.Text = fmt.Sprintf("The picture %s.\nThis same picture's file says (EXIF):\n%sWhat does it show?", e.Name, facts)
+			if gps {
+				what += tr(", with the place where the photo was taken")
+			}
+		} else {
+			t.Text = fmt.Sprintf("The picture %s.\nIts file has no EXIF date or position: a date or place you see in the picture is what the picture shows, not the file's data; say so.\nWhat does it show?", e.Name)
+		}
+		return t, what, nil
 	}
 	b, cut, err := readUpTo(f, full, 48<<10)
 	if err != nil {

@@ -305,7 +305,10 @@ func (a *App) registerCanvasShortcuts() {
 		return
 	}
 	c := a.win.Canvas()
-	for _, s := range []fyne.Shortcut{&fyne.ShortcutSelectAll{}, &fyne.ShortcutCopy{}, &fyne.ShortcutPaste{}, &fyne.ShortcutCut{}} {
+	for _, s := range []fyne.Shortcut{&fyne.ShortcutSelectAll{}, &fyne.ShortcutCopy{}, &fyne.ShortcutPaste{}, &fyne.ShortcutCut{},
+		// a dialog's main action (onCtrlEnter), when no entry has the keyboard
+		&desktop.CustomShortcut{KeyName: fyne.KeyReturn, Modifier: fyne.KeyModifierControl},
+		&desktop.CustomShortcut{KeyName: fyne.KeyEnter, Modifier: fyne.KeyModifierControl}} {
 		c.AddShortcut(s, a.canvasShortcut)
 	}
 	for k := range a.bindings {
@@ -322,6 +325,24 @@ func (a *App) registerCanvasShortcuts() {
 // question such as "File exists".
 func (a *App) canvasShortcut(s fyne.Shortcut) {
 	if a.win.Canvas().Overlays().Top() != nil && a.bindings[normalizeKey(shortcutKey(s))] != "jobs" {
+		// Ctrl+Enter is the dialog's own main action, if it has one
+		if isCtrlEnter(s) {
+			ctrlEnterTop(a.win)
+		}
+		return
+	}
+	if isCtrlEnter(s) && !a.dispatchKey(shortcutKey(s)) {
+		// not bound: the key it was before it was a shortcut, for the
+		// viewer or editor shown, else the file list
+		ev := &fyne.KeyEvent{Name: fyne.KeyReturn}
+		if f := a.activeDoc(); f != nil {
+			f.focus()
+			if o := a.win.Canvas().Focused(); o != nil {
+				o.TypedKey(ev)
+			}
+			return
+		}
+		a.handleKey(a.activePanel(), ev.Name, fyne.KeyModifierControl)
 		return
 	}
 	a.handleShortcut(s)
@@ -385,4 +406,9 @@ func (a *App) buildMenu() *fyne.MainMenu {
 		a.pluginMenu(),
 		a.groupMenu("Help", "Help"),
 	)
+}
+
+func isCtrlEnter(s fyne.Shortcut) bool {
+	cs, ok := s.(*desktop.CustomShortcut)
+	return ok && cs.Modifier == fyne.KeyModifierControl && (cs.KeyName == fyne.KeyReturn || cs.KeyName == fyne.KeyEnter)
 }

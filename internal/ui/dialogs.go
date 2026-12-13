@@ -251,6 +251,33 @@ func showDialog(win fyne.Window, d dialog.Dialog) {
 	}
 }
 
+// ctrlEnterDialogs are the main actions of dialogs without a focused
+// entry: Ctrl+Enter does it while the dialog is on top.
+var ctrlEnterDialogs = map[fyne.CanvasObject]func(){}
+
+// onCtrlEnter gives the dialog just shown (the top overlay) a main action
+// for Ctrl+Enter.
+func onCtrlEnter(win fyne.Window, f func()) {
+	ov := win.Canvas().Overlays()
+	for o := range ctrlEnterDialogs {
+		if !slices.Contains(ov.List(), o) {
+			delete(ctrlEnterDialogs, o)
+		}
+	}
+	if top := ov.Top(); top != nil {
+		ctrlEnterDialogs[top] = f
+	}
+}
+
+// ctrlEnterTop does the top dialog's main action, if it has one.
+func ctrlEnterTop(win fyne.Window) bool {
+	f, ok := ctrlEnterDialogs[win.Canvas().Overlays().Top()]
+	if ok {
+		f()
+	}
+	return ok
+}
+
 // dismissTop closes the top overlay if it is a dialog shown by showDialog.
 func dismissTop(win fyne.Window) bool {
 	top := win.Canvas().Overlays().Top()
