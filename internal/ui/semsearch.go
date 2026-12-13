@@ -34,6 +34,8 @@ type semView struct {
 	qpre   string
 	ready  bool
 	hits   []semindex.Hit
+	sel    int    // the marked hit: Enter shows it; -1 none
+	asked  string // the query the hits answer
 	words  []string // the question's words, to light up in the snippets
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -85,7 +87,7 @@ func (a *App) searchByMeaning() {
 
 func (a *App) showSemSearch(f vfs.FS, dir, root string, c *ai.Client) *semView {
 	docPre, qPre := semindex.Prefixes(c.Model)
-	v := &semView{a: a, f: f, dir: dir, c: c, qpre: qPre, ix: semindex.Open(semCacheDir(), root, c.Model)}
+	v := &semView{sel: -1, a: a, f: f, dir: dir, c: c, qpre: qPre, ix: semindex.Open(semCacheDir(), root, c.Model)}
 	v.ctx, v.cancel = context.WithCancel(context.Background())
 	fr := newDocFrame(a)
 	fr.owner = v
@@ -96,7 +98,18 @@ func (a *App) showSemSearch(f vfs.FS, dir, root string, c *ai.Client) *semView {
 	header, _ := docHeader(fmt.Sprintf(tr("Search by meaning — %s"), vfs.Base(dir)), closeB)
 	v.query = newDlgEntry()
 	v.query.SetPlaceHolder(tr("Describe what you are looking for, in your words (Enter searches)"))
-	v.query.onEnter = v.search
+	v.query.onEnter = func() {
+		// Enter shows the marked hit of this query; a new query searches
+		if v.sel >= 0 && v.sel < len(v.hits) && strings.TrimSpace(v.query.Text) == v.asked {
+			v.open(v.sel)
+			return
+		}
+		v.search()
+	}
+	v.query.keys = map[fyne.KeyName]func(){
+		fyne.KeyDown: func() { v.mark(v.sel + 1) },
+		fyne.KeyUp:   func() { v.mark(v.sel - 1) },
+	}
 	v.query.onEsc = fr.Close
 	v.status = widget.NewLabel("")
 	v.status.Truncation = fyne.TextTruncateEllipsis
@@ -112,6 +125,9 @@ func (a *App) showSemSearch(f vfs.FS, dir, root string, c *ai.Client) *semView {
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			rt := o.(*widget.RichText)
 			rt.Segments = hitSegments(v.hits[i], v.words)
+			if i == v.sel {
+				rt.Segments = append([]widget.RichTextSegment{&widget.TextSegment{Text: "▶ ", Style: widget.RichTextStyle{Inline: true, ColorName: theme.ColorNamePrimary, TextStyle: fyne.TextStyle{Bold: true}}}}, rt.Segments...)
+			}
 			rt.Refresh()
 		})
 	v.list.OnSelected = func(i widget.ListItemID) { v.open(i) }
@@ -145,7 +161,11 @@ func (v *semView) index(docPre string) {
 				return
 			}
 			v.ready = true
-			v.status.SetText(fmt.Sprintf(tr("Ready: %s, model %s. Enter searches."), v.ix.String(), v.c.Model))
+			msg := fmt.Sprintf(tr("Ready: %s, model %s. Enter searches."), v.ix.String(), v.c.Model)
+			if !semindex.Multilingual(v.c.Model) {
+				msg += "\n" + fmt.Sprintf(tr("%s matches a query poorly with files in another language (a Russian query, English files): bge-m3 knows many languages (ollama pull bge-m3), set it in AI settings."), v.c.Model)
+			}
+			v.status.SetText(msg)
 			if strings.TrimSpace(v.query.Text) != "" {
 				v.search()
 			}
@@ -178,11 +198,25 @@ func (v *semView) search() {
 			v.hits = v.ix.Search(vecs[0], 50)
 			v.words = queryWords(q)
 			v.list.UnselectAll()
+			v.sel, v.asked = 0, strings.TrimSpace(v.query.Text)
+			if len(v.hits) == 0 {
+				v.sel = -1
+			}
 			v.list.Refresh()
 			v.list.ScrollToTop()
-			v.status.SetText(fmt.Sprintf(tr("%d closest files. Enter or a click shows one in the panel."), len(v.hits)))
+			v.status.SetText(fmt.Sprintf(tr("%d closest files. ↑ ↓ mark one, Enter or a click shows it in the panel."), len(v.hits)))
 		})
 	}()
+}
+
+// mark moves the mark to hit i.
+func (v *semView) mark(i int) {
+	if len(v.hits) == 0 {
+		return
+	}
+	v.sel = max(0, min(i, len(v.hits)-1))
+	v.list.Refresh()
+	v.list.ScrollTo(v.sel)
 }
 
 // open shows a found file in the panel next to the results.

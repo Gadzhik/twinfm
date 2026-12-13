@@ -22,6 +22,7 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"twinfm/internal/ai"
+	"twinfm/internal/semindex"
 )
 
 // The API key, if the user gives one here, lives in the system keyring
@@ -109,10 +110,18 @@ func pickLocal(list []ai.ModelInfo, kind string) string {
 		}
 		return m.Kind != "embeddings"
 	}
-	for _, loaded := range []bool{true, false} {
-		for _, m := range list {
-			if fits(m) && m.Loaded == loaded {
-				return m.ID
+	// for search by meaning a model that knows other languages than
+	// English first: folders mix them
+	firsts := []func(ai.ModelInfo) bool{func(ai.ModelInfo) bool { return true }}
+	if kind == "embeddings" {
+		firsts = []func(ai.ModelInfo) bool{func(m ai.ModelInfo) bool { return semindex.Multilingual(m.ID) }, firsts[0]}
+	}
+	for _, first := range firsts {
+		for _, loaded := range []bool{true, false} {
+			for _, m := range list {
+				if fits(m) && first(m) && m.Loaded == loaded {
+					return m.ID
+				}
 			}
 		}
 	}
@@ -287,7 +296,7 @@ func (a *App) withLocal(kind, what string, size int, fn func(c *ai.Client), canc
 				msg := tr("The local server has no model to chat with: download or load one in LM Studio, or ollama pull one.")
 				switch kind {
 				case "embeddings":
-					msg = tr("Search by meaning needs an embedding model on the local server: in LM Studio nomic-embed-text comes with it; for Ollama: ollama pull nomic-embed-text.")
+					msg = tr("Search by meaning needs an embedding model on the local server. Best for Russian and other languages: bge-m3 (Ollama: ollama pull bge-m3; LM Studio: search for bge-m3). LM Studio's own nomic-embed-text works for English only.")
 				case "vision":
 					msg = tr("Pictures need a model that sees them (vision): choose one in AI → AI settings, for example qwen3-vl or gemma.")
 				}

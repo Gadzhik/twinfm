@@ -131,3 +131,58 @@ func TestLive(t *testing.T) {
 		}
 	}
 }
+
+// TestLiveLanguages scores an embedding model on queries in another
+// language than the file (Russian files, English queries, and back), as a
+// Russian user's folders are: TWINFM_LIVE_LOCAL, TWINFM_LIVE_EMBED. The
+// result line starts with "RESULT".
+func TestLiveLanguages(t *testing.T) {
+	base, model := os.Getenv("TWINFM_LIVE_LOCAL"), os.Getenv("TWINFM_LIVE_EMBED")
+	if base == "" || model == "" {
+		t.Skip("TWINFM_LIVE_LOCAL / TWINFM_LIVE_EMBED not set")
+	}
+	root := t.TempDir()
+	files := map[string]string{
+		"договор-аренды.txt": "Договор аренды квартиры № 17, г. Казань. Арендная плата 35 000 рублей в месяц вносится до 5 числа. Залог возвращается при выезде.",
+		"поездка-сочи.md":    "Поездка в Сочи, июль: перелёт, отель у моря, канатная дорога на Розе Хутор, озеро Рица. Бюджет 85 000 руб.",
+		"рецепт-борща.txt":   "Борщ: свёкла, капуста, картофель, морковь, лук. Варить бульон два часа, добавить томатную пасту и сметану.",
+		"отчёт-продажи.csv":  "Месяц;Выручка;Клиенты\nЯнварь;1 200 000;340\nФевраль;1 350 000;362\nМарт;1 410 000;380",
+		"invoice-acme.txt":   "Invoice 2026-114 from ACME Hosting: dedicated server, 12 months, total 1,440 EUR, due within 30 days.",
+		"hiking-alps.md":     "Hiking in the Alps: mountain huts, glacier views, steep trails above Chamonix, packing list for three days.",
+		"backup.sh":          "#!/bin/bash\n# copies the home folder to the external disk every night with rsync and keeps 7 days\nrsync -a --delete ~/ /mnt/backup/",
+		"cv-anna.md":         "Anna Smith, software engineer: 6 years of Go and Kubernetes, led the payments team, English and German.",
+	}
+	for n, s := range files {
+		write(t, filepath.Join(root, n), s)
+	}
+	c := ai.NewLocal(ai.LocalConfig{URL: base, Model: model})
+	doc, q := Prefixes(model)
+	ix := Open(t.TempDir(), root, model)
+	if err := ix.Update(context.Background(), c.Embed, nil, doc, nil); err != nil {
+		t.Fatal(err)
+	}
+	queries := map[string]string{
+		"monthly apartment rent payment": "договор-аренды.txt",
+		"seaside holiday trip":           "поездка-сочи.md",
+		"how to cook beet soup":          "рецепт-борща.txt",
+		"sales revenue by month":         "отчёт-продажи.csv",
+		"счёт за аренду сервера":         "invoice-acme.txt",
+		"поход в горы":                   "hiking-alps.md",
+		"резервное копирование на диск":  "backup.sh",
+		"резюме программиста":            "cv-anna.md",
+	}
+	good := 0
+	for query, want := range queries {
+		v, err := c.Embed(context.Background(), []string{q + query})
+		if err != nil {
+			t.Fatal(err)
+		}
+		hits := ix.Search(v[0], 2)
+		ok := hits[0].Rel == want
+		if ok {
+			good++
+		}
+		t.Logf("%v %q → %s %.2f (next %s %.2f)", ok, query, hits[0].Rel, hits[0].Score, hits[1].Rel, hits[1].Score)
+	}
+	t.Logf("RESULT %s: %d of %d across languages", model, good, len(queries))
+}

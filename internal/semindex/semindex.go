@@ -398,6 +398,20 @@ func Prefixes(model string) (doc, query string) {
 	return "", ""
 }
 
+// Multilingual tells an embedding model that matches a query with files
+// in another language (a Russian query, English files, and back). English
+// models such as nomic-embed-text v1 found 1 of 8 such files, bge-m3 8 of 8
+// (TestLiveLanguages).
+func Multilingual(model string) bool {
+	m := strings.ToLower(model)
+	for _, w := range []string{"bge-m3", "multilingual", "arctic-embed2", "arctic-embed-l-v2", "nomic-embed-text-v2", "jina-embeddings-v3", "qwen3-embedding", "granite-embedding:278m", "labse", "embeddinggemma"} {
+		if strings.Contains(m, w) {
+			return true
+		}
+	}
+	return false
+}
+
 // String describes the index.
 func (ix *Index) String() string {
 	n := 0

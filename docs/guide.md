@@ -144,7 +144,7 @@ TwinFM's AI features work with Claude, Anthropic's AI, through the Anthropic API
 
 ### Local models
 
-1. Install [LM Studio](https://lmstudio.ai) (or [Ollama](https://ollama.com)) and download a model. On a graphics card with 8 GB, models of 3–9 billion parameters work well: for example Qwen3.5 9B (also sees pictures), Ministral 3B (fast), Qwen3-VL 8B (pictures); for search by meaning, nomic-embed-text, which LM Studio has already.
+1. Install [LM Studio](https://lmstudio.ai) (or [Ollama](https://ollama.com)) and download a model. On a graphics card with 8 GB, models of 3–9 billion parameters work well: for example Qwen3.5 9B (also sees pictures), Ministral 3B (fast), Qwen3-VL 8B (pictures); for search by meaning, **bge-m3** (`ollama pull bge-m3`, or search for it in LM Studio): it matches a Russian query with English files and back (8 of 8 in a test, where nomic-embed-text, which LM Studio has already, found 1 of 8; nomic is fine for English only). TwinFM picks a multilingual embedding model by itself when there is one.
 2. Start the server: in LM Studio, Developer → Start server, or `lms server start`; Ollama runs it by itself.
 3. In TwinFM, AI → AI settings → **Local model**; press **LM Studio** or **Ollama** to fill in the address, then **Refresh**. The lists show the downloaded models, loaded ones first; leave "the loaded model" to use whatever the server has loaded, or pick one (LM Studio loads it when asked). Pick a model for **pictures** and one for **search by meaning** if you have them. **Test** asks the model for one sentence.
 4. **Context, tokens**: how much text the model takes at once. Left empty, TwinFM uses what the server loaded the model with; longer material is shortened, and the status bar says so.

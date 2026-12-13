@@ -376,7 +376,16 @@ func TestSearchByMeaning(t *testing.T) {
 			t.Error("index not kept in the cache")
 		}
 	}
-	uiDoWait(func() { v.open(0) })
+	// ↓ marks the second, Enter shows it
+	uiDoWait(func() {
+		v.query.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+		v.query.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+		if v.sel != 1 {
+			t.Errorf("marked %d", v.sel)
+		}
+		v.query.TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp})
+		v.query.onEnter()
+	})
 	waitFor(t, func() bool {
 		var n string
 		uiDoWait(func() {
@@ -616,4 +625,23 @@ func TestCtrlEnterInPanel(t *testing.T) {
 		uiDoWait(func() { p = a.panels[0].tab().path })
 		return strings.HasSuffix(p, "sub")
 	})
+}
+
+// Search by meaning picks a model that knows other languages first, even
+// when an English one is loaded.
+func TestPickLocalEmbeddings(t *testing.T) {
+	list := []ai.ModelInfo{
+		{ID: "ministral-3:14b", Kind: "vlm", Loaded: true},
+		{ID: "nomic-embed-text:latest", Kind: "embeddings", Loaded: true},
+		{ID: "bge-m3:latest", Kind: "embeddings"},
+	}
+	if m := pickLocal(list, "embeddings"); m != "bge-m3:latest" {
+		t.Errorf("embeddings: %s", m)
+	}
+	if m := pickLocal(list[:2], "embeddings"); m != "nomic-embed-text:latest" {
+		t.Errorf("only an English one: %s", m)
+	}
+	if m := pickLocal(list, "chat"); m != "ministral-3:14b" {
+		t.Errorf("chat: %s", m)
+	}
 }

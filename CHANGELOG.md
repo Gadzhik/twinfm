@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Search by meaning across languages**: TwinFM prefers a multilingual embedding model (bge-m3 found 8 of 8 files for a query in another language, nomic-embed-text 1 of 8) and says when the model in use is English-only; ↑ ↓ mark a hit, Enter shows it in the panel
 - **Trash on another drive (Linux)**: a file on another drive or partition (a USB stick, /tmp, a second disk) goes to that drive's `.Trash-<uid>` (or the administrator's `.Trash/<uid>`), as the freedesktop.org specification says, so the desktop's trash shows it; it failed before ("cannot move to trash (different volume?)")
 - **AI summaries are exact**: the file name is never translated, a photo's EXIF date and place come along as facts (and a picture without EXIF is said to have none, so a date seen on the screen is not passed off as EXIF), today's date is given so a past trip is not "upcoming"; guesses are marked. EXIF dates before 1980 (a camera without a set clock) are ignored
 - **Ctrl+Enter** runs the AI's script from its dialog and does the ticked operations of an organize plan; the organize plan knows today's date
