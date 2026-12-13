@@ -621,3 +621,15 @@ func TestEntryPassesAlt(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestFixAround(t *testing.T) {
+	for in, want := range map[string]string{
+		`node["amenity"="cafe"](around:43.585500,39.723100,500);`: `node["amenity"="cafe"](around:500,43.585500,39.723100);`,
+		`node(around:500,43.5855,39.7231);`:                       `node(around:500,43.5855,39.7231);`,
+		`way(around: -33.86, 151.2, 1000)`:                        `way(around:1000,-33.86,151.2)`,
+	} {
+		if got := fixAround(in); got != want {
+			t.Errorf("%s: %s", in, got)
+		}
+	}
+}

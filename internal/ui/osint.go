@@ -815,10 +815,21 @@ func overpassQuery(answer string) string {
 		q := strings.TrimSpace(m[2])
 		lang := strings.ToLower(m[1])
 		if lang == "overpass" || lang == "overpassql" || (lang == "" || lang == "sql" || lang == "text") && overpassRe.MatchString(q) && strings.Contains(q, "out") {
-			return q
+			return fixAround(q)
 		}
 	}
 	return ""
+}
+
+// aroundRe is an around filter with the point first and the radius last.
+var aroundRe = regexp.MustCompile(`around:\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*,\s*(\d+)\s*\)`)
+
+// fixAround puts the radius of an around filter first, where Overpass
+// wants it (around:500,43.58,39.72): models often write it last, and the
+// server then refuses the whole query. Coordinates have decimals, a
+// radius in metres does not, so the order is plain.
+func fixAround(q string) string {
+	return aroundRe.ReplaceAllString(q, "around:$3,$1,$2)")
 }
 
 var (

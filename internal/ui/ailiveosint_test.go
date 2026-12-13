@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -109,9 +110,10 @@ func TestLiveOSINT(t *testing.T) {
 	run("overpass", osintMaterial("# a photo (photo)\n\n- GPS: 43.585500, 39.723100\n- Place (nearest town, from the list built into TwinFM): Sochi, Krasnodar Krai, Russia (1 km)\n", osint.KindPhoto, false),
 		"Напиши запрос Overpass: все кафе и рестораны в радиусе 500 м от точки съёмки.", nil,
 		func(s string) (bool, string) {
-			q := codeBlock(s)
+			// the query as the panel opens it in Overpass Turbo
+			q := overpassQuery(s)
 			if q == "" {
-				return false, "no code block"
+				return false, "no Overpass query"
 			}
 			n, err := overpassCount(q)
 			return err == nil && n > 0, fmt.Sprintf("overpass-api.de: %d elements, %v", n, err)
@@ -201,7 +203,14 @@ _Shodan InternetDB (as last scanned, may be old)_
 			[]ai.Turn{{User: true, Text: "<material>\n" + osintMaterial(domainReport, osint.KindDomain, false) + "</material>\n\nWhat to run next?"}}, "medium", osintStepSchema(osint.KindDomain), &st)
 		cancel()
 		k, tg := osint.Detect(st.Target)
-		ok := err == nil && (st.Tool == "theharvester" || st.Tool == "spiderfoot") && k == osint.KindDomain && strings.HasSuffix(tg, "shop-example.net")
+		// the tools that find more about a domain, when they can run here;
+		// without them (no toolbox built, as on a fresh Windows) a DNS
+		// look of its own is the right pick
+		want := map[string]bool{"theharvester": true, "spiderfoot": true}
+		if !slices.Contains(ids, "theharvester") && !slices.Contains(ids, "spiderfoot") {
+			want = map[string]bool{"nslookup": true, "dig": true, "host": true}
+		}
+		ok := err == nil && want[st.Tool] && k == osint.KindDomain && strings.HasSuffix(tg, "shop-example.net")
 		rs = append(rs, res{"next-step", ok, time.Since(t0).Round(time.Second)})
 		t.Logf("next-step ok=%v: %+v %v (tools %v)", ok, st, err, ids)
 	}
@@ -239,15 +248,6 @@ _Shodan InternetDB (as last scanned, may be old)_
 		fmt.Fprintf(&line, " %s%s %v", mark, r.name, r.d)
 	}
 	t.Logf("RESULT %s | %d/%d | %v |%s", model, passed, len(rs), total, line.String())
-}
-
-// codeBlock takes the first fenced code block out of a Markdown answer.
-func codeBlock(s string) string {
-	m := regexp.MustCompile("(?s)```[a-zA-Z]*\\s*\\n(.*?)```").FindStringSubmatch(s)
-	if m == nil {
-		return ""
-	}
-	return strings.TrimSpace(m[1])
 }
 
 // overpassCount runs a query on the public Overpass API and counts what it
