@@ -128,10 +128,76 @@ func pickLocal(list []ai.ModelInfo, kind string) string {
 	return ""
 }
 
+// osintRanking are the local models that did best in TestLiveOSINT
+// (December 2026, docs/guide.md "Which model for OSINT"), best first:
+// Ministral 3 14B and Gemma 4 26B A4B did all 8 tasks and see pictures,
+// gpt-oss 20B all 6 text tasks. The reasoning Ministral and the 3B one did
+// worse and are not taken; nor are retrained copies (uncensored and the
+// like), which were not tested.
+var osintRanking = []struct {
+	parts  []string // the id contains one of these
+	vision bool
+}{
+	{[]string{"ministral-3-14b", "ministral-3:14b"}, true},
+	{[]string{"gemma-4-26b-a4b", "gemma4:26b"}, true},
+	{[]string{"gpt-oss-20b", "gpt-oss:20b"}, false},
+}
+
+// bestOSINT is the best tested model for OSINT on the server, one that
+// sees pictures when vision is wanted; a loaded one of two copies first.
+func bestOSINT(list []ai.ModelInfo, vision bool) string {
+	untested := func(id string) bool {
+		for _, w := range []string{"reasoning", "uncensored", "heretic", "abliterated"} {
+			if strings.Contains(id, w) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, r := range osintRanking {
+		if vision && !r.vision {
+			continue
+		}
+		best := ""
+		for _, m := range list {
+			id := strings.ToLower(m.ID)
+			if untested(id) || (vision && m.Kind != "vlm") || m.Kind == "embeddings" {
+				continue
+			}
+			for _, p := range r.parts {
+				if strings.Contains(id, p) && (best == "" || m.Loaded) {
+					best = m.ID
+				}
+			}
+		}
+		if best != "" {
+			return best
+		}
+	}
+	return ""
+}
+
 // localModel is the model of the kind wanted, from the settings or picked.
 func (a *App) localModel(kind string) string {
 	m := a.cfg.AILocalModel
 	switch kind {
+	case "osint", "osint-vision":
+		vision := kind == "osint-vision"
+		if o := a.cfg.AILocalOSINT; o != "" {
+			if info, ok := localInfo(a.aiLocalURL(), o); !vision || !ok || info.Kind == "vlm" {
+				return o
+			}
+		}
+		localModels.Lock()
+		best := bestOSINT(localModels.list, vision)
+		localModels.Unlock()
+		if best != "" {
+			return best
+		}
+		if vision {
+			return a.localModel("vision")
+		}
+		return a.localModel("chat")
 	case "vision":
 		if a.cfg.AILocalVision != "" {
 			return a.cfg.AILocalVision
@@ -298,7 +364,7 @@ func (a *App) withLocal(kind, what string, size int, fn func(c *ai.Client), canc
 				switch kind {
 				case "embeddings":
 					msg = tr("Search by meaning needs an embedding model on the local server. Best for Russian and other languages: bge-m3 (Ollama: ollama pull bge-m3; LM Studio: search for bge-m3). LM Studio's own nomic-embed-text works for English only.")
-				case "vision":
+				case "vision", "osint-vision":
 					msg = tr("Pictures need a model that sees them (vision): choose one in AI → AI settings, for example qwen3-vl or gemma.")
 				}
 				a.info(tr("Local model"), msg)
@@ -413,6 +479,9 @@ func (a *App) showAISettings(then, cancelled func()) {
 	vision := widget.NewSelectEntry(nil)
 	vision.SetText(a.cfg.AILocalVision)
 	vision.SetPlaceHolder(tr("the same, if it sees pictures"))
+	osintM := widget.NewSelectEntry(nil)
+	osintM.SetText(a.cfg.AILocalOSINT)
+	osintM.SetPlaceHolder(tr("the best tested one: Ministral 3 14B, Gemma 4 26B A4B, gpt-oss 20B"))
 	embed := widget.NewSelectEntry(nil)
 	embed.SetText(a.cfg.AILocalEmbed)
 	embed.SetPlaceHolder(tr("the first embedding model"))
@@ -469,6 +538,7 @@ func (a *App) showAISettings(then, cancelled func()) {
 					}
 				}
 				lmodel.SetOptions(chat)
+				osintM.SetOptions(chat)
 				vision.SetOptions(see)
 				embed.SetOptions(emb)
 				s := fmt.Sprintf(tr("Models: %d; %d to chat with, %d see pictures, %d for search by meaning."), len(list), len(chat), len(see), len(emb))
@@ -525,6 +595,7 @@ func (a *App) showAISettings(then, cancelled func()) {
 		widget.NewFormItem("", presets),
 		widget.NewFormItem(tr("Model"), lmodel),
 		widget.NewFormItem(tr("Pictures"), vision),
+		widget.NewFormItem(tr("OSINT"), osintM),
 		widget.NewFormItem(tr("Search by meaning"), embed),
 		widget.NewFormItem(tr("Context, tokens"), ctxE),
 		widget.NewFormItem("", noThink),
@@ -571,6 +642,7 @@ func (a *App) showAISettings(then, cancelled func()) {
 		}
 		a.cfg.AILocalModel = strings.TrimSpace(lmodel.Text)
 		a.cfg.AILocalVision = strings.TrimSpace(vision.Text)
+		a.cfg.AILocalOSINT = strings.TrimSpace(osintM.Text)
 		a.cfg.AILocalEmbed = strings.TrimSpace(embed.Text)
 		a.cfg.AILocalContext, _ = strconv.Atoi(strings.TrimSpace(ctxE.Text))
 		a.cfg.AILocalNoThink = noThink.Checked

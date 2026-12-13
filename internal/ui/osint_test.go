@@ -16,7 +16,9 @@ import (
 	"time"
 	"twinfm/internal/pics"
 
+	"twinfm/internal/ai"
 	"twinfm/internal/ai/aitest"
+	"twinfm/internal/config"
 	"twinfm/internal/osint"
 	"twinfm/internal/pics/picstest"
 )
@@ -69,7 +71,7 @@ func TestOSINTPhoto(t *testing.T) {
 	var ask *askView
 	waitFor(t, func() bool { ask = askOf(a); return ask != nil })
 	uiDoWait(func() {
-		if ask.system != osintPromptFor(osint.KindPhoto) || len(ask.images) != 1 || ask.kind != "vision" {
+		if ask.system != osintPromptFor(osint.KindPhoto) || len(ask.images) != 1 || ask.kind != "osint-vision" {
 			t.Errorf("system set %v, %d images, %s", ask.system == osintPromptFor(osint.KindPhoto), len(ask.images), ask.kind)
 		}
 		for _, want := range []string{"Sochi", "ExifTool", "SunCalc", "Overpass", "Today's date: "} {
@@ -515,5 +517,44 @@ func TestGlossaryTranslated(t *testing.T) {
 		if ru[m] == "" {
 			t.Errorf("no Russian for %q", m)
 		}
+	}
+}
+
+// OSINT takes the best tested model the server has, a seeing one for a
+// photo; the settings' choice wins; untested copies are passed over.
+func TestBestOSINT(t *testing.T) {
+	lm := []ai.ModelInfo{
+		{ID: "mistralai/ministral-3-14b-reasoning", Kind: "vlm"},
+		{ID: "supergemma4-26b-uncensored-v2", Kind: "llm"},
+		{ID: "openai/gpt-oss-20b", Kind: "llm"},
+		{ID: "google/gemma-4-26b-a4b-qat", Kind: "vlm"},
+		{ID: "mistralai/ministral-3-3b", Kind: "vlm", Loaded: true},
+	}
+	if got := bestOSINT(lm, false); got != "google/gemma-4-26b-a4b-qat" {
+		t.Error(got)
+	}
+	if got := bestOSINT(lm[:3], false); got != "openai/gpt-oss-20b" {
+		t.Error(got)
+	}
+	if got := bestOSINT(lm[:3], true); got != "" {
+		t.Error("a text model for a photo:", got)
+	}
+	ol := []ai.ModelInfo{{ID: "gemma4:26b", Kind: "vlm", Loaded: true}, {ID: "ministral-3:14b", Kind: "vlm"}}
+	if got := bestOSINT(ol, true); got != "ministral-3:14b" {
+		t.Error(got)
+	}
+
+	a := &App{cfg: &config.Config{AIProvider: "local"}}
+	localModels.Lock()
+	old := localModels.list
+	localModels.list = lm
+	localModels.Unlock()
+	defer func() { localModels.Lock(); localModels.list = old; localModels.Unlock() }()
+	if got := a.localModel("osint-vision"); got != "google/gemma-4-26b-a4b-qat" {
+		t.Error(got)
+	}
+	a.cfg.AILocalOSINT = "openai/gpt-oss-20b"
+	if got := a.localModel("osint"); got != "openai/gpt-oss-20b" {
+		t.Error(got)
 	}
 }

@@ -658,6 +658,8 @@
  "Owner": "Владелец",
  "PB": "ПБ",
  "PERMANENTLY delete %s?": "Удалить НАВСЕГДА: %s?",
+ "the best tested one: Ministral 3 14B, Gemma 4 26B A4B, gpt-oss 20B": "лучшая из проверенных: Ministral 3 14B, Gemma 4 26B A4B, gpt-oss 20B",
+ "OSINT": "OSINT",
  "A PDF edited by appending: each save adds a part, and the earlier versions, deleted text too, may still be inside.": "PDF, изменённый дописыванием: каждое сохранение добавляет часть, и прежние версии, в том числе удалённый текст, могут остаться внутри.",
  "A domain's age by its registration date.": "Возраст домена по дате регистрации.",
  "A hash identifies one exact file; its length tells the algorithm. Search it in the malware databases below.": "Хеш обозначает один конкретный файл; по длине видно алгоритм. Ищите его в базах вредоносных программ ниже.",

@@ -229,6 +229,8 @@ The AI helps with your own data, security work on systems you may test, journali
 
 All models get the same instruction; it is not training but a shared method: facts apart from guesses, sources checked against each other, the tools listed with what can run here and the exact commands, the tools' output in the material, and limits. Pick **Ministral 3 14B** (and gpt-oss 20B when speed matters more than pictures).
 
+**TwinFM picks it by itself**: with a local server, the OSINT panel (Ctrl+I, Ctrl+N) uses the best of these the server has — Ministral 3 14B, then Gemma 4 26B A4B, then gpt-oss 20B (not for a photo: it does not see pictures) — whatever model is chosen for the rest. The reasoning Ministral, the 3B one and retrained copies (uncensored and the like) are not picked: they were not tested or did worse. Without any of them the general model is used. AI → AI settings → **OSINT** names another model.
+
 ### Guides from links
 
 AI → **Build a guide from links…** (Alt+Shift+L) collects articles into a guide or a book:

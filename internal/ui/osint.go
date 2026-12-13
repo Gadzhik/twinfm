@@ -510,6 +510,7 @@ func (v *osintView) askAINow() {
 	}
 	ask := v.a.showAsk("OSINT — "+v.target, material, what)
 	ask.system = osintPromptFor(v.kind)
+	ask.kind = "osint" // the best model for OSINT, see bestOSINT
 	ask.onAnswer = func(reply string) {
 		if missing := notInMaterial(reply, material, v.target); len(missing) > 0 {
 			l := widget.NewLabel(tr("Not in the data found, check it before trusting it: ") + strings.Join(missing, ", "))
@@ -529,7 +530,7 @@ func (v *osintView) askAINow() {
 	}
 	switch v.kind {
 	case osint.KindPhoto:
-		ask.images, ask.kind = images, "vision"
+		ask.images, ask.kind = images, "osint-vision"
 		for _, im := range images {
 			ask.size += len(im)
 		}
@@ -716,7 +717,7 @@ func (v *osintView) nextStep() {
 		return
 	}
 	material := osintStepMaterial(v.text, v.kind, v.toolTarget())
-	v.a.withAIFor("chat", tr("what was found about ")+v.target, len(material), func(c *ai.Client) {
+	v.a.withAIFor("osint", tr("what was found about ")+v.target, len(material), func(c *ai.Client) {
 		v.status.SetText(fmt.Sprintf(tr("%s is choosing the next step…"), c.Name()))
 		ctx := v.ctx
 		go func() {
