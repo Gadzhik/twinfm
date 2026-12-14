@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- OSINT, security: a list's CSV put names as they came, and a registrar's or an AS holder's name is theirs to choose: "=HYPERLINK(…)" would have been a live formula in Excel. A cell that starts with =, +, - or @ gets a ' before it (OWASP's advice for CSV injection)
 - OSINT, security: text from others was read as Markdown. A page's title or a DNS record holding `![x](https://…)` became a picture that the panel fetched from that site as soon as the report was shown (and the evidence page when opened), telling it the investigator's address; `[x](https://…)` became a link. Such text is escaped now and shown as it came; the links TwinFM makes (PublicWWW, Shodan, Censys) are kept apart; the panel shows no pictures in a report at all
 - OSINT, security: a target that starts with "-" ("-oX", from a list file or the model's next step) was taken for a user name and given to Sherlock or Maigret, which read it as an option (Sherlock's -o: write to a file). No name or address is taken so now, and no program is given such a target
 - OSINT: Batch called its progress function from four goroutines at once (the panel's was safe, a test's was not: an occasional "concurrent map writes"); it is called one at a time now

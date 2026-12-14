@@ -134,3 +134,22 @@ func TestBatch(t *testing.T) {
 		t.Errorf("CSV %v %q", err, recs)
 	}
 }
+
+// TestBatchCSVFormula: a name its owner chose is text in a spreadsheet,
+// not a formula ("=HYPERLINK(…)" would be a live link in Excel).
+func TestBatchCSVFormula(t *testing.T) {
+	c := BatchCSV([]BatchRow{{Target: "example.com", Kind: KindDomain, Address: "203.0.113.5",
+		Registrar: `=HYPERLINK("https://evil.example","click")`, AS: "+1-2", Reverse: "@SUM(1)", Note: "-3"}})
+	recs, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(c), "\ufeff"))).ReadAll()
+	if err != nil || len(recs) != 2 {
+		t.Fatal(err, recs)
+	}
+	for _, cell := range recs[1] {
+		if cell != "" && strings.ContainsRune("=+-@", rune(cell[0])) {
+			t.Errorf("a formula: %q", cell)
+		}
+	}
+	if !strings.Contains(string(c), `'=HYPERLINK(""https://evil.example"",""click"")`) || !strings.Contains(string(c), "example.com,") {
+		t.Errorf("%s", c)
+	}
+}

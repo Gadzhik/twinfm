@@ -289,17 +289,31 @@ func BatchCSV(rows []BatchRow) []byte {
 	w := csv.NewWriter(&b)
 	w.Write(batchHeader)
 	for _, r := range rows {
-		w.Write(r.cells())
+		c := r.cells()
+		for i := range c {
+			c[i] = noFormula(c[i])
+		}
+		w.Write(c)
 	}
 	w.Flush()
 	return b.Bytes()
+}
+
+// noFormula keeps a cell a spreadsheet would run as a formula as text: an
+// AS holder's or a registrar's name is theirs to choose, and
+// "=HYPERLINK(…)" would be a live link in Excel (OWASP's CSV injection).
+func noFormula(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
 }
 
 // BatchMarkdown is the report of a list: the table, and the lines that
 // were not targets.
 func BatchMarkdown(name string, rows []BatchRow, skipped []string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s (%s, %d targets)\n\n## %s\n_DNS here; rdap.org, RIPEstat, Shodan InternetDB_\n\n", name, KindList, len(rows), BatchTitle)
+	fmt.Fprintf(&b, "# %s (%s, %d targets)\n\n## %s\n_DNS here; rdap.org, RIPEstat, Shodan InternetDB_\n\n", EscapeMarkdown(name), KindList, len(rows), BatchTitle)
 	cell := func(s string) string {
 		s = EscapeMarkdown(strings.ReplaceAll(s, "\n", " "))
 		if s == "" {
