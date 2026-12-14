@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Plugins: new examples. Log summary (levels, the most frequent errors, the last ones), Subtitles (.srt/.vtt with times, lines too fast to read, overlaps), HAR preview (a browser's network log, with a warning when it holds cookies or passwords) and Developer tools (TODO and FIXME in a folder, Open in VS Code, LF/CRLF line endings that leave files not in UTF-8 alone)
+- Plugins, security: the CSV example showed a cell as Markdown, so `![x](https://…)` in a CSV was a picture fetched from that site when the file was previewed; a cell is text now
 - Plugins: a new example, .env preview, shows a .env file's variables with passwords, tokens and keys hidden (a URL keeps all but its password); T in F3 still shows the file as it is
 
 ## v0.2.2

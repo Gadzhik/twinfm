@@ -331,6 +331,16 @@ All tools open in a panel, filter as you type, and close with Esc. **Ctrl+I** as
 
 Plugins are JavaScript files in the `plugins` folder next to the settings. They add commands with hotkeys and previews for your own file types; nothing has to be installed. **Plugins → Manage plugins** turns them on and off, reloads them, shows their errors and installs examples; **Plugins → Plugin API reference** describes everything a plugin can use.
 
+The examples (**Examples** in the plugin manager; they are ordinary plugins, to use as they are or to copy from):
+
+- **CSV preview**, **JSON pretty**: .csv/.tsv as a table, .json indented.
+- **.env preview**: a .env file's variables with passwords, tokens and keys hidden (by the name, API_KEY or DB_PASSWORD, and by the value, a private key or a ghp_… token); in a postgres://user:password@host address only the password. The screen can be shared; T in F3 shows the file as it is.
+- **Log summary**: a .log's levels (ERROR 12, WARN 40…), its first and last time, the ten most frequent errors and warnings (the same message with other numbers counts as one) and the last hundred, with line numbers.
+- **Subtitles**: .srt and .vtt as lines with their times and the total length; lines too fast to read (over 21 characters a second) and ones overlapping the next are marked.
+- **HAR preview**: a browser's saved network log (DevTools → Network → Save all as HAR): requests by status and host, the slowest and the largest, and a warning when it holds cookies, Authorization headers or a password from a form: whoever gets such a file can use the sessions in it.
+- **File tools**: count lines and words, copy names, git status, a new file.
+- **Developer tools**: *TODO and FIXME here* lists them in the selection or the folder (node_modules, vendor, .git and the like skipped); *Open in VS Code*; *Line endings: LF or CRLF…* converts the selected files, leaving alone those that are not UTF-8 (a CP1251 file would come back with its letters lost).
+
 ## 15. Language
 
 TwinFM speaks **English** by default. **View → Language…** switches to Russian, or to the system language; the new language is used after a restart.

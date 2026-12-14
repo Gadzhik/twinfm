@@ -86,4 +86,5 @@ Errors are thrown as JavaScript exceptions (`try { … } catch (e) { e.message }
 
 - Commands run in the background, so a slow command does not freeze the window; dialogs wait for the answer.
 - Use `ctx.panel.local` before touching files: remote panels give addresses, not paths.
-- **Examples** in the plugin manager adds a CSV previewer, a JSON formatter and file tools to copy from.
+- **Examples** in the plugin manager adds plugins to copy from: CSV and JSON previews, a .env preview with the secrets hidden, a log summary, subtitles, a HAR network log, file tools and developer tools (TODO list, VS Code, line endings).
+- Markdown a preview or `showMarkdown` gets from a file is shown as Markdown: a picture in it (`![x](https://…)`) would be fetched from that site. Show others' text with `text`, or break `](` and `<` in it (see the CSV example).
