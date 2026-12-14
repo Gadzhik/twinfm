@@ -24,11 +24,11 @@ var placesGz []byte
 //go:embed countries.tsv
 var countriesTSV string
 
-// Place is a town.
+// Place is a town; Zone is its IANA time zone, such as Europe/Paris.
 type Place struct {
-	Name, Region, Country string
-	Lat, Lon              float64
-	People                int
+	Name, Region, Country, Zone string
+	Lat, Lon                    float64
+	People                      int
 }
 
 var (
@@ -52,7 +52,7 @@ func load() {
 	sc := bufio.NewScanner(zr)
 	for sc.Scan() {
 		f := strings.Split(sc.Text(), "\t")
-		if len(f) != 6 {
+		if len(f) < 6 {
 			continue
 		}
 		lat, _ := strconv.ParseFloat(f[3], 64)
@@ -62,7 +62,11 @@ func load() {
 		if c == "" {
 			c = f[1]
 		}
-		places = append(places, Place{Name: f[0], Region: f[2], Country: c, Lat: lat, Lon: lon, People: n})
+		p := Place{Name: f[0], Region: f[2], Country: c, Lat: lat, Lon: lon, People: n}
+		if len(f) > 6 {
+			p.Zone = f[6]
+		}
+		places = append(places, p)
 	}
 }
 
@@ -116,6 +120,16 @@ func Nearest(lat, lon float64) (Near, bool) {
 		n.CityKm = bestCity
 	}
 	return n, true
+}
+
+// Zone is the IANA time zone of the town nearest to lat, lon, or "" when
+// there is none within 300 km (at sea, in a desert): zones follow borders,
+// so a far town's zone may be another country's.
+func Zone(lat, lon float64) string {
+	if n, ok := Nearest(lat, lon); ok && n.Km <= 300 {
+		return n.Town.Zone
+	}
+	return ""
 }
 
 // String says it in English, for a model and for the EXIF view:

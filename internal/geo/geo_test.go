@@ -24,6 +24,19 @@ func TestNearest(t *testing.T) {
 	if n, _ := Nearest(-48.87, -123.39); !n.TooFar { // Point Nemo
 		t.Errorf("the middle of the ocean: %q", n.String())
 	}
+	for _, c := range []struct {
+		lat, lon float64
+		want     string
+	}{
+		{48.8584, 2.2945, "Europe/Paris"},
+		{55.7539, 37.6208, "Europe/Moscow"},
+		{40.6892, -74.0445, "America/New_York"},
+		{-48.87, -123.39, ""}, // Point Nemo: no town near
+	} {
+		if z := Zone(c.lat, c.lon); z != c.want {
+			t.Errorf("%v,%v: zone %q, want %q", c.lat, c.lon, z, c.want)
+		}
+	}
 	if _, ok := Nearest(0, 0); ok {
 		t.Error("0,0 is no position")
 	}

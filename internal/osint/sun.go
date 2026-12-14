@@ -10,6 +10,9 @@ import (
 	"sort"
 	"strings"
 	"time"
+	_ "time/tzdata" // the zones database for Windows, which has none Go can read
+
+	"twinfm/internal/geo"
 )
 
 func rad(d float64) float64 { return d * math.Pi / 180 }
@@ -78,24 +81,53 @@ func ShadowTimes(day time.Time, lat, lon, elevation float64) []time.Time {
 // place's longitude would have: a guess, zones follow borders.
 func zoneByLongitude(lon float64) int { return int(math.Round(lon / 15)) }
 
+// placeZone is the time zone at the place: the nearest town's, with its
+// summer time, from the list built into TwinFM, or, at sea, a guess by
+// longitude; how is a few words for the report.
+func placeZone(lat, lon float64) (loc *time.Location, how string) {
+	if name := geo.Zone(lat, lon); name != "" {
+		if l, err := time.LoadLocation(name); err == nil {
+			return l, "the nearest town's zone, " + name
+		}
+	}
+	z := zoneByLongitude(lon)
+	return time.FixedZone(fmt.Sprintf("UTC%+d", z), z*3600), "the zone guessed by longitude"
+}
+
+// utcOffset names the zone's offset at t: UTC+2, UTC+5:30, UTC-3.
+func utcOffset(t time.Time) string {
+	_, off := t.Zone()
+	s := fmt.Sprintf("UTC%+d", off/3600)
+	if m := off % 3600 / 60; m != 0 {
+		s += fmt.Sprintf(":%02d", abs(m))
+	}
+	return s
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
 // SunSection says where the sun was when a photo was taken (its EXIF
-// time taken as the place's time, the zone guessed by longitude) and,
+// time taken as the place's time, in the nearest town's zone) and,
 // when a shadow was measured (shadow length over the object's height),
 // at what times of that day the sun gave such a shadow.
 func SunSection(lat, lon float64, taken time.Time, ratio float64) Section {
 	sec := Section{Title: "Sun and shadow", Source: "computed here from the place and the date (NOAA's solar formulas)"}
 	add := func(f string, a ...any) { sec.Lines = append(sec.Lines, fmt.Sprintf(f, a...)) }
-	z := zoneByLongitude(lon)
-	zone := time.FixedZone(fmt.Sprintf("UTC%+d", z), z*3600)
+	zone, how := placeZone(lat, lon)
 	if !taken.IsZero() {
 		// the EXIF time is the camera's clock without a zone
 		local := time.Date(taken.Year(), taken.Month(), taken.Day(), taken.Hour(), taken.Minute(), taken.Second(), 0, zone)
 		el, az := SunPosition(local, lat, lon)
 		if el <= 0 {
-			add("the sun at the photo's time (%s, taken as %s, the zone guessed by longitude): below the horizon (%.0f°); a daylight photo means another zone or a wrong clock", local.Format("2006-01-02 15:04"), zone, el)
+			add("the sun at the photo's time (%s, taken as %s, %s): below the horizon (%.0f°); a daylight photo means another zone or a wrong clock", local.Format("2006-01-02 15:04"), utcOffset(local), how, el)
 		} else {
-			add("the sun at the photo's time (%s, taken as %s, the zone guessed by longitude): %.0f° high, from the %s (%.0f°); a 1 m post casts a %.2f m shadow towards the %s",
-				local.Format("2006-01-02 15:04"), zone, el, compass(az), az, 1/math.Tan(rad(el)), compass(az+180))
+			add("the sun at the photo's time (%s, taken as %s, %s): %.0f° high, from the %s (%.0f°); a 1 m post casts a %.2f m shadow towards the %s",
+				local.Format("2006-01-02 15:04"), utcOffset(local), how, el, compass(az), az, 1/math.Tan(rad(el)), compass(az+180))
 		}
 	}
 	if ratio > 0 {
@@ -111,7 +143,7 @@ func SunSection(lat, lon float64, taken time.Time, ratio float64) Section {
 			var at []string
 			for _, t := range ts {
 				_, az := SunPosition(t, lat, lon)
-				at = append(at, fmt.Sprintf("%s UTC (%s %s), shadow towards the %s", t.Format("15:04"), t.In(zone).Format("15:04"), zone, compass(az+180)))
+				at = append(at, fmt.Sprintf("%s UTC (%s %s), shadow towards the %s", t.Format("15:04"), t.In(zone).Format("15:04"), utcOffset(t.In(zone)), compass(az+180)))
 			}
 			add("a shadow %.2f times the object's height means the sun %.1f° high: on %s at this place at %s", ratio, el, day.Format("2006-01-02"), strings.Join(at, "; and at "))
 		}

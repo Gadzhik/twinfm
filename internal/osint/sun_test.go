@@ -71,7 +71,8 @@ func TestShadowTimes(t *testing.T) {
 	}
 	s := SunSection(lat, lon, time.Date(2026, 6, 21, 13, 52, 0, 0, time.UTC), 1)
 	got := strings.Join(s.Lines, "\n")
-	for _, want := range []string{"taken as UTC+0", "a 1 m post casts", "means the sun 45.0° high: on 2026-06-21 at this place at"} {
+	// 13:52 on a Paris camera's clock is summer time, UTC+2: the sun's noon
+	for _, want := range []string{"taken as UTC+2, the nearest town's zone, Europe/Paris", "from the south", "a 1 m post casts", "means the sun 45.0° high: on 2026-06-21 at this place at"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in\n%s", want, got)
 		}
@@ -82,6 +83,12 @@ func TestShadowTimes(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(SunSection(lat, lon, day, 0.1).Lines, "\n"), "it never was") {
 		t.Error("an impossible shadow not said")
+	}
+	if l := SunSection(28.6139, 77.2090, day, 0).Lines[0]; !strings.Contains(l, "taken as UTC+5:30, the nearest town's zone, Asia/Kolkata") { // New Delhi
+		t.Errorf("India: %q", l)
+	}
+	if l := SunSection(-48.87, -123.39, day, 0).Lines[0]; !strings.Contains(l, "taken as UTC-8, the zone guessed by longitude") { // Point Nemo
+		t.Errorf("at sea: %q", l)
 	}
 }
 
