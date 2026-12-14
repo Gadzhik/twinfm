@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.2.2
+
+Security fixes from a review of the OSINT code: text from sites and records stays text (no picture fetched, no link), no target is given to a program as an option, no formulas in a list's CSV. The watch notification and the panel now agree on what changed, and the notification is headed TwinFM; holehe names the sites it could not check.
+
 - OSINT, security: a list's CSV put names as they came, and a registrar's or an AS holder's name is theirs to choose: "=HYPERLINK(…)" would have been a live formula in Excel. A cell that starts with =, +, - or @ gets a ' before it (OWASP's advice for CSV injection)
 - OSINT, security: text from others was read as Markdown. A page's title or a DNS record holding `![x](https://…)` became a picture that the panel fetched from that site as soon as the report was shown (and the evidence page when opened), telling it the investigator's address; `[x](https://…)` became a link. Such text is escaped now and shown as it came; the links TwinFM makes (PublicWWW, Shodan, Censys) are kept apart; the panel shows no pictures in a report at all
 - OSINT, security: a target that starts with "-" ("-oX", from a list file or the model's next step) was taken for a user name and given to Sherlock or Maigret, which read it as an option (Sherlock's -o: write to a file). No name or address is taken so now, and no program is given such a target
