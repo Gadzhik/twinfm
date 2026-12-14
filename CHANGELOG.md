@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.2.0
+
+The OSINT panel becomes a tool for a whole investigation: findings to click through, a timeline, related and look-alike sites, lists, watching for changes, video, Bitcoin, the sun and satellites, and a report to keep as evidence. Also: search by meaning across languages, the Linux trash on other drives, exact AI summaries, safer scripts.
+
 - **OSINT: sun, shadow and satellites** for a photo with a position: the sun at its time, the times of day a measured shadow gives, the Sentinel-2 images within ten days of its date, and Mapillary, KartaView and Copernicus Browser links
 - **OSINT: Bitcoin balance**: for a Bitcoin address, the balance, what it received, the number of transactions, unconfirmed ones and the last one's date, from blockstream.info's free API
 - **OSINT: video**: a video's own metadata (created, camera, software, the position a phone writes, with the nearest town) and six key frames saved beside for a search by image; with FFmpeg
