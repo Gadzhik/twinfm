@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -598,8 +599,11 @@ func (v *osintView) showTools() {
 		row := container.NewHBox(widget.NewLabel(tr("The position:")),
 			v.linkButton(tr("Map"), osint.MapURL(lat, lon)),
 			v.linkButton("SunCalc", osint.SunCalcURL(lat, lon, v.exif.Taken)),
-			v.linkButton("PeakVisor", osint.PeakVisorURL(lat, lon)))
-		v.tools.Objects = append([]fyne.CanvasObject{row}, v.tools.Objects...)
+			v.linkButton("PeakVisor", osint.PeakVisorURL(lat, lon)),
+			v.linkButton("Mapillary", osint.MapillaryURL(lat, lon)),
+			v.linkButton("KartaView", osint.KartaViewURL(lat, lon)),
+			v.linkButton("Copernicus", osint.CopernicusURL(lat, lon)))
+		v.tools.Objects = append([]fyne.CanvasObject{row, v.sunRow(lat, lon)}, v.tools.Objects...)
 	}
 	v.tools.Refresh()
 }
@@ -1693,4 +1697,74 @@ func (v *osintView) keyFrames() {
 			v.a.refreshBoth()
 		})
 	}()
+}
+
+// sunRow works out the sun at the photo's place and time and, from a
+// shadow measured in the photo, when it was taken; and lists the
+// satellite images of the place near the date.
+func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
+	what := widget.NewLabel(tr("Sun and shadow: where the sun was at the photo's time and, from an object's height and its shadow's length measured in the photo (any units, the same for both), at what times that day it gave such a shadow. Satellite images: the Sentinel-2 pictures of the place within ten days of the date, with their clouds."))
+	what.Wrapping = fyne.TextWrapWord
+	height, shadow := widget.NewEntry(), widget.NewEntry()
+	height.SetPlaceHolder(tr("height"))
+	shadow.SetPlaceHolder(tr("shadow"))
+	taken := time.Time{}
+	if v.exif != nil {
+		taken = v.exif.Taken
+	}
+	sun := widget.NewButtonWithIcon(tr("Sun and shadow"), theme.ColorPaletteIcon(), func() {
+		h, _ := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(height.Text), ",", "."), 64)
+		sh, _ := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(shadow.Text), ",", "."), 64)
+		ratio := 0.0
+		if h > 0 && sh > 0 {
+			ratio = sh / h
+		}
+		r := &osint.Report{Sections: []osint.Section{osint.SunSection(lat, lon, taken, ratio)}}
+		v.setReport(withoutSection(v.text, "Sun and shadow") + sectionsOnly(r.Markdown()))
+	})
+	sat := widget.NewButtonWithIcon(tr("Satellite images"), theme.SearchIcon(), func() {
+		if strings.Contains(v.text, "\n## Satellite images\n") {
+			return
+		}
+		day := taken
+		if day.IsZero() {
+			day = time.Now()
+		}
+		ctx, path := v.logCtx(), v.path
+		v.status.SetText(tr("Asking for satellite images…"))
+		go func() {
+			r := &osint.Report{Sections: []osint.Section{osint.SatelliteSection(ctx, lat, lon, day, 10)}}
+			md := sectionsOnly(r.Markdown())
+			uiDo(func() {
+				if ctx.Err() != nil || v.path != path {
+					return
+				}
+				v.setReport(v.text + md)
+				v.status.SetText("")
+			})
+		}()
+	})
+	inputs := container.NewHBox(widget.NewLabel(tr("Object:")), container.NewGridWrap(fyne.NewSize(90, height.MinSize().Height), height), widget.NewLabel(tr("shadow:")), container.NewGridWrap(fyne.NewSize(90, shadow.MinSize().Height), shadow), sun, sat)
+	return container.NewVBox(what, inputs)
+}
+
+// sectionsOnly is a report's Markdown without its title line.
+func sectionsOnly(md string) string {
+	if i := strings.Index(md, "\n## "); i >= 0 {
+		return md[i:]
+	}
+	return md
+}
+
+// withoutSection is a report without one "## title" section.
+func withoutSection(md, title string) string {
+	i := strings.Index(md, "\n## "+title+"\n")
+	if i < 0 {
+		return md
+	}
+	j := strings.Index(md[i+1:], "\n## ")
+	if j < 0 {
+		return md[:i]
+	}
+	return md[:i] + md[i+1+j:]
 }

@@ -1008,3 +1008,67 @@ func TestOSINTVideo(t *testing.T) {
 	}
 	uiDoWait(func() { v.frame.Close() })
 }
+
+// entryNamed is the first entry with the placeholder under o.
+func entryNamed(o fyne.CanvasObject, ph string) *widget.Entry {
+	switch o := o.(type) {
+	case *widget.Entry:
+		if o.PlaceHolder == ph {
+			return o
+		}
+	case *fyne.Container:
+		for _, c := range o.Objects {
+			if e := entryNamed(c, ph); e != nil {
+				return e
+			}
+		}
+	}
+	return nil
+}
+
+// A photo with a place: street-level and satellite links, the sun at its
+// time, the times a measured shadow gives, and the satellite images near
+// its date.
+func TestOSINTSun(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"features":[{"properties":{"datetime":"2025-07-12T08:40:00Z","eo:cloud_cover":4}}]}`))
+	}))
+	defer srv.Close()
+	old := osint.STACBase
+	defer func() { osint.STACBase = old }()
+	osint.STACBase = srv.URL
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "trip.jpg"), picstest.JPEG(nil, picstest.Photo{Make: "Apple", Model: "iPhone 15",
+		Taken: time.Date(2025, 7, 14, 18, 5, 0, 0, time.Local), Lat: 43.5855, Lon: 39.7231, GPS: true}))
+	a := duApp(t, dir)
+	cursorOn(t, a.panels[0], "trip.jpg")
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		for _, b := range []string{"Mapillary", "KartaView", "Copernicus", "Sun and shadow", "Satellite images"} {
+			if buttonNamed(v.tools, b) == nil {
+				t.Errorf("no %s button", b)
+			}
+		}
+		entryNamed(v.tools, "height").SetText("2")
+		entryNamed(v.tools, "shadow").SetText("3,5")
+		buttonNamed(v.tools, "Sun and shadow").OnTapped()
+		if !strings.Contains(v.text, "## Sun and shadow") || !strings.Contains(v.text, "taken as UTC+3") || !strings.Contains(v.text, "a shadow 1.75 times the object's height means the sun 29.7° high: on 2025-07-14") {
+			t.Errorf("report:\n%s", v.text)
+		}
+		buttonNamed(v.tools, "Sun and shadow").OnTapped() // again: one section
+		if strings.Count(v.text, "## Sun and shadow") != 1 {
+			t.Errorf("%d sections", strings.Count(v.text, "## Sun and shadow"))
+		}
+		buttonNamed(v.tools, "Satellite images").OnTapped()
+	})
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() {
+			ok = strings.Contains(v.text, "2025-07-12 08:40 UTC: clouds 4%, clear (-2 days from the photo)")
+		})
+		return ok
+	})
+	uiDoWait(func() { v.frame.Close() })
+}

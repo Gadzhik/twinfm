@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **OSINT: sun, shadow and satellites** for a photo with a position: the sun at its time, the times of day a measured shadow gives, the Sentinel-2 images within ten days of its date, and Mapillary, KartaView and Copernicus Browser links
 - **OSINT: Bitcoin balance**: for a Bitcoin address, the balance, what it received, the number of transactions, unconfirmed ones and the last one's date, from blockstream.info's free API
 - **OSINT: video**: a video's own metadata (created, camera, software, the position a phone writes, with the nearest town) and six key frames saved beside for a search by image; with FFmpeg
 - **OSINT: subfinder, gau and httpx**: subdomains from passive sources, a domain's old URLs from the archives, and what answers on a host (status, title, server, technologies); in the toolbox, now `twinfm-osint:3` (release binaries, checksums checked)
