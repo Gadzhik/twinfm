@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -50,8 +51,11 @@ func TestBatchTargets(t *testing.T) {
 // marked, a missing one says so, the AS holder is asked once.
 func TestBatch(t *testing.T) {
 	asked := map[string]int{}
+	var mu sync.Mutex // the targets are looked up at once
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		asked[r.URL.Path+"?"+r.URL.Query().Get("resource")]++
+		mu.Unlock()
 		switch {
 		case r.URL.Path == "/domain/shop-example.net":
 			w.Write([]byte(`{"events":[{"eventAction":"registration","eventDate":"2026-11-30T10:00:00Z"}],"entities":[{"roles":["registrar"],"vcardArray":["vcard",[["fn",{},"text","Example Registrar LLC"]]]}]}`))
@@ -101,7 +105,10 @@ func TestBatch(t *testing.T) {
 	if ip := rows[3]; ip.Kind != KindIP || ip.Address != "203.0.113.20" || ip.Registrar != "TEST-NET-3 (NL)" || ip.AS != "AS64500 EXAMPLE-NET" {
 		t.Errorf("ip: %+v", ip)
 	}
-	if n := asked["/data/as-overview/data.json?AS64500"]; n != 1 {
+	mu.Lock()
+	n := asked["/data/as-overview/data.json?AS64500"]
+	mu.Unlock()
+	if n != 1 {
 		t.Errorf("the AS holder asked %d times", n)
 	}
 

@@ -145,13 +145,14 @@ func Batch(ctx context.Context, targets []string, today time.Time, each func(don
 			defer wg.Done()
 			for i := range jobs {
 				rows[i] = batchRow(ctx, targets[i], today, holder)
+				// each is called one at a time, the count going up: a
+				// caller needs no lock of its own
 				mu.Lock()
 				done++
-				n := done
-				mu.Unlock()
 				if each != nil {
-					each(n)
+					each(done)
 				}
+				mu.Unlock()
 			}
 		}()
 	}
@@ -300,7 +301,7 @@ func BatchMarkdown(name string, rows []BatchRow, skipped []string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s (%s, %d targets)\n\n## %s\n_DNS here; rdap.org, RIPEstat, Shodan InternetDB_\n\n", name, KindList, len(rows), BatchTitle)
 	cell := func(s string) string {
-		s = strings.NewReplacer("|", "\\|", "\n", " ").Replace(s)
+		s = EscapeMarkdown(strings.ReplaceAll(s, "\n", " "))
 		if s == "" {
 			return "—"
 		}
