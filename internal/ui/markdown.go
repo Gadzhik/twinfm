@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -28,6 +29,25 @@ type mdView struct {
 	scroll *container.Scroll
 	rt     *widget.RichText
 	onLink func(target string) // relative links (other documents)
+
+	src    string // the document shown, to show it again with its pictures
+	remote bool   // pictures from elsewhere are loaded: the reader asked
+}
+
+// remoteImage says a picture would be fetched from another machine: a
+// web address, or (on Windows) a network path "//server/share/x.png",
+// to which Windows sends the user's NTLM password hash by itself. A
+// document from elsewhere could so learn who reads it, when, and from
+// where; such pictures wait until the reader asks.
+func remoteImage(u fyne.URI) bool {
+	switch u.Scheme() {
+	case "file":
+		p := u.Path()
+		return u.Authority() != "" || strings.HasPrefix(p, "//") || strings.HasPrefix(p, `\\`)
+	case "res", "data":
+		return false
+	}
+	return true // http, https, and any other a repository could open
 }
 
 func newMDView(f vfs.FS, dir string) *mdView {
@@ -41,7 +61,11 @@ func newMDView(f vfs.FS, dir string) *mdView {
 // SetText renders src, keeping the scroll position if keep is set.
 func (m *mdView) SetText(src string, keep bool) {
 	off := m.scroll.Offset
-	rt := widget.NewRichTextFromMarkdown(src)
+	if !keep {
+		m.remote = false // another document: asked anew
+	}
+	m.src = src
+	rt := widget.NewRichTextFromMarkdown(src) // not shown: its pictures are not loaded
 	m.fixSegments(rt.Segments)
 	m.rt.Segments = rt.Segments
 	m.rt.Refresh()
@@ -92,6 +116,10 @@ func (m *mdView) fixSegments(segs []widget.RichTextSegment) {
 			if t.Source == nil {
 				continue
 			}
+			if !m.remote && remoteImage(t.Source) {
+				segs[i] = m.loadLink(t.Source)
+				continue
+			}
 			if t.Source.Scheme() == "file" && !filepath.IsAbs(t.Source.Path()) && !strings.HasPrefix(t.Source.Path(), "/") {
 				if d, ok := m.localDir(); ok {
 					t.Source = storage.NewFileURI(filepath.Join(d, filepath.FromSlash(t.Source.Path())))
@@ -128,6 +156,17 @@ func (m *mdView) fixSegments(segs []widget.RichTextSegment) {
 			}
 		}
 	}
+}
+
+// loadLink stands for a picture from elsewhere: its address, and a click
+// shows the document again with every such picture loaded.
+func (m *mdView) loadLink(src fyne.URI) widget.RichTextSegment {
+	l := &widget.HyperlinkSegment{Text: fmt.Sprintf(tr("[picture from %s: click to load the pictures from elsewhere]"), src.String())}
+	l.OnTapped = func() {
+		m.remote = true
+		m.SetText(m.src, true)
+	}
+	return l
 }
 
 // resolveLink turns a link relative to the document into a path on its FS.

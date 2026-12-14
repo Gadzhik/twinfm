@@ -1,4 +1,5 @@
 {
+ "[picture from %s: click to load the pictures from elsewhere]": "[картинка с %s: щёлкните, чтобы загрузить картинки извне]",
  "\n\nQuit anyway?": "\n\nВсё равно выйти?",
  "\n\nThey add commands (the Plugins menu, hotkeys) and previews of file types in Ctrl+Q and F3. ": "\n\nОни добавляют команды (меню «Плагины», горячие клавиши) и просмотр типов файлов в Ctrl+Q и F3. ",
  "\n(first %d of %d pages)\n": "\n(первые %d из %d страниц)\n",
