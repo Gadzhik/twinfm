@@ -99,7 +99,7 @@ func cryptoSection(a string) Section {
 	default:
 		add("Network: Bitcoin testnet (test coins, no value); checksum right")
 	}
-	add("The balance and transactions are public on the network: open an explorer below. Who owns an address is not on the network")
+	add("The balance and transactions are public on the network (for Bitcoin they are below; for others open an explorer). Who owns an address is not on the network")
 	return sec
 }
 

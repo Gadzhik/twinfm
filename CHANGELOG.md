@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **OSINT: Bitcoin balance**: for a Bitcoin address, the balance, what it received, the number of transactions, unconfirmed ones and the last one's date, from blockstream.info's free API
 - **OSINT: video**: a video's own metadata (created, camera, software, the position a phone writes, with the nearest town) and six key frames saved beside for a search by image; with FFmpeg
 - **OSINT: subfinder, gau and httpx**: subdomains from passive sources, a domain's old URLs from the archives, and what answers on a host (status, title, server, technologies); in the toolbox, now `twinfm-osint:3` (release binaries, checksums checked)
 - **OSINT: watch for changes**: Watch a domain, IP address, e-mail or AS; TwinFM looks it up again once a day while it runs and notifies when something changed (addresses, name servers, mail, registration, certificates, open ports); a lookup shows the changes since the last one, and the empty panel lists the watched targets

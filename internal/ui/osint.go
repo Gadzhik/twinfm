@@ -222,7 +222,7 @@ func (a *App) showOSINT() {
 	v.input.ctrlKeys = map[fyne.KeyName]func(){fyne.KeyI: v.askAI, fyne.KeyN: v.nextStep, fyne.KeyH: v.askHeaders, fyne.KeyS: v.saveReport}
 	look := widget.NewButtonWithIcon(tr("Look up"), theme.SearchIcon(), v.lookup)
 	look.Importance = widget.HighImportance
-	note := widget.NewLabel(tr("Looking up sends only the name or the address (not your files) to rdap.org, crt.sh, Shodan InternetDB, RIPEstat and the Internet Archive, never to the target itself; files, phone numbers and crypto addresses are read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run. Click a domain, an address or a link in the report to look it up in turn; Alt+Left goes back."))
+	note := widget.NewLabel(tr("Looking up sends only the name or the address (not your files) to rdap.org, crt.sh, Shodan InternetDB, RIPEstat, the Internet Archive and, for a Bitcoin address, blockstream.info, never to the target itself; files, phone numbers and other crypto addresses are read on this computer. Ctrl+I asks the AI about what was found; Ctrl+N lets it choose the next tool to run. Click a domain, an address or a link in the report to look it up in turn; Alt+Left goes back."))
 	note.Wrapping = fyne.TextWrapWord
 	note.Importance = widget.LowImportance
 	v.report = widget.NewRichTextFromMarkdown("")

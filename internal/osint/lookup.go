@@ -130,6 +130,9 @@ func LookupEach(ctx context.Context, kind Kind, target string, each func(*Report
 		jobs = []func() Section{func() Section { return phoneSection(target) }}
 	case KindCrypto:
 		jobs = []func() Section{func() Section { return cryptoSection(target) }}
+		if IsBitcoin(target) {
+			jobs = append(jobs, func() Section { return bitcoinSection(ctx, target) })
+		}
 	case KindMAC:
 		jobs = []func() Section{func() Section { return macSection(target) }}
 	case KindHash:
