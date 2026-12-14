@@ -14,7 +14,7 @@ function shape(line) {
 }
 
 function logSummary(text) {
-  var lines = text.split(/\r?\n/), counts = { ERROR: 0, WARN: 0, INFO: 0, DEBUG: 0, TRACE: 0 };
+  var lines = text.replace(/\r?\n$/, "").split(/\r?\n/), counts = { ERROR: 0, WARN: 0, INFO: 0, DEBUG: 0, TRACE: 0 };
   var shapes = {}, last = [], first = "", end = "";
   for (var i = 0; i < lines.length; i++) {
     var l = lines[i];

@@ -228,7 +228,7 @@ func TestMoreExamples(t *testing.T) {
 
 	log := "2026-12-01 10:00:00 INFO start\n2026-12-01 10:00:01 ERROR timeout after 31 ms\n" +
 		"2026-12-01 10:00:02 WARN slow disk\n2026-12-01 10:00:03 ERROR timeout after 52 ms\nplain line\n2026-12-01 10:05:00 DEBUG done\n"
-	wantAll(t, "log", previewOf(t, m, "app.log", log), "7 lines, 2026-12-01 10:00:00 … 2026-12-01 10:05:00",
+	wantAll(t, "log", previewOf(t, m, "app.log", log), "6 lines, 2026-12-01 10:00:00 … 2026-12-01 10:05:00",
 		"ERROR 2, WARN 1, INFO 1, DEBUG 1", "     2  2: 2026-12-01 10:00:01 ERROR timeout after 31 ms", "4: 2026-12-01 10:00:03 ERROR timeout")
 
 	srt := "\ufeff1\n00:00:01,000 --> 00:00:03,500\n<i>Hello</i> there\n\n2\n00:00:03,000 --> 00:00:03,500\nThis line is far too long to be read in half a second\n\n3\n00:01:00,000 --> 00:01:02,000\nBye\n"
