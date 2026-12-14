@@ -158,3 +158,30 @@ func TestExamples(t *testing.T) {
 		t.Fatal("examples overwritten")
 	}
 }
+
+// TestEnvPreview: the .env example hides secrets, keeps the rest.
+func TestEnvPreview(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := InstallExamples(dir); err != nil {
+		t.Fatal(err)
+	}
+	data := t.TempDir()
+	env := filepath.Join(data, ".env")
+	os.WriteFile(env, []byte("# app\nPORT=8080\nAPI_KEY=abc123secret\nexport DB_PASSWORD=\"p w\"\nDATABASE=postgres://u:hunter2@db:5432/x\nNOTE=ghp_0123456789\n"), 0o644)
+	m := &Manager{Dir: dir, Host: &fakeHost{}}
+	m.Load(nil)
+	res, ok, err := m.Preview(context.Background(), env)
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	for _, bad := range []string{"abc123secret", "p w", "hunter2", "ghp_0123456789"} {
+		if strings.Contains(res.Text, bad) {
+			t.Errorf("%q shown:\n%s", bad, res.Text)
+		}
+	}
+	for _, want := range []string{"PORT", "= 8080", "postgres://u:••••••••@db:5432/x", "# app", "5 variables, 4 hidden"} {
+		if !strings.Contains(res.Text, want) {
+			t.Errorf("no %q:\n%s", want, res.Text)
+		}
+	}
+}

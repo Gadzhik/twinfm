@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Plugins: a new example, .env preview, shows a .env file's variables with passwords, tokens and keys hidden (a URL keeps all but its password); T in F3 still shows the file as it is
+
 ## v0.2.2
 
 Security fixes from a review of the OSINT code: text from sites and records stays text (no picture fetched, no link), no target is given to a program as an option, no formulas in a list's CSV. The watch notification and the panel now agree on what changed, and the notification is headed TwinFM; holehe names the sites it could not check.
