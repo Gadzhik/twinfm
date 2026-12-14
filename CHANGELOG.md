@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- OSINT: a new report (a lookup, a click on a finding, Back) is shown from its top; after a long report a short one was left scrolled past its end and the panel looked empty
+- OSINT: host has its install command on Windows (`winget install ISC.Bind`) and macOS (built in); a tool with none says "Not installed on this system." instead of an empty "Not installed:"
 - OSINT: the targets in a list's table are links again on the screen (a click looks one up); the table was drawn before they were made links and kept as it was
 - OSINT: Sun and shadow takes a photo's time in the nearest town's time zone, summer time included (from GeoNames, built in; a guess by longitude only at sea): a Paris photo at 18:05 in July was counted as UTC+0, two hours off, so the sun was put 15° high in the west-north-west instead of 34° in the west
 - OSINT: gau asks Common Crawl, OTX and urlscan, not the Wayback Machine (through gau it took four and a half minutes and found nothing; it has its own link); its "no config file" warning is left out of the report. The toolbox image `twinfm-osint:3` built and subfinder, gau and httpx run from it (Docker 29.10, Windows)

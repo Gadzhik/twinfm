@@ -705,6 +705,12 @@ func TestOSINTPivot(t *testing.T) {
 		if !v.backBtn.Disabled() {
 			t.Error("Back with nothing to go back to")
 		}
+		// a section more for the same target keeps the place read
+		v.scroll.Offset.Y = 400
+		v.setReport(report)
+		if v.scroll.Offset.Y != 400 {
+			t.Errorf("the same report scrolled to %v", v.scroll.Offset.Y)
+		}
 		if l := links["192.0.2.7"]; l != nil {
 			l.OnTapped()
 		}
@@ -714,9 +720,17 @@ func TestOSINTPivot(t *testing.T) {
 		if v.kind != osint.KindIP || v.target != "192.0.2.7" || v.input.Text != "192.0.2.7" || v.backBtn.Disabled() {
 			t.Errorf("after the click: %s %s %q, back disabled %v", v.kind, v.target, v.input.Text, v.backBtn.Disabled())
 		}
+		// another report starts at its top, not where the long one was left
+		if v.scroll.Offset.Y != 0 {
+			t.Errorf("the new report is shown from %v", v.scroll.Offset.Y)
+		}
+		v.scroll.Offset.Y = 400
 		v.input.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyLeft, Modifier: fyne.KeyModifierAlt})
 		if v.kind != osint.KindDomain || v.target != "shop-example.net" || v.text != report || v.input.Text != "shop-example.net" || !v.backBtn.Disabled() {
 			t.Errorf("after Back: %s %s %q, back disabled %v", v.kind, v.target, v.input.Text, v.backBtn.Disabled())
+		}
+		if v.scroll.Offset.Y != 0 {
+			t.Errorf("the report Back returned to is shown from %v", v.scroll.Offset.Y)
 		}
 		v.frame.Close()
 	})

@@ -103,13 +103,15 @@ func osintToolsParts(k osint.Kind, target string) (runnable, rest string) {
 // osintView is the OSINT panel: a target, what the lookups found, the
 // tools, and the AI.
 type osintView struct {
-	a      *App
-	frame  *docFrame
-	input  *dlgEntry
-	report *widget.RichText
-	tools  *fyne.Container
-	column *fyne.Container // the report above the tools: laid out again when the report grows
-	status *widget.Label
+	a       *App
+	frame   *docFrame
+	input   *dlgEntry
+	report  *widget.RichText
+	tools   *fyne.Container
+	column  *fyne.Container // the report above the tools: laid out again when the report grows
+	scroll  *container.Scroll
+	showing string // what the report is of (kind, target, file): another one starts at the top
+	status  *widget.Label
 
 	kind   osint.Kind
 	target string
@@ -234,6 +236,7 @@ func (a *App) showOSINT() {
 	top := container.NewVBox(header, container.NewBorder(nil, nil, nil, container.NewHBox(look, aiBtn, reasonBtn), v.input), note)
 	v.column = container.NewVBox(v.report, widget.NewSeparator(), v.tools)
 	body := container.NewVScroll(v.column)
+	v.scroll = body
 	f.SetContent(container.NewBorder(top, v.status, nil, nil, body))
 	f.focusObj = v.input
 	p := a.activePanel()
@@ -374,6 +377,14 @@ func (v *osintView) setReport(md string) {
 	v.report.Refresh()
 	if v.column != nil {
 		v.column.Refresh()
+	}
+	// a report of something else is read from its top: kept where a long
+	// one was left, a short one shows as an empty panel
+	if k := string(v.kind) + "\x00" + v.target + "\x00" + v.path; k != v.showing {
+		v.showing = k
+		if v.scroll != nil {
+			v.scroll.ScrollToTop()
+		}
 	}
 }
 
@@ -659,6 +670,8 @@ func (v *osintView) toolRow(t osint.Tool) fyne.CanvasObject {
 				v.a.runInTerminal(dir, cmd)
 			}))
 		}
+	case len(t.Bins) > 0 && t.InstallHint() == "":
+		what.SetText(tr(t.What) + "\n" + tr("Not installed on this system."))
 	case len(t.Bins) > 0:
 		hint := t.InstallHint()
 		b := widget.NewButtonWithIcon(tr("Copy the install command"), theme.ContentCopyIcon(), func() {

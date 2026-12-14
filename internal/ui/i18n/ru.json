@@ -605,6 +605,7 @@
  "None of your processes uses it: a process of another user or the system may (sudo fuser -vm <mount point>).": "Ни один из ваших процессов его не использует: возможно, процесс другого пользователя или системы (sudo fuser -vm <точка монтирования>).",
  "Not in the data found, check it before trusting it: ": "Этого нет в найденных данных, проверьте, прежде чем верить: ",
  "Not installed: ": "Не установлен: ",
+ "Not installed on this system.": "В этой системе не установлен.",
  "Not resolved: O, T or B takes a side, Ctrl+I asks Claude, or type the result here": "Не решён: O, T или B берут сторону, Ctrl+I спрашивает Claude, или впишите результат сюда",
  "Nothing has been searched for %s yet, so the AI has no results to read. Run %s first? Its output goes into the report, and then the AI reads it.\n\n%s": "По %s ещё ничего не искали, и ИИ нечего читать. Сначала запустить %s? Его вывод попадёт в отчёт, и ИИ прочитает его.\n\n%s",
  "Nothing is deleted for good and nothing is overwritten. Untick what you do not want.": "Ничего не удаляется насовсем и не перезаписывается. Снимите галочки с ненужного.",

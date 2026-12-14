@@ -487,6 +487,16 @@ func TestNetTools(t *testing.T) {
 	if c := cmd("nmap", "example.com"); c != "" {
 		t.Errorf("nmap is not installed: %q", c)
 	}
+	// a missing one says how to get it on every system: Windows showed an
+	// empty "Not installed:" for host
+	for _, id := range []string{"dig", "host", "whois", "nmap"} {
+		tl, _ := ByID(id)
+		for _, goos := range []string{"linux", "windows", "darwin"} {
+			if tl.Install[goos] == "" {
+				t.Errorf("%s: no install hint for %s", id, goos)
+			}
+		}
+	}
 	var win []Tool = netTools("windows")
 	for _, tl := range win {
 		switch tl.ID {
