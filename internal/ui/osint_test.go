@@ -652,6 +652,12 @@ func pivotLinks(segs []widget.RichTextSegment) map[string]*widget.HyperlinkSegme
 				walk(s.Texts)
 			case *widget.ListSegment:
 				walk(s.Items)
+			case *widget.TableSegment:
+				for _, row := range s.Rows {
+					for _, c := range row {
+						walk(c)
+					}
+				}
 			}
 		}
 	}
@@ -799,4 +805,74 @@ func TestOSINTEvidence(t *testing.T) {
 			t.Errorf("no %q in the page", want)
 		}
 	}
+}
+
+// A list file under the cursor opens as one table of its targets, each a
+// link; Save as CSV writes the table beside.
+func TestOSINTList(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/domain/shop-example.net":
+			w.Write([]byte(`{"events":[{"eventAction":"registration","eventDate":"2019-03-01T00:00:00Z"}]}`))
+		case strings.HasPrefix(r.URL.Path, "/ip/"):
+			w.Write([]byte(`{"name":"TEST-NET-3","country":"NL"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	oldR, oldI, oldS := osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase
+	defer func() { osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase = oldR, oldI, oldS }()
+	osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase = srv.URL, srv.URL, srv.URL
+	defer osint.LookHostForTests(func(ctx context.Context, name string) ([]string, error) {
+		if name == "shop-example.net" {
+			return []string{"203.0.113.10"}, nil
+		}
+		return nil, errors.New("no such host")
+	})()
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "hosts.txt"), []byte("shop-example.net\n203.0.113.20\nnotes.pdf\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "letter.txt"), []byte("Hello,\nthe meeting is on Monday.\n"), 0o644)
+	a := duApp(t, dir)
+	cursorOn(t, a.panels[0], "hosts.txt")
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() { ok = v.kind == osint.KindList && len(v.rows) == 2 && v.status.Text == "" })
+		return ok
+	})
+	uiDoWait(func() {
+		if !strings.Contains(v.text, "| 203.0.113.10 | 2019-03-01 |") || !strings.Contains(v.text, "TEST-NET-3 (NL)") || !strings.Contains(v.text, "- notes.pdf") {
+			t.Errorf("report:\n%s", v.text)
+		}
+		links := pivotLinks(v.report.Segments)
+		for _, want := range []string{"shop-example.net", "203.0.113.20"} {
+			if links[want] == nil {
+				t.Errorf("%s in the table is not a link", want)
+			}
+		}
+		v.saveCSV()
+		v.frame.Close()
+	})
+	ms, _ := filepath.Glob(filepath.Join(dir, "osint-hosts-*.csv"))
+	if len(ms) != 1 {
+		t.Fatalf("saved: %v", ms)
+	}
+	b, _ := os.ReadFile(ms[0])
+	if !strings.Contains(string(b), ",domain,203.0.113.10,2019-03-01,") {
+		t.Errorf("CSV:\n%s", b)
+	}
+
+	// a text file that is not a list is a file, as before
+	cursorOn(t, a.panels[0], "letter.txt")
+	uiDoWait(func() { a.runAction("osint") })
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() { ok = v.kind == osint.KindFile && v.target != "" })
+		return ok
+	})
+	uiDoWait(func() { v.frame.Close() })
 }

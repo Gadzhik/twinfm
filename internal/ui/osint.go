@@ -129,6 +129,8 @@ type osintView struct {
 	// the sources asked for the report, for Save as evidence; nil for a
 	// report opened from a file
 	log *osint.Log
+	// a list's rows, for Save as CSV
+	rows []osint.BatchRow
 }
 
 // osintState is a report the panel showed: what Back returns to.
@@ -139,6 +141,7 @@ type osintState struct {
 	path, local         string
 	exif                *pics.Exif
 	log                 *osint.Log
+	rows                []osint.BatchRow
 }
 
 // maxBack is how many reports Back keeps.
@@ -241,7 +244,9 @@ func (a *App) showOSINT() {
 			v.openEML(t.fs, items[0].Path) // a saved report too: openEML tells them apart
 			return
 		}
-		if !items[0].Entry.IsDir {
+		if !items[0].Entry.IsDir && listFile(name) && items[0].Entry.Size <= maxList {
+			v.openListOr(t.fs, items[0].Path)
+		} else if !items[0].Entry.IsDir {
 			v.openFile(t.fs, items[0].Path)
 		}
 		if k, _ := osint.Detect(name); (k == osint.KindDomain || k == osint.KindIP) && !fileExt(name) {
@@ -348,7 +353,7 @@ func (v *osintView) setReport(md string) {
 
 // pivot looks a finding of the report up, keeping the report for Back.
 func (v *osintView) pivot(value string) {
-	v.back = append(v.back, osintState{v.kind, v.target, v.text, v.input.Text, v.fs, v.path, v.local, v.exif, v.log})
+	v.back = append(v.back, osintState{v.kind, v.target, v.text, v.input.Text, v.fs, v.path, v.local, v.exif, v.log, v.rows})
 	if len(v.back) > maxBack {
 		v.back = v.back[len(v.back)-maxBack:]
 	}
@@ -368,7 +373,7 @@ func (v *osintView) goBack() {
 	if len(v.back) == 0 {
 		v.backBtn.Disable()
 	}
-	v.kind, v.target, v.fs, v.path, v.local, v.exif, v.log = s.kind, s.target, s.fs, s.path, s.local, s.exif, s.log
+	v.kind, v.target, v.fs, v.path, v.local, v.exif, v.log, v.rows = s.kind, s.target, s.fs, s.path, s.local, s.exif, s.log, s.rows
 	v.input.SetText(s.input)
 	v.status.SetText("")
 	v.setReport(s.text)
@@ -529,6 +534,12 @@ func (v *osintView) showTools() {
 		alike.Wrapping = fyne.TextWrapWord
 		check := widget.NewButtonWithIcon(tr("Look-alike domains"), theme.ContentCopyIcon(), v.lookAlikes)
 		v.tools.Objects = append([]fyne.CanvasObject{container.NewBorder(nil, nil, nil, visit, what), container.NewBorder(nil, nil, nil, check, alike)}, v.tools.Objects...)
+	}
+	if v.kind == osint.KindList && len(v.rows) > 0 {
+		what := widget.NewLabel(tr("The table as CSV, for a spreadsheet: one line per target, beside."))
+		what.Wrapping = fyne.TextWrapWord
+		save := widget.NewButtonWithIcon(tr("Save as CSV"), theme.DocumentSaveIcon(), v.saveCSV)
+		v.tools.Objects = append([]fyne.CanvasObject{container.NewBorder(nil, nil, nil, save, what)}, v.tools.Objects...)
 	}
 	if v.kind == osint.KindURL && v.target != "" {
 		what := widget.NewLabel(tr("Follow the link: each redirect, one by one, to the page it ends on and that page's title. The sites see this computer's address; nothing on the pages is run."))
@@ -1454,4 +1465,81 @@ func noteLocalFile(l *osint.Log, f vfs.FS, p string) {
 		}
 		l.Add(r)
 	}()
+}
+
+// maxList is the largest file read as a list of targets.
+const maxList = 1 << 20
+
+// listFile tells a name a list of targets may have.
+func listFile(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".txt", ".csv", ".tsv", ".lst", ".list":
+		return true
+	}
+	return false
+}
+
+// openListOr looks up each domain and IP address of a list file and shows
+// one table; a text file that is not such a list is opened as a file.
+func (v *osintView) openListOr(f vfs.FS, p string) {
+	ctx := v.ctx
+	go func() {
+		var raw []byte
+		rc, err := f.Open(p)
+		if err == nil {
+			raw, err = io.ReadAll(io.LimitReader(rc, maxList))
+			rc.Close()
+		}
+		uiDo(func() {
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil || !osint.LooksLikeList(string(raw)) {
+				v.openFile(f, p)
+				return
+			}
+			v.runBatch(f, p, string(raw))
+		})
+	}()
+}
+
+// runBatch looks the list's targets up, four at a time.
+func (v *osintView) runBatch(f vfs.FS, p, text string) {
+	targets, skipped := osint.BatchTargets(text)
+	name := vfs.Base(p)
+	v.kind, v.target, v.fs, v.path, v.local, v.exif, v.rows = osint.KindList, name, nil, p, "", nil, nil
+	v.log = osint.NewLog()
+	noteLocalFile(v.log, f, p)
+	v.input.SetText("")
+	v.setReport(fmt.Sprintf("# %s (%s, %d targets)\n\n…", name, osint.KindList, len(targets)))
+	v.showTools()
+	v.status.SetText(fmt.Sprintf(tr("Looking up %d of %d…"), 0, len(targets)))
+	ctx := v.logCtx()
+	go func() {
+		rows := osint.Batch(ctx, targets, time.Now(), func(done int) {
+			uiDo(func() {
+				if ctx.Err() == nil && v.path == p && v.kind == osint.KindList && v.status.Text != "" {
+					v.status.SetText(fmt.Sprintf(tr("Looking up %d of %d…"), done, len(targets)))
+				}
+			})
+		})
+		uiDo(func() {
+			if ctx.Err() != nil || v.path != p || v.kind != osint.KindList {
+				return
+			}
+			v.rows = rows
+			v.setReport(osint.BatchMarkdown(name, rows, skipped))
+			v.status.SetText("")
+			v.showTools()
+		})
+	}()
+}
+
+// saveCSV writes a list's table beside as CSV.
+func (v *osintView) saveCSV() {
+	if len(v.rows) == 0 {
+		return
+	}
+	name := fmt.Sprintf("osint-%s-%s.csv", fileSafe(strings.TrimSuffix(v.target, filepath.Ext(v.target))), time.Now().Format("2006-01-02-1504"))
+	v.writeBeside(name, osint.BatchCSV(v.rows))
 }
