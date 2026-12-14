@@ -116,7 +116,7 @@ func abs(n int) int {
 // when a shadow was measured (shadow length over the object's height),
 // at what times of that day the sun gave such a shadow.
 func SunSection(lat, lon float64, taken time.Time, ratio float64) Section {
-	sec := Section{Title: "Sun and shadow", Source: "computed here from the place and the date (NOAA's solar formulas)"}
+	sec := Section{Title: SunTitle, Source: "computed here from the place and the date (NOAA's solar formulas)"}
 	add := func(f string, a ...any) { sec.Lines = append(sec.Lines, fmt.Sprintf(f, a...)) }
 	zone, how := placeZone(lat, lon)
 	if !taken.IsZero() {
@@ -160,7 +160,7 @@ var STACBase = "https://earth-search.aws.element84.com/v1"
 // days of a date, with their cloud cover: an image near the date shows
 // what was there then (10 m a pixel: buildings, fields, water, snow).
 func SatelliteSection(ctx context.Context, lat, lon float64, day time.Time, days int) Section {
-	sec := Section{Title: "Satellite images", Source: "Sentinel-2 (ESA Copernicus), the catalogue of Earth Search (element84)"}
+	sec := Section{Title: SatelliteTitle, Source: "Sentinel-2 (ESA Copernicus), the catalogue of Earth Search (element84)"}
 	from, to := day.AddDate(0, 0, -days), day.AddDate(0, 0, days+1)
 	q := fmt.Sprintf(`{"collections":["sentinel-2-l2a"],"intersects":{"type":"Point","coordinates":[%.6f,%.6f]},"datetime":"%s/%s","limit":40,"fields":{"include":["properties.datetime","properties.eo:cloud_cover"],"exclude":["assets","links","geometry","bbox"]}}`,
 		lon, lat, from.UTC().Format("2006-01-02T00:00:00Z"), to.UTC().Format("2006-01-02T00:00:00Z"))

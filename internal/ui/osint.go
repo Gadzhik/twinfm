@@ -1740,10 +1740,10 @@ func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
 			ratio = sh / h
 		}
 		r := &osint.Report{Sections: []osint.Section{osint.SunSection(lat, lon, taken, ratio)}}
-		v.setReport(withoutSection(v.text, "Sun and shadow") + sectionsOnly(r.Markdown()))
+		v.setReport(withoutSection(v.text, osint.SunTitle) + sectionsOnly(r.Markdown()))
 	})
 	sat := widget.NewButtonWithIcon(tr("Satellite images"), theme.SearchIcon(), func() {
-		if strings.Contains(v.text, "\n## Satellite images\n") {
+		if strings.Contains(v.text, "\n## "+osint.SatelliteTitle+"\n") {
 			return
 		}
 		day := taken

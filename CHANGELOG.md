@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- OSINT: a satellite's passes are no longer put in a photo's timeline: twelve Sentinel-2 dates with an empty field buried the photo's own time
 - OSINT: the list of watched targets has no timeline under it any more; it dated each target's last lookup as if it were a finding
 - OSINT: a video that keeps its time twice showed it twice ("2025-07-14T16:05:00.000000Z;2025-07-14T16:05:00Z", and twice in the timeline); the same moment is now given once, different ones each once
 - OSINT: a new report (a lookup, a click on a finding, Back) is shown from its top; after a long report a short one was left scrolled past its end and the panel looked empty

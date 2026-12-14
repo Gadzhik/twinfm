@@ -46,7 +46,7 @@ func Events(md string, today time.Time) []Event {
 		}
 		if strings.HasPrefix(l, "## ") {
 			source = strings.TrimPrefix(l, "## ")
-			skip = source == TimelineTitle || source == ChangesTitle || source == "Sun and shadow" || strings.HasPrefix(source, "Output: ")
+			skip = source == TimelineTitle || source == ChangesTitle || source == SunTitle || source == SatelliteTitle || strings.HasPrefix(source, "Output: ")
 			continue
 		}
 		if skip || !strings.HasPrefix(l, "- ") {
@@ -171,6 +171,13 @@ func absDays(d time.Duration) float64 {
 	}
 	return d.Hours() / 24
 }
+
+// SunTitle and SatelliteTitle head sections whose dates are not the
+// target's: the day the sun was worked out for, a satellite's passes.
+const (
+	SunTitle       = "Sun and shadow"
+	SatelliteTitle = "Satellite images"
+)
 
 // WithTimeline is the report with its timeline at the end (put again if
 // it had one): the dates of all sections in one list. A report with

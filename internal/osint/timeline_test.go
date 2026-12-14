@@ -74,6 +74,12 @@ func TestTimelineOdd(t *testing.T) {
 			t.Errorf("%s:\n%s", name, got)
 		}
 	}
+	// a satellite's passes are no events of the photo: twelve of them
+	// buried its own time
+	sat := "## Photo\n\n- Taken: 2025-07-14 18:05:00\n- Modified: 2025-07-15\n\n## " + SatelliteTitle + "\n\n- 2025-07-05 10:57 UTC: clouds 77% (-9 days from the photo)\n- 2025-07-11 11:07 UTC: clouds 0%, clear (-3 days from the photo)\n"
+	if got := WithTimeline(sat, tlToday); !strings.Contains(got, "Taken") || strings.Contains(got, "2025-07-05 10:57 —") {
+		t.Errorf("satellite passes in the timeline:\n%s", got)
+	}
 	if got := WithTimeline("## X\n\n- a: 2024-01-05\n", tlToday); strings.Contains(got, "Timeline") {
 		t.Errorf("a timeline of one date:\n%s", got)
 	}
