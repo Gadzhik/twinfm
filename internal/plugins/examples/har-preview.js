@@ -38,7 +38,7 @@ function harPreview(text) {
     Object.keys(status).sort().map(function (k) { return k + " " + status[k]; }).join(", ")];
   var sk = Object.keys(secrets);
   if (sk.length) out.push("", "WARNING: holds " + sk.map(function (k) { return k + " (" + secrets[k] + ")"; }).join(", ") +
-    ". Whoever gets this file can use the sessions in it: share it only with these taken out.");
+    ".", "Whoever gets this file can use the sessions in it: share it only with these taken out."); // the view does not wrap
   out.push("", "Hosts: " + Object.keys(hosts).sort(function (a, b) { return hosts[b] - hosts[a]; }).slice(0, 10).map(function (h) { return h + " " + hosts[h]; }).join(", "));
   out.push("", "The slowest:");
   rows.slice().sort(function (a, b) { return b.time - a.time; }).slice(0, 5).forEach(function (r) { out.push(line(r)); });
