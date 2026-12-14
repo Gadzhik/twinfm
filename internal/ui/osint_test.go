@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -966,4 +967,44 @@ func TestOSINTWatch(t *testing.T) {
 	if n := len((osint.WatchList{Dir: a.cfg.OSINTWatchDir()}).All()); n != 1 {
 		t.Errorf("%d watched", n)
 	}
+}
+
+// A video under the cursor: its metadata (a made-up place) and, on
+// request, its key frames beside (skipped without ffmpeg).
+func TestOSINTVideo(t *testing.T) {
+	if !osint.HaveFFmpeg() {
+		t.Skip("no ffmpeg")
+	}
+	dir := t.TempDir()
+	out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=duration=3:size=320x240:rate=10",
+		"-metadata", "location=+48.8584+002.2945/", "-movflags", "use_metadata_tags", "-pix_fmt", "yuv420p", filepath.Join(dir, "clip.mp4")).CombinedOutput()
+	if err != nil {
+		t.Skipf("ffmpeg cannot make the clip: %v %s", err, out)
+	}
+	a := duApp(t, dir)
+	cursorOn(t, a.panels[0], "clip.mp4")
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() { ok = v.video != nil && strings.Contains(v.text, "## Video") })
+		return ok
+	})
+	uiDoWait(func() {
+		if !strings.Contains(v.text, "position: 48.85840, 2.29450") || buttonNamed(v.tools, "Save key frames") == nil || buttonNamed(v.tools, "Map") == nil {
+			t.Errorf("report:\n%s", v.text)
+		}
+		v.keyFrames()
+	})
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() { ok = strings.Contains(v.text, "## Key frames") })
+		return ok
+	})
+	ms, _ := filepath.Glob(filepath.Join(dir, "osint-clip-frames", "frame-*.jpg"))
+	if len(ms) != 6 {
+		t.Errorf("frames: %v\n%s", ms, v.text)
+	}
+	uiDoWait(func() { v.frame.Close() })
 }

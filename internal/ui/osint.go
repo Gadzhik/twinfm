@@ -24,6 +24,7 @@ import (
 
 	"twinfm/internal/ai"
 	"twinfm/internal/geo"
+	"twinfm/internal/media"
 	"twinfm/internal/osint"
 	"twinfm/internal/pics"
 	"twinfm/internal/platform"
@@ -133,6 +134,8 @@ type osintView struct {
 	rows []osint.BatchRow
 	// the last lookup, for Watch
 	found *osint.Report
+	// a video file's metadata, for its key frames and its place
+	video *osint.Video
 }
 
 // osintState is a report the panel showed: what Back returns to.
@@ -144,6 +147,7 @@ type osintState struct {
 	exif                *pics.Exif
 	log                 *osint.Log
 	rows                []osint.BatchRow
+	video               *osint.Video
 }
 
 // maxBack is how many reports Back keeps.
@@ -267,10 +271,11 @@ func (a *App) showOSINT() {
 // openFile hashes a file here (nothing is sent): the malware databases
 // are searched by the hash, and ExifTool reads a document's metadata.
 func (v *osintView) openFile(f vfs.FS, p string) {
-	v.kind, v.target, v.fs, v.path, v.local = osint.KindFile, "", f, p, ""
+	v.kind, v.target, v.fs, v.path, v.local, v.video = osint.KindFile, "", f, p, "", nil
 	if lp, ok := f.(vfs.LocalPather); ok {
 		v.local = lp.LocalPath(p)
 	}
+	local := v.local
 	v.input.SetText("")
 	v.setReport(fmt.Sprintf("# %s\n\n%s", vfs.Base(p), tr("Reading…")))
 	v.log = osint.NewLog()
@@ -293,6 +298,21 @@ func (v *osintView) openFile(f vfs.FS, p string) {
 				}
 			}
 		}
+		var video *osint.Video
+		if err == nil && media.Kind(vfs.Base(p)) == "video" {
+			switch {
+			case local == "":
+				r.Sections = append(r.Sections, osint.Section{Title: osint.VideoTitle, Err: "the video is not on this computer: copy it here to read its metadata"})
+			case !osint.HaveFFmpeg():
+				r.Sections = append(r.Sections, osint.Section{Title: osint.VideoTitle, Err: "FFmpeg is not installed: it reads a video's metadata and saves its key frames (Windows: winget install Gyan.FFmpeg; Linux: the ffmpeg package)"})
+			default:
+				vi, _ := osint.VideoInfo(ctx, local)
+				r.Sections = append(r.Sections, vi.Section)
+				if vi.Err == "" {
+					video = &vi
+				}
+			}
+		}
 		uiDo(func() {
 			if ctx.Err() != nil || v.path != p {
 				return
@@ -301,7 +321,7 @@ func (v *osintView) openFile(f vfs.FS, p string) {
 				v.setReport(fmt.Sprintf("# %s\n\n- %s", vfs.Base(p), err))
 				return
 			}
-			v.target = sum
+			v.target, v.video = sum, video
 			v.setReport(r.Markdown())
 			v.showTools()
 		})
@@ -358,7 +378,7 @@ func (v *osintView) setReport(md string) {
 
 // pivot looks a finding of the report up, keeping the report for Back.
 func (v *osintView) pivot(value string) {
-	v.back = append(v.back, osintState{v.kind, v.target, v.text, v.input.Text, v.fs, v.path, v.local, v.exif, v.log, v.rows})
+	v.back = append(v.back, osintState{v.kind, v.target, v.text, v.input.Text, v.fs, v.path, v.local, v.exif, v.log, v.rows, v.video})
 	if len(v.back) > maxBack {
 		v.back = v.back[len(v.back)-maxBack:]
 	}
@@ -378,7 +398,7 @@ func (v *osintView) goBack() {
 	if len(v.back) == 0 {
 		v.backBtn.Disable()
 	}
-	v.kind, v.target, v.fs, v.path, v.local, v.exif, v.log, v.rows = s.kind, s.target, s.fs, s.path, s.local, s.exif, s.log, s.rows
+	v.kind, v.target, v.fs, v.path, v.local, v.exif, v.log, v.rows, v.video = s.kind, s.target, s.fs, s.path, s.local, s.exif, s.log, s.rows, s.video
 	v.input.SetText(s.input)
 	v.status.SetText("")
 	v.setReport(s.text)
@@ -562,6 +582,16 @@ func (v *osintView) showTools() {
 		what.Wrapping = fyne.TextWrapWord
 		follow := widget.NewButtonWithIcon(tr("Follow the link"), theme.NavigateNextIcon(), v.followLink)
 		v.tools.Objects = append([]fyne.CanvasObject{container.NewBorder(nil, nil, nil, follow, what)}, v.tools.Objects...)
+	}
+	if v.kind == osint.KindFile && v.video != nil {
+		what := widget.NewLabel(tr("Key frames: six pictures spread over the video, saved beside as JPEG. Search engines do not take videos: open a frame in the OSINT panel and search for it by image (Google Lens, Yandex, Bing, TinEye)."))
+		what.Wrapping = fyne.TextWrapWord
+		save := widget.NewButtonWithIcon(tr("Save key frames"), theme.MediaPhotoIcon(), v.keyFrames)
+		v.tools.Objects = append([]fyne.CanvasObject{container.NewBorder(nil, nil, nil, save, what)}, v.tools.Objects...)
+		if v.video.HasGPS {
+			row := container.NewHBox(widget.NewLabel(tr("The position:")), v.linkButton(tr("Map"), osint.MapURL(v.video.Lat, v.video.Lon)))
+			v.tools.Objects = append([]fyne.CanvasObject{row}, v.tools.Objects...)
+		}
 	}
 	if v.kind == osint.KindPhoto && v.exif != nil && v.exif.HasGPS {
 		lat, lon := v.exif.Lat, v.exif.Lon
@@ -1622,4 +1652,45 @@ func (a *App) watchOSINT() {
 		}
 		time.Sleep(time.Hour)
 	}
+}
+
+// keyFrames saves a video's key frames into a folder beside and lists
+// them in the report.
+func (v *osintView) keyFrames() {
+	if v.video == nil || v.local == "" || strings.Contains(v.text, "\n## Key frames\n") {
+		return
+	}
+	p := v.frame.panel
+	if p == nil {
+		p = v.a.activePanel()
+	}
+	t := p.other().tab()
+	lp, ok := t.fs.(vfs.LocalPather)
+	if !ok || t.fs.ReadOnly() {
+		v.status.SetText(tr("This place cannot be written to: ") + locDisplay(t.fs, t.path))
+		return
+	}
+	name := "osint-" + fileSafe(strings.TrimSuffix(vfs.Base(v.path), filepath.Ext(v.path))) + "-frames"
+	dir := filepath.Join(lp.LocalPath(t.path), name)
+	src, dur, path, ctx := v.local, v.video.Duration, v.path, v.ctx
+	v.status.SetText(tr("Saving key frames…"))
+	go func() {
+		names, err := osint.KeyFrames(ctx, src, dur, 6, dir)
+		uiDo(func() {
+			if ctx.Err() != nil || v.path != path {
+				return
+			}
+			var b strings.Builder
+			fmt.Fprintf(&b, "\n## Key frames\n_saved into %s, beside_\n\n", name)
+			for _, n := range names {
+				b.WriteString("- " + n + "\n")
+			}
+			if err != nil {
+				b.WriteString("- (" + err.Error() + ")\n")
+			}
+			v.setReport(v.text + b.String())
+			v.status.SetText(tr("Key frames saved beside: open one in the OSINT panel (Alt+Shift+N on it) to search for it by image."))
+			v.a.refreshBoth()
+		})
+	}()
 }
