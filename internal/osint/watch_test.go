@@ -48,12 +48,23 @@ func TestWatch(t *testing.T) {
 		{Title: "DNS", Lines: []string{"name server: ns1.dns-example.net", "address: 198.51.100.66"}},
 		{Title: "Mail", Lines: []string{"MX: mx.shop-example.net"}},
 	}}
-	_, cs, ok, _ = w.Update(r3, day2.Add(time.Hour))
+	prev, cs, ok, _ := w.Update(r3, day2.Add(time.Hour))
 	if !ok || len(cs) != 0 {
 		t.Errorf("the same again: %v %+v", ok, cs)
 	}
 	if !strings.Contains(ChangesMarkdown(old, nil), "- nothing changed") {
 		t.Error("no change not said")
+	}
+	// the daily check found the change and kept the new look-up: the
+	// panel opened on it finds nothing new, and says what the check found
+	md = ChangesMarkdown(prev, cs)
+	for _, want := range []string{"- nothing changed", "_the last change, found " + day2.Local().Format("2006-01-02 15:04") + "_", "- **gone** from DNS: address: 203.0.113.10"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("after the daily check: no %q in\n%s", want, md)
+		}
+	}
+	if ChangedLines(prev.Last) != 2 {
+		t.Errorf("lines: %d", ChangedLines(prev.Last))
 	}
 	all := w.All()
 	if len(all) != 1 || !all[0].Changed.Equal(day2) {

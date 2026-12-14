@@ -2,6 +2,7 @@
 package ui
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"fyne.io/fyne/v2/dialog"
@@ -9,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"twinfm/internal/tasks"
 
@@ -80,10 +82,34 @@ func (f forcedTheme) Color(n fyne.ThemeColorName, _ fyne.ThemeVariant) color.Col
 	return f.Theme.Color(n, f.variant)
 }
 
+// appID is TwinFM's id: its settings' place for Fyne, and on Windows the
+// AppUserModelID its notifications go with.
+const appID = "io.twinfm.app"
+
+// registerAppID puts the icon beside the cache and names the app for
+// Windows' notifications ("TwinFM", not "io.twinfm.app").
+func registerAppID() {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return
+	}
+	icon := filepath.Join(dir, "twinfm", "twinfm.png")
+	if b, err := os.ReadFile(icon); err != nil || !bytes.Equal(b, assets.Icon.Content()) {
+		if os.MkdirAll(filepath.Dir(icon), 0o755) != nil || os.WriteFile(icon, assets.Icon.Content(), 0o644) != nil {
+			icon = ""
+		}
+	}
+	platform.RegisterAppID(appID, "TwinFM", icon)
+}
+
 // Run starts the application.
 func Run() {
-	fa := app.NewWithID("io.twinfm.app")
+	fa := app.NewWithID(appID)
 	fa.SetIcon(assets.Icon)
+	go registerAppID()
 	a := newApp(fa, config.Load())
 	a.win.Show()
 	a.panels[0].focus()

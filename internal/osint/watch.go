@@ -94,23 +94,44 @@ func Diff(old, cur Snapshot) []Change {
 	return out
 }
 
-// ChangesMarkdown is the section that says what changed since old.
-func ChangesMarkdown(old Snapshot, cs []Change) string {
+// ChangesMarkdown is the section that says what changed since prev, the
+// watched target as it was before this look-up. When nothing has, the
+// last change found is given with its date: the daily check finds it,
+// keeps the new look-up and sends a notification, and the panel opened
+// on it compares with that, so it alone could say what changed.
+func ChangesMarkdown(prev Watch, cs []Change) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "\n## %s\n_since the last look-up, %s_\n\n", ChangesTitle, old.Taken.Local().Format("2006-01-02 15:04"))
+	fmt.Fprintf(&b, "\n## %s\n_since the last look-up, %s_\n\n", ChangesTitle, prev.Taken.Local().Format("2006-01-02 15:04"))
 	if len(cs) == 0 {
 		b.WriteString("- nothing changed\n")
+		if len(prev.Last) > 0 {
+			fmt.Fprintf(&b, "\n_the last change, found %s_\n\n", prev.Changed.Local().Format("2006-01-02 15:04"))
+			changeLines(&b, prev.Last)
+		}
 		return b.String()
 	}
+	changeLines(&b, cs)
+	return b.String()
+}
+
+func changeLines(b *strings.Builder, cs []Change) {
 	for _, c := range cs {
 		for _, l := range c.Added {
-			fmt.Fprintf(&b, "- **new** in %s: %s\n", c.Section, l)
+			fmt.Fprintf(b, "- **new** in %s: %s\n", c.Section, l)
 		}
 		for _, l := range c.Removed {
-			fmt.Fprintf(&b, "- **gone** from %s: %s\n", c.Section, l)
+			fmt.Fprintf(b, "- **gone** from %s: %s\n", c.Section, l)
 		}
 	}
-	return b.String()
+}
+
+// ChangedLines is how many lines cs added and removed.
+func ChangedLines(cs []Change) int {
+	n := 0
+	for _, c := range cs {
+		n += len(c.Added) + len(c.Removed)
+	}
+	return n
 }
 
 // Watch is one watched target as kept on disk.
@@ -186,14 +207,15 @@ func (w WatchList) All() []Watch {
 }
 
 // Update compares a new lookup of a watched target with the last one,
-// keeps the new one and returns the changes and the snapshot they are
-// since; ok is false when the target is not watched.
-func (w WatchList) Update(r *Report, at time.Time) (old Snapshot, cs []Change, ok bool, err error) {
+// keeps the new one and returns the changes and the watched target as it
+// was before; ok is false when the target is not watched.
+func (w WatchList) Update(r *Report, at time.Time) (prev Watch, cs []Change, ok bool, err error) {
 	x, ok := w.Get(r.Kind, r.Target)
 	if !ok {
-		return Snapshot{}, nil, false, nil
+		return Watch{}, nil, false, nil
 	}
-	old = x.Snapshot
+	prev = x
+	old := x.Snapshot
 	cur := SnapshotOf(r, at)
 	cs = Diff(old, cur)
 	// a section that did not answer this time keeps its last lines
@@ -207,7 +229,7 @@ func (w WatchList) Update(r *Report, at time.Time) (old Snapshot, cs []Change, o
 	if len(cs) > 0 {
 		x.Changed, x.Last = at, cs
 	}
-	return old, cs, true, w.Put(x)
+	return prev, cs, true, w.Put(x)
 }
 
 // WatchedTitle heads the list of the watched targets.
@@ -224,11 +246,11 @@ func WatchedMarkdown(ws []Watch) string {
 	for _, x := range ws {
 		fmt.Fprintf(&b, "- %s (%s): looked up %s", x.Target, x.Kind, x.Taken.Local().Format("2006-01-02 15:04"))
 		if !x.Changed.IsZero() {
-			n := 0
-			for _, c := range x.Last {
-				n += len(c.Added) + len(c.Removed)
+			n, s := ChangedLines(x.Last), "s"
+			if n == 1 {
+				s = ""
 			}
-			fmt.Fprintf(&b, "; **changed %s** (%d lines)", x.Changed.Local().Format("2006-01-02"), n)
+			fmt.Fprintf(&b, "; **changed %s** (%d line%s)", x.Changed.Local().Format("2006-01-02"), n, s)
 		} else {
 			b.WriteString("; no change since " + x.Since.Local().Format("2006-01-02"))
 		}

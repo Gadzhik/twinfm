@@ -152,6 +152,12 @@ func TestPluralRussian(t *testing.T) {
 			t.Errorf("%d: %q, want %q", n, got, want)
 		}
 	}
+	// the watch notification's count ("1 lines" before)
+	for n, want := range map[int]string{1: "1 строка", 3: "3 строки", 7: "7 строк"} {
+		if got := plural(n, "line"); got != want {
+			t.Errorf("%d: %q, want %q", n, got, want)
+		}
+	}
 	if tr("Copy") != "Копировать" {
 		t.Error("catalog not loaded")
 	}

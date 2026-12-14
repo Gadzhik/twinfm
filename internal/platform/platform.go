@@ -84,6 +84,12 @@ func RunShell(dir, cmdline string) (string, error) {
 // (the Recycle Bin on Windows, the freedesktop.org trash elsewhere).
 func Trash(path string) error { return trash(path) }
 
+// RegisterAppID gives Windows the program's name and icon (a PNG file)
+// for the AppUserModelID its notifications are sent with, in the user's
+// part of the registry: without it a notification is headed by the bare
+// id. Elsewhere it does nothing.
+func RegisterAppID(id, name, icon string) error { return registerAppID(id, name, icon) }
+
 // SetHidden sets or clears the Windows "hidden" attribute of a file
 // (errors.ErrUnsupported elsewhere: there a dot in front of the name hides).
 func SetHidden(path string, hidden bool) error { return setHidden(path, hidden) }

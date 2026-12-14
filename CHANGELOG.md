@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- OSINT: the watch notification said "open it in the OSINT panel to see what", but the panel then said "nothing changed": the daily check had already kept the new look-up, and the panel compared with that. When nothing is new since, Changes now shows the last change found, with its date
+- OSINT: the notification was headed "io.twinfm.app" on Windows; TwinFM registers its name and icon for its notifications (`HKCU\Software\Classes\AppUserModelId\io.twinfm.app`). "1 lines" is "1 line" (in Russian "1 строка", "3 строки", "7 строк")
 - OSINT: holehe no longer hides the sites that did not answer: run with --only-used it showed nothing for an address 77 of 117 sites had refused or rate-limited, which read as "registered nowhere". The report now gives where the address is used, how many sites said it is not, and names the ones not checked; holehe's banner and progress bar are left out
 - OSINT: a Python traceback (Maigret's, for a site its own database breaks) is left out of a tool's output, its one-line error kept; a progress bar's frames are lines, not run into one
 ## v0.2.1

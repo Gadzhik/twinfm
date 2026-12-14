@@ -520,8 +520,8 @@ func (v *osintView) lookup() {
 		})
 		md := r.Markdown()
 		if ctx.Err() == nil {
-			if old, cs, ok, _ := ws.Update(r, time.Now()); ok {
-				md += osint.ChangesMarkdown(old, cs)
+			if prev, cs, ok, _ := ws.Update(r, time.Now()); ok {
+				md += osint.ChangesMarkdown(prev, cs)
 			}
 		}
 		uiDo(func() {
@@ -1665,11 +1665,7 @@ func (a *App) watchOSINT() {
 			r := osint.Lookup(ctx, x.Kind, x.Target)
 			cancel()
 			if _, cs, ok, err := ws.Update(r, time.Now()); ok && err == nil && len(cs) > 0 {
-				n := 0
-				for _, c := range cs {
-					n += len(c.Added) + len(c.Removed)
-				}
-				msg := fmt.Sprintf(tr("%s has changed (%d lines): open it in the OSINT panel to see what."), x.Target, n)
+				msg := fmt.Sprintf(tr("%s has changed (%s): open it in the OSINT panel to see what."), x.Target, plural(osint.ChangedLines(cs), "line"))
 				uiDo(func() { a.fa.SendNotification(fyne.NewNotification("TwinFM OSINT", msg)) })
 			}
 			time.Sleep(10 * time.Second) // gently, one after another

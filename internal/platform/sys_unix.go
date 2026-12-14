@@ -11,6 +11,8 @@ import (
 
 func hideWindow(*exec.Cmd) {}
 
+func registerAppID(string, string, string) error { return nil }
+
 func setHidden(string, bool) error { return errors.ErrUnsupported }
 
 func trash(path string) error { return trashFreedesktop(path) }
