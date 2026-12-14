@@ -1,12 +1,12 @@
 {
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "Dual-pane file manager: tabs, archives, SFTP/FTP/WebDAV/SMB/S3 and rclone clouds, git, viewer and editor",
     "homepage": "https://github.com/Gadzhik/twinfm",
     "license": "AGPL-3.0-only",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Gadzhik/twinfm/releases/download/v0.2.0/twinfm-v0.2.0-windows-amd64.exe#/twinfm.exe",
-            "hash": "7819a295f64c1a763e4edbac374320ace69cd0dc9d7c2f19ebf0125d6667e629"
+            "url": "https://github.com/Gadzhik/twinfm/releases/download/v0.2.1/twinfm-v0.2.1-windows-amd64.exe#/twinfm.exe",
+            "hash": "e8a8451e8947e4a62dab94f4b8122c2a44baafdf30f42b87daa0d3a8edfe7ef5"
         }
     },
     "bin": "twinfm.exe",
