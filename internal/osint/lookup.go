@@ -74,22 +74,26 @@ func (r *Report) Markdown() string {
 	return b.String()
 }
 
-// mdEscaper puts a backslash before each character Markdown could read as
-// markup: shown, the text is as it came, but a site's title or a DNS
-// record with "![x](https://…)" in it is no picture (which the panel
-// would fetch, telling that site the investigator's address) nor a link.
-var mdEscaper = func() *strings.Replacer {
-	var r []string
-	// not "-", "." or ":": a date, an address or a name stays as it is in
-	// the text (the timeline reads its dates from there)
-	for _, c := range "\\`*_[]<>!|~#&" {
-		r = append(r, string(c), "\\"+string(c))
-	}
-	return strings.NewReplacer(r...)
-}()
+// zwsp, a zero-width space, breaks a piece of Markdown syntax without
+// showing: a backslash would (the panel's Markdown shows it as it is).
+const zwsp = "\u200b"
 
-// EscapeMarkdown makes text from others plain in a Markdown report.
-func EscapeMarkdown(s string) string { return mdEscaper.Replace(s) }
+// mdBreaker breaks what in text from others would be more than text:
+// "](" (a link, a picture: "![x](https://…)" in a site's title would be
+// fetched from that site as soon as the panel shows it, telling it the
+// investigator's address) and "<" (HTML, "<https://…>" links). Emphasis
+// is left: it only changes how a word looks.
+var mdBreaker = strings.NewReplacer("](", "]"+zwsp+"(", "<", "<"+zwsp)
+
+// EscapeMarkdown makes text from others plain in a Markdown report: no
+// link, picture, HTML or heading comes of it, and it reads as it came.
+func EscapeMarkdown(s string) string {
+	s = mdBreaker.Replace(s)
+	if strings.HasPrefix(s, "#") || strings.HasPrefix(s, "|") {
+		s = zwsp + s // a heading, a table row
+	}
+	return s
+}
 
 func getJSON(ctx context.Context, u string, v any) error {
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)

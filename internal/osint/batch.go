@@ -315,7 +315,7 @@ func BatchMarkdown(name string, rows []BatchRow, skipped []string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s (%s, %d targets)\n\n## %s\n_DNS here; rdap.org, RIPEstat, Shodan InternetDB_\n\n", EscapeMarkdown(name), KindList, len(rows), BatchTitle)
 	cell := func(s string) string {
-		s = EscapeMarkdown(strings.ReplaceAll(s, "\n", " "))
+		s = EscapeMarkdown(strings.NewReplacer("|", "\\|", "\n", " ").Replace(s))
 		if s == "" {
 			return "—"
 		}
@@ -342,8 +342,8 @@ func BatchMarkdown(name string, rows []BatchRow, skipped []string) string {
 	fmt.Fprintf(&b, "\n- %d targets; registered in the last 90 days: %d; domains without an address: %d\n", len(rows), news, none)
 	if len(skipped) > 0 {
 		b.WriteString("\n## Not looked up\n_lines that are not a domain or an IP address_\n\n")
-		for _, s := range skipped {
-			b.WriteString("- " + s + "\n")
+		for _, s := range skipped { // the list is someone's file
+			b.WriteString("- " + EscapeMarkdown(s) + "\n")
 		}
 	}
 	return b.String()

@@ -153,3 +153,12 @@ func TestBatchCSVFormula(t *testing.T) {
 		t.Errorf("%s", c)
 	}
 }
+
+// TestBatchSkippedFromOthers: a list is someone's file: its lines that are
+// no target are shown as text, no picture or link.
+func TestBatchSkippedFromOthers(t *testing.T) {
+	md := BatchMarkdown("list.txt", nil, []string{"![x](https://example.invalid/p.png)", "<img src=https://example.invalid/q.png>"})
+	if strings.Contains(md, "](") || strings.Contains(md, "<img") {
+		t.Errorf("%s", md)
+	}
+}

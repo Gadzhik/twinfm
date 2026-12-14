@@ -604,7 +604,7 @@ func TestHeadersReport(t *testing.T) {
 		"bounces go to example.org", "DMARC: fail — WARNING", "SPF: pass", "DKIM: none — WARNING", "signed by example.org (selector mail2025) — not the sender's domain bank.example",
 		"Hop 1: laptop [192.168.1.20] → relay.example.org, 2025-12-02 10:00:02 UTC", "Hop 2: relay.example.org [198.51.100.7] → mx.example.net, 2025-12-02 10:00:05 UTC (+3s)",
 		"The first public address on the route: 198.51.100.7"} {
-		if !strings.Contains(md, w) && !strings.Contains(md, EscapeMarkdown(w)) { // "[" is "\[" in the Markdown
+		if !strings.Contains(md, w) {
 			t.Errorf("no %q in\n%s", w, md)
 		}
 	}
@@ -770,20 +770,24 @@ func TestMarkdownFromOthers(t *testing.T) {
 		Markup: []string{"made here: [PublicWWW](https://publicwww.com/websites/%22G-1%22/)"}}}}
 	page := string(EvidenceHTML(Evidence{Target: "example.com", Kind: KindDomain, Report: r.Markdown()}))
 	report := page[strings.Index(page, "<h2>Report</h2>"):strings.Index(page, "<h2>Sources</h2>")]
-	for _, bad := range []string{"<img", "evil.example/login\"", "<strong>", "<code>", "<h1>heading", "<table"} {
+	for _, bad := range []string{"<img", "evil.example/login\"", "<h1>heading", "<table"} {
 		if strings.Contains(report, bad) {
 			t.Errorf("%s in\n%s", bad, report)
 		}
 	}
-	for _, want := range []string{"![p](https://evil.example/track.png)", "[login](https://evil.example/login)", "&lt;img src=x onerror=alert(1)&gt;", "**bold**", "# heading &amp; more",
+	shown := strings.ReplaceAll(report, zwsp, "") // invisible: the text reads as it came
+	for _, want := range []string{"![p](https://evil.example/track.png)", "[login](https://evil.example/login)", "&lt;img src=x onerror=alert(1)&gt;", "# heading &amp; more",
 		`<a href="https://publicwww.com/websites/%22G-1%22/">PublicWWW</a>`} {
-		if !strings.Contains(report, want) {
+		if !strings.Contains(shown, want) {
 			t.Errorf("no %q in\n%s", want, report)
 		}
 	}
-	// the dates stay as they are, for the timeline
-	if got := EscapeMarkdown("registration: 2026-08-14, 203.0.113.20"); got != "registration: 2026-08-14, 203.0.113.20" {
-		t.Errorf("%q", got)
+	// no backslash shows (the panel's Markdown shows one as it is), and
+	// dates, addresses and names stay as they are, for the timeline
+	for _, s := range []string{"registration: 2026-08-14, 203.0.113.20", "TXT: _k2n1y4vw3qtb4skdx9e7dxt97qrmmq9", "a*b_c & d!"} {
+		if got := EscapeMarkdown(s); got != s {
+			t.Errorf("%q became %q", s, got)
+		}
 	}
 }
 
