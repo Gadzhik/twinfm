@@ -19,7 +19,7 @@ var boxDockerfile []byte
 // BoxImage is the TwinFM OSINT toolbox: the command-line programs of the
 // catalogue in one container image, for computers where installing them
 // one by one is a chore (Windows above all).
-const BoxImage = "twinfm-osint:2" // 2: holehe and PhoneInfoga added
+const BoxImage = "twinfm-osint:3" // 2: holehe and PhoneInfoga added; 3: subfinder, gau, httpx
 
 var (
 	boxMu      sync.Mutex

@@ -724,3 +724,23 @@ func TestGlossary(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// TestBoxHasTools: each program the catalogue runs from the toolbox is
+// installed in its Dockerfile and checked to start there, and the image's
+// version is the one TwinFM asks for.
+func TestBoxHasTools(t *testing.T) {
+	df := string(boxDockerfile)
+	check := df[strings.LastIndex(df, "# a check that every program starts"):]
+	for _, tl := range Tools {
+		if !tl.inBox || tl.console {
+			continue
+		}
+		if !strings.Contains(check, " "+tl.Bins[0]+" ") {
+			t.Errorf("%s (%s) is not checked in the Dockerfile", tl.Name, tl.Bins[0])
+		}
+	}
+	v := BoxImage[strings.LastIndex(BoxImage, ":")+1:]
+	if !strings.Contains(df, `LABEL io.twinfm.osint="`+v+`"`) {
+		t.Errorf("the Dockerfile's label is not %s", v)
+	}
+}

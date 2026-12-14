@@ -1,7 +1,7 @@
 # TwinFM's OSINT toolbox: the command-line OSINT programs in one image,
 # each in its own Python environment with the Python it needs (uv fetches
 # it), so that their libraries do not clash.
-# Built by TwinFM (OSINT panel → Build the toolbox) as twinfm-osint:2.
+# Built by TwinFM (OSINT panel → Build the toolbox) as twinfm-osint:3.
 FROM debian:trixie-slim
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
@@ -47,9 +47,31 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
  && tar -xzf "phoneinfoga_Linux_$a.tar.gz" -C /usr/local/bin phoneinfoga \
  && rm -f phoneinfoga_*
 
+# subfinder (subdomains from passive sources), gau (a domain's old URLs
+# from the archives) and httpx (what answers on a host over HTTP; as
+# httpx-toolkit as Kali names it, httpx being a Python program's name too): the release
+# binaries, their checksums checked
+RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/* \
+ && case "${TARGETARCH:-amd64}" in arm64) a=arm64 ;; *) a=amd64 ;; esac \
+ && cd /tmp && gh=https://github.com \
+ && curl -fsSLO "$gh/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_linux_$a.zip" \
+ && curl -fsSLO "$gh/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_checksums.txt" \
+ && grep " subfinder_2.17.0_linux_$a.zip\$" subfinder_2.17.0_checksums.txt | sha256sum -c - \
+ && unzip -o "subfinder_2.17.0_linux_$a.zip" subfinder -d /usr/local/bin \
+ && curl -fsSLO "$gh/lc/gau/releases/download/v2.2.4/gau_2.2.4_linux_$a.tar.gz" \
+ && curl -fsSLO "$gh/lc/gau/releases/download/v2.2.4/gau_2.2.4_checksums.txt" \
+ && grep " gau_2.2.4_linux_$a.tar.gz\$" gau_2.2.4_checksums.txt | sha256sum -c - \
+ && tar -xzf "gau_2.2.4_linux_$a.tar.gz" -C /usr/local/bin gau \
+ && curl -fsSLO "$gh/projectdiscovery/httpx/releases/download/v1.13.1/httpx_1.13.1_linux_$a.zip" \
+ && curl -fsSLO "$gh/projectdiscovery/httpx/releases/download/v1.13.1/httpx_1.13.1_checksums.txt" \
+ && grep " httpx_1.13.1_linux_$a.zip\$" httpx_1.13.1_checksums.txt | sha256sum -c - \
+ && unzip -o "httpx_1.13.1_linux_$a.zip" httpx -d /tmp/httpx && mv /tmp/httpx/httpx /usr/local/bin/httpx-toolkit \
+ && rm -rf /tmp/httpx "subfinder_2.17.0_linux_$a.zip" subfinder_2.17.0_checksums.txt "gau_2.2.4_linux_$a.tar.gz" gau_2.2.4_checksums.txt "httpx_1.13.1_linux_$a.zip" httpx_1.13.1_checksums.txt
+
 # a check that every program starts
 RUN exiftool -ver && sherlock --version && maigret --version && theHarvester -h > /dev/null \
- && spiderfoot -h > /dev/null && recon-ng --version && holehe -h > /dev/null && phoneinfoga version
+ && spiderfoot -h > /dev/null && recon-ng --version && holehe -h > /dev/null && phoneinfoga version \
+ && subfinder -version && gau --version && httpx-toolkit -version
 
-LABEL io.twinfm.osint="2"
+LABEL io.twinfm.osint="3"
 WORKDIR /data

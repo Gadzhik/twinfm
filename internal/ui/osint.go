@@ -510,7 +510,7 @@ func (v *osintView) showTools() {
 	refresh.Importance = widget.LowImportance
 	v.tools.Add(container.NewBorder(nil, nil, nil, refresh, title))
 	if osint.HaveEngine() && !osint.BoxReady() {
-		what := widget.NewLabel(tr("The OSINT toolbox: ExifTool, theHarvester, SpiderFoot, Recon-ng, Sherlock, Maigret, holehe and PhoneInfoga in one container image (Docker or Podman), nothing else to install. The build takes a few minutes, in the terminal; then press ⟳."))
+		what := widget.NewLabel(tr("The OSINT toolbox: ExifTool, theHarvester, SpiderFoot, Recon-ng, Sherlock, Maigret, holehe, PhoneInfoga, subfinder, gau and httpx in one container image (Docker or Podman), nothing else to install. The build takes a few minutes, in the terminal; then press ⟳."))
 		what.Wrapping = fyne.TextWrapWord
 		build := widget.NewButtonWithIcon(tr("Build the toolbox"), theme.DownloadIcon(), func() {
 			dir, err := os.UserCacheDir()
