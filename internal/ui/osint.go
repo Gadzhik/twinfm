@@ -363,13 +363,44 @@ func (v *osintView) openPhoto(f vfs.FS, p string) {
 	v.showTools()
 }
 
+// noPictures puts a report's pictures as their address in text: a report
+// shows none, and one from a page or a record would be fetched from that
+// site, telling it who is looking (the text is escaped against it too).
+func noPictures(segs []widget.RichTextSegment) []widget.RichTextSegment {
+	out := make([]widget.RichTextSegment, 0, len(segs))
+	for _, s := range segs {
+		switch t := s.(type) {
+		case *widget.ImageSegment:
+			src := ""
+			if t.Source != nil {
+				src = t.Source.String()
+			}
+			out = append(out, &widget.TextSegment{Text: "[picture: " + src + "]", Style: widget.RichTextStyleInline})
+			continue
+		case *widget.ParagraphSegment:
+			t.Texts = noPictures(t.Texts)
+		case *widget.ListSegment:
+			for i, it := range t.Items {
+				if p, ok := it.(*widget.ParagraphSegment); ok {
+					p.Texts = noPictures(p.Texts)
+				} else if l, ok := it.(*widget.ListSegment); ok {
+					t.Items[i] = noPictures([]widget.RichTextSegment{l})[0]
+				}
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
 func (v *osintView) setReport(md string) {
 	md = osint.WithTimeline(md, time.Now()) // all its dates in one list, put again as sections come
 	v.text = md
 	// the findings can be clicked; the explanations of the fields are
 	// not findings
-	v.report.ParseMarkdown(md)
-	segs := linkPivots(v.report.Segments, v.target, v.pivot)
+	// parsed apart, not in the shown widget: a picture in it would be
+	// fetched as soon as it is drawn
+	segs := linkPivots(noPictures(widget.NewRichTextFromMarkdown(md).Segments), v.target, v.pivot)
 	if g := glossaryMarkdown(md); g != "" {
 		segs = append(segs, widget.NewRichTextFromMarkdown(g).Segments...)
 	}

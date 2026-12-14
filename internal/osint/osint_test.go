@@ -212,7 +212,9 @@ func TestPhoneSection(t *testing.T) {
 	}
 }
 
-func sectionText(s Section) string { return strings.Join(s.Lines, "\n") + "\n" + s.Err }
+func sectionText(s Section) string {
+	return strings.Join(append(append([]string{}, s.Lines...), s.Markup...), "\n") + "\n" + s.Err
+}
 
 func TestPhoneLinks(t *testing.T) {
 	old := DefaultRegion
@@ -408,8 +410,8 @@ func TestWebsite(t *testing.T) {
 	for _, w := range []string{"HTTPS: ", "Redirect: " + plain.URL + " → 301 → " + tlsSrv.URL + "/", "Answer: 200 OK", "Title: Example & Co", "Server: nginx/1.25", "X-Powered-By: PHP/8.3",
 		"Made with (meta generator): WordPress 6.7", "Protective headers sent: Strict-Transport-Security", "Protective headers missing: Content-Security-Policy",
 		"Certificate: for ", "does NOT check out", "robots.txt: 2 closed paths: /admin/ /backup/", "security.txt: none",
-		"Tracking ids: G-AB12CD34EF ([PublicWWW](https://publicwww.com/websites/%22G-AB12CD34EF%22/))",
-		"Favicon: " + tlsSrv.URL + "/fav.png, Shodan hash " + fmt.Sprint(FaviconHash([]byte("\x89PNG fake icon"))) + " ([Shodan](https://www.shodan.io/search?query=http.favicon.hash%3A"} {
+		"Tracking ids: G-AB12CD34EF\n", "Tracking ids on PublicWWW (other sites with the same): [G-AB12CD34EF](https://publicwww.com/websites/%22G-AB12CD34EF%22/)",
+		"Favicon: " + tlsSrv.URL + "/fav.png\n", "Favicon: Shodan hash " + fmt.Sprint(FaviconHash([]byte("\x89PNG fake icon"))) + " ([Shodan](https://www.shodan.io/search?query=http.favicon.hash%3A"} {
 		if !strings.Contains(text, w) {
 			t.Errorf("no %q in\n%s", w, text)
 		}
@@ -602,7 +604,7 @@ func TestHeadersReport(t *testing.T) {
 		"bounces go to example.org", "DMARC: fail — WARNING", "SPF: pass", "DKIM: none — WARNING", "signed by example.org (selector mail2025) — not the sender's domain bank.example",
 		"Hop 1: laptop [192.168.1.20] → relay.example.org, 2025-12-02 10:00:02 UTC", "Hop 2: relay.example.org [198.51.100.7] → mx.example.net, 2025-12-02 10:00:05 UTC (+3s)",
 		"The first public address on the route: 198.51.100.7"} {
-		if !strings.Contains(md, w) {
+		if !strings.Contains(md, w) && !strings.Contains(md, EscapeMarkdown(w)) { // "[" is "\[" in the Markdown
 			t.Errorf("no %q in\n%s", w, md)
 		}
 	}
@@ -752,6 +754,65 @@ func TestBoxHasTools(t *testing.T) {
 	v := BoxImage[strings.LastIndex(BoxImage, ":")+1:]
 	if !strings.Contains(df, `LABEL io.twinfm.osint="`+v+`"`) {
 		t.Errorf("the Dockerfile's label is not %s", v)
+	}
+}
+
+// TestMarkdownFromOthers: text from others (a page's title, a DNS record)
+// is shown as it came, never as markup: a picture in it would be fetched
+// from that site when the report is shown, telling it who looks.
+func TestMarkdownFromOthers(t *testing.T) {
+	hostile := []string{
+		"title: ![p](https://evil.example/track.png)",
+		"title2: [login](https://evil.example/login) <img src=x onerror=alert(1)> **bold** `code` | a | b |",
+		"# heading & more",
+	}
+	r := &Report{Kind: KindDomain, Target: "example.com", Sections: []Section{{Title: "Website", Lines: hostile,
+		Markup: []string{"made here: [PublicWWW](https://publicwww.com/websites/%22G-1%22/)"}}}}
+	page := string(EvidenceHTML(Evidence{Target: "example.com", Kind: KindDomain, Report: r.Markdown()}))
+	report := page[strings.Index(page, "<h2>Report</h2>"):strings.Index(page, "<h2>Sources</h2>")]
+	for _, bad := range []string{"<img", "evil.example/login\"", "<strong>", "<code>", "<h1>heading", "<table"} {
+		if strings.Contains(report, bad) {
+			t.Errorf("%s in\n%s", bad, report)
+		}
+	}
+	for _, want := range []string{"![p](https://evil.example/track.png)", "[login](https://evil.example/login)", "&lt;img src=x onerror=alert(1)&gt;", "**bold**", "# heading &amp; more",
+		`<a href="https://publicwww.com/websites/%22G-1%22/">PublicWWW</a>`} {
+		if !strings.Contains(report, want) {
+			t.Errorf("no %q in\n%s", want, report)
+		}
+	}
+	// the dates stay as they are, for the timeline
+	if got := EscapeMarkdown("registration: 2026-08-14, 203.0.113.20"); got != "registration: 2026-08-14, 203.0.113.20" {
+		t.Errorf("%q", got)
+	}
+}
+
+// TestOptionLike: a target that starts with "-" is no name or address,
+// and is never given to a program, which would read it as an option
+// ("-oX": Sherlock's output file X).
+func TestOptionLike(t *testing.T) {
+	for _, s := range []string{"-oX", "--help", "-v", "-example.com", "@-x", "-x@example.com", "--only-used@example.com"} {
+		if k, _ := Detect(s); k == KindUsername || k == KindEmail || k == KindDomain {
+			t.Errorf("%q taken as %s", s, k)
+		}
+	}
+	for _, s := range []string{"@john_doe", "@john.doe", "_x9", "a-b"} {
+		if k, _ := Detect(s); k != KindUsername {
+			t.Errorf("%q: %s", s, k)
+		}
+	}
+	sh, _ := ByID("sherlock")
+	sh.inBox = false
+	defer func(old func(string) (string, error)) { lookPath = old }(lookPath)
+	lookPath = func(n string) (string, error) { return "/usr/bin/" + n, nil }
+	if _, ok := sh.Argv("-oX", ""); ok {
+		t.Error("an option given as the target")
+	}
+	if _, err := Run(context.Background(), sh, "--help", ""); err == nil || !strings.Contains(err.Error(), "option") {
+		t.Errorf("run: %v", err)
+	}
+	if a, ok := sh.Argv("john_doe", ""); !ok || a[len(a)-1] != "john_doe" {
+		t.Errorf("a name: %v %v", a, ok)
 	}
 }
 

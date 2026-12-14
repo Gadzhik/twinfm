@@ -84,6 +84,9 @@ func Run(ctx context.Context, t Tool, target, dir string) (string, error) {
 	if t.console {
 		return "", fmt.Errorf("%s is interactive: run it in the terminal", t.Name)
 	}
+	if OptionLike(target) {
+		return "", fmt.Errorf("%q starts with \"-\": %s would take it for an option, not a target", target, t.Name)
+	}
 	argv, ok := t.Argv(target, dir)
 	if !ok {
 		return "", fmt.Errorf("%s is not installed and the OSINT toolbox is not built", t.Name)

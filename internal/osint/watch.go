@@ -117,10 +117,10 @@ func ChangesMarkdown(prev Watch, cs []Change) string {
 func changeLines(b *strings.Builder, cs []Change) {
 	for _, c := range cs {
 		for _, l := range c.Added {
-			fmt.Fprintf(b, "- **new** in %s: %s\n", c.Section, l)
+			fmt.Fprintf(b, "- **new** in %s: %s\n", EscapeMarkdown(c.Section), EscapeMarkdown(l))
 		}
 		for _, l := range c.Removed {
-			fmt.Fprintf(b, "- **gone** from %s: %s\n", c.Section, l)
+			fmt.Fprintf(b, "- **gone** from %s: %s\n", EscapeMarkdown(c.Section), EscapeMarkdown(l))
 		}
 	}
 }
@@ -244,7 +244,7 @@ func WatchedMarkdown(ws []Watch) string {
 	var b strings.Builder
 	b.WriteString("# " + WatchedTitle + "\n\n")
 	for _, x := range ws {
-		fmt.Fprintf(&b, "- %s (%s): looked up %s", x.Target, x.Kind, x.Taken.Local().Format("2006-01-02 15:04"))
+		fmt.Fprintf(&b, "- %s (%s): looked up %s", EscapeMarkdown(x.Target), x.Kind, x.Taken.Local().Format("2006-01-02 15:04"))
 		if !x.Changed.IsZero() {
 			n, s := ChangedLines(x.Last), "s"
 			if n == 1 {

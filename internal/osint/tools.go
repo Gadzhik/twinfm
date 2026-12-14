@@ -38,9 +38,11 @@ const (
 )
 
 var (
-	domainRe   = regexp.MustCompile(`^(?i)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
-	usernameRe = regexp.MustCompile(`^@?[A-Za-z0-9_.-]{2,40}$`)
-	emailRe    = regexp.MustCompile(`^[^@\s]+@([^@\s]+)$`)
+	domainRe = regexp.MustCompile(`^(?i)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
+	// a name or an address does not start with "-": a program given it
+	// would read it as an option ("-oX": write to the file X)
+	usernameRe = regexp.MustCompile(`^@?[A-Za-z0-9_.][A-Za-z0-9_.-]{1,39}$`)
+	emailRe    = regexp.MustCompile(`^[^@\s-][^@\s]*@([^@\s]+)$`)
 	plainRe    = regexp.MustCompile(`^[A-Za-z0-9_./:@-]+$`)
 )
 
@@ -93,6 +95,11 @@ func Detect(s string) (Kind, string) {
 	}
 	return KindUnknown, s
 }
+
+// OptionLike tells a target a program would take for one of its options
+// (it starts with "-"): it is never given to one, whatever chose it (a
+// list file, the model's next step).
+func OptionLike(target string) bool { return strings.HasPrefix(target, "-") }
 
 // Tool is a program or a site.
 type Tool struct {
@@ -287,7 +294,7 @@ func (t Tool) Console() bool { return t.console }
 // mounted on /data and the path is made relative to it. ok is false when t
 // cannot be run here.
 func (t Tool) Argv(target, dir string) (argv []string, ok bool) {
-	if t.args == nil {
+	if t.args == nil || OptionLike(target) {
 		return nil, false
 	}
 	fill := func(tg string) []string {

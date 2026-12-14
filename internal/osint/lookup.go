@@ -30,8 +30,13 @@ var (
 // Section is one lookup's result.
 type Section struct {
 	Title string
+	// Lines are plain text, much of it from others (a DNS record, a page's
+	// title, a mail header): shown as it is, never read as Markdown
 	Lines []string
-	Err   string // why it failed, when it did
+	// Markup are lines made here that are Markdown (links to searches),
+	// shown after the others; what they hold from others is escaped
+	Markup []string
+	Err    string // why it failed, when it did
 	// Source names where it comes from, for the model and the user
 	Source string
 }
@@ -46,25 +51,45 @@ type Report struct {
 // Markdown is the report for the screen and for a model.
 func (r *Report) Markdown() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s (%s)\n", r.Target, r.Kind)
+	fmt.Fprintf(&b, "# %s (%s)\n", EscapeMarkdown(r.Target), r.Kind)
 	for _, s := range r.Sections {
 		fmt.Fprintf(&b, "\n## %s\n", s.Title)
 		if s.Source != "" {
 			fmt.Fprintf(&b, "_%s_\n\n", s.Source)
 		}
 		if s.Err != "" {
-			fmt.Fprintf(&b, "- (no answer: %s)\n", s.Err)
+			fmt.Fprintf(&b, "- (no answer: %s)\n", EscapeMarkdown(s.Err))
 			continue
 		}
-		if len(s.Lines) == 0 {
+		if len(s.Lines)+len(s.Markup) == 0 {
 			b.WriteString("- (nothing)\n")
 		}
 		for _, l := range s.Lines {
+			b.WriteString("- " + EscapeMarkdown(l) + "\n")
+		}
+		for _, l := range s.Markup {
 			b.WriteString("- " + l + "\n")
 		}
 	}
 	return b.String()
 }
+
+// mdEscaper puts a backslash before each character Markdown could read as
+// markup: shown, the text is as it came, but a site's title or a DNS
+// record with "![x](https://…)" in it is no picture (which the panel
+// would fetch, telling that site the investigator's address) nor a link.
+var mdEscaper = func() *strings.Replacer {
+	var r []string
+	// not "-", "." or ":": a date, an address or a name stays as it is in
+	// the text (the timeline reads its dates from there)
+	for _, c := range "\\`*_[]<>!|~#&" {
+		r = append(r, string(c), "\\"+string(c))
+	}
+	return strings.NewReplacer(r...)
+}()
+
+// EscapeMarkdown makes text from others plain in a Markdown report.
+func EscapeMarkdown(s string) string { return mdEscaper.Replace(s) }
 
 func getJSON(ctx context.Context, u string, v any) error {
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)

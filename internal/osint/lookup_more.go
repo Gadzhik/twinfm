@@ -247,9 +247,10 @@ func websiteSection(ctx context.Context, d string) Section {
 	if ids := TrackingIDs(body); len(ids) > 0 {
 		var ps []string
 		for _, id := range ids {
-			ps = append(ps, fmt.Sprintf("%s ([PublicWWW](%s))", id, TrackingSearch(id)))
+			ps = append(ps, fmt.Sprintf("[%s](%s)", EscapeMarkdown(id), TrackingSearch(id)))
 		}
-		add("Tracking ids: %s", strings.Join(ps, ", "))
+		add("Tracking ids: %s", strings.Join(ids, ", "))
+		sec.Markup = append(sec.Markup, "Tracking ids on PublicWWW (other sites with the same): "+strings.Join(ps, ", "))
 	}
 	var have, miss []string
 	for _, h := range securityHeaders {
@@ -271,7 +272,8 @@ func websiteSection(ctx context.Context, d string) Section {
 	if pageURL, err := url.Parse(u); err == nil {
 		fu := FaviconURL(body, pageURL)
 		if r, b, err := get(fu); err == nil && r.StatusCode == 200 && len(b) > 0 && !strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "html") {
-			add("Favicon: %s, %s", fu, FaviconSearches(b))
+			add("Favicon: %s", fu)
+			sec.Markup = append(sec.Markup, "Favicon: "+FaviconSearches(b))
 		}
 	}
 	base, _ := url.Parse(u)

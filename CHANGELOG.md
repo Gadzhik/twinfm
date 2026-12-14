@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- OSINT, security: text from others was read as Markdown. A page's title or a DNS record holding `![x](https://…)` became a picture that the panel fetched from that site as soon as the report was shown (and the evidence page when opened), telling it the investigator's address; `[x](https://…)` became a link. Such text is escaped now and shown as it came; the links TwinFM makes (PublicWWW, Shodan, Censys) are kept apart; the panel shows no pictures in a report at all
+- OSINT, security: a target that starts with "-" ("-oX", from a list file or the model's next step) was taken for a user name and given to Sherlock or Maigret, which read it as an option (Sherlock's -o: write to a file). No name or address is taken so now, and no program is given such a target
+- OSINT: Batch called its progress function from four goroutines at once (the panel's was safe, a test's was not: an occasional "concurrent map writes"); it is called one at a time now
 - OSINT: the watch notification said "open it in the OSINT panel to see what", but the panel then said "nothing changed": the daily check had already kept the new look-up, and the panel compared with that. When nothing is new since, Changes now shows the last change found, with its date
 - OSINT: the notification was headed "io.twinfm.app" on Windows; TwinFM registers its name and icon for its notifications (`HKCU\Software\Classes\AppUserModelId\io.twinfm.app`). "1 lines" is "1 line" (in Russian "1 строка", "3 строки", "7 строк")
 - OSINT: holehe no longer hides the sites that did not answer: run with --only-used it showed nothing for an address 77 of 117 sites had refused or rate-limited, which read as "registered nowhere". The report now gives where the address is used, how many sites said it is not, and names the ones not checked; holehe's banner and progress bar are left out

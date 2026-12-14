@@ -1102,3 +1102,39 @@ func hyperlinkDrawn(o fyne.CanvasObject, text string) bool {
 	}
 	return false
 }
+
+// TestOSINTNoPictures: a picture that got into a report (unescaped, as if
+// a section missed it) is shown as its address, never fetched.
+func TestOSINTNoPictures(t *testing.T) {
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.kind, v.target = osint.KindDomain, "example.com"
+		v.setReport("# example.com (domain)\n\n## Website\n\n- title: ![p](https://evil.example/track.png)\n\n![q](https://evil.example/big.png)\n")
+		var walk func([]widget.RichTextSegment)
+		pics, texts := 0, ""
+		walk = func(segs []widget.RichTextSegment) {
+			for _, s := range segs {
+				switch x := s.(type) {
+				case *widget.ImageSegment:
+					pics++
+				case *widget.ParagraphSegment:
+					walk(x.Texts)
+				case *widget.ListSegment:
+					walk(x.Items)
+				case *widget.TextSegment:
+					texts += x.Text
+				case *widget.HyperlinkSegment: // the address is a finding to look up
+					texts += x.Text
+				}
+			}
+		}
+		walk(v.report.Segments)
+		if pics != 0 || !strings.Contains(texts, "[picture: https://evil.example/track.png]") || !strings.Contains(texts, "[picture: https://evil.example/big.png]") {
+			t.Errorf("%d pictures; text %q", pics, texts)
+		}
+		v.frame.Close()
+	})
+}
