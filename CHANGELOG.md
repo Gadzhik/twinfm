@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.2.1
+
+Fixes to the OSINT panel found by using it in the window: the sun in the photo's own time zone, list targets that can be clicked, a new report shown from its top, a cleaner timeline, gau without the slow Wayback provider.
+
 - OSINT: a satellite's passes are no longer put in a photo's timeline: twelve Sentinel-2 dates with an empty field buried the photo's own time
 - OSINT: the list of watched targets has no timeline under it any more; it dated each target's last lookup as if it were a finding
 - OSINT: a video that keeps its time twice showed it twice ("2025-07-14T16:05:00.000000Z;2025-07-14T16:05:00Z", and twice in the timeline); the same moment is now given once, different ones each once
