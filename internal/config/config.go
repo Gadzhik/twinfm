@@ -95,6 +95,15 @@ func Dir() string {
 	return filepath.Join(d, "twinfm")
 }
 
+// OSINTWatchDir is where the OSINT panel keeps its watched targets:
+// next to the config file.
+func (c *Config) OSINTWatchDir() string {
+	if c.path == "" {
+		return filepath.Join(Dir(), "osint-watch")
+	}
+	return filepath.Join(filepath.Dir(c.path), "osint-watch")
+}
+
 // PluginDir is where plugins (*.js) live: next to the config file.
 func (c *Config) PluginDir() string {
 	if c.path == "" {

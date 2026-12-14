@@ -131,6 +131,8 @@ type osintView struct {
 	log *osint.Log
 	// a list's rows, for Save as CSV
 	rows []osint.BatchRow
+	// the last lookup, for Watch
+	found *osint.Report
 }
 
 // osintState is a report the panel showed: what Back returns to.
@@ -255,6 +257,9 @@ func (a *App) showOSINT() {
 		if !items[0].Entry.IsDir {
 			return
 		}
+	}
+	if md := osint.WatchedMarkdown(v.watches().All()); md != "" {
+		v.setReport(md) // each a link: a click looks it up and shows what changed
 	}
 	v.showTools()
 }
@@ -464,6 +469,7 @@ func (v *osintView) lookup() {
 	v.setReport(fmt.Sprintf("# %s\n\n…", t))
 	v.showTools() // the target's tools at once, not the last one's
 	ctx := v.logCtx()
+	ws := v.watches()
 	go func() {
 		r := osint.LookupEach(ctx, k, t, func(part *osint.Report) {
 			md := part.Markdown()
@@ -473,11 +479,18 @@ func (v *osintView) lookup() {
 				}
 			})
 		})
+		md := r.Markdown()
+		if ctx.Err() == nil {
+			if old, cs, ok, _ := ws.Update(r, time.Now()); ok {
+				md += osint.ChangesMarkdown(old, cs)
+			}
+		}
 		uiDo(func() {
 			if ctx.Err() != nil || v.target != t {
 				return
 			}
-			v.setReport(r.Markdown())
+			v.found = r
+			v.setReport(md)
 			v.status.SetText("")
 			v.showTools()
 		})
@@ -534,6 +547,9 @@ func (v *osintView) showTools() {
 		alike.Wrapping = fyne.TextWrapWord
 		check := widget.NewButtonWithIcon(tr("Look-alike domains"), theme.ContentCopyIcon(), v.lookAlikes)
 		v.tools.Objects = append([]fyne.CanvasObject{container.NewBorder(nil, nil, nil, visit, what), container.NewBorder(nil, nil, nil, check, alike)}, v.tools.Objects...)
+	}
+	if osint.Watchable(v.kind) && v.found != nil && v.found.Target == v.target {
+		v.tools.Objects = append([]fyne.CanvasObject{v.watchRow()}, v.tools.Objects...)
 	}
 	if v.kind == osint.KindList && len(v.rows) > 0 {
 		what := widget.NewLabel(tr("The table as CSV, for a spreadsheet: one line per target, beside."))
@@ -1542,4 +1558,68 @@ func (v *osintView) saveCSV() {
 	}
 	name := fmt.Sprintf("osint-%s-%s.csv", fileSafe(strings.TrimSuffix(v.target, filepath.Ext(v.target))), time.Now().Format("2006-01-02-1504"))
 	v.writeBeside(name, osint.BatchCSV(v.rows))
+}
+
+// watches are the watched targets, beside the config.
+func (v *osintView) watches() osint.WatchList {
+	return osint.WatchList{Dir: v.a.cfg.OSINTWatchDir()}
+}
+
+// watchRow starts or stops watching the target.
+func (v *osintView) watchRow() fyne.CanvasObject {
+	ws := v.watches()
+	_, on := ws.Get(v.kind, v.target)
+	what := widget.NewLabel(tr("Watch for changes: TwinFM looks the target up again once a day while it runs and says what changed (addresses, name servers, mail, registration, certificates, open ports); looking it up here shows the changes too."))
+	what.Wrapping = fyne.TextWrapWord
+	label, icon := tr("Watch"), theme.VisibilityIcon()
+	if on {
+		label, icon = tr("Stop watching"), theme.VisibilityOffIcon()
+	}
+	b := widget.NewButtonWithIcon(label, icon, func() {
+		var err error
+		if on {
+			err = ws.Remove(v.kind, v.target)
+		} else {
+			now := time.Now()
+			err = ws.Put(osint.Watch{Snapshot: osint.SnapshotOf(v.found, now), Since: now})
+		}
+		if err != nil {
+			v.a.showError(err)
+			return
+		}
+		if on {
+			v.status.SetText(tr("Not watched any more: ") + v.target)
+		} else {
+			v.status.SetText(tr("Watched: ") + v.target)
+		}
+		v.showTools()
+	})
+	return container.NewBorder(nil, nil, nil, b, what)
+}
+
+// watchOSINT looks the watched targets up again, each once a day, while
+// TwinFM runs, and sends a notification when one has changed.
+func (a *App) watchOSINT() {
+	time.Sleep(2 * time.Minute) // not while TwinFM is starting
+	for {
+		ws := osint.WatchList{Dir: a.cfg.OSINTWatchDir()}
+		for _, x := range ws.All() {
+			if time.Since(x.Taken) < 24*time.Hour {
+				continue
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			r := osint.Lookup(ctx, x.Kind, x.Target)
+			cancel()
+			if _, cs, ok, err := ws.Update(r, time.Now()); ok && err == nil && len(cs) > 0 {
+				n := 0
+				for _, c := range cs {
+					n += len(c.Added) + len(c.Removed)
+				}
+				msg := fmt.Sprintf(tr("%s has changed (%d lines): open it in the OSINT panel to see what."), x.Target, n)
+				uiDo(func() { a.fa.SendNotification(fyne.NewNotification("TwinFM OSINT", msg)) })
+			}
+			time.Sleep(10 * time.Second) // gently, one after another
+		}
+		time.Sleep(time.Hour)
+	}
 }

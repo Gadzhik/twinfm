@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"twinfm/internal/pics"
@@ -875,4 +876,94 @@ func TestOSINTList(t *testing.T) {
 		return ok
 	})
 	uiDoWait(func() { v.frame.Close() })
+}
+
+// buttonNamed is the first button with the text under o.
+func buttonNamed(o fyne.CanvasObject, text string) *widget.Button {
+	switch o := o.(type) {
+	case *widget.Button:
+		if o.Text == text {
+			return o
+		}
+	case *fyne.Container:
+		for _, c := range o.Objects {
+			if b := buttonNamed(c, text); b != nil {
+				return b
+			}
+		}
+	}
+	return nil
+}
+
+// Watch keeps the target; the next lookup shows what changed, and the
+// empty panel lists the watched targets.
+func TestOSINTWatch(t *testing.T) {
+	var mu sync.Mutex
+	ports := "[80]"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/ip/"):
+			w.Write([]byte(`{"name":"TEST-NET","country":"NL"}`))
+		case r.URL.Path == "/192.0.2.7":
+			mu.Lock()
+			w.Write([]byte(`{"ports":` + ports + `}`))
+			mu.Unlock()
+		default:
+			http.Error(w, "down", 503)
+		}
+	}))
+	defer srv.Close()
+	oldR, oldI, oldS := osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase
+	defer func() { osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase = oldR, oldI, oldS }()
+	osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase = srv.URL, srv.URL, srv.URL
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	look := func() {
+		uiDoWait(func() {
+			v.input.SetText("192.0.2.7")
+			v.lookup()
+		})
+		waitFor(t, func() bool {
+			var s string
+			uiDoWait(func() { s = v.status.Text })
+			return s == ""
+		})
+	}
+	look()
+	uiDoWait(func() {
+		if strings.Contains(v.text, "## Changes") {
+			t.Error("changes before watching")
+		}
+		b := buttonNamed(v.tools, "Watch")
+		if b == nil {
+			t.Fatal("no Watch button")
+		}
+		b.OnTapped()
+		if buttonNamed(v.tools, "Stop watching") == nil {
+			t.Error("no Stop watching after Watch")
+		}
+	})
+	mu.Lock()
+	ports = "[80,3389]"
+	mu.Unlock()
+	look()
+	uiDoWait(func() {
+		if !strings.Contains(v.text, "- **new** in Open ports and vulnerabilities: open ports: 80, 3389") || !strings.Contains(v.text, "- **gone** from Open ports and vulnerabilities: open ports: 80\n") {
+			t.Errorf("report:\n%s", v.text)
+		}
+		v.frame.Close()
+	})
+	uiDoWait(func() { a.runAction("osint") })
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		if !strings.Contains(v.text, "# Watched targets") || pivotLinks(v.report.Segments)["192.0.2.7"] == nil {
+			t.Errorf("the empty panel:\n%s", v.text)
+		}
+		v.frame.Close()
+	})
+	if n := len((osint.WatchList{Dir: a.cfg.OSINTWatchDir()}).All()); n != 1 {
+		t.Errorf("%d watched", n)
+	}
 }

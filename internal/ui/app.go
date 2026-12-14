@@ -91,6 +91,7 @@ func Run() {
 		a.openArg(os.Args[1])
 	}
 	a.autoCheckUpdates()
+	go a.watchOSINT()
 	a.fa.Run()
 }
 

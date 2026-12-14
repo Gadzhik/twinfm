@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **OSINT: watch for changes**: Watch a domain, IP address, e-mail or AS; TwinFM looks it up again once a day while it runs and notifies when something changed (addresses, name servers, mail, registration, certificates, open ports); a lookup shows the changes since the last one, and the empty panel lists the watched targets
 - **OSINT: a list**: a text or CSV file of domains and IP addresses under the cursor opens as one table (new domains marked, address, registration, registrar, AS, open ports, reverse name), each target a link; Save as CSV
 - **OSINT: save as evidence**: the report as one HTML page with every source asked for it (web address, DNS question, program, file), the time it was asked and the SHA-256 of the answer as it came, and the SHA-256 of the report itself; a browser prints it to PDF
 - **OSINT: look-alike domains**: for a domain, on request, the names squatters and phishers make from it (typos, swapped and look-alike letters, a hyphen, other endings) that exist, where they point and when they were registered; new ones are marked

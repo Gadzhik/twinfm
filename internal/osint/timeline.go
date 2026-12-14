@@ -46,7 +46,7 @@ func Events(md string, today time.Time) []Event {
 		}
 		if strings.HasPrefix(l, "## ") {
 			source = strings.TrimPrefix(l, "## ")
-			skip = source == TimelineTitle || strings.HasPrefix(source, "Output: ")
+			skip = source == TimelineTitle || source == ChangesTitle || strings.HasPrefix(source, "Output: ")
 			continue
 		}
 		if skip || !strings.HasPrefix(l, "- ") {
