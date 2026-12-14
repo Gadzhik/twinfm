@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 	"net/http"
 	"net/http/httptest"
@@ -855,6 +856,10 @@ func TestOSINTList(t *testing.T) {
 				t.Errorf("%s in the table is not a link", want)
 			}
 		}
+		// and drawn as one: a table's visual is kept for the same segment
+		if !hyperlinkDrawn(v.report, "203.0.113.20") {
+			t.Error("the table's links are drawn as plain text")
+		}
 		v.saveCSV()
 		v.frame.Close()
 	})
@@ -1071,4 +1076,15 @@ func TestOSINTSun(t *testing.T) {
 		return ok
 	})
 	uiDoWait(func() { v.frame.Close() })
+}
+
+// hyperlinkDrawn says whether a link with the text is among the objects
+// the widget draws, tables' cells included.
+func hyperlinkDrawn(o fyne.CanvasObject, text string) bool {
+	for _, x := range test.LaidOutObjects(o) {
+		if h, ok := x.(*widget.Hyperlink); ok && h.Text == text {
+			return true
+		}
+	}
+	return false
 }

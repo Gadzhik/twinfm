@@ -421,11 +421,18 @@ func linkPivots(segs []widget.RichTextSegment, self string, tap func(string)) []
 		case *widget.ListSegment:
 			s.Items = linkPivots(s.Items, self, tap)
 		case *widget.TableSegment:
+			// a new segment: the rich text keeps a table's visual for the
+			// same one, and a table's Update does nothing
+			t := &widget.TableSegment{Headers: s.Headers, Alignments: s.Alignments}
 			for _, row := range s.Rows {
+				r := make([][]widget.RichTextSegment, len(row))
 				for i := range row {
-					row[i] = linkPivots(row[i], self, tap)
+					r[i] = linkPivots(row[i], self, tap)
 				}
+				t.Rows = append(t.Rows, r)
 			}
+			out = append(out, t)
+			continue
 		}
 		out = append(out, s)
 	}
