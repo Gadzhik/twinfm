@@ -101,18 +101,24 @@ func TestAIBatchRename(t *testing.T) {
 	})
 }
 
+func TestCopiedExamples(t *testing.T) {
+	es := []vfs.Entry{{Name: "IMG_1.jpg"}, {Name: "IMG_2.jpg"}, {Name: "IMG_3.jpg"}}
+	got := copiedExamples("date and town, then what it shows: 2025-07-14-Sochi-mountains.jpg", es,
+		[]string{"2025-07-14-sochi-mountains.jpg", "cat.jpg", "IMG_3.jpg"})
+	if strings.Join(got, ",") != "2025-07-14-sochi-mountains.jpg" {
+		t.Fatal(got)
+	}
+}
+
 func TestApplyAIRename(t *testing.T) {
 	var ans aiRename
-	ans.Renames = append(ans.Renames, struct {
-		Old string `json:"old"`
-		New string `json:"new"`
-	}{"a.txt", " b.txt "}, struct {
-		Old string `json:"old"`
-		New string `json:"new"`
-	}{"ghost", "x"})
-	es := []vfs.Entry{{Name: "a.txt"}, {Name: "c.txt"}}
+	ans.Renames = append(ans.Renames, aiRenameItem{Old: "a.txt", New: " b.txt "}, aiRenameItem{Old: "ghost", New: "x"},
+		aiRenameItem{Old: "IMG_1.jpg", New: "red-apple"}, aiRenameItem{Old: "Docs", New: "papers"}, aiRenameItem{Old: "IMG_2.jpg", New: "cat.png"})
+	es := []vfs.Entry{{Name: "a.txt"}, {Name: "c.txt"}, {Name: "IMG_1.jpg"}, {Name: "Docs", IsDir: true}, {Name: "IMG_2.jpg"}}
 	got := applyAIRename(es, ans)
-	if strings.Join(got, ",") != "b.txt,c.txt" {
+	// a name given without its extension keeps the old one; a folder,
+	// and a name with another extension (the user may have asked), as given
+	if strings.Join(got, ",") != "b.txt,c.txt,red-apple.jpg,papers,cat.png" {
 		t.Fatal(got)
 	}
 }

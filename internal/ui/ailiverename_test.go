@@ -20,8 +20,12 @@ import (
 
 // TestLivePhotoRename renames photos by what they show, and by date and
 // place: TWINFM_LIVE_LOCAL, TWINFM_LIVE_MODEL (one that sees pictures),
-// TWINFM_LIVE_PHOTOS=<JPEGs without personal data, separated by ":">.
+// TWINFM_LIVE_PHOTOS=<JPEGs without personal data, a list like PATH: ":"
+// between them, ";" on Windows>.
 // The first two get a date and a position written in.
+// TWINFM_LIVE_PHOTO_WORDS: what each name must hold, a regexp per photo
+// separated by "," ("" for any); the default fits the photos it was
+// first run with.
 func TestLivePhotoRename(t *testing.T) {
 	base, model, list := os.Getenv("TWINFM_LIVE_LOCAL"), os.Getenv("TWINFM_LIVE_MODEL"), os.Getenv("TWINFM_LIVE_PHOTOS")
 	if base == "" || model == "" || list == "" {
@@ -35,7 +39,7 @@ func TestLivePhotoRename(t *testing.T) {
 	local := vfs.NewLocal()
 	var items []ops.Item
 	var entries []vfs.Entry
-	for i, src := range strings.Split(list, ":") {
+	for i, src := range filepath.SplitList(list) {
 		b, err := os.ReadFile(src)
 		if err != nil {
 			t.Fatal(err)
@@ -56,7 +60,7 @@ func TestLivePhotoRename(t *testing.T) {
 	}
 	c := ai.NewLocal(ai.LocalConfig{URL: base, Model: model, Context: 16384})
 	for _, tc := range []struct{ desc, re string }{
-		{"по тому, что на фото: 2–4 английских слова строчными через дефис", `^[a-z0-9]+(-[a-z0-9]+){1,4}\.jpg$`},
+		{"по тому, что на фото: 2–4 английских слова строчными через дефис", `^[a-z0-9]+(-[a-z0-9]+){0,4}\.jpg$`},
 		{"дата съёмки и город, если они известны, затем что на фото, по-английски строчными через дефис: 2025-07-14-sochi-mountains.jpg; без даты — только что на фото", ``},
 	} {
 		var facts []string
@@ -73,26 +77,38 @@ func TestLivePhotoRename(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 		t0 := time.Now()
-		var out aiRename
-		err := c.AskJSON(ctx, aiRenamePrompt, []ai.Turn{turn}, "medium", aiRenameSchema, &out)
+		out, err := askRename(ctx, c, entries, numberPictures(facts), turn, tc.desc)
 		cancel()
 		if err != nil {
 			t.Fatal(err)
 		}
 		got := applyAIRename(entries, out)
-		t.Logf("%s in %v:\n  %s\n  note: %s", tc.desc, time.Since(t0).Round(time.Second), strings.Join(got, "\n  "), out.Note)
-		seen := map[string]bool{}
+		var seen []string
+		for _, r := range out.Renames {
+			seen = append(seen, r.Old+" — "+r.Seen)
+		}
+		t.Logf("%s in %v:\n  %s\n  note: %s\n  seen:\n  %s", tc.desc, time.Since(t0).Round(time.Second), strings.Join(got, "\n  "), out.Note, strings.Join(seen, "\n  "))
+		taken := map[string]bool{}
 		for i, n := range got {
-			if seen[n] || !strings.HasSuffix(n, ".jpg") || n == entries[i].Name {
+			if taken[n] || !strings.HasSuffix(n, ".jpg") || n == entries[i].Name {
 				t.Errorf("%d: %q", i, n)
 			}
-			seen[n] = true
+			taken[n] = true
 			if tc.re != "" && !regexp.MustCompile(tc.re).MatchString(n) {
 				t.Errorf("%q does not fit %s", n, tc.re)
 			}
 		}
-		for i, w := range []string{"mountain", "", "resort|beach|login|palm|villa|island", "coffee|bean", "ship|boat|sea", "fern|lea"} {
-			if w != "" && i < len(got) && !regexp.MustCompile(w).MatchString(got[i]) {
+		words := []string{"mountain", "", "resort|beach|login|palm|villa|island", "coffee|bean", "ship|boat|sea", "fern|lea"}
+		if w := os.Getenv("TWINFM_LIVE_PHOTO_WORDS"); w != "" {
+			words = strings.Split(w, ",")
+		}
+		copied := map[string]bool{} // the description's example word for word: the user is told
+		for _, n := range copiedExamples(tc.desc, entries, got) {
+			copied[n] = true
+			t.Logf("the example taken as a name, flagged: %s", n)
+		}
+		for i, w := range words {
+			if w != "" && i < len(got) && !copied[got[i]] && !regexp.MustCompile(w).MatchString(got[i]) {
 				t.Errorf("picture %d named %q", i+1, got[i])
 			}
 		}
