@@ -194,8 +194,8 @@ func Glossary(md string) []Term {
 		switch {
 		case strings.HasPrefix(l, "## "):
 			t := strings.TrimPrefix(l, "## ")
-			if strings.HasPrefix(t, "Hosting of ") {
-				t = "Hosting"
+			if strings.HasPrefix(t, HostingPrefix) {
+				t = HostingTitle
 			} else if strings.HasPrefix(t, "Registration of ") {
 				t = "Registration (RDAP)"
 			}

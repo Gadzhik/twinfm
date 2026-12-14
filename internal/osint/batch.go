@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -180,9 +179,7 @@ func batchRow(ctx context.Context, target string, today time.Time, holder func(s
 		ips, err := lookHost(ctx, t)
 		noteDNS(ctx, "A/AAAA", t, at, ips, err)
 		if err == nil && len(ips) > 0 {
-			// an IPv4 address first: the services know them best
-			sort.SliceStable(ips, func(i, j int) bool { return !strings.Contains(ips[i], ":") && strings.Contains(ips[j], ":") })
-			r.Address = ips[0]
+			r.Address = FirstAddress(ips)
 		} else {
 			notes = append(notes, "no address")
 		}

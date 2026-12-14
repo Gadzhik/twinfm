@@ -1,12 +1,14 @@
 package osint
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
 	"html"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -123,11 +125,48 @@ func hostingSection(ctx context.Context, d string) Section {
 	ips, err := resolver.LookupIPAddr(ctx, d)
 	noteDNS(ctx, "A/AAAA", d, at, ipStrings(ips), err)
 	if err != nil || len(ips) == 0 {
-		return Section{Title: "Hosting", Err: "the domain has no address"}
+		return Section{Title: HostingTitle, Err: "the domain has no address"}
 	}
-	sec := networkSection(ctx, ips[0].IP.String())
-	sec.Title = "Hosting of " + ips[0].IP.String()
+	ip := FirstAddress(ipStrings(ips))
+	sec := networkSection(ctx, ip)
+	sec.Title = HostingPrefix + ip
 	return sec
+}
+
+// HostingTitle is a domain's hosting section, HostingPrefix and the
+// address it is about its title when the domain has one.
+const (
+	HostingTitle  = "Hosting"
+	HostingPrefix = HostingTitle + " of "
+)
+
+// FirstAddress is the address of a domain to look into: an IPv4 one first
+// (the services know them best), the lowest of them. Not the first the
+// resolver gives: that one changes from one look-up to the next for a
+// domain with several, and the report with it.
+func FirstAddress(ips []string) string {
+	best, bestIP := "", net.IP(nil)
+	for _, s := range ips {
+		ip := net.ParseIP(s)
+		if ip == nil {
+			continue
+		}
+		if bestIP == nil || less(ip, bestIP) {
+			best, bestIP = s, ip
+		}
+	}
+	return best
+}
+
+func less(a, b net.IP) bool {
+	a4, b4 := a.To4(), b.To4()
+	if (a4 == nil) != (b4 == nil) {
+		return a4 != nil
+	}
+	if a4 != nil {
+		return bytes.Compare(a4, b4) < 0
+	}
+	return bytes.Compare(a.To16(), b.To16()) < 0
 }
 
 // waybackSection is when the Internet Archive first and last saved the

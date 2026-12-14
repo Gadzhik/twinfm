@@ -88,3 +88,45 @@ func TestWatch(t *testing.T) {
 		t.Error("a change went into the timeline")
 	}
 }
+
+// TestHostingWatched: a domain with several addresses is looked into
+// through the same one whatever order DNS gives them, and a move to
+// another host is a change in the hosting section, not lost.
+func TestHostingWatched(t *testing.T) {
+	for _, ips := range [][]string{
+		{"172.66.147.243", "104.20.23.154", "2606:4700::1"},
+		{"2606:4700::1", "104.20.23.154", "172.66.147.243"},
+		{"172.66.147.243", "2606:4700::1", "104.20.23.154"},
+	} {
+		if got := FirstAddress(ips); got != "104.20.23.154" {
+			t.Errorf("%v: %s", ips, got)
+		}
+	}
+	if got := FirstAddress([]string{"2001:db8::2", "2001:db8::1"}); got != "2001:db8::1" {
+		t.Error(got)
+	}
+	if got := FirstAddress([]string{"9.9.9.9", "10.0.0.1"}); got != "9.9.9.9" { // by number, not by text
+		t.Error(got)
+	}
+	rep := func(ip, as string) *Report {
+		return &Report{Kind: KindDomain, Target: "example.com", Sections: []Section{
+			{Title: "DNS", Lines: []string{"address: " + ip}},
+			{Title: HostingPrefix + ip, Lines: []string{"AS: " + as}},
+		}}
+	}
+	old := SnapshotOf(rep("192.0.2.10", "AS64500 OLD-HOST"), time.Now())
+	if len(Diff(old, SnapshotOf(rep("192.0.2.10", "AS64500 OLD-HOST"), time.Now()))) != 0 {
+		t.Error("the same report differs")
+	}
+	cs := Diff(old, SnapshotOf(rep("198.51.100.7", "AS64501 NEW-HOST"), time.Now()))
+	var host *Change
+	for i := range cs {
+		if cs[i].Section == "Hosting" {
+			host = &cs[i]
+		}
+	}
+	if host == nil || strings.Join(host.Added, "|") != "AS: AS64501 NEW-HOST|address: 198.51.100.7" ||
+		strings.Join(host.Removed, "|") != "AS: AS64500 OLD-HOST|address: 192.0.2.10" {
+		t.Errorf("%+v", cs)
+	}
+}

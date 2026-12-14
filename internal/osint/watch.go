@@ -47,8 +47,15 @@ func SnapshotOf(r *Report, at time.Time) Snapshot {
 			}
 			ls = append(ls, l)
 		}
+		title := sec.Title
+		if ip, ok := strings.CutPrefix(title, HostingPrefix); ok {
+			// one section whatever the address: a move to another one
+			// is a change in it, not a section gone and a new one
+			title = HostingTitle
+			ls = append(ls, "address: "+ip)
+		}
 		sort.Strings(ls)
-		s.Sections[sec.Title] = ls
+		s.Sections[title] = ls
 	}
 	return s
 }
