@@ -761,4 +761,32 @@ func TestRunNoise(t *testing.T) {
 	if got := noiseRe.ReplaceAllString(out, ""); got != "https://example.com/\n" {
 		t.Errorf("%q", got)
 	}
+	// Maigret's traceback for a site its database breaks: the error line stays
+	tb := "[+] Telegram: https://t.me/example\n[executors.py:72] ERROR  05:33:08 Error in worker: ' getUser(username'\nTraceback (most recent call last):\n  File \"/opt/x.py\", line 55, in worker\n    result = query_task.result()\n             ^^^^^^^^^^^^^^^^^^^\nKeyError: ' getUser(username'\n[+] Memrise: https://www.memrise.com/user/example/\n"
+	if got := noiseRe.ReplaceAllString(tb, ""); got != "[+] Telegram: https://t.me/example\n[executors.py:72] ERROR  05:33:08 Error in worker: ' getUser(username'\n[+] Memrise: https://www.memrise.com/user/example/\n" {
+		t.Errorf("traceback: %q", got)
+	}
+	if got := lineEnds.Replace("a\r\nb\r 1%|\r 50%|\n"); got != "a\nb\n 1%|\n 50%|\n" {
+		t.Errorf("line ends: %q", got)
+	}
+}
+
+// TestHoleheOutput: holehe's list in short, the sites that did not answer
+// named (with --only-used they were hidden and "used nowhere" looked found).
+func TestHoleheOutput(t *testing.T) {
+	out := "Twitter : @palenath\n 0%|  | 0/5\n 100%|##| 5/5\n\n*****\n   someone@example.com\n*****\n[+] amazon.com\n[-] github.com\n[-] spotify.com\n[x] discord.com\n[x] ebay.com\n[+] Email used, [-] Email not used, [x] Rate limit\n5 websites checked in 2.57 seconds\nFor BTC Donations : 1FHDM49QfZX6pJmhjLE5tB2K6CaTLMZpXZ\n"
+	want := "used on 1: amazon.com\nnot used: 2 sites\nnot checked, the site limited or refused the request (try again later, or from another address): 2: discord.com, ebay.com\n5 websites checked in 2.57 seconds\n"
+	if got := holeheOutput(out); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	if got := holeheOutput("[-] github.com\n3 websites checked in 1 seconds\n"); !strings.HasPrefix(got, "used on none of the sites that answered\nnot used: 1 sites") {
+		t.Errorf("none: %q", got)
+	}
+	if got := holeheOutput("holehe: error: bad address\n"); got != "holehe: error: bad address\n" {
+		t.Errorf("an error: %q", got)
+	}
+	tl, _ := ByID("holehe")
+	if strings.Contains(strings.Join(tl.args, " "), "--only-used") {
+		t.Error("holehe hides the sites it could not check")
+	}
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- OSINT: holehe no longer hides the sites that did not answer: run with --only-used it showed nothing for an address 77 of 117 sites had refused or rate-limited, which read as "registered nowhere". The report now gives where the address is used, how many sites said it is not, and names the ones not checked; holehe's banner and progress bar are left out
+- OSINT: a Python traceback (Maigret's, for a site its own database breaks) is left out of a tool's output, its one-line error kept; a progress bar's frames are lines, not run into one
 ## v0.2.1
 
 Fixes to the OSINT panel found by using it in the window: the sun in the photo's own time zone, list targets that can be clicked, a new report shown from its top, a cleaner timeline, gau without the slow Wayback provider.

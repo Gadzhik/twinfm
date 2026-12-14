@@ -191,7 +191,7 @@ var Tools = []Tool{
 	{ID: "holehe", Name: "holehe", Kinds: []Kind{KindEmail}, Bins: []string{"holehe"},
 		What:    "on which of 120 sites an e-mail address is registered (it writes nothing to the address)",
 		Install: map[string]string{"": "pipx install holehe"},
-		URL:     "https://github.com/megadose/holehe", args: []string{"--only-used", "--no-color", "--no-clear", "-NP", "%s"}, inBox: true},
+		URL:     "https://github.com/megadose/holehe", args: []string{"--no-color", "--no-clear", "-NP", "%s"}, inBox: true},
 	{ID: "phoneinfoga", Name: "PhoneInfoga", Kinds: []Kind{KindPhone}, Bins: []string{"phoneinfoga"},
 		What:    "a phone number's country and carrier, and ready search-engine queries for where it is published",
 		Install: map[string]string{"": "download from https://github.com/sundowndev/phoneinfoga/releases"},
