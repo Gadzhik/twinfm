@@ -64,6 +64,18 @@ func TestVideoFromProbe(t *testing.T) {
 	if !v.HasGPS || v.Duration != 12500*time.Millisecond {
 		t.Errorf("%+v", v)
 	}
+	// ffprobe joins a time the file keeps twice with ";"
+	for in, want := range map[string]string{
+		"2025-07-14T16:05:00.000000Z;2025-07-14T16:05:00Z": "2025-07-14T16:05:00.000000Z",
+		"2025-07-14T16:05:00Z;2025-07-14T18:05:00+0200":    "2025-07-14T16:05:00Z",
+		"2025-07-14T16:05:00Z;2025-07-15T09:00:00Z":        "2025-07-14T16:05:00Z; 2025-07-15T09:00:00Z",
+		"2025-07-14T16:05:00Z":                             "2025-07-14T16:05:00Z",
+		"not a time;not a time":                            "not a time",
+	} {
+		if got := sameMoments(in); got != want {
+			t.Errorf("sameMoments(%q) = %q, want %q", in, got, want)
+		}
+	}
 	bare, _ := videoFromProbe([]byte(`{"streams":[],"format":{"duration":"3"}}`))
 	if !strings.Contains(strings.Join(bare.Lines, "\n"), "no position in the file") {
 		t.Errorf("bare: %q", bare.Lines)

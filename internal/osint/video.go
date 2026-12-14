@@ -64,6 +64,43 @@ func ParseISO6709(s string) (lat, lon float64, ok bool) {
 }
 
 // videoFromProbe makes the section from ffprobe's JSON.
+// sameMoments gives a tag ffprobe joined with ";" (a file that keeps
+// the time twice) once when every part is the same moment; parts that
+// differ stay, each once.
+func sameMoments(s string) string {
+	if !strings.Contains(s, ";") {
+		return s
+	}
+	var out []string
+	var seen []time.Time
+next:
+	for _, p := range strings.Split(s, ";") {
+		if p = strings.TrimSpace(p); p == "" {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339Nano, p)
+		if err != nil {
+			t, err = time.Parse("2006-01-02T15:04:05Z0700", p)
+		}
+		if err == nil {
+			for _, x := range seen {
+				if x.Equal(t) {
+					continue next
+				}
+			}
+			seen = append(seen, t)
+		} else {
+			for _, o := range out {
+				if o == p {
+					continue next
+				}
+			}
+		}
+		out = append(out, p)
+	}
+	return strings.Join(out, "; ")
+}
+
 func videoFromProbe(out []byte) (Video, error) {
 	v := Video{Section: Section{Title: VideoTitle, Source: "the file's own metadata, read here by ffprobe"}}
 	var r struct {
@@ -134,7 +171,7 @@ func videoFromProbe(out []byte) (Video, error) {
 		}
 		return ""
 	}
-	if t := pick("com.apple.quicktime.creationdate", "creation_time", "date"); t != "" {
+	if t := sameMoments(pick("com.apple.quicktime.creationdate", "creation_time", "date")); t != "" {
 		add("created: %s (the camera's clock; a converter may have written its own time)", t)
 	}
 	maker, model := pick("com.apple.quicktime.make", "make", "manufacturer"), pick("com.apple.quicktime.model", "model", "com.android.model")

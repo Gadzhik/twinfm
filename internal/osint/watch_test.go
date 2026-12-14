@@ -63,6 +63,9 @@ func TestWatch(t *testing.T) {
 	if !strings.Contains(list, "- shop-example.net (domain): looked up") || !strings.Contains(list, "**changed 2026-12-02** (2 lines)") {
 		t.Errorf("list:\n%s", list)
 	}
+	if strings.Contains(WithTimeline(list+list[len("# "+WatchedTitle+"\n"):], day2), TimelineTitle) {
+		t.Error("a timeline under the watched list")
+	}
 	if err := w.Remove(KindDomain, "shop-example.net"); err != nil || len(w.All()) != 0 {
 		t.Errorf("remove: %v %d", err, len(w.All()))
 	}

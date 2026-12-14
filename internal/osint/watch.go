@@ -210,6 +210,9 @@ func (w WatchList) Update(r *Report, at time.Time) (old Snapshot, cs []Change, o
 	return old, cs, true, w.Put(x)
 }
 
+// WatchedTitle heads the list of the watched targets.
+const WatchedTitle = "Watched targets"
+
 // WatchedMarkdown lists the watched targets for the panel: each a link,
 // when it was last looked up, and what changed last.
 func WatchedMarkdown(ws []Watch) string {
@@ -217,7 +220,7 @@ func WatchedMarkdown(ws []Watch) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("# Watched targets\n\n")
+	b.WriteString("# " + WatchedTitle + "\n\n")
 	for _, x := range ws {
 		fmt.Fprintf(&b, "- %s (%s): looked up %s", x.Target, x.Kind, x.Taken.Local().Format("2006-01-02 15:04"))
 		if !x.Changed.IsZero() {

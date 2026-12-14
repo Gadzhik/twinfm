@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- OSINT: the list of watched targets has no timeline under it any more; it dated each target's last lookup as if it were a finding
+- OSINT: a video that keeps its time twice showed it twice ("2025-07-14T16:05:00.000000Z;2025-07-14T16:05:00Z", and twice in the timeline); the same moment is now given once, different ones each once
 - OSINT: a new report (a lookup, a click on a finding, Back) is shown from its top; after a long report a short one was left scrolled past its end and the panel looked empty
 - OSINT: host has its install command on Windows (`winget install ISC.Bind`) and macOS (built in); a tool with none says "Not installed on this system." instead of an empty "Not installed:"
 - OSINT: the targets in a list's table are links again on the screen (a click looks one up); the table was drawn before they were made links and kept as it was

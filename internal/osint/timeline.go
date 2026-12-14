@@ -177,6 +177,9 @@ func absDays(d time.Duration) float64 {
 // fewer than two dates is given back without one.
 func WithTimeline(md string, today time.Time) string {
 	md = withoutTimeline(md)
+	if strings.HasPrefix(md, "# "+WatchedTitle+"\n") {
+		return md // the watched list: when each was looked up is no story
+	}
 	evs := Events(md, today)
 	if len(evs) < 2 {
 		return md
