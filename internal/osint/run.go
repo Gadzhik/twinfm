@@ -24,6 +24,11 @@ var RunTimeout = 20 * time.Minute
 // ansiRe: colours (CSI) and links (OSC 8) of terminal output
 var ansiRe = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\r`)
 
+// noiseRe is what a program prints about itself, not about the target:
+// gau's warning that it has no config file (an empty one would clear its
+// defaults, so none is made).
+var noiseRe = regexp.MustCompile(`(?m)^time="[^"]*" level=warning msg="error reading config: Config file \S+ not found, using default config"\n?`)
+
 // Run starts t for target without a shell (the target is one argument,
 // never read as a command) and returns what it printed, cleaned of
 // colours. dir is the folder of a local target (mounted in the toolbox).
@@ -46,7 +51,7 @@ func Run(ctx context.Context, t Tool, target, dir string) (string, error) {
 	cmd.Stdout = &out
 	cmd.Stderr = &out
 	err := cmd.Run()
-	s := ansiRe.ReplaceAllString(out.String(), "")
+	s := noiseRe.ReplaceAllString(ansiRe.ReplaceAllString(out.String(), ""), "")
 	if len(s) > MaxOutput {
 		s = s[:MaxOutput] + fmt.Sprintf("\n… (cut: %d bytes in all)", len(s))
 	}

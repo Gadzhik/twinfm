@@ -744,3 +744,11 @@ func TestBoxHasTools(t *testing.T) {
 		t.Errorf("the Dockerfile's label is not %s", v)
 	}
 }
+
+// TestRunNoise: gau's warning about its missing config is not output.
+func TestRunNoise(t *testing.T) {
+	out := "time=\"2026-12-14T04:23:52Z\" level=warning msg=\"error reading config: Config file /root/.gau.toml not found, using default config\"\nhttps://example.com/\n"
+	if got := noiseRe.ReplaceAllString(out, ""); got != "https://example.com/\n" {
+		t.Errorf("%q", got)
+	}
+}

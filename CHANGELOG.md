@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- OSINT: gau asks Common Crawl, OTX and urlscan, not the Wayback Machine (through gau it took four and a half minutes and found nothing; it has its own link); its "no config file" warning is left out of the report. The toolbox image `twinfm-osint:3` built and subfinder, gau and httpx run from it (Docker 29.10, Windows)
+
 ## v0.2.0
 
 The OSINT panel becomes a tool for a whole investigation: findings to click through, a timeline, related and look-alike sites, lists, watching for changes, video, Bitcoin, the sun and satellites, and a report to keep as evidence. Also: search by meaning across languages, the Linux trash on other drives, exact AI summaries, safer scripts.
