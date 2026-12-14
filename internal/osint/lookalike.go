@@ -157,6 +157,7 @@ func LookAlikeSection(ctx context.Context, domain string, today time.Time) Secti
 	}
 	var mu sync.Mutex
 	var hits []found
+	asked := time.Now()
 	jobs := make(chan LookAlike)
 	var wg sync.WaitGroup
 	for w := 0; w < 16; w++ {
@@ -188,6 +189,12 @@ func LookAlikeSection(ctx context.Context, domain string, today time.Time) Secti
 		return sec
 	}
 	sort.Slice(hits, func(i, j int) bool { return hits[i].Name < hits[j].Name })
+	// one record for all the names: "name addr addr" for each that exists
+	answers := make([]string, len(hits))
+	for i, h := range hits {
+		answers[i] = h.Name + " " + strings.Join(h.addrs, " ")
+	}
+	noteDNS(ctx, "A/AAAA", fmt.Sprintf("%d look-alikes of %s", len(las), domain), asked, answers, nil)
 	// RDAP for the first ones found, a few at a time
 	sem := make(chan struct{}, 4)
 	for i := range hits {

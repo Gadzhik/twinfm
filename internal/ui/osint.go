@@ -2,6 +2,8 @@ package ui
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"fyne.io/fyne/v2/lang"
 	"io"
@@ -123,6 +125,10 @@ type osintView struct {
 	// the reports before a finding was clicked, for Back (Alt+Left)
 	back    []osintState
 	backBtn *widget.Button
+
+	// the sources asked for the report, for Save as evidence; nil for a
+	// report opened from a file
+	log *osint.Log
 }
 
 // osintState is a report the panel showed: what Back returns to.
@@ -132,6 +138,7 @@ type osintState struct {
 	fs                  vfs.FS
 	path, local         string
 	exif                *pics.Exif
+	log                 *osint.Log
 }
 
 // maxBack is how many reports Back keeps.
@@ -190,6 +197,7 @@ func (a *App) showOSINT() {
 	header, _ := docHeader(tr("OSINT: open sources"),
 		v.backBtn,
 		low(tr("Save"), theme.DocumentSaveIcon(), v.saveReport),
+		low(tr("Save as evidence"), theme.DocumentPrintIcon(), v.saveEvidence),
 		low(tr("E-mail headers"), theme.MailComposeIcon(), v.askHeaders),
 		low(tr("My data"), theme.AccountIcon(), a.showMyData),
 		low(tr("AI: next step"), theme.MediaSkipNextIcon(), v.nextStep),
@@ -255,6 +263,8 @@ func (v *osintView) openFile(f vfs.FS, p string) {
 	}
 	v.input.SetText("")
 	v.setReport(fmt.Sprintf("# %s\n\n%s", vfs.Base(p), tr("Reading…")))
+	v.log = osint.NewLog()
+	noteLocalFile(v.log, f, p)
 	ctx := v.ctx
 	go func() {
 		var r *osint.Report
@@ -311,6 +321,8 @@ func (v *osintView) openPhoto(f vfs.FS, p string) {
 		v.local = lp.LocalPath(p)
 	}
 	v.input.SetText("")
+	v.log = osint.NewLog()
+	noteLocalFile(v.log, f, p)
 	md, e := photoReport(f, p)
 	v.exif = e
 	v.setReport(md)
@@ -336,7 +348,7 @@ func (v *osintView) setReport(md string) {
 
 // pivot looks a finding of the report up, keeping the report for Back.
 func (v *osintView) pivot(value string) {
-	v.back = append(v.back, osintState{v.kind, v.target, v.text, v.input.Text, v.fs, v.path, v.local, v.exif})
+	v.back = append(v.back, osintState{v.kind, v.target, v.text, v.input.Text, v.fs, v.path, v.local, v.exif, v.log})
 	if len(v.back) > maxBack {
 		v.back = v.back[len(v.back)-maxBack:]
 	}
@@ -356,7 +368,7 @@ func (v *osintView) goBack() {
 	if len(v.back) == 0 {
 		v.backBtn.Disable()
 	}
-	v.kind, v.target, v.fs, v.path, v.local, v.exif = s.kind, s.target, s.fs, s.path, s.local, s.exif
+	v.kind, v.target, v.fs, v.path, v.local, v.exif, v.log = s.kind, s.target, s.fs, s.path, s.local, s.exif, s.log
 	v.input.SetText(s.input)
 	v.status.SetText("")
 	v.setReport(s.text)
@@ -437,16 +449,16 @@ func (v *osintView) lookup() {
 		v.status.SetText(tr("Type a domain (example.com), an IP address, an e-mail address, a phone number (+7 916 123-45-67), a user name (@name), a file hash, a Bitcoin or Ethereum address or a MAC address; for a file, open the panel with the cursor on it."))
 		return
 	case osint.KindUsername:
-		v.kind, v.target, v.exif, v.path = k, t, nil, ""
+		v.kind, v.target, v.exif, v.path, v.log = k, t, nil, "", osint.NewLog()
 		v.setReport(fmt.Sprintf("# @%s (user name)\n\n- %s\n", t, tr("TwinFM does not look user names up itself: run Sherlock or Maigret below (they check hundreds of sites), then ask the AI about what they found.")))
 		v.showTools()
 		return
 	}
-	v.kind, v.target, v.exif, v.path = k, t, nil, ""
+	v.kind, v.target, v.exif, v.path, v.log = k, t, nil, "", osint.NewLog()
 	v.status.SetText(tr("Looking up…"))
 	v.setReport(fmt.Sprintf("# %s\n\n…", t))
 	v.showTools() // the target's tools at once, not the last one's
-	ctx := v.ctx
+	ctx := v.logCtx()
 	go func() {
 		r := osint.LookupEach(ctx, k, t, func(part *osint.Report) {
 			md := part.Markdown()
@@ -786,12 +798,14 @@ func (v *osintView) runTool(t osint.Tool, target string) { v.runToolThen(t, targ
 // runToolThen runs a tool and, when it is done, then.
 func (v *osintView) runToolThen(t osint.Tool, target string, then func()) {
 	v.status.SetText(fmt.Sprintf(tr("%s is running… (closing the panel stops it)"), t.Name))
-	ctx, dir, shown := v.ctx, v.dir(), target
+	ctx, dir, shown := v.logCtx(), v.dir(), target
 	if v.localFile() {
 		shown = v.shown()
 	}
 	go func() {
+		at := time.Now()
 		out, err := osint.Run(ctx, t, target, dir)
+		osint.Note(ctx, "program "+t.ID+" "+target, at, []byte(out), err)
 		uiDo(func() {
 			if ctx.Err() != nil {
 				return
@@ -1125,7 +1139,7 @@ func osintDorksText(k osint.Kind, target string) string {
 
 // visitSite adds what the domain's site itself shows to the report.
 func (v *osintView) visitSite() {
-	d, ctx := v.target, v.ctx
+	d, ctx := v.target, v.logCtx()
 	if d == "" || strings.Contains(v.text, "\n## Website\n") {
 		return
 	}
@@ -1148,7 +1162,7 @@ func (v *osintView) visitSite() {
 
 // lookAlikes adds which look-alikes of the domain exist to the report.
 func (v *osintView) lookAlikes() {
-	d, ctx := v.target, v.ctx
+	d, ctx := v.target, v.logCtx()
 	if d == "" || strings.Contains(v.text, "\n## Look-alike domains\n") {
 		return
 	}
@@ -1204,6 +1218,12 @@ func (v *osintView) openHeaders(raw, name string) {
 		return
 	}
 	v.kind, v.target, v.fs, v.path, v.local, v.exif = osint.KindHeaders, r.Target, nil, "", "", nil
+	v.log = osint.NewLog()
+	src := "e-mail headers, pasted"
+	if name != "" {
+		src = "e-mail file " + name
+	}
+	osint.Note(v.logCtx(), src, time.Now(), []byte(raw), nil)
 	v.input.SetText("")
 	md := r.Markdown()
 	if name != "" {
@@ -1242,7 +1262,7 @@ func (v *osintView) openEML(f vfs.FS, p string) {
 
 // followLink adds where the link leads to the report.
 func (v *osintView) followLink() {
-	u, ctx := v.target, v.ctx
+	u, ctx := v.target, v.logCtx()
 	if u == "" || strings.Contains(v.text, "\n## Where the link leads\n") {
 		return
 	}
@@ -1274,6 +1294,32 @@ func (v *osintView) saveReport() {
 		v.status.SetText(tr("Look something up first, or open the panel on a photo."))
 		return
 	}
+	name := fmt.Sprintf("osint-%s-%s.md", fileSafe(v.shown()), time.Now().Format("2006-01-02-1504"))
+	head := fmt.Sprintf("%skind=%s target=%s saved=%s -->\n", osintMark, v.kind, url.QueryEscape(v.target), time.Now().Format(time.RFC3339))
+	v.writeBeside(name, []byte(head+v.text+"\n"))
+}
+
+// saveEvidence writes the report as one HTML page with each source asked,
+// when, and the SHA-256 of its answer (see osint.EvidenceHTML), beside
+// as osint-<target>-<date>-evidence.html.
+func (v *osintView) saveEvidence() {
+	if v.text == "" {
+		v.status.SetText(tr("Look something up first, or open the panel on a photo."))
+		return
+	}
+	now := time.Now()
+	page := osint.EvidenceHTML(osint.Evidence{
+		Kind: v.kind, Target: v.shown(), Report: v.text, Saved: now,
+		Records: v.log.Records(), App: "TwinFM " + Version,
+	})
+	name := fmt.Sprintf("osint-%s-%s-evidence.html", fileSafe(v.shown()), now.Format("2006-01-02-1504"))
+	if v.writeBeside(name, page) {
+		v.status.SetText(fmt.Sprintf(tr("Saved: %s, with %d sources asked, each with its time and the SHA-256 of its answer. Open it in a browser; Print saves it as PDF."), name, len(v.log.Records())))
+	}
+}
+
+// writeBeside writes a new file into the folder of the panel beside.
+func (v *osintView) writeBeside(name string, data []byte) bool {
 	p := v.frame.panel
 	if p == nil {
 		p = v.a.activePanel()
@@ -1281,28 +1327,27 @@ func (v *osintView) saveReport() {
 	t := p.other().tab()
 	if t.fs.ReadOnly() {
 		v.status.SetText(tr("This place cannot be written to: ") + locDisplay(t.fs, t.path))
-		return
+		return false
 	}
-	name := fmt.Sprintf("osint-%s-%s.md", fileSafe(v.shown()), time.Now().Format("2006-01-02-1504"))
-	head := fmt.Sprintf("%skind=%s target=%s saved=%s -->\n", osintMark, v.kind, url.QueryEscape(v.target), time.Now().Format(time.RFC3339))
 	dst := t.fs.Join(t.path, name)
 	if _, err := t.fs.Stat(dst); err == nil {
 		v.status.SetText(tr("Already saved: ") + name)
-		return
+		return false
 	}
 	w, err := t.fs.Create(dst)
 	if err == nil {
-		_, err = io.WriteString(w, head+v.text+"\n")
+		_, err = w.Write(data)
 		if cerr := w.Close(); err == nil {
 			err = cerr
 		}
 	}
 	if err != nil {
 		v.status.SetText(tr("Not saved: ") + err.Error())
-		return
+		return false
 	}
 	v.status.SetText(tr("Saved: ") + name)
 	v.a.refreshBoth()
+	return true
 }
 
 // fileSafe makes a target fit a file name.
@@ -1344,7 +1389,7 @@ func (v *osintView) openSaved(raw string) bool {
 			target, _ = url.QueryUnescape(val)
 		}
 	}
-	v.kind, v.target, v.fs, v.path, v.local, v.exif = osint.Kind(kind), target, nil, "", "", nil
+	v.kind, v.target, v.fs, v.path, v.local, v.exif, v.log = osint.Kind(kind), target, nil, "", "", nil, nil
 	if v.kind != osint.KindPhoto && v.kind != osint.KindFile && v.kind != osint.KindHeaders {
 		v.input.SetText(target)
 	}
@@ -1383,4 +1428,30 @@ func glossaryMarkdown(md string) string {
 		b.WriteString("- **" + t.Name + "**: " + tr(t.Meaning) + "\n")
 	}
 	return b.String()
+}
+
+// logCtx is the panel's context with the report's log: the lookups made
+// with it are kept for Save as evidence.
+func (v *osintView) logCtx() context.Context { return osint.WithLog(v.ctx, v.log) }
+
+// noteLocalFile keeps a file's SHA-256 in the log, read in the background.
+func noteLocalFile(l *osint.Log, f vfs.FS, p string) {
+	go func() {
+		at := time.Now()
+		rc, err := f.Open(p)
+		h := sha256.New()
+		var n int64
+		if err == nil {
+			n, err = io.Copy(h, rc)
+			rc.Close()
+		}
+		r := osint.Record{At: at, Took: time.Since(at), Source: "file " + locDisplay(f, p), Bytes: n}
+		if err != nil {
+			r.Status = err.Error()
+		} else {
+			r.Status = "read"
+			r.SHA256 = hex.EncodeToString(h.Sum(nil))
+		}
+		l.Add(r)
+	}()
 }

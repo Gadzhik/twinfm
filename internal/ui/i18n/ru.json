@@ -1075,6 +1075,8 @@
  "Same as the original": "Как у исходной",
  "Same folder in other panel": "Та же папка в другой панели",
  "Save": "Сохранить",
+ "Save as evidence": "Сохранить как доказательство",
+ "Saved: %s, with %d sources asked, each with its time and the SHA-256 of its answer. Open it in a browser; Print saves it as PDF.": "Сохранено: %s — %d опрошенных источников, у каждого время запроса и SHA-256 ответа. Откройте файл в браузере; «Печать» сохранит его в PDF.",
  "Save and edit": "Сохранить и открыть в редакторе",
  "Save and retry": "Сохранить и повторить",
  "Save and run in the terminal": "Сохранить и запустить в терминале",

@@ -25,10 +25,10 @@ var (
 	// still read and reported, not refused
 	siteClient = &http.Client{
 		Timeout: 20 * time.Second,
-		Transport: &http.Transport{
+		Transport: logTransport{&http.Transport{
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
 			Proxy:           http.ProxyFromEnvironment,
-		},
+		}},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 )
@@ -119,7 +119,9 @@ func networkSection(ctx context.Context, ip string) Section {
 // hostingSection is the network of a domain's first address: where the
 // site is hosted.
 func hostingSection(ctx context.Context, d string) Section {
+	at := time.Now()
 	ips, err := resolver.LookupIPAddr(ctx, d)
+	noteDNS(ctx, "A/AAAA", d, at, ipStrings(ips), err)
 	if err != nil || len(ips) == 0 {
 		return Section{Title: "Hosting", Err: "the domain has no address"}
 	}

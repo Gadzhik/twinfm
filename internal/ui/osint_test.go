@@ -3,6 +3,8 @@ package ui
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -741,4 +743,60 @@ func TestOSINTLookAlikes(t *testing.T) {
 		}
 		v.frame.Close()
 	})
+}
+
+// "Save as evidence" writes the report as a page with each source asked,
+// when, and the SHA-256 of what came back.
+func TestOSINTEvidence(t *testing.T) {
+	const ipAnswer = `{"name":"TEST-NET","country":"NL"}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/ip/") {
+			w.Write([]byte(ipAnswer))
+			return
+		}
+		http.Error(w, "down", 503)
+	}))
+	defer srv.Close()
+	oldR, oldI, oldS := osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase
+	defer func() { osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase = oldR, oldI, oldS }()
+	osint.RDAPBase, osint.InternetDBBase, osint.RIPEStatBase = srv.URL, srv.URL, srv.URL
+	dir := t.TempDir()
+	a := duApp(t, dir)
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.input.SetText("192.0.2.7")
+		v.lookup()
+	})
+	waitFor(t, func() bool {
+		var s string
+		uiDoWait(func() { s = v.status.Text })
+		return s == ""
+	})
+	var text string
+	uiDoWait(func() {
+		text = v.text
+		v.saveEvidence()
+		v.frame.Close()
+	})
+	ms, _ := filepath.Glob(filepath.Join(dir, "osint-192.0.2.7-*-evidence.html"))
+	if len(ms) != 1 {
+		t.Fatalf("saved: %v", ms)
+	}
+	b, _ := os.ReadFile(ms[0])
+	page := string(b)
+	sum := sha256.Sum256([]byte(ipAnswer))
+	rep := sha256.Sum256([]byte(text))
+	for _, want := range []string{
+		"GET " + srv.URL + "/ip/192.0.2.7",
+		hex.EncodeToString(sum[:]),
+		"DNS PTR 192.0.2.7",
+		hex.EncodeToString(rep[:]),
+		"TEST-NET",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("no %q in the page", want)
+		}
+	}
 }

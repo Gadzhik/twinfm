@@ -20,7 +20,7 @@ var (
 	RDAPBase       = "https://rdap.org"
 	CrtShBase      = "https://crt.sh"
 	InternetDBBase = "https://internetdb.shodan.io"
-	client         = &http.Client{Timeout: 25 * time.Second}
+	client         = &http.Client{Timeout: 25 * time.Second, Transport: logTransport{http.DefaultTransport}}
 	resolver       = net.DefaultResolver
 	UserAgent      = "TwinFM (file manager; OSINT lookups)"
 	maxSubdomains  = 300
@@ -173,20 +173,32 @@ func LookupEach(ctx context.Context, kind Kind, target string, each func(*Report
 
 func dnsSection(ctx context.Context, d string) Section {
 	s := Section{Title: "DNS", Source: "this computer's DNS resolver"}
-	if ips, err := resolver.LookupIPAddr(ctx, d); err == nil {
+	at := time.Now()
+	ips, err := resolver.LookupIPAddr(ctx, d)
+	noteDNS(ctx, "A/AAAA", d, at, ipStrings(ips), err)
+	if err == nil {
 		for _, ip := range ips {
 			s.Lines = append(s.Lines, "address: "+ip.IP.String())
 		}
 	}
-	if c, err := resolver.LookupCNAME(ctx, d); err == nil && strings.TrimSuffix(c, ".") != d {
+	at = time.Now()
+	c, err := resolver.LookupCNAME(ctx, d)
+	noteDNS(ctx, "CNAME", d, at, nonEmpty(c), err)
+	if err == nil && strings.TrimSuffix(c, ".") != d {
 		s.Lines = append(s.Lines, "alias of: "+strings.TrimSuffix(c, "."))
 	}
-	if ns, err := resolver.LookupNS(ctx, d); err == nil {
+	at = time.Now()
+	ns, err := resolver.LookupNS(ctx, d)
+	noteDNS(ctx, "NS", d, at, nsHosts(ns), err)
+	if err == nil {
 		for _, n := range ns {
 			s.Lines = append(s.Lines, "name server: "+strings.TrimSuffix(n.Host, "."))
 		}
 	}
-	if txt, err := resolver.LookupTXT(ctx, d); err == nil {
+	at = time.Now()
+	txt, err := resolver.LookupTXT(ctx, d)
+	noteDNS(ctx, "TXT", d, at, txt, err)
+	if err == nil {
 		for _, t := range txt {
 			if len(t) > 200 {
 				t = t[:200] + "…"
@@ -204,7 +216,10 @@ func dnsSection(ctx context.Context, d string) Section {
 // forged.
 func mailSection(ctx context.Context, d string) Section {
 	s := Section{Title: "Mail", Source: "DNS: MX, SPF, DMARC"}
-	if mx, err := resolver.LookupMX(ctx, d); err == nil {
+	at := time.Now()
+	mx, err := resolver.LookupMX(ctx, d)
+	noteDNS(ctx, "MX", d, at, mxHosts(mx), err)
+	if err == nil {
 		for _, m := range mx {
 			h := strings.TrimSuffix(m.Host, ".")
 			if h == "" { // RFC 7505
@@ -218,7 +233,10 @@ func mailSection(ctx context.Context, d string) Section {
 		s.Lines = append(s.Lines, "no mail servers (MX)")
 	}
 	spf := ""
-	if txt, err := resolver.LookupTXT(ctx, d); err == nil {
+	at = time.Now()
+	txt, err := resolver.LookupTXT(ctx, d)
+	noteDNS(ctx, "TXT", d, at, txt, err)
+	if err == nil {
 		for _, t := range txt {
 			if strings.HasPrefix(strings.ToLower(t), "v=spf1") {
 				spf = t
@@ -231,7 +249,10 @@ func mailSection(ctx context.Context, d string) Section {
 		s.Lines = append(s.Lines, "SPF: "+spf)
 	}
 	dmarc := ""
-	if txt, err := resolver.LookupTXT(ctx, "_dmarc."+d); err == nil {
+	at = time.Now()
+	txt, err = resolver.LookupTXT(ctx, "_dmarc."+d)
+	noteDNS(ctx, "TXT", "_dmarc."+d, at, txt, err)
+	if err == nil {
 		for _, t := range txt {
 			if strings.HasPrefix(strings.ToLower(t), "v=dmarc1") {
 				dmarc = t
@@ -248,7 +269,9 @@ func mailSection(ctx context.Context, d string) Section {
 
 func ptrSection(ctx context.Context, ip string) Section {
 	s := Section{Title: "Reverse DNS", Source: "this computer's DNS resolver"}
+	at := time.Now()
 	names, err := resolver.LookupAddr(ctx, ip)
+	noteDNS(ctx, "PTR", ip, at, names, err)
 	if err != nil {
 		s.Err = "no name for the address"
 		return s
