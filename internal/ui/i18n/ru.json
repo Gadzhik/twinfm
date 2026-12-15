@@ -1250,7 +1250,7 @@
  "The place written by name compared with the GPS position, by the list of towns built into TwinFM (English names only). A city written in another language is not found there; then compare it yourself.": "Записанное место в сравнении с координатами GPS, по встроенному в TwinFM списку городов (только английские названия). Город, записанный на другом языке, там не найдётся; тогда сравните сами.",
  "The country written (%s) is not the country of the GPS position (%s): one of them is wrong.": "Записанная страна (%s) — не та, где точка GPS (%s): что-то из них неверно.",
  "The country written agrees with the GPS position.": "Записанная страна совпадает с точкой GPS.",
- "The city written (%s) is not in TwinFM's list (places of 500 people or more, by their English names): compare it with the GPS place yourself.": "Записанного города (%s) нет в списке TwinFM (населённые пункты от 500 жителей, английские названия): сравните его с местом по GPS сами.",
+ "The city written (%s) is not in TwinFM's list (places of 1,000 people or more, by their English names): compare it with the GPS place yourself.": "Записанного города (%s) нет в списке TwinFM (населённые пункты от 1000 жителей, английские названия): сравните его с местом по GPS сами.",
  "The city written (%s) is %g km from the GPS position: they agree.": "Записанный город (%s) в %g км от точки GPS: совпадает.",
  "The city written (%s) is %g km from the GPS position: one of them is wrong, or the place was written for another photo.": "Записанный город (%s) в %g км от точки GPS: что-то из них неверно, или место записано для другого снимка.",
  "Time zone": "Часовой пояс",

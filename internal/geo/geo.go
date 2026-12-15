@@ -1,6 +1,6 @@
 // Package geo names the place nearest to a GPS position, from a list of
-// the world's towns, villages and city districts of 500 people or more
-// (GeoNames' cities500, made by gen/main.go) built into TwinFM, so that
+// the world's towns, villages and city districts of 1,000 people or more
+// (GeoNames' cities1000, made by gen/main.go) built into TwinFM, so that
 // a photo's position never leaves the computer.
 //
 // The list comes from GeoNames (https://www.geonames.org), licensed under
@@ -34,7 +34,7 @@ type Place struct {
 	People                      int
 }
 
-// rec is a place as kept in memory: 238,000 of them, so small (the
+// rec is a place as kept in memory: 172,000 of them, so small (the
 // position in float32 is good to a metre; the region, the country, its
 // code and the zone are numbers into words)
 type rec struct {

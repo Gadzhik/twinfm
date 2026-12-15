@@ -3,7 +3,7 @@
 // gen makes places.tsv.gz from GeoNames' dump files
 // (https://download.geonames.org/export/dump/, CC BY 4.0):
 //
-//	go run gen/main.go cities500.txt admin1CodesASCII.txt > places.tsv.gz
+//	go run gen/main.go cities1000.txt admin1CodesASCII.txt > places.tsv.gz
 //
 // One line a place: name, country code, region (admin1 name), latitude,
 // longitude, people, time zone; sorted by name, then country.
@@ -21,7 +21,7 @@ import (
 
 func main() {
 	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "usage: go run gen/main.go cities500.txt admin1CodesASCII.txt > places.tsv.gz")
+		fmt.Fprintln(os.Stderr, "usage: go run gen/main.go cities1000.txt admin1CodesASCII.txt > places.tsv.gz")
 		os.Exit(2)
 	}
 	regions := map[string]string{}

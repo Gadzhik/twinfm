@@ -57,7 +57,7 @@ func CheckWritten(lat, lon float64, city, country, code string) (string, []any) 
 	}
 	switch {
 	case !found:
-		return "The city written (%s) is not in TwinFM's list (places of 500 people or more, by their English names): compare it with the GPS place yourself.", []any{city}
+		return "The city written (%s) is not in TwinFM's list (places of 1,000 people or more, by their English names): compare it with the GPS place yourself.", []any{city}
 	case best <= 50:
 		return "The city written (%s) is %g km from the GPS position: they agree.", []any{city, math.Round(best)}
 	}
