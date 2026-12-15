@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"regexp"
 	"strings"
+	"unicode"
 
 	"twinfm/internal/ai"
 	"twinfm/internal/geo"
@@ -44,7 +46,7 @@ var aiRenameSchema = map[string]any{
 					// said first, the picture tied to its name: a model
 					// naming five pictures in one go otherwise lets the
 					// names slip one along (seen with qwen3-vl-8b)
-					"seen": map[string]any{"type": "string", "description": "When pictures are attached: what this name's own picture (its number) shows, in a few words; empty otherwise"},
+					"seen": map[string]any{"type": "string", "description": "When pictures are attached: what this name's own picture shows (the things and the scene in it), in a few words, never its number; empty otherwise"},
 					"new":  map[string]any{"type": "string", "description": "Its new name: a file name only, no folders"},
 				},
 				"required":             []string{"old", "seen", "new"},
@@ -59,7 +61,7 @@ var aiRenameSchema = map[string]any{
 
 const aiRenamePrompt = `You rename files as the user describes. You get the names (with size and modification date) and the description.
 When pictures are attached, they are the files in the order of the names (each name says which picture is its own), and you may name them by what they show; name each file only by its own picture: for each, first say what its picture shows ("seen"), then its name. An example in the description shows the form of a name, not what a picture shows.
-A name's line may say what its picture shows: name it by that, as if you saw it. Make each name from its own line only, never from the line before or after it.
+A name's line may say what its picture shows: name it by that, as if you saw it, in the form the description asks for (its number of words, case, separator), choosing the main things, not copying the whole line. Make each name from its own line only, never from the line before or after it.
 A photo's line may say when it was taken and where (from its EXIF data, the place named from a list of towns): those are facts, use them when the description asks for a date or a place. The modification date is when the file was last changed, not when the photo was taken.
 Keep the names' language and alphabet unless the description asks for another.
 Give every name a new name, in the same order; a name the description does not touch keeps its name. Keep extensions unless asked to change them. Never put "/" or "\" in a name and never give two files the same name. Do not invent facts that are not in the names, sizes or dates; if the description needs them, keep the name and say so in the note.`
@@ -186,7 +188,7 @@ func askRename(ctx context.Context, c *ai.Client, entries []vfs.Entry, facts []s
 	}
 	shows := map[string]string{}
 	for _, r := range out.Renames {
-		if s := strings.TrimSpace(r.Seen); s != "" {
+		if s := seenText(r.Seen); s != "" {
 			shows[r.Old] = s
 		}
 	}
@@ -208,6 +210,21 @@ func askRename(ctx context.Context, c *ai.Client, entries []vfs.Entry, facts []s
 		named.Renames[i].Seen = shows[named.Renames[i].Old]
 	}
 	return named, nil
+}
+
+// pictureLabel is what numberPictures puts before a name's facts and
+// what a model may say back as "seen" in place of what the picture shows
+// (ministral-3-14b did, for all five).
+var pictureLabel = regexp.MustCompile(`(?i)^\W*(the\s+)?(picture|image|photo)\s*(no\.?|number|#)?\s*\d+(\s+of\s+(the\s+)?attached(\s+(pictures|images))?)?\W*`)
+
+// seenText is what a picture was said to show, without a mere "picture
+// N of the attached": "" when nothing else is said.
+func seenText(s string) string {
+	s = strings.TrimSpace(pictureLabel.ReplaceAllString(strings.TrimSpace(s), ""))
+	if !strings.ContainsFunc(s, unicode.IsLetter) {
+		return ""
+	}
+	return s
 }
 
 // copiedExamples are the new names that are an example from the

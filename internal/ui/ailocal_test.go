@@ -668,3 +668,57 @@ func TestLocalNoThinkSetting(t *testing.T) {
 		}
 	}
 }
+
+// Renaming by content asks twice: what each picture shows, then the
+// names from that. A model that says back only "picture 1 of the
+// attached" as what a picture shows (ministral-3-14b did, for all five)
+// has said nothing: its first names stand, with no second request built
+// on the label.
+func TestRenameSeenIsNotTheLabel(t *testing.T) {
+	for _, s := range []string{"picture 1 of the attached", "Picture 2 of the attached pictures.", " image #3 ", "photo 4", ""} {
+		if got := seenText(s); got != "" {
+			t.Errorf("%q gave %q", s, got)
+		}
+	}
+	if got := seenText("picture 1 of the attached: a red line on white"); got != "a red line on white" {
+		t.Errorf("%q", got)
+	}
+	if got := seenText("a picture of 2 foxes"); got != "a picture of 2 foxes" {
+		t.Errorf("%q", got)
+	}
+	entries := []vfs.Entry{{Name: "IMG_0001.png"}, {Name: "IMG_0002.png"}}
+	facts := numberPictures([]string{"", "taken 2025-07-14 18:05"})
+	turn := ai.Turn{User: true, Text: aiRenameMaterialWith(entries, facts, "by what they show"), Images: [][]byte{{1}, {2}}}
+	for _, tc := range []struct {
+		seen1, seen2 string
+		asked        int
+		names        string
+	}{
+		{"picture 1 of the attached", "picture 2 of the attached", 1, "first-1.png,first-2.png"},
+		{"a red line", "picture 2 of the attached", 1, "first-1.png,first-2.png"},
+		{"a red line", "a red dot", 2, "red-line.png,red-dot.png"},
+	} {
+		srv := aitest.NewLocal("")
+		srv.Reply = func(r aitest.Request) (string, string, int) {
+			if len(srv.Requests()) == 1 {
+				return fmt.Sprintf(`{"renames":[{"old":"IMG_0001.png","seen":%q,"new":"first-1.png"},{"old":"IMG_0002.png","seen":%q,"new":"first-2.png"}],"note":""}`, tc.seen1, tc.seen2), "", 0
+			}
+			return `{"renames":[{"old":"IMG_0001.png","seen":"","new":"red-line.png"},{"old":"IMG_0002.png","seen":"","new":"red-dot.png"}],"note":""}`, "", 0
+		}
+		c := ai.NewLocal(ai.LocalConfig{URL: srv.API(), Model: "m"})
+		out, err := askRename(context.Background(), c, entries, facts, turn, "by what they show")
+		reqs := srv.Requests()
+		srv.Close()
+		if err != nil || len(reqs) != tc.asked || strings.Join(applyAIRename(entries, out), ",") != tc.names {
+			t.Errorf("%q: %v, %d requests, %v", tc.seen1+"/"+tc.seen2, err, len(reqs), applyAIRename(entries, out))
+			continue
+		}
+		if tc.asked == 2 {
+			text := reqs[1].Text()
+			if !strings.Contains(text, "IMG_0001.png\t0\t") || !strings.Contains(text, "its picture shows: a red line") ||
+				!strings.Contains(text, "taken 2025-07-14 18:05; its picture shows: a red dot") || strings.Contains(text, "of the attached") {
+				t.Errorf("second request:\n%s", text)
+			}
+		}
+	}
+}

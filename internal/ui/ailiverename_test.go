@@ -117,9 +117,12 @@ func TestLivePhotoRename(t *testing.T) {
 				!strings.HasPrefix(got[1], "2024-02-03") || !strings.Contains(got[1], "petersburg") {
 				t.Errorf("date and place: %q %q", got[0], got[1])
 			}
-			for _, n := range got[2:] {
-				if regexp.MustCompile(`^\d{4}-\d\d-\d\d`).MatchString(n) {
-					t.Errorf("a date made up: %q", n)
+			// a date only from the file's own EXIF (a photo from
+			// Wikimedia may keep its camera's)
+			for i, n := range got[2:] {
+				d := regexp.MustCompile(`^\d{4}-\d\d-\d\d`).FindString(n)
+				if brief := photoBrief(local, items[i+2].Path); d != "" && !strings.Contains(brief, "taken "+d) {
+					t.Errorf("a date made up: %q (the file says %q)", n, brief)
 				}
 			}
 		}
