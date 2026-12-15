@@ -83,11 +83,13 @@ func Distance(lat1, lon1, lat2, lon2 float64) float64 {
 // Near is the answer for one position: the nearest town and, when that one
 // is small, the nearest big one (100,000 people or more) within 100 km.
 type Near struct {
-	Town   Place
-	Km     float64
-	City   *Place
-	CityKm float64
-	TooFar bool // the nearest town is more than 100 km away: at sea, in the mountains
+	Town    Place
+	Km      float64
+	Dir     string // where the position is from the town: "north-west"; "" under 1 km
+	City    *Place
+	CityKm  float64
+	CityDir string
+	TooFar  bool // the nearest town is more than 100 km away: at sea, in the mountains
 }
 
 // Nearest finds the places nearest to lat, lon; ok is false when there is
@@ -115,10 +117,16 @@ func Nearest(lat, lon float64) (Near, bool) {
 	}
 	n.Km = best
 	n.TooFar = best > 100
+	if best >= 1 {
+		n.Dir = Direction(Bearing(n.Town.Lat, n.Town.Lon, lat, lon))
+	}
 	if n.City != nil && (bestCity > 100 || n.City.Name == n.Town.Name && n.City.Country == n.Town.Country) {
 		n.City = nil
 	} else if n.City != nil {
 		n.CityKm = bestCity
+		if bestCity >= 1 {
+			n.CityDir = Direction(Bearing(n.City.Lat, n.City.Lon, lat, lon))
+		}
 	}
 	return n, true
 }
@@ -141,14 +149,36 @@ func (n Near) String() string {
 		t += ", " + n.Town.Region
 	}
 	t += ", " + n.Town.Country
-	s := fmt.Sprintf("%s (%s)", t, km(n.Km))
+	s := fmt.Sprintf("%s (%s)", t, kmDir(n.Km, n.Dir))
 	if n.TooFar {
 		s = "far from towns; the nearest: " + s
 	}
 	if n.City != nil {
-		s += fmt.Sprintf("; the nearest big city: %s (%s)", n.City.Name, km(n.CityKm))
+		s += fmt.Sprintf("; the nearest big city: %s (%s)", n.City.Name, kmDir(n.CityKm, n.CityDir))
 	}
 	return s
+}
+
+func kmDir(d float64, dir string) string {
+	if dir == "" {
+		return km(d)
+	}
+	return km(d) + " to the " + dir
+}
+
+// Bearing is the direction from the first point to the second, in
+// degrees from north clockwise.
+func Bearing(lat1, lon1, lat2, lon2 float64) float64 {
+	r := math.Pi / 180
+	y := math.Sin((lon2-lon1)*r) * math.Cos(lat2*r)
+	x := math.Cos(lat1*r)*math.Sin(lat2*r) - math.Sin(lat1*r)*math.Cos(lat2*r)*math.Cos((lon2-lon1)*r)
+	return math.Mod(math.Atan2(y, x)/r+360, 360)
+}
+
+// Direction names a bearing by the eight points of the compass.
+func Direction(az float64) string {
+	names := []string{"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"}
+	return names[int(math.Mod(az+22.5+360, 360)/45)%8]
 }
 
 func km(d float64) string {

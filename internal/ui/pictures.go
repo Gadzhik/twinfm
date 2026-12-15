@@ -215,19 +215,22 @@ func placeText(n geo.Near) string {
 	if n.Town.Region != "" && n.Town.Region != n.Town.Name {
 		t += ", " + n.Town.Region
 	}
-	t += ", " + n.Town.Country + " (" + kmText(n.Km) + ")"
+	t += ", " + n.Town.Country + " (" + kmText(n.Km, n.Dir) + ")"
 	if n.TooFar {
 		t = tr("far from towns; the nearest: ") + t
 	}
 	if n.City != nil {
-		t += "; " + tr("the nearest big city: ") + n.City.Name + " (" + kmText(n.CityKm) + ")"
+		t += "; " + tr("the nearest big city: ") + n.City.Name + " (" + kmText(n.CityKm, n.CityDir) + ")"
 	}
 	return t
 }
 
-func kmText(d float64) string {
+func kmText(d float64, dir string) string {
 	if d < 1 {
 		return tr("under 1 km")
+	}
+	if dir != "" {
+		return fmt.Sprintf(tr("%.0f km to the "+dir), d)
 	}
 	return fmt.Sprintf(tr("%.0f km"), d)
 }
