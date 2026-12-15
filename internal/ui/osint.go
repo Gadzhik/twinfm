@@ -1759,7 +1759,7 @@ func (v *osintView) keyFrames() {
 // shadow measured in the photo, when it was taken; and lists the
 // satellite images of the place near the date.
 func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
-	what := widget.NewLabel(tr("Sun and shadow: where the sun was at the photo's time and, from an object's height and its shadow's length measured in the photo (any units, the same for both), at what times that day it gave such a shadow. Satellite images: the Sentinel-2 pictures of the place within ten days of the date, with their clouds. Sky: the light (day, twilight, night), the season, sunrise and sunset, the moon's phase, place and lit side, the planets and the brightest stars, and, when the phone wrote which way the camera faced, where the sun and the moon were from it."))
+	what := widget.NewLabel(tr("Sun and shadow: where the sun was at the photo's time and, from an object's height and its shadow's length measured in the photo (any units, the same for both), at what times that day it gave such a shadow. Satellite images: the Sentinel-2 pictures of the place within ten days of the date, with their clouds. Sky: the light (day, twilight, night), the season, sunrise and sunset, the moon's phase, place and lit side, the planets and the brightest stars, and, when the phone wrote which way the camera faced, where the sun and the moon were from it. Address: what OpenStreetMap has at the position (sends the position to nominatim.openstreetmap.org, or the server named in the settings' address_service; \"off\" turns it off)."))
 	what.Wrapping = fyne.TextWrapWord
 	height, shadow := widget.NewEntry(), widget.NewEntry()
 	height.SetPlaceHolder(tr("height"))
@@ -1784,6 +1784,32 @@ func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
 		r := &osint.Report{Sections: []osint.Section{osint.SunSection(lat, lon, taken, camera, ratio)}}
 		v.setReport(withoutSection(v.text, osint.SunTitle) + sectionsOnly(r.Markdown()))
 	})
+	addr := widget.NewButtonWithIcon(tr("Address"), theme.HomeIcon(), func() {
+		if strings.Contains(v.text, "\n## "+osint.AddressTitle+"\n") {
+			return
+		}
+		base := v.a.cfg.AddressService
+		cache := ""
+		if d, err := os.UserCacheDir(); err == nil {
+			cache = filepath.Join(d, "twinfm", "nominatim")
+		}
+		ctx, path := v.logCtx(), v.path
+		v.status.SetText(tr("Asking OpenStreetMap for the address…"))
+		go func() {
+			r := &osint.Report{Sections: []osint.Section{osint.AddressSection(ctx, base, lat, lon, curLang, cache)}}
+			md := sectionsOnly(r.Markdown())
+			uiDo(func() {
+				if ctx.Err() != nil || v.path != path {
+					return
+				}
+				v.setReport(v.text + md)
+				v.status.SetText("")
+			})
+		}()
+	})
+	if v.a.cfg.AddressService == "off" {
+		addr.Disable()
+	}
 	sky := widget.NewButtonWithIcon(tr("Sky"), theme.VisibilityIcon(), func() {
 		r := &osint.Report{Sections: []osint.Section{osint.SkySection(lat, lon, taken, camera, facing)}}
 		v.setReport(withoutSection(v.text, osint.SkyTitle) + sectionsOnly(r.Markdown()))
@@ -1810,7 +1836,7 @@ func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
 			})
 		}()
 	})
-	inputs := container.NewHBox(widget.NewLabel(tr("Object:")), container.NewGridWrap(fyne.NewSize(90, height.MinSize().Height), height), widget.NewLabel(tr("shadow:")), container.NewGridWrap(fyne.NewSize(90, shadow.MinSize().Height), shadow), sun, sky, sat)
+	inputs := container.NewHBox(widget.NewLabel(tr("Object:")), container.NewGridWrap(fyne.NewSize(90, height.MinSize().Height), height), widget.NewLabel(tr("shadow:")), container.NewGridWrap(fyne.NewSize(90, shadow.MinSize().Height), shadow), sun, sky, sat, addr)
 	return container.NewVBox(what, inputs)
 }
 

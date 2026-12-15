@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- OSINT, a photo with GPS: "Address" asks a Nominatim server what OpenStreetMap has at the position (the address, the object, how far its point is), only on the button, at most once a second over all requests, with TwinFM named in the User-Agent and the answers cached on this computer, as Nominatim's policy asks; the data is credited (© OpenStreetMap contributors, ODbL). `"address_service"` in the settings file names another server or `"off"`
 - The place of a photo is named from GeoNames' cities500: 237,819 towns, villages and city districts of 500 people or more instead of 34,275 towns of 15,000 or more (Dagestan: 160 places instead of 11), so a photo from a village names the village, not the district town; kept compact in memory (12.8 MB) and looked up by a latitude band (1.3 ms). `internal/geo/gen/main.go` makes the list from GeoNames' dump files
 - OSINT, a photo with GPS and a time: "Sky" works out, without the internet, the light (day, golden hour, the three twilights, night), the season for the hemisphere, sunrise and sunset, the moon's phase, height and lit side, the planets to Saturn, the 58 brightest named stars (IAU Catalog of Star Names), Polaris and the Milky Way's centre; with the direction the phone wrote, where the sun and the moon were from the camera. Checked against NASA JPL Horizons: within 0.1°
 - OSINT, a photo with GPS: "What is here" opens OpenStreetMap's page of the objects and addresses at the position, in the browser
