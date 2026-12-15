@@ -62,24 +62,18 @@ type App struct {
 	center       *fyne.Container
 	bindings     map[string]string   // normalized key -> action id
 	maxSaved     []fyne.CanvasObject // center content while a document is maximized
-	qvTarget     *Panel              // panel showing the quick view, nil when off
-	asking       int                 // questions from running operations on screen (UI thread)
+	mainBox      *fyne.Container     // toolbar, center, command line and F-keys
+	toolbar      fyne.CanvasObject
+	bottomBar    *fyne.Container // the command line and the F-keys
+	reading      *readingLayer   // a viewer maximized: the bars float
+	qvTarget     *Panel          // panel showing the quick view, nil when off
+	asking       int             // questions from running operations on screen (UI thread)
 }
 
 type clipboard struct {
 	fs    vfs.FS
 	items []string // full paths
 	cut   bool
-}
-
-// forcedTheme wraps the default theme forcing a variant.
-type forcedTheme struct {
-	fyne.Theme
-	variant fyne.ThemeVariant
-}
-
-func (f forcedTheme) Color(n fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
-	return f.Theme.Color(n, f.variant)
 }
 
 // appID is TwinFM's id: its settings' place for Fyne, and on Windows the
@@ -210,9 +204,11 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 
 	a.term = a.newTermPane()
 	a.center = container.NewStack(a.split)
-	content := container.NewBorder(a.buildToolbar(), container.NewVBox(a.cmdLine, a.buildFKeyBar()), nil, nil, a.center)
+	a.toolbar = a.buildToolbar()
+	a.bottomBar = container.NewVBox(a.cmdLine, a.buildFKeyBar())
+	a.mainBox = container.NewBorder(a.toolbar, a.bottomBar, nil, nil, a.center)
 	a.dragLayer = container.NewWithoutLayout()
-	a.win.SetContent(container.NewStack(content, a.dragLayer))
+	a.win.SetContent(container.NewStack(a.mainBox, a.dragLayer))
 	a.win.SetOnDropped(a.dropFromOutside)
 	a.rebuildBindings()
 	a.win.SetMainMenu(a.buildMenu())
@@ -393,17 +389,6 @@ func (a *App) quit() {
 	a.fa.Quit()
 }
 
-func (a *App) applyTheme() {
-	switch a.cfg.Theme {
-	case "dark":
-		a.fa.Settings().SetTheme(forcedTheme{theme.DefaultTheme(), theme.VariantDark})
-	case "light":
-		a.fa.Settings().SetTheme(forcedTheme{theme.DefaultTheme(), theme.VariantLight})
-	default:
-		a.fa.Settings().SetTheme(theme.DefaultTheme())
-	}
-}
-
 func (a *App) toggleTheme() {
 	if a.cfg.Theme == "light" {
 		a.cfg.Theme = "dark"
@@ -411,10 +396,7 @@ func (a *App) toggleTheme() {
 		a.cfg.Theme = "light"
 	}
 	a.applyTheme()
-	for _, p := range a.panels {
-		p.activeBar.FillColor = theme.Color(theme.ColorNamePrimary)
-		p.list.refreshAll()
-	}
+	a.afterThemeChange()
 }
 
 func (a *App) toggleIcons() {

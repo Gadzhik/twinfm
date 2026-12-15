@@ -226,7 +226,9 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 	for _, b := range []*widget.Button{closeBtn, maxBtn} {
 		b.Importance = widget.LowImportance
 	}
-	header, title := docHeader(tr("Edit — ")+name, saveBtn, maxBtn, closeBtn)
+	zoom := a.newZoomable()
+	header, title := docHeader(tr("Edit — ")+name, append(zoom.buttons(), saveBtn, maxBtn, closeBtn)...)
+	edBox, previewBox := zoom.wrap(ed), zoom.wrap(preview.scroll)
 	setDirty := func() {
 		if ed.Text != saved {
 			title.SetText(tr("Edit — ") + name + " *")
@@ -297,7 +299,7 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 		body.Objects = nil
 		switch m {
 		case "edit":
-			body.Objects = []fyne.CanvasObject{ed}
+			body.Objects = []fyne.CanvasObject{edBox}
 			if pv.panel != nil && !pv.closed {
 				pv.forceClose()
 			}
@@ -306,10 +308,10 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 				pv.forceClose()
 			}
 			preview.SetText(ed.Text, true)
-			body.Objects = []fyne.CanvasObject{preview.scroll}
+			body.Objects = []fyne.CanvasObject{previewBox}
 		default: // split
-			body.Objects = []fyne.CanvasObject{ed}
-			pvHolder.Objects = []fyne.CanvasObject{preview.scroll}
+			body.Objects = []fyne.CanvasObject{edBox}
+			pvHolder.Objects = []fyne.CanvasObject{previewBox}
 			if w.panel != nil && (pv.closed || pv.panel == nil) {
 				pv.from = w.panel
 				w.panel.other().openDoc(pv)
@@ -432,7 +434,8 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 		message(a.win, tr("Markdown editor"), tr("Modes: Ctrl+1 edit · Ctrl+2 split (preview in the other panel) · Ctrl+3 read\n")+
 			tr("Ctrl+B bold · Ctrl+I italic · Ctrl+E code · Ctrl+K link · Ctrl+H heading (cycles #, ##, ###)\n")+
 			tr("Ctrl+Shift+8 bullets · Ctrl+Shift+7 numbers · Ctrl+Shift+X tasks · Ctrl+Shift+Q quote · Ctrl+Shift+K code block\n")+
-			tr("Ctrl+S save · Esc close · F11 maximize · Tab (in reading mode) switch panel\n\n")+
+			tr("Ctrl+S save · Esc close · F11 maximize · Tab (in reading mode) switch panel\n")+
+			tr("Ctrl+= / Ctrl+- text size, Ctrl+0 the usual size\n\n")+
 			tr("The preview follows the cursor. Relative links open other documents."), w.focus)
 	})
 	help.Importance = widget.LowImportance
@@ -447,6 +450,7 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 	} {
 		ed.on(w, k, fn)
 	}
+	zoom.keys(func(k string, fn func()) { ed.on(w, k, fn) })
 	ed.onEsc = w.Close
 	ed.onF11 = w.toggleMaximize
 	scrollKeys := func(ev *fyne.KeyEvent) bool {

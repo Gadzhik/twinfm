@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Clearer text: the interface's font is Noto Sans Medium (built in, SIL OFL), as Fyne draws text without hinting and its Noto Sans Regular's thin strokes fall between the screen's pixels and look blurred (measured at 160 % scaling). View → Text: font and size chooses Fyne's font or a .ttf/.otf file, and the size
+- Menus: an item's keys stand in a column at its right instead of "(Ctrl+X)" after its name; rounder menus, a hover that can be seen; one Quit instead of two
+- Editor and viewer: Ctrl+= / Ctrl+- / Ctrl+0 and A+ A− buttons change the text's size, kept for the next files
+- Reading mode: the viewer stretched over both panels (F11) hides the menu, toolbar, command line, F-keys, its header and status line; they float over the text while the mouse is at the top or bottom edge. Esc now leaves the stretched viewer before closing it
 - Photos: EXIF (date, GPS, camera, the place written in XMP) from HEIC, HEIF and AVIF (iPhones' photos), WebP and PNG, not only JPEG; checked against metadata-extractor's reading of real iPhone 8, 11 Pro, 11 Pro Max and Samsung HEIC files, an EXIF block at the file's end included. Their pictures (for the AI, converting) through libheif, ImageMagick or ffmpeg when one is installed. My data now finds positions in HEIC, AVIF and WebP photos too
 - Photos: the time in the file's name when the EXIF has none, with what it means, as checked on Wikimedia Commons against the EXIF of the same files: Android's `IMG_…` and Samsung's names are the local time taken (396 of 483 and 429 of 447 to 2 s), Pixel's `PXL_…` UTC (386 of 391), WhatsApp's and Signal's the time the app saved the file
 - Photos: GPS fields written with zeros and no N/S, E/W (a phone with its location off) are no longer a position at 0°, 0°

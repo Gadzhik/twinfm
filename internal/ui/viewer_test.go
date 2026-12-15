@@ -233,9 +233,14 @@ func TestDocsInPanels(t *testing.T) {
 		t.Fatal("Tab did not switch to the file list")
 	}
 	key(a, fyne.KeyTab)
-	key(a, fyne.KeyF11) // maximize over both panels
-	if a.center.Objects[0] != r.doc {
-		t.Fatal("F11 did not maximize")
+	key(a, fyne.KeyF11) // maximize over both panels: reading mode
+	if a.center.Objects[0] != r.doc || a.reading == nil {
+		t.Fatal("F11 did not maximize into reading mode")
+	}
+	readingMode(t, a, r.doc)
+	key(a, fyne.KeyEscape) // out of reading
+	if a.reading != nil || r.doc == nil || len(a.mainBox.Objects) != 3 || a.win.MainMenu() == nil {
+		t.Fatal("Esc did not leave reading mode, the viewer open")
 	}
 	key(a, fyne.KeyEscape)
 	if r.doc != nil || !r.normal.Visible() || a.center.Objects[0] != a.split || a.win.Canvas().Focused() != l.list {
@@ -479,5 +484,78 @@ func TestDocKeysAfterFocusLost(t *testing.T) {
 	}
 	if a.win.Canvas().Focused() != l.list {
 		t.Fatal("focus did not go back to the file list")
+	}
+}
+
+// readingMode: the window's bars and the viewer's header are hidden, and
+// float back while the mouse is at the top or the bottom edge; Ctrl+= and
+// Ctrl+- change the text's size, which is kept.
+func readingMode(t *testing.T, a *App, f *docFrame) {
+	t.Helper()
+	v := f.owner.(*viewer)
+	if len(a.mainBox.Objects) != 1 || a.win.MainMenu() != nil || v.header.Visible() && v.reading.top.Visible() {
+		t.Fatal("the bars are still there in reading mode")
+	}
+	c := a.win.Canvas()
+	sz := c.Size()
+	if v.reading.box.Size() != sz {
+		t.Fatalf("the reading layer is %v, the window %v: its edges are not the window's", v.reading.box.Size(), sz)
+	}
+	move := func(x, y float32) { uiDoWait(func() { test.MoveMouse(c, fyne.NewPos(x, y)) }) }
+	move(sz.Width/2, sz.Height/2)
+	if v.reading.top.Visible() || v.reading.bottom.Visible() {
+		t.Fatal("a bar is out with the mouse on the text")
+	}
+	move(sz.Width/2, 1)
+	if !v.reading.top.Visible() || v.reading.bottom.Visible() {
+		t.Fatal("the top bar did not come at the top edge")
+	}
+	move(sz.Width/2+5, 20) // on the bar: it stays
+	if !v.reading.top.Visible() {
+		t.Fatal("the top bar went while the mouse was on it")
+	}
+	move(sz.Width/2, sz.Height/2)
+	if v.reading.top.Visible() {
+		t.Fatal("the top bar stayed after the mouse left it")
+	}
+	move(sz.Width/2, sz.Height-1)
+	if !v.reading.bottom.Visible() {
+		t.Fatal("the bottom bar did not come at the bottom edge")
+	}
+	move(sz.Width/2, sz.Height/2)
+	if v.reading.bottom.Visible() {
+		t.Fatal("the bottom bar stayed")
+	}
+	// Ctrl+F: the find bar is in the top bar, which stays out
+	uiDoWait(func() {
+		f.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyF, Modifier: fyne.KeyModifierControl})
+	})
+	move(sz.Width/2, sz.Height/2+3)
+	if !v.reading.top.Visible() || !v.findBar.Visible() {
+		t.Fatal("the find bar is not seen in reading mode")
+	}
+	uiDoWait(v.hideFind)
+	if v.reading.top.Visible() {
+		t.Fatal("the top bar stayed after the find bar closed")
+	}
+	// the text's size
+	before := v.zoom.size
+	uiDoWait(func() {
+		f.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyEqual, Modifier: fyne.KeyModifierControl})
+	})
+	uiDoWait(func() {
+		f.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyEqual, Modifier: fyne.KeyModifierControl})
+	})
+	uiDoWait(func() {
+		f.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyMinus, Modifier: fyne.KeyModifierControl})
+	})
+	if v.zoom.size != before+1 || v.cv.textSize != before+1 || a.cfg.EditorTextSize != before+1 {
+		t.Fatalf("text size %v (code view %v, kept %v), want %v", v.zoom.size, v.cv.textSize, a.cfg.EditorTextSize, before+1)
+	}
+	uiDoWait(func() {
+		f.TypedShortcut(&desktop.CustomShortcut{KeyName: fyne.Key0, Modifier: fyne.KeyModifierControl})
+	})
+	if v.zoom.size != defaultTextSize {
+		t.Fatalf("Ctrl+0 gave %v", v.zoom.size)
 	}
 }

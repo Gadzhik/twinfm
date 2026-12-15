@@ -14,6 +14,8 @@ Contents: 1. The window · 2. Moving around · 3. Selecting files · 4. File ope
 - The **command line** under the panels runs commands in the active panel's folder.
 - The **function key bar** at the bottom: F2 Rename, F3 View, F4 Edit, F5 Copy, F6 Move, F7 New folder, F8 Delete, F9 Terminal, F10 Quit. You can click the keys too.
 - Viewers, editors and tools (services, processes and others) open **inside a panel**, not in separate windows. **Esc** closes them, **F11** stretches one over both panels.
+- **Reading mode**: the viewer (F3) stretched with F11 hides the menu, the toolbar, the command line, the F-keys and its own header, leaving the text alone; move the mouse to the top or the bottom edge and they float over the text until it leaves them (the top bar has a **Menu** button). **Esc** or **F11** leaves it. Editors keep their bars.
+- **Text size**: **Ctrl+=** / **Ctrl+-** (or **A+** / **A−**) in the editor and the viewer, **Ctrl+0** the usual size; it is kept for the next files. The interface's font and size: View → Text: font and size. The built-in font is Noto Sans Medium: Fyne's thinner Noto Sans Regular, drawn without hinting, looks blurred on many screens (it can still be chosen, or a .ttf/.otf file).
 
 ## 2. Moving around
 

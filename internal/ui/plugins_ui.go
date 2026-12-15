@@ -43,7 +43,7 @@ func (a *App) pluginsOff() map[string]bool {
 func (a *App) reloadPlugins() {
 	_ = a.plugins.Load(a.pluginsOff())
 	a.rebuildBindings()
-	a.win.SetMainMenu(a.buildMenu())
+	a.setMainMenu()
 	if a.pluginsView != nil {
 		a.pluginsView.rebuild()
 	}

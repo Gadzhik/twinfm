@@ -67,6 +67,9 @@ type Config struct {
 	AILocalReasoning string   `json:"ai_local_reasoning,omitempty"` // "" automatic, "on" with reasoning, "off" without
 	Language         string   `json:"language,omitempty"`           // "" = English, "ru", "system" = the system's
 	Theme            string   `json:"theme"`                        // "dark", "light", "" = system
+	UIFont           string   `json:"ui_font,omitempty"`            // "" = Noto Sans Medium (built in), "thin" = Fyne's Noto Sans Regular, else a .ttf/.otf file
+	TextSize         float32  `json:"text_size,omitempty"`          // the interface's text, 0 = 14
+	EditorTextSize   float32  `json:"editor_text_size,omitempty"`   // the built-in editor's and the viewer's text, 0 = TextSize
 	UseTrash         bool     `json:"use_trash"`
 	ConfirmDelete    bool     `json:"confirm_delete"`
 	WindowW          float32  `json:"window_w"`

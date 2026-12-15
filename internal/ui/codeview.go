@@ -209,6 +209,22 @@ func (cv *codeView) CreateRenderer() fyne.WidgetRenderer {
 	return widget.NewSimpleRenderer(cv.box)
 }
 
+// SetTextSize changes the text's size, keeping the place.
+func (cv *codeView) SetTextSize(s float32) {
+	if s == cv.textSize {
+		return
+	}
+	cv.textSize = s
+	sz := fyne.MeasureText("M", s, fyne.TextStyle{Monospace: true})
+	cv.charW, cv.lineH = sz.Width, sz.Height+2
+	if cv.numbers {
+		cv.gutter = float32(len(strconv.Itoa(max(1, len(cv.lines))))+1)*cv.charW + 6
+	}
+	cv.cols = -1 // wrap anew
+	cv.relayout(false)
+	cv.list.Refresh()
+}
+
 // SetLines replaces the content and resets search and scrolling.
 func (cv *codeView) SetLines(lines []codeLine) {
 	cv.lines = lines

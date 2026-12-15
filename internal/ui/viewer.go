@@ -27,6 +27,10 @@ import (
 type viewer struct {
 	a         *App
 	w         *docFrame
+	zoom      *zoomable
+	reading   *readingLayer     // maximized: the header floats
+	header    *fyne.Container   // title, modes, find: floats in reading mode
+	bodyBox   fyne.CanvasObject // the body at the zoom's text size
 	fs        vfs.FS
 	path      string
 	entry     vfs.Entry
@@ -180,10 +184,15 @@ func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, trunc
 		b.Importance = widget.LowImportance
 	}
 	v.body = container.NewStack()
+	v.zoom = a.newZoomable()
+	v.zoom.onSize(v.cv.SetTextSize)
+	v.zoom.keys(func(k string, fn func()) { v.w.shortcuts[normalizeKey(k)] = fn })
 	// two rows, so the header fits a half-screen tiled window
-	titleRow := container.NewBorder(nil, nil, nil, container.NewHBox(findBtn, editBtn, maxBtn, closeBtn), v.title)
+	titleRow := container.NewBorder(nil, nil, nil, container.NewHBox(append(v.zoom.buttons(), findBtn, editBtn, maxBtn, closeBtn)...), v.title)
 	modeRow := container.NewHBox(v.modeSel, v.wrapChk)
-	v.w.SetContent(container.NewBorder(container.NewVBox(titleRow, modeRow, v.findBar), v.status, nil, nil, v.body))
+	v.header = container.NewVBox(titleRow, modeRow, v.findBar)
+	v.bodyBox = v.zoom.wrap(v.body)
+	v.w.SetContent(container.NewBorder(v.header, v.status, nil, nil, v.bodyBox))
 
 	v.w.onKey = v.typedKey
 	v.w.onRune = v.typedRune
@@ -451,6 +460,9 @@ func (v *viewer) showFind() {
 		v.setMode("text")
 	}
 	v.findBar.Show()
+	if v.reading != nil {
+		v.reading.setPinned(true)
+	}
 	v.w.Canvas().Focus(v.find)
 	v.find.selectRange(0, len([]rune(v.find.Text)))
 	v.runFind()
@@ -461,6 +473,10 @@ func (v *viewer) hideFind() {
 		return
 	}
 	v.findBar.Hide()
+	if v.reading != nil {
+		v.reading.setPinned(false)
+		v.reading.hide(v.reading.top)
+	}
 	v.w.Unfocus()
 }
 
@@ -516,14 +532,26 @@ func (v *viewer) typedKey(ev *fyne.KeyEvent) {
 			return
 		}
 		switch ev.Name {
-		case fyne.KeyEscape, fyne.KeyF3, fyne.KeyF10:
+		case fyne.KeyEscape:
+			if v.w.FullScreen() {
+				v.w.SetFullScreen(false)
+				return
+			}
+			v.w.Close()
+		case fyne.KeyF3, fyne.KeyF10:
 			v.w.Close()
 		}
 		return
 	}
 	md := v.mode == "md"
 	switch ev.Name {
-	case fyne.KeyEscape, fyne.KeyF3, fyne.KeyF10:
+	case fyne.KeyEscape:
+		if v.w.FullScreen() {
+			v.w.SetFullScreen(false) // out of reading first
+			return
+		}
+		v.w.Close()
+	case fyne.KeyF3, fyne.KeyF10:
 		v.w.Close()
 	case fyne.KeyF4:
 		v.edit()

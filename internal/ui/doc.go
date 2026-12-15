@@ -177,8 +177,14 @@ func (f *docFrame) toggleMaximize() {
 		p.docBox.Refresh()
 		a.maxSaved = a.center.Objects
 		a.center.Objects = []fyne.CanvasObject{f}
+		if v, ok := f.owner.(*viewer); ok {
+			a.enterReading(f, v)
+		}
 	} else {
 		f.maximized = false
+		if v, ok := f.owner.(*viewer); ok {
+			a.leaveReading(v)
+		}
 		a.center.Objects = a.maxSaved
 		a.maxSaved = nil
 		if !f.closed {

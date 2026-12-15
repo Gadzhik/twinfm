@@ -135,7 +135,7 @@ func remove(list []string, x string) []string {
 
 func (a *App) applyKeyChanges() {
 	a.rebuildBindings()
-	a.win.SetMainMenu(a.buildMenu())
+	a.setMainMenu()
 	_ = a.cfg.Save()
 }
 
@@ -365,7 +365,7 @@ func (a *App) showUserCommands() {
 	commit := func() {
 		a.cfg.UserCommands = cmds
 		a.rebuildBindings()
-		a.win.SetMainMenu(a.buildMenu())
+		a.setMainMenu()
 		_ = a.cfg.Save()
 		list.Refresh()
 	}

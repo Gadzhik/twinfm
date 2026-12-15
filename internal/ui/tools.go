@@ -151,7 +151,8 @@ func (a *App) showEditor(f vfs.FS, p string, text string) {
 	for _, b := range []*widget.Button{closeBtn, maxBtn, saveBtn} {
 		b.Importance = widget.LowImportance
 	}
-	header, title := docHeader(tr("Edit — ")+vfs.Base(p), saveBtn, maxBtn, closeBtn)
+	zoom := a.newZoomable()
+	header, title := docHeader(tr("Edit — ")+vfs.Base(p), append(zoom.buttons(), saveBtn, maxBtn, closeBtn)...)
 	ed.OnChanged = func(s string) {
 		if s != saved {
 			title.SetText(tr("Edit — ") + vfs.Base(p) + " *")
@@ -160,10 +161,11 @@ func (a *App) showEditor(f vfs.FS, p string, text string) {
 		}
 	}
 	ed.on(w, "Ctrl+S", save)
+	zoom.keys(func(k string, fn func()) { ed.on(w, k, fn) })
 	ed.onEsc = w.Close
 	ed.onF11 = w.toggleMaximize
-	hint := widget.NewLabel(tr("Ctrl+S save · Esc close · F11 maximize"))
-	w.SetContent(container.NewBorder(header, container.NewBorder(nil, nil, nil, hint, status), nil, nil, ed))
+	hint := widget.NewLabel(tr("Ctrl+S save · Ctrl+= Ctrl+- text size · Esc close · F11 maximize"))
+	w.SetContent(container.NewBorder(header, container.NewBorder(nil, nil, nil, hint, status), nil, nil, zoom.wrap(ed)))
 	w.focusObj = ed
 	w.closeIntercept = func() {
 		if ed.Text == saved {

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"runtime"
 	"sort"
 	"strings"
 
@@ -137,6 +138,7 @@ func defaultActions() []Action {
 		{"hidden", "Show hidden files", "View", []string{"Ctrl+H"}, (*App).toggleHidden},
 		{"thumbs", "Thumbnails / list", "View", []string{"Ctrl+G"}, (*App).toggleThumbs},
 		{"theme", "Toggle dark / light theme", "View", nil, (*App).toggleTheme},
+		{"look", "Text: font and size…", "View", nil, (*App).showLook},
 		{"language", "Language…", "View", nil, (*App).showLanguage},
 		{"icons", "Toggle system / built-in icons", "View", nil, (*App).toggleIcons},
 		{"sort_name", "Sort by name", "View", []string{"Ctrl+F3"}, func(a *App) { a.activePanel().setSort(vfs.SortName) }},
@@ -363,11 +365,27 @@ func (a *App) canvasShortcut(s fyne.Shortcut) {
 func (a *App) menuItem(id string) *fyne.MenuItem {
 	act := actionByID(id)
 	label := act.Title
+	item := fyne.NewMenuItem(label, func() { a.runAction(id) })
 	if ks := a.keysFor(id); len(ks) > 0 {
-		label += "  (" + strings.Join(ks, " / ") + ")"
+		if runtime.GOOS == "darwin" {
+			// a native menu would take the keys as its own
+			item.Label += "  (" + strings.Join(ks, " / ") + ")"
+		} else {
+			item.Shortcut = menuKeys(strings.Join(ks, "  "))
+		}
 	}
-	return fyne.NewMenuItem(label, func() { a.runAction(id) })
+	item.IsQuit = id == "quit" // Fyne adds its own Quit to a menu without one
+	return item
 }
+
+// menuKeys shows an action's keys at the right of its menu item, dimmed,
+// in a column of their own. Fyne only draws a menu item's shortcut on
+// Linux and Windows (the keys stay TwinFM's own, as before).
+type menuKeys string
+
+func (k menuKeys) ShortcutName() string  { return string(k) }
+func (k menuKeys) Key() fyne.KeyName     { return fyne.KeyName(k) }
+func (k menuKeys) Mod() fyne.KeyModifier { return 0 }
 
 func (a *App) groupMenu(group, title string, extra ...*fyne.MenuItem) *fyne.Menu {
 	var items []*fyne.MenuItem
@@ -403,8 +421,16 @@ func (a *App) buildMenu() *fyne.MainMenu {
 		sub.ChildMenu = fyne.NewMenu("", ucItems...)
 		cmds.Items = append(cmds.Items, fyne.NewMenuItemSeparator(), sub)
 	}
+	files := a.groupMenu("Files", "Files")
+	// Quit last, under a line: Fyne adds a second one otherwise
+	for i, it := range files.Items {
+		if it.IsQuit {
+			files.Items = append(append(files.Items[:i:i], files.Items[i+1:]...), fyne.NewMenuItemSeparator(), it)
+			break
+		}
+	}
 	return fyne.NewMainMenu(
-		a.groupMenu("Files", "Files"),
+		files,
 		a.groupMenu("Select", "Select"),
 		cmds,
 		a.groupMenu("Tabs", "Tabs"),
