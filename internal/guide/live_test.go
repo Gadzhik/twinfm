@@ -197,3 +197,44 @@ func TestLiveBuild(t *testing.T) {
 	}
 	t.Logf("%s in %s: %d files, %d pieces to check, %d chapters skipped", res.Dir, time.Since(start).Round(time.Second), len(res.Files), res.Problems, res.Skipped)
 }
+
+// TestLiveClone clones real repositories with the system's git, as a guide
+// from a repository does: TWINFM_LIVE_CLONE=1, TWINFM_LIVE_REPO (default
+// github.com/octocat/Hello-World, a few bytes) and its …/tree/test branch.
+func TestLiveClone(t *testing.T) {
+	if os.Getenv("TWINFM_LIVE_CLONE") == "" {
+		t.Skip("TWINFM_LIVE_CLONE not set")
+	}
+	repo := os.Getenv("TWINFM_LIVE_REPO")
+	if repo == "" {
+		repo = "https://github.com/octocat/Hello-World"
+	}
+	addrs := []string{repo}
+	if os.Getenv("TWINFM_LIVE_REPO") == "" {
+		addrs = append(addrs, repo+"/tree/test")
+	}
+	for _, a := range addrs {
+		if !IsRepo(a) {
+			t.Fatalf("%s not taken for a repository", a)
+		}
+		dir := filepath.Join(t.TempDir(), "repo")
+		start := time.Now()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		err := Clone(ctx, a, dir)
+		cancel()
+		if err != nil {
+			t.Fatal(err)
+		}
+		items, err := CollectFolder(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".git", "shallow")); err != nil {
+			t.Errorf("%s: not a shallow clone: %v", a, err)
+		}
+		t.Logf("%s: %s, %d chapters", a, time.Since(start).Round(time.Millisecond), len(items))
+		for _, it := range items {
+			t.Logf("  %s (%s)", it.Title, it.Rel)
+		}
+	}
+}

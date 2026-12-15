@@ -159,6 +159,10 @@ func IsArticle(target string) bool {
 // docExt are the files taken as documentation of a folder.
 var docExt = map[string]bool{".md": true, ".markdown": true, ".mdx": true, ".rst": true, ".adoc": true, ".asciidoc": true, ".txt": true, ".pdf": true}
 
+// plainDoc are documents written without an extension (README, INSTALL…),
+// taken at the top of a folder and in its docs folders.
+var plainDoc = regexp.MustCompile(`(?i)^(readme|install|usage|guide|tutorial|faq|getting_started|quickstart)$`)
+
 // notDocs are files a guide hardly wants: they are listed, not ticked.
 var notDocs = regexp.MustCompile(`(?i)^(license|licence|copying|notice|authors|contributors|code_of_conduct|security|changelog|changes|history|news|pull_request_template|issue_template|codeowners|funding)(\.|$)`)
 
@@ -181,12 +185,16 @@ func docFiles(root string) []string {
 			}
 			return nil
 		}
+		rel, _ := filepath.Rel(root, p)
+		rel = filepath.ToSlash(rel)
+		if plainDoc.MatchString(name) && (!strings.Contains(rel, "/") || inDocsDir(rel)) {
+			out = append(out, rel) // README without an extension, as older projects have it
+			return nil
+		}
 		if !IsDocFile(name) {
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(name))
-		rel, _ := filepath.Rel(root, p)
-		rel = filepath.ToSlash(rel)
 		// plain text files only from a docs folder or the top
 		if ext == ".txt" && strings.Contains(rel, "/") && !inDocsDir(rel) {
 			return nil

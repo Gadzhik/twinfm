@@ -173,6 +173,26 @@ func TestCollectFolder(t *testing.T) {
 	}
 }
 
+// An older project's README has no extension (github.com/octocat/Hello-World):
+// it is the guide, not "no documentation files".
+func TestCollectPlainReadme(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		"README":       "Hello World!\n",
+		"docs/INSTALL": "Run make.\n",
+		"src/README":   "not the project's",
+		"Makefile":     "all:",
+		"readme.go":    "package x",
+	})
+	items, err := CollectFolder(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := order(items); got != "README docs/INSTALL" {
+		t.Errorf("got %s", got)
+	}
+}
+
 func TestNatLess(t *testing.T) {
 	if !natLess("ch2.md", "ch10.md") || natLess("ch10.md", "ch2.md") || !natLess("a", "b") {
 		t.Error("natural order")
