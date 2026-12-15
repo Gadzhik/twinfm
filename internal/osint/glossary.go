@@ -155,6 +155,7 @@ func init() {
 	explain("The user name of the program that last saved the file.", "last saved by")
 	explain("The company or the manager from the program's settings or the template.", "company", "manager")
 	explain("The template the document was made from; its path can show a user name or a company's server.", "template")
+	explain("When a program (a photo editor, a converter, the phone's own editing) last saved the picture: not when it was taken. Later than Taken means the picture was edited or re-saved.", "saved by a program")
 	explain("Dates kept by the program: they can show a document's history (an old file re-dated, or edited after the date it claims).", "created", "modified", "last printed", "metadata changed")
 	explain("How many times it was saved, and the total editing time the program counted.", "revision", "editing time, minutes", "editing time")
 	explain("The program that made the file and the one that wrote the PDF: they show the user's system and software.", "program", "program version", "program that made it", "program that wrote the pdf")

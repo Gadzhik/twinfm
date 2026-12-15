@@ -14,10 +14,14 @@ import (
 
 // Exif is what a camera or phone wrote into a JPEG.
 type Exif struct {
-	Make, Model    string
-	Taken          time.Time // DateTimeOriginal, else DateTime
-	Orientation    int       // 1 normal … 8; 0 when not given
-	Exposure       string    // "1/125 s"
+	Make, Model string
+	// Taken is when the photo was taken: DateTimeOriginal, else
+	// DateTimeDigitized. Changed is DateTime, when a program last saved
+	// the file (an editor, a converter): not the time it was taken, so
+	// never used in its place.
+	Taken, Changed time.Time
+	Orientation    int    // 1 normal … 8; 0 when not given
+	Exposure       string // "1/125 s"
 	FNumber        float64
 	ISO            int
 	FocalLength    float64 // mm
@@ -198,15 +202,15 @@ func parseTIFF(b []byte) (*Exif, error) {
 	if tg, ok := ifd0[0x8298]; ok {
 		e.Copyright = t.str(tg)
 	}
-	date := ""
+	date, changed := "", ""
 	if tg, ok := ifd0[0x0132]; ok {
-		date = t.str(tg)
+		changed = t.str(tg)
 	}
 	if tg, ok := ifd0[0x8769]; ok { // Exif sub-IFD
 		sub := t.ifd(t.int(tg))
-		if tg, ok := sub[0x9003]; ok {
-			if s := t.str(tg); s != "" {
-				date = s
+		for _, id := range []int{0x9003, 0x9004} { // original, digitized
+			if tg, ok := sub[id]; ok && date == "" {
+				date = strings.TrimSpace(t.str(tg))
 			}
 		}
 		if tg, ok := sub[0x829A]; ok {
@@ -247,12 +251,14 @@ func parseTIFF(b []byte) (*Exif, error) {
 			e.LensSerial = t.str(tg)
 		}
 	}
-	if date != "" {
-		// a camera without a set clock writes 0000:00:00 or its epoch: no date
-		if tm, err := time.ParseInLocation("2006:01:02 15:04:05", date, time.Local); err == nil && tm.Year() >= 1980 {
-			e.Taken = tm
+	// a camera without a set clock writes 0000:00:00 or its epoch: no date
+	exifTime := func(s string) time.Time {
+		if tm, err := time.ParseInLocation("2006:01:02 15:04:05", s, time.Local); err == nil && tm.Year() >= 1980 {
+			return tm
 		}
+		return time.Time{}
 	}
+	e.Taken, e.Changed = exifTime(date), exifTime(changed)
 	if tg, ok := ifd0[0x8825]; ok { // GPS
 		g := t.ifd(t.int(tg))
 		coord := func(ref, val int, neg string) (float64, bool) {
@@ -292,6 +298,9 @@ func (e *Exif) Lines() []string {
 	add("Lens", e.Lens)
 	if !e.Taken.IsZero() {
 		add("Taken", e.Taken.Format("2006-01-02 15:04:05"))
+	}
+	if !e.Changed.IsZero() && !e.Changed.Equal(e.Taken) {
+		add("Saved by a program", e.Changed.Format("2006-01-02 15:04:05"))
 	}
 	var shot []string
 	if e.Exposure != "" {

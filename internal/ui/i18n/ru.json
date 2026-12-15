@@ -1228,6 +1228,8 @@
  "Tab: ": "Вкладка: ",
  "Tabs": "Вкладки",
  "Taken": "Снято",
+ "Saved by a program": "Сохранено программой",
+ "When a program (a photo editor, a converter, the phone's own editing) last saved the picture: not when it was taken. Later than Taken means the picture was edited or re-saved.": "Когда программа (фоторедактор, конвертер, редактор в телефоне) в последний раз сохранила снимок; это не время съёмки. Если позже, чем «Снято», снимок редактировали или пересохраняли.",
  "Task": "Задача",
  "Tell me about %s: what it is, how to use it, what to look out for.": "Расскажи о %s: что это, как этим пользоваться, на что обратить внимание.",
  "Terminal": "Терминал",

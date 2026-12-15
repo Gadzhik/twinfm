@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- EXIF: a picture with only DateTime (when a program last saved it) was shown, sorted, renamed and put on the OSINT timeline as "Taken" on that date; Omarchy's ship-at-sea wallpaper, saved by Photoshop on 2023-08-04, was one. Taken is DateTimeOriginal (else DateTimeDigitized) only now; DateTime is shown as "Saved by a program", with its meaning under an OSINT report
 - Search by meaning: the index holds 5000 files, and they were taken in the folder's order, so 5000 photos (indexed by their names) left a document after them out, without a word. Files with text go in first now, files indexed by name fill what is left, and when something is left out the status line says so
 - Write a script: the file name is asked for in English words; Ministral 3 14B in Ollama named a Bash script `listar_archivos_grandes.sh` in two runs of three
 - Guide: Ollama and LM Studio on Linux (the service's variables, Vulkan, CUDA and ROCm packages, the AppImage and `lms`), libvirt's group and polkit for the system's virtual machines; the "Reasoning" setting in place of the old checkbox

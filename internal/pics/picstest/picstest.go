@@ -65,6 +65,7 @@ func dms(v float64) [][2]int {
 type Photo struct {
 	Make, Model string
 	Taken       time.Time
+	Saved       time.Time // DateTime, when a program saved it; zero: none
 	Lat, Lon    float64
 	GPS         bool
 }
@@ -83,8 +84,15 @@ func JPEG(img image.Image, p Photo) []byte {
 	if p.GPS {
 		es = append(es, long(0x8825, gpsOff))
 	}
+	if !p.Saved.IsZero() {
+		es = append(es, asc(0x0132, p.Saved.Format("2006:01:02 15:04:05")))
+	}
 	ifd0 := ifd(8, es)
-	exif := ifd(exifOff, []entry{asc(0x9003, p.Taken.Format("2006:01:02 15:04:05"))})
+	var sub []entry
+	if !p.Taken.IsZero() {
+		sub = append(sub, asc(0x9003, p.Taken.Format("2006:01:02 15:04:05")))
+	}
+	exif := ifd(exifOff, sub)
 	ns, ew := "N", "E"
 	if p.Lat < 0 {
 		ns = "S"
