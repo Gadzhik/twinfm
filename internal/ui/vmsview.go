@@ -75,7 +75,11 @@ func (a *App) showVMs() *vmView {
 		btn(aiName, theme.QuestionIcon(), v.askAI),
 		btn("", theme.ViewFullScreenIcon(), fr.toggleMaximize),
 		btn("", theme.CancelIcon(), fr.Close))
-	title.SetText(tr("Virtual machines and WSL"))
+	if runtime.GOOS == "windows" {
+		title.SetText(tr("Virtual machines and WSL"))
+	} else {
+		title.SetText(tr("Virtual machines"))
+	}
 	v.list = newDocList(fr, func() int { return len(v.items) },
 		func() fyne.CanvasObject {
 			dot := widget.NewLabel("●")
@@ -270,12 +274,16 @@ func (v *vmView) updateStatus() {
 	}
 	if len(v.all) == 0 && len(v.errs) == 0 {
 		if runtime.GOOS == "windows" {
-			s += "\n" + tr("No virtual machines found: Hyper-V, WSL and VirtualBox are looked for.")
+			s += "\n" + tr("No virtual machines found: Hyper-V, WSL, VirtualBox, Multipass, Vagrant and Podman machines are looked for.")
 		} else {
-			s += "\n" + tr("No virtual machines found: VirtualBox, libvirt, Incus and LXD are looked for.")
+			s += "\n" + tr("No virtual machines found: VirtualBox, libvirt (GNOME Boxes too), Incus, LXD, Multipass, Vagrant and Podman machines are looked for.")
 		}
 	}
-	v.status.SetText(v.note.prefix() + s + "\n" + trAI("type to filter   Enter: connect (WSL: shell in the terminal)   Ctrl+S: start / stop   Ctrl+P: save state   Ctrl+O: files   Ctrl+H: Hyper-V as administrator   Ctrl+I: ask Claude"))
+	keys := trAI("type to filter   Enter: connect (WSL: shell in the terminal)   Ctrl+S: start / stop   Ctrl+P: save state   Ctrl+O: files   Ctrl+H: Hyper-V as administrator   Ctrl+I: ask Claude")
+	if runtime.GOOS != "windows" {
+		keys = trAI("type to filter   Enter: connect (a shell in the terminal for Incus, LXD, Multipass, Vagrant, Podman)   Ctrl+S: start / stop   Ctrl+P: save state   Ctrl+O: files (Incus, LXD)   Ctrl+I: ask Claude")
+	}
+	v.status.SetText(v.note.prefix() + s + "\n" + keys)
 }
 
 func (v *vmView) do(verb string) {
@@ -378,6 +386,13 @@ func (v *vmView) connect() {
 		}
 		home, _ := os.UserHomeDir()
 		v.a.runInTerminal(home, vms.Bin(m.Kind)+" shell "+shellArg(m.Name))
+	case vms.Multipass, vms.Vagrant, vms.PodmanM:
+		if !m.Running() {
+			v.a.setStatusNote(fmt.Sprintf(tr("%s is not running: start it first (Ctrl+S)"), m.Name))
+			return
+		}
+		home, _ := os.UserHomeDir()
+		v.a.runInTerminal(home, vms.ShellCommand(m, shellArg))
 	case vms.Libvirt:
 		uri := m.URI
 		if uri == "" {

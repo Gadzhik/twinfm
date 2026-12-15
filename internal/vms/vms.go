@@ -1,6 +1,7 @@
 // Package vms lists virtual machines and WSL distributions and starts or
 // stops them: Hyper-V and WSL on Windows, VirtualBox where VBoxManage is,
-// libvirt (virsh) on Linux.
+// libvirt (virsh), Incus and LXD on Linux; Multipass, Vagrant and Podman's
+// machines where they are installed (more.go).
 package vms
 
 import (
@@ -115,6 +116,7 @@ func List(ctx context.Context) (list []VM, errs map[string]error) {
 			add(kind, vs, err)
 		}
 	}
+	listMore(ctx, add)
 	sort.SliceStable(list, func(i, j int) bool {
 		if list[i].Kind != list[j].Kind {
 			return list[i].Kind < list[j].Kind
@@ -150,6 +152,7 @@ func Looked() []string {
 		note(Incus, Bin(Incus), "`incus list` (stopped instances included)")
 		note(LXD, Bin(LXD), "`lxc list` (stopped instances included)")
 	}
+	lookedMore(note)
 	return out
 }
 
@@ -480,6 +483,9 @@ func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + 
 // ("poweroff": at once, like pulling the plug, for a guest that does not
 // shut down) or saves a machine. Hyper-V asks Windows for the administrator (UAC).
 func Do(ctx context.Context, v VM, verb string) error {
+	if err, ok := doMore(ctx, v, verb); ok {
+		return err
+	}
 	switch v.Kind {
 	case WSL:
 		switch verb {
@@ -564,4 +570,4 @@ func Do(ctx context.Context, v VM, verb string) error {
 }
 
 // CanSave tells whether the kind keeps the machine's state on "save".
-func CanSave(kind string) bool { return kind != WSL && !IsInstance(kind) }
+func CanSave(kind string) bool { return kind != WSL && kind != PodmanM && !IsInstance(kind) }
