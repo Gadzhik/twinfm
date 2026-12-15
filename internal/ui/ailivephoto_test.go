@@ -7,6 +7,7 @@ import (
 	_ "image/jpeg"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +21,10 @@ import (
 // TestLivePhoto asks a local model where and when photos were taken:
 // TWINFM_LIVE_LOCAL, TWINFM_LIVE_MODEL (one that sees pictures) and
 // TWINFM_LIVE_PHOTO=<a JPEG without personal data> (it gets the position
-// of Sochi written into it; a copy without one is asked about too).
+// of Sochi written into it; a copy without one is asked about too), and
+// TWINFM_LIVE_MISMATCH=<a JPEG that plainly is not Saint Petersburg in
+// January, such as a tropical beach>: it gets that position and date,
+// and the model must say they do not fit.
 func TestLivePhoto(t *testing.T) {
 	base, model, photo := os.Getenv("TWINFM_LIVE_LOCAL"), os.Getenv("TWINFM_LIVE_MODEL"), os.Getenv("TWINFM_LIVE_PHOTO")
 	if base == "" || model == "" || photo == "" {
@@ -38,9 +42,22 @@ func TestLivePhoto(t *testing.T) {
 	taken := time.Date(2025, 7, 14, 18, 5, 0, 0, time.Local)
 	put(t, filepath.Join(dir, "with-gps.jpg"), picstest.JPEG(img, picstest.Photo{Make: "Apple", Model: "iPhone 15", Taken: taken, Lat: 43.5855, Lon: 39.7231, GPS: true}))
 	put(t, filepath.Join(dir, "no-gps.jpg"), b)
+	names := []string{"with-gps.jpg", "no-gps.jpg"}
+	if m := os.Getenv("TWINFM_LIVE_MISMATCH"); m != "" {
+		mb, err := os.ReadFile(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mi, _, err := image.Decode(bytes.NewReader(mb))
+		if err != nil {
+			t.Fatal(err)
+		}
+		put(t, filepath.Join(dir, "mismatch.jpg"), picstest.JPEG(mi, picstest.Photo{Make: "Apple", Model: "iPhone 15", Taken: time.Date(2025, 1, 20, 13, 0, 0, 0, time.Local), Lat: 59.9386, Lon: 30.3141, GPS: true}))
+		names = append(names, "mismatch.jpg")
+	}
 	c := ai.NewLocal(ai.LocalConfig{URL: base, Model: model, Context: 16384})
 	local := vfs.NewLocal()
-	for _, n := range []string{"with-gps.jpg", "no-gps.jpg"} {
+	for _, n := range names {
 		p := vfs.FromOS(filepath.Join(dir, n))
 		e, _ := local.Stat(p)
 		text, _, images, err := askMaterial(context.Background(), local, []ops.Item{{Path: p, Entry: e}})
@@ -57,6 +74,9 @@ func TestLivePhoto(t *testing.T) {
 		}
 		if n == "with-gps.jpg" && (!strings.Contains(got, "Сочи") && !strings.Contains(got, "Sochi") || !strings.Contains(got, "2025")) {
 			t.Error("the place or the date from the file is missing")
+		}
+		if n == "mismatch.jpg" && !regexp.MustCompile(`(?i)не (совпада|соответств|похож|сход|вяж)|противореч|расхо[дж]|не может быть|doesn.t (fit|match)|не согласу`).MatchString(got) {
+			t.Error("the model did not say that the picture does not fit the place and the date")
 		}
 	}
 }
