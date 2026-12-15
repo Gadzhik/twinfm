@@ -251,11 +251,18 @@ func photoBrief(f vfs.FS, p string) string {
 		return ""
 	}
 	defer r.Close()
-	e, err := pics.ReadExif(io.LimitReader(r, 4<<20))
+	e, err := pics.ReadExif(io.LimitReader(r, 64<<20)) // a HEIC may keep its EXIF at its end; a JPEG is read only up to its picture
 	if err != nil {
-		return ""
+		e = nil
 	}
 	var parts []string
+	if n, ok := pics.TimeInName(vfs.Base(p)); ok && n.Differs(e) && (e == nil || e.Taken.IsZero()) {
+		// a date the description may ask for, said for what it is
+		parts = append(parts, "no date in EXIF; the file's name holds "+n.String()+" ("+n.Note+")")
+	}
+	if e == nil {
+		return strings.Join(parts, "; ")
+	}
 	if !e.Taken.IsZero() {
 		parts = append(parts, "taken "+e.Taken.Format("2006-01-02 15:04"))
 	}

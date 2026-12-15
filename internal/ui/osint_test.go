@@ -8,6 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/jpeg"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
@@ -29,6 +32,7 @@ import (
 	"twinfm/internal/config"
 	"twinfm/internal/osint"
 	"twinfm/internal/pics/picstest"
+	"twinfm/internal/vfs"
 )
 
 func osintOf(a *App) *osintView {
@@ -1189,4 +1193,29 @@ func TestOSINTPlace(t *testing.T) {
 		}
 		v.frame.Close()
 	})
+}
+
+// A photo without EXIF says the time its name holds, and what that time
+// is (the names are real ones from Wikimedia Commons; the pictures have
+// no metadata at all, as from a messenger).
+func TestPhotoNameTime(t *testing.T) {
+	dir := t.TempDir()
+	var plain bytes.Buffer
+	jpeg.Encode(&plain, image.NewGray(image.Rect(0, 0, 8, 8)), nil)
+	f := vfs.NewLocal()
+	for name, want := range map[string]string{
+		"IMG-20190102-WA0006.jpg":    "- Time in the file's name: 2019-01-02 (the day WhatsApp saved the file, not when the photo was taken)",
+		"PXL_20220104_182650882.jpg": "- Time in the file's name: 2022-01-04 18:26:50 UTC (UTC: a Pixel camera names photos by UTC)",
+		"IMG_20170609_161849.jpg":    "- Time in the file's name: 2017-06-09 16:18:49 (local time, as phone cameras name photos; not proof",
+		"IMG_1234.jpg":               "",
+	} {
+		put(t, filepath.Join(dir, name), plain.Bytes())
+		md, _ := photoReport(f, vfs.FromOS(filepath.Join(dir, name)))
+		if (want == "" && strings.Contains(md, "file's name")) || !strings.Contains(md, want) {
+			t.Errorf("%s:\n%s", name, md)
+		}
+		if brief := photoBrief(f, vfs.FromOS(filepath.Join(dir, name))); (want == "") != (brief == "") {
+			t.Errorf("%s: brief %q", name, brief)
+		}
+	}
 }

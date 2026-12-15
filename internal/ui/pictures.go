@@ -45,6 +45,13 @@ func (v *viewer) showExif() {
 			msg = strings.Join(ls, "\n")
 		}
 	}
+	var ex *pics.Exif
+	if err == nil {
+		ex = e
+	}
+	if l := nameTimeLine(vfs.Base(v.path), ex, true); l != "" {
+		msg += "\n" + l
+	}
 	message(v.a.win, "EXIF — "+vfs.Base(v.path), msg, nil)
 }
 

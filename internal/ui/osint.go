@@ -841,7 +841,7 @@ func photoReport(f vfs.FS, p string) (string, *pics.Exif) {
 	fmt.Fprintf(&b, "# %s (photo)\n\n", vfs.Base(p))
 	var exif *pics.Exif
 	if r, err := f.Open(p); err == nil {
-		e, err := pics.ReadExif(io.LimitReader(r, 4<<20))
+		e, err := pics.ReadExif(io.LimitReader(r, 64<<20)) // a HEIC may keep its EXIF at its end; a JPEG is read only up to its picture
 		r.Close()
 		if err == nil {
 			exif = e
@@ -849,6 +849,9 @@ func photoReport(f vfs.FS, p string) (string, *pics.Exif) {
 	}
 	if exif == nil {
 		b.WriteString("- " + tr("No EXIF data: no date, camera or position in the file (often removed by messengers and social networks). The place can only be guessed from the picture: ask the AI, or search for the picture by image.") + "\n")
+		if l := nameTimeLine(vfs.Base(p), nil, false); l != "" {
+			b.WriteString("- " + l + "\n")
+		}
 		return b.String(), nil
 	}
 	for _, l := range exif.Lines() {
@@ -869,7 +872,27 @@ func photoReport(f vfs.FS, p string) (string, *pics.Exif) {
 	} else {
 		b.WriteString("- " + tr("No GPS position in the file.") + "\n")
 	}
+	if l := nameTimeLine(vfs.Base(p), exif, false); l != "" {
+		b.WriteString("- " + l + "\n")
+	}
 	return b.String(), exif
+}
+
+// nameTimeLine is the date and time in a picture's file name, when its
+// EXIF has none or another (pics.TimeInName says what such names mean):
+// "Time in the file's name: 2025-12-02 06:50:23 (local time, as phone
+// cameras name photos; …)"; "" when there is none worth saying. ui
+// translates it for the user; the model gets it in English.
+func nameTimeLine(name string, e *pics.Exif, ui bool) string {
+	n, ok := pics.TimeInName(name)
+	if !ok || !n.Differs(e) {
+		return ""
+	}
+	label, note := "Time in the file's name", n.Note
+	if ui {
+		label, note = tr(label), tr(note)
+	}
+	return label + ": " + n.String() + " (" + note + ")"
 }
 
 // osintMaterial is what the model gets: the report, the tools, and
@@ -1892,6 +1915,8 @@ func (v *osintView) moonRow(sp *osint.Spot) fyne.CanvasObject {
 		y = sp.At.Year()
 	} else if v.exif != nil && !v.exif.Taken.IsZero() {
 		y = v.exif.Taken.Year()
+	} else if n, ok := pics.TimeInName(vfs.Base(v.path)); ok && v.kind == osint.KindPhoto {
+		y = n.At.Year()
 	}
 	year.SetText(strconv.Itoa(y))
 	find := widget.NewButtonWithIcon(tr("When?"), theme.SearchIcon(), func() {

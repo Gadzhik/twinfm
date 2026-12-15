@@ -36,7 +36,8 @@ type Result struct {
 }
 
 // Exts are the extensions Convert reads.
-var Exts = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".gif": true, ".bmp": true, ".webp": true}
+var Exts = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".gif": true, ".bmp": true, ".webp": true,
+	".heic": true, ".heif": true, ".avif": true} // with a program installed: see HEIFDecoder
 
 // IsPicture tells whether Convert reads name.
 func IsPicture(name string) bool { return Exts[strings.ToLower(path.Ext(name))] }
@@ -49,13 +50,18 @@ func Convert(r io.Reader, o Options) (*Result, error) {
 		return nil, err
 	}
 	img, format, err := image.Decode(bytes.NewReader(raw))
+	heif := false
+	if err != nil && IsHEIF(raw) {
+		img, err = decodeHEIF(raw)
+		format, heif = "jpg", true // written back as JPEG: Go has no HEIC encoder
+	}
 	if err != nil {
 		return nil, err
 	}
 	if format == "jpeg" {
 		format = "jpg"
 	}
-	if o.AutoOrient {
+	if o.AutoOrient && !heif { // the decoder has turned it already
 		if e, err := ReadExif(bytes.NewReader(raw)); err == nil && e.Orientation > 1 {
 			img = Orient(img, e.Orientation)
 		}

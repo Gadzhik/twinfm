@@ -199,7 +199,7 @@ func (v *myDataView) scanPhotos() {
 					}
 					continue
 				}
-				if !strings.HasSuffix(n, ".jpg") && !strings.HasSuffix(n, ".jpeg") {
+				if !myDataPhoto(n) {
 					continue
 				}
 				seen++
@@ -210,7 +210,7 @@ func (v *myDataView) scanPhotos() {
 				if err != nil {
 					continue
 				}
-				ex, err := pics.ReadExif(rc)
+				ex, err := pics.ReadExif(io.LimitReader(rc, 64<<20))
 				rc.Close()
 				if err == nil {
 					if w := ex.Private(); len(w) > 0 {
@@ -390,4 +390,15 @@ func cleanDocTo(fsys vfs.FS, src, dst string) error {
 		return err
 	}
 	return w.Close()
+}
+
+// myDataPhoto tells the photos a phone keeps its position in: JPEG, and
+// HEIC (iPhones since iOS 11), HEIF, AVIF, WebP.
+func myDataPhoto(lowerName string) bool {
+	for _, x := range []string{".jpg", ".jpeg", ".heic", ".heif", ".avif", ".webp"} {
+		if strings.HasSuffix(lowerName, x) {
+			return true
+		}
+	}
+	return false
 }

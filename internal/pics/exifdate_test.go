@@ -81,3 +81,13 @@ func TestMoreGPS(t *testing.T) {
 		t.Errorf("offset %q", e.Offset)
 	}
 }
+
+// A phone with its location off may write the GPS fields with zeros and
+// empty references (the Samsung SM-G975F HEIC "Issue 487.heic" of
+// drewnoakes/metadata-extractor-images did): no position at 0°, 0°.
+func TestGPSWithoutReferences(t *testing.T) {
+	e, err := pics.ReadExif(bytes.NewReader(picstest.JPEG(nil, picstest.Photo{Make: "samsung", Model: "SM-G975F", GPS: true, NoRef: true})))
+	if err != nil || e.HasGPS {
+		t.Errorf("%v %+v", err, e)
+	}
+}

@@ -78,6 +78,9 @@ type Photo struct {
 	GPSError  float64
 	GPSTime   time.Time
 	Offset    string // OffsetTimeOriginal, "+03:00"
+	// NoRef writes the GPS position with empty references, as a phone
+	// with its location off may (zeros, no N/S, E/W)
+	NoRef bool
 }
 
 // JPEG adds p's EXIF to a JPEG of img (a grey picture when nil).
@@ -112,6 +115,9 @@ func JPEG(img image.Image, p Photo) []byte {
 	}
 	if p.Lon < 0 {
 		ew = "W"
+	}
+	if p.NoRef {
+		ns, ew = "", ""
 	}
 	ges := []entry{asc(1, ns), rats(2, dms(p.Lat)...), asc(3, ew), rats(4, dms(p.Lon)...)}
 	if p.Altitude != nil {

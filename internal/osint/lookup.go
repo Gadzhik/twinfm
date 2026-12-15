@@ -447,7 +447,7 @@ func crtSection(ctx context.Context, d string) Section {
 // internetDB is Shodan's free summary of an address: open ports, known
 // vulnerabilities, names, what runs there.
 func internetDB(ctx context.Context, ip string) Section {
-	s := Section{Title: "Open ports and vulnerabilities", Source: "Shodan InternetDB (as last scanned, may be old)"}
+	s := Section{Title: PortsTitle, Source: "Shodan InternetDB (as last scanned, may be old)"}
 	var r struct {
 		Ports     []int    `json:"ports"`
 		Hostnames []string `json:"hostnames"`
@@ -485,3 +485,6 @@ func internetDB(ctx context.Context, ip string) Section {
 	add("known vulnerabilities", r.Vulns)
 	return s
 }
+
+// PortsTitle heads InternetDB's section.
+const PortsTitle = "Open ports and vulnerabilities"

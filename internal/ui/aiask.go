@@ -461,11 +461,17 @@ func photoFacts(f vfs.FS, p string) (facts string, gps bool) {
 		return "", false
 	}
 	defer r.Close()
-	e, err := pics.ReadExif(io.LimitReader(r, 4<<20))
+	e, err := pics.ReadExif(io.LimitReader(r, 64<<20)) // a HEIC may keep its EXIF at its end; a JPEG is read only up to its picture
 	if err != nil {
+		if l := nameTimeLine(vfs.Base(p), nil, false); l != "" {
+			return l + "\n", false
+		}
 		return "", false
 	}
 	ls := e.Lines()
+	if l := nameTimeLine(vfs.Base(p), e, false); l != "" {
+		ls = append(ls, l)
+	}
 	if e.HasGPS {
 		if n, ok := geo.Nearest(e.Lat, e.Lon); ok {
 			ls = append(ls, "Place (nearest town): "+n.String())

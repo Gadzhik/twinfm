@@ -107,3 +107,20 @@ func TestMoonDates(t *testing.T) {
 		t.Errorf("%v", sec.Lines)
 	}
 }
+
+// "Software" in a photo is the program that wrote it; under the open
+// ports it is what runs there.
+func TestGlossarySoftware(t *testing.T) {
+	photo := Glossary("# a.jpg (photo)\n\n- Software: HDR+ 1.0\n")
+	ports := Glossary("# 192.0.2.1 (ip)\n\n## " + PortsTitle + "\n\n- software: cpe:/a:nginx:nginx\n")
+	if len(photo) != 1 || !strings.Contains(photo[0].Meaning, "camera's or phone's firmware") {
+		t.Errorf("photo: %+v", photo)
+	}
+	found := false
+	for _, g := range ports {
+		found = found || strings.Contains(g.Meaning, "CPE names")
+	}
+	if !found {
+		t.Errorf("ports: %+v", ports)
+	}
+}

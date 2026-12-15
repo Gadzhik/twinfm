@@ -95,7 +95,7 @@ func init() {
 	// Shodan
 	explain("Ports that answered Shodan's scan: 22 SSH, 25 mail, 53 DNS, 80 HTTP, 443 HTTPS, 3389 Windows remote desktop, and so on.", "open ports")
 	explain("Host names Shodan saw for the address (from certificates and DNS).", "names")
-	explain("Software identified on the ports, as CPE names (cpe:/a:maker:product:version).", "software")
+	explain("Software identified on the ports, as CPE names (cpe:/a:maker:product:version).", "software on the ports")
 	explain("Shodan's labels for the host: cloud, cdn, vpn, self-signed, honeypot and the like.", "tags")
 	explain("Known vulnerabilities (CVE numbers) of the software versions seen. Shodan infers them from the version: they are possible, not proven.", "known vulnerabilities", "vulns")
 
@@ -155,6 +155,8 @@ func init() {
 	explain("A place and a time typed by hand, for a photo without them in its EXIF (from a messenger, a screenshot): the sun, the sky, satellite images and the address work from them as from a photo's GPS. A place by name is looked up in the list built into TwinFM, in English, the biggest of that name first.", "the place and the time")
 	explain("Other places with the same name in the list; the biggest was taken. Type the country's code after a comma (Paris, US) or the coordinates for another.", "other places of that name")
 	explain("The days of the year when the moon was in that phase at some hour, counted in the place's zone (UTC without a place). The phase is the same all over the Earth at one moment; a full or a new moon spans 3-5 days here, as the moon looks nearly the same then.", "when the moon was like that")
+	explain("A date and time in the file's name, for a photo whose EXIF has none or another. Who named the file decides what it means; checked on Wikimedia Commons against the EXIF of the same files: phone cameras' IMG_20170609_161849 names were the local time taken (396 of 483 to 2 s, 47 more within 10 minutes), Samsung's 20200304_170158 too (429 of 447), Pixel's PXL_ names UTC (386 of 391); WhatsApp's IMG-20190102-WA0006 and Signal's names say when the app saved the file. A name can be changed by anyone: not proof.", "time in the file's name")
+	explain("The program that wrote the file: in a photo the camera's or phone's firmware, or the editor that last saved it (Photoshop, GIMP, a phone's editing: then the picture was changed after it was taken); in a video the phone's system version.", "software")
 	// documents
 	explain("The author the program wrote in: its user's name when the file was created.", "author")
 	explain("The user name of the program that last saved the file.", "last saved by")
@@ -204,10 +206,12 @@ func Glossary(md string) []Term {
 		}
 		return true
 	}
+	section := ""
 	for _, l := range strings.Split(md, "\n") {
 		switch {
 		case strings.HasPrefix(l, "## "):
 			t := strings.TrimPrefix(l, "## ")
+			section = t
 			if strings.HasPrefix(t, HostingPrefix) {
 				t = HostingTitle
 			} else if strings.HasPrefix(t, "Registration of ") {
@@ -221,6 +225,9 @@ func Glossary(md string) []Term {
 				continue
 			}
 			label, _, ok := strings.Cut(t, ": ")
+			if ok && strings.EqualFold(label, "software") && section == PortsTitle {
+				label = "software on the ports" // a photo's or a video's "Software" is the program that wrote it
+			}
 			if !ok || len(label) > 60 {
 				if f := strings.Fields(t); len(f) > 0 && (f[0] == "registered" || f[0] == "signed") {
 					try(strings.Join(f[:min(2, len(f))], " "))

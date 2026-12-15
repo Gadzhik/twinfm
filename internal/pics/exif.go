@@ -1,8 +1,9 @@
 // Package pics converts pictures (size, format, rotation) and reads the
-// EXIF data of JPEG files.
+// EXIF data of JPEG, HEIC/HEIF/AVIF, WebP and PNG files.
 package pics
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -155,10 +156,18 @@ var ErrNoExif = errors.New("no EXIF data")
 
 // ReadExif reads the EXIF block of a JPEG.
 func ReadExif(r io.Reader) (*Exif, error) {
-	br := &byteReader{r: r}
-	if b, err := br.n(2); err != nil || b[0] != 0xFF || b[1] != 0xD8 {
-		return nil, ErrNoExif
+	head := make([]byte, 12)
+	n, _ := io.ReadFull(r, head)
+	head = head[:n]
+	if n < 2 || head[0] != 0xFF || head[1] != 0xD8 {
+		// WebP, PNG, HEIC: their metadata may be anywhere, so all is read
+		rest, err := io.ReadAll(r)
+		if err != nil {
+			return nil, err
+		}
+		return otherExif(append(head, rest...))
 	}
+	br := &byteReader{r: io.MultiReader(bytes.NewReader(head[2:]), r)}
 	// EXIF, XMP and IPTC all come before the image data, in any order
 	var e *Exif
 	var xmp, iptc Written
@@ -191,6 +200,11 @@ func ReadExif(r io.Reader) (*Exif, error) {
 			iptc = iptcPlace(seg)
 		}
 	}
+	return finish(e, xmp, iptc)
+}
+
+// finish puts the place written in XMP and IPTC into what EXIF said.
+func finish(e *Exif, xmp, iptc Written) (*Exif, error) {
 	w := &Written{}
 	w.fill(xmp)
 	w.fill(iptc)
@@ -417,20 +431,27 @@ func parseTIFF(b []byte) (*Exif, error) {
 	e.Taken, e.Changed = exifTime(date), exifTime(changed)
 	if tg, ok := ifd0[0x8825]; ok { // GPS
 		g := t.ifd(t.int(tg))
-		coord := func(ref, val int, neg string) (float64, bool) {
+		// a phone with its location off may write the GPS fields with
+		// zeros and empty references (a Samsung SM-G975F did): no fix, not
+		// a position at 0°, 0°
+		coord := func(ref, val int, pos, neg string) (float64, bool) {
 			r, ok1 := g[ref]
 			v, ok2 := g[val]
 			if !ok1 || !ok2 || v.count < 3 {
 				return 0, false
 			}
+			s := strings.ToUpper(strings.TrimSpace(t.str(r)))
+			if s != pos && s != neg {
+				return 0, false
+			}
 			x := t.ratf(v, 0) + t.ratf(v, 1)/60 + t.ratf(v, 2)/3600
-			if t.str(r) == neg {
+			if s == neg {
 				x = -x
 			}
 			return x, true
 		}
-		lat, ok1 := coord(1, 2, "S")
-		lon, ok2 := coord(3, 4, "W")
+		lat, ok1 := coord(1, 2, "N", "S")
+		lon, ok2 := coord(3, 4, "E", "W")
 		if ok1 && ok2 {
 			e.Lat, e.Lon, e.HasGPS = lat, lon, true
 		}
