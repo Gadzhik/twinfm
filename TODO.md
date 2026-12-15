@@ -6,6 +6,7 @@ moving it to "In progress" with your machine's name in a commit, so the
 other side sees it after `git pull`.
 
 ## In progress
+- [ ] Line spacing (later, asked 2026-12-15): the lines of a document read in the viewer (Markdown reading mode most of all) and the editor stand too close; +/- line spacing next to the text size (Ctrl+= / Ctrl+-), kept like it. Fyne's RichText and Entry have no line spacing of their own: the Markdown view would need its paragraphs laid out with a gap, the code view its row height (`codeView.lineH`), the editor a theme size it reads, or its own text widget
 
 
 ## Checked on Windows, round 2 (kraens, 2026-12-11)
