@@ -163,6 +163,9 @@ func Nearest(lat, lon float64) (Near, bool) {
 		look(places)
 	}
 	n.Town = town.place()
+	if p, km, ok := nearestDetail(lat, lon); ok && km < best {
+		n.Town, best = p, km // a nearer place from a downloaded list
+	}
 	if city != nil {
 		c := city.place()
 		n.City = &c

@@ -110,6 +110,7 @@ func Run() {
 	fa := app.NewWithID(appID)
 	fa.SetIcon(assets.Icon)
 	go registerAppID()
+	setPlacesDir()
 	a := newApp(fa, config.Load())
 	a.win.Show()
 	a.panels[0].focus()

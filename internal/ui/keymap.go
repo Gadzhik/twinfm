@@ -114,6 +114,7 @@ func defaultActions() []Action {
 		{"osint", "OSINT: what open sources say about a photo, a domain, an IP, a phone number or a user name…", "AI", []string{"Alt+Shift+N"}, (*App).showOSINT},
 		{"mydata", "My data: a password in the leaks, photos that give away the place, removing your number…", "AI", []string{"Alt+Shift+Y"}, (*App).showMyData},
 		{"ai_settings", "AI settings (Claude or a local model)…", "AI", nil, func(a *App) { a.showAISettings(nil, nil) }},
+		{"places", "Places for photos: a detailed list of villages for a country or the world…", "AI", nil, (*App).showPlaces},
 		{"ai_switch", "Switch the AI: Claude or the local model", "AI", []string{"Alt+Shift+A"}, (*App).toggleAIProvider},
 		{"ai_reasoning", "Reasoning of the local model: automatic, with, without", "AI", []string{"Alt+Shift+T"}, (*App).cycleReasoning},
 		// plugins
