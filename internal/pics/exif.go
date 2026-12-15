@@ -42,6 +42,8 @@ type Exif struct {
 	GPSTime     time.Time
 	Speed       float64
 	SpeedUnit   string
+	// Place is a place written by name in XMP or IPTC; nil when none.
+	Place *Written
 	// Offset is the time zone the camera wrote for Taken ("+03:00"):
 	// OffsetTimeOriginal, or OffsetTimeDigitized for that date
 	Offset         string
@@ -137,6 +139,9 @@ func (e *Exif) Private() []string {
 	if e.HasGPS {
 		ls = append(ls, fmt.Sprintf("place (GPS): %.5f, %.5f", e.Lat, e.Lon))
 	}
+	if !e.Place.Empty() {
+		ls = append(ls, "place (written): "+e.Place.String())
+	}
 	for _, kv := range [][2]string{{"camera serial number", e.Serial}, {"lens serial number", e.LensSerial}, {"camera owner", e.Owner}, {"author", e.Artist}, {"copyright", e.Copyright}} {
 		if kv[1] != "" {
 			ls = append(ls, kv[0]+": "+kv[1])
@@ -154,30 +159,59 @@ func ReadExif(r io.Reader) (*Exif, error) {
 	if b, err := br.n(2); err != nil || b[0] != 0xFF || b[1] != 0xD8 {
 		return nil, ErrNoExif
 	}
+	// EXIF, XMP and IPTC all come before the image data, in any order
+	var e *Exif
+	var xmp, iptc Written
+	const xmpHead = "http://ns.adobe.com/xap/1.0/\x00"
 	for {
 		m, err := br.n(2)
-		if err != nil || m[0] != 0xFF {
-			return nil, ErrNoExif
-		}
-		if m[1] == 0xDA || m[1] == 0xD9 { // image data: no EXIF before it
-			return nil, ErrNoExif
+		if err != nil || m[0] != 0xFF || m[1] == 0xDA || m[1] == 0xD9 { // image data: no more
+			break
 		}
 		lb, err := br.n(2)
 		if err != nil {
-			return nil, ErrNoExif
+			break
 		}
 		n := int(binary.BigEndian.Uint16(lb)) - 2
 		if n < 0 {
-			return nil, ErrNoExif
+			break
 		}
 		seg, err := br.n(n)
 		if err != nil {
-			return nil, ErrNoExif
+			break
 		}
-		if m[1] == 0xE1 && len(seg) > 6 && string(seg[:6]) == "Exif\x00\x00" {
-			return parseTIFF(seg[6:])
+		switch {
+		case m[1] == 0xE1 && e == nil && len(seg) > 6 && string(seg[:6]) == "Exif\x00\x00":
+			if x, err := parseTIFF(seg[6:]); err == nil {
+				e = x
+			}
+		case m[1] == 0xE1 && len(seg) > len(xmpHead) && string(seg[:len(xmpHead)]) == xmpHead:
+			xmp = xmpPlace(string(seg[len(xmpHead):]))
+		case m[1] == 0xED:
+			iptc = iptcPlace(seg)
 		}
 	}
+	w := &Written{}
+	w.fill(xmp)
+	w.fill(iptc)
+	var src []string
+	if !xmp.Empty() {
+		src = append(src, "XMP")
+	}
+	if !iptc.Empty() {
+		src = append(src, "IPTC")
+	}
+	w.Source = strings.Join(src, ", ")
+	if e == nil {
+		if w.Empty() {
+			return nil, ErrNoExif
+		}
+		e = &Exif{}
+	}
+	if !w.Empty() {
+		e.Place = w
+	}
+	return e, nil
 }
 
 type byteReader struct{ r io.Reader }
@@ -482,6 +516,9 @@ func (e *Exif) Lines() []string {
 	}
 	if e.HasGPS {
 		add("GPS", fmt.Sprintf("%.6f, %.6f", e.Lat, e.Lon))
+	}
+	if !e.Place.Empty() {
+		add("Place written ("+e.Place.Source+")", e.Place.String())
 	}
 	if e.GPSError > 0 {
 		add("GPS accuracy", fmt.Sprintf("±%g m", math.Round(e.GPSError*10)/10))

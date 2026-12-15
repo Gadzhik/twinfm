@@ -242,6 +242,9 @@ func photoBrief(f vfs.FS, p string) string {
 	if !e.Taken.IsZero() {
 		parts = append(parts, "taken "+e.Taken.Format("2006-01-02 15:04"))
 	}
+	if !e.HasGPS && !e.Place.Empty() {
+		parts = append(parts, "place written in the file by name (not measured): "+e.Place.String())
+	}
 	if e.HasGPS {
 		if n, ok := geo.Nearest(e.Lat, e.Lon); ok {
 			place := n.Town.Name

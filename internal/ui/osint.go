@@ -836,6 +836,11 @@ func photoReport(f vfs.FS, p string) (string, *pics.Exif) {
 	if c := exif.ClockCheck(); c != "" {
 		b.WriteString("- Clock: " + c + "\n")
 	}
+	if exif.HasGPS && !exif.Place.Empty() {
+		if f, args := geo.CheckWritten(exif.Lat, exif.Lon, exif.Place.City, exif.Place.Country, exif.Place.CountryCode); f != "" {
+			b.WriteString("- Written and GPS: " + fmt.Sprintf(f, args...) + "\n")
+		}
+	}
 	if exif.HasGPS {
 		if n, ok := geo.Nearest(exif.Lat, exif.Lon); ok {
 			b.WriteString("- Place (nearest town, from the list built into TwinFM): " + n.String() + "\n")

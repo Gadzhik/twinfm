@@ -27,6 +27,7 @@ var countriesTSV string
 // Place is a town; Zone is its IANA time zone, such as Europe/Paris.
 type Place struct {
 	Name, Region, Country, Zone string
+	Code                        string // the country's ISO code, RU
 	Lat, Lon                    float64
 	People                      int
 }
@@ -62,7 +63,7 @@ func load() {
 		if c == "" {
 			c = f[1]
 		}
-		p := Place{Name: f[0], Region: f[2], Country: c, Lat: lat, Lon: lon, People: n}
+		p := Place{Name: f[0], Region: f[2], Country: c, Code: f[1], Lat: lat, Lon: lon, People: n}
 		if len(f) > 6 {
 			p.Zone = f[6]
 		}

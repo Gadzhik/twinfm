@@ -34,6 +34,11 @@ func (v *viewer) showExif() {
 					ls = append(ls, tr("Place")+": "+placeText(n))
 				}
 			}
+			if e.HasGPS && !e.Place.Empty() {
+				if f, args := geo.CheckWritten(e.Lat, e.Lon, e.Place.City, e.Place.Country, e.Place.CountryCode); f != "" {
+					ls = append(ls, tr("Written and GPS")+": "+fmt.Sprintf(tr(f), args...))
+				}
+			}
 			if f, args := e.Clock(); f != "" {
 				ls = append(ls, tr("Clock")+": "+fmt.Sprintf(tr(f), args...))
 			}
