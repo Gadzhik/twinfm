@@ -18,14 +18,19 @@ import (
 )
 
 // TestLiveAIFeatures asks a real local model the questions of the script
-// and organize features: TWINFM_LIVE_LOCAL=<url> TWINFM_LIVE_MODEL=<id>.
+// and organize features: TWINFM_LIVE_LOCAL=<url> TWINFM_LIVE_MODEL=<id>,
+// TWINFM_LIVE_TIMEOUT for all of it (8m).
 func TestLiveAIFeatures(t *testing.T) {
 	base, model := os.Getenv("TWINFM_LIVE_LOCAL"), os.Getenv("TWINFM_LIVE_MODEL")
 	if base == "" {
 		t.Skip("TWINFM_LIVE_LOCAL not set")
 	}
 	c := ai.NewLocal(ai.LocalConfig{URL: base, Model: model, Context: 16384})
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
+	limit := 8 * time.Minute // TWINFM_LIVE_TIMEOUT (e.g. 30m) for a slow model on a computer without a graphics card
+	if d, err := time.ParseDuration(os.Getenv("TWINFM_LIVE_TIMEOUT")); err == nil {
+		limit = d
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 
 	t0 := time.Now()

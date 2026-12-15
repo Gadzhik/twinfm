@@ -90,7 +90,7 @@ type aiScript struct {
 var aiScriptSchema = map[string]any{
 	"type": "object",
 	"properties": map[string]any{
-		"file_name":   map[string]any{"type": "string", "description": "A short file name for the script with its extension, no folders"},
+		"file_name":   map[string]any{"type": "string", "description": "A short file name for the script with its extension, no folders: English words joined by underscores or hyphens (list_big_files.sh)"},
 		"script":      map[string]any{"type": "string", "description": "The whole script, with short comments; empty when the task cannot be done"},
 		"explanation": map[string]any{"type": "string", "description": "What the script does, in a few lines, in the user's language"},
 		"risk":        map[string]any{"type": "string", "enum": []string{"read_only", "changes", "dangerous"}},

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Write a script: the file name is asked for in English words; Ministral 3 14B in Ollama named a Bash script `listar_archivos_grandes.sh` in two runs of three
+- Guide: Ollama and LM Studio on Linux (the service's variables, Vulkan, CUDA and ROCm packages, the AppImage and `lms`), libvirt's group and polkit for the system's virtual machines; the "Reasoning" setting in place of the old checkbox
 - Guides, translation: one unpaired backtick, in an HTML comment at the top of lazygit's Config.md, turned the rest of the document inside out (code taken for text, text for code), so the translation of the rest was one piece of 147 tokens: Ministral 3 14B lost seven of them in four tries, 18 minutes. Code in backticks now stays within its paragraph, comments are hidden first, and a piece holds 40 tokens at most. The same document, 50 KB, is translated in 7 pieces, each at the first try, none lost (Ollama, Ministral 3 14B on this machine's GPU, 17 minutes). A word the model put in a token's brackets ("⟦n⟧-я" for "nth") loses them
 - Guides from a folder: a manual page's text breaks a long address with a hyphen at the line's end, and the chapter list offered the piece (`http://unicode.org/re-` from PCRE2's pcre2.txt); the address is joined with the next line now
 - Guides from a repository: a README without an extension (as older projects have it, github.com/octocat/Hello-World one of them) was not taken for documentation and the guide said there was none; README, INSTALL, USAGE, FAQ and the like without an extension count now, at the top and in docs folders. Cloning with the system git checked on Linux, a branch's link (`…/tree/name`) too
