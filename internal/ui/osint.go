@@ -1759,15 +1759,20 @@ func (v *osintView) keyFrames() {
 // shadow measured in the photo, when it was taken; and lists the
 // satellite images of the place near the date.
 func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
-	what := widget.NewLabel(tr("Sun and shadow: where the sun was at the photo's time and, from an object's height and its shadow's length measured in the photo (any units, the same for both), at what times that day it gave such a shadow. Satellite images: the Sentinel-2 pictures of the place within ten days of the date, with their clouds."))
+	what := widget.NewLabel(tr("Sun and shadow: where the sun was at the photo's time and, from an object's height and its shadow's length measured in the photo (any units, the same for both), at what times that day it gave such a shadow. Satellite images: the Sentinel-2 pictures of the place within ten days of the date, with their clouds. Sky: the light (day, twilight, night), the season, sunrise and sunset, the moon's phase, place and lit side, the planets and the brightest stars, and, when the phone wrote which way the camera faced, where the sun and the moon were from it."))
 	what.Wrapping = fyne.TextWrapWord
 	height, shadow := widget.NewEntry(), widget.NewEntry()
 	height.SetPlaceHolder(tr("height"))
 	shadow.SetPlaceHolder(tr("shadow"))
 	taken := time.Time{}
 	var camera *time.Location
+	var facing *float64
 	if v.exif != nil {
 		taken, camera = v.exif.Taken, v.exif.Zone()
+		if v.exif.HasFacing {
+			f := v.exif.Facing
+			facing = &f
+		}
 	}
 	sun := widget.NewButtonWithIcon(tr("Sun and shadow"), theme.ColorPaletteIcon(), func() {
 		h, _ := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(height.Text), ",", "."), 64)
@@ -1778,6 +1783,10 @@ func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
 		}
 		r := &osint.Report{Sections: []osint.Section{osint.SunSection(lat, lon, taken, camera, ratio)}}
 		v.setReport(withoutSection(v.text, osint.SunTitle) + sectionsOnly(r.Markdown()))
+	})
+	sky := widget.NewButtonWithIcon(tr("Sky"), theme.VisibilityIcon(), func() {
+		r := &osint.Report{Sections: []osint.Section{osint.SkySection(lat, lon, taken, camera, facing)}}
+		v.setReport(withoutSection(v.text, osint.SkyTitle) + sectionsOnly(r.Markdown()))
 	})
 	sat := widget.NewButtonWithIcon(tr("Satellite images"), theme.SearchIcon(), func() {
 		if strings.Contains(v.text, "\n## "+osint.SatelliteTitle+"\n") {
@@ -1801,7 +1810,7 @@ func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
 			})
 		}()
 	})
-	inputs := container.NewHBox(widget.NewLabel(tr("Object:")), container.NewGridWrap(fyne.NewSize(90, height.MinSize().Height), height), widget.NewLabel(tr("shadow:")), container.NewGridWrap(fyne.NewSize(90, shadow.MinSize().Height), shadow), sun, sat)
+	inputs := container.NewHBox(widget.NewLabel(tr("Object:")), container.NewGridWrap(fyne.NewSize(90, height.MinSize().Height), height), widget.NewLabel(tr("shadow:")), container.NewGridWrap(fyne.NewSize(90, shadow.MinSize().Height), shadow), sun, sky, sat)
 	return container.NewVBox(what, inputs)
 }
 

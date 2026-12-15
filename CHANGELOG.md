@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- OSINT, a photo with GPS and a time: "Sky" works out, without the internet, the light (day, golden hour, the three twilights, night), the season for the hemisphere, sunrise and sunset, the moon's phase, height and lit side, the planets to Saturn, the 58 brightest named stars (IAU Catalog of Star Names), Polaris and the Milky Way's centre; with the direction the phone wrote, where the sun and the moon were from the camera. Checked against NASA JPL Horizons: within 0.1°
 - OSINT, a photo with GPS: "What is here" opens OpenStreetMap's page of the objects and addresses at the position, in the browser
 - The nearest town says which way the photo was taken from it: "Khimki (3 km to the north-west)", for the big city too
 - Pictures: a place written by name in XMP (Lightroom, Photoshop, photo libraries) or IPTC (news agencies, older programs) is read and shown as "Place written", apart from the GPS; with a GPS position it is compared with it by the town list built into TwinFM (another country, or a city more than 50 km away, is pointed out). A photo with such a place and no EXIF is read too, and "My data" counts the written place as private
