@@ -159,7 +159,7 @@ func init() {
 	explain("The template the document was made from; its path can show a user name or a company's server.", "template")
 	explain("The time zone the camera or phone wrote for the time taken (OffsetTimeOriginal). Phones write it; most older cameras do not, and then the zone is only guessed from the place.", "time zone")
 	explain("How far off the phone thought its position could be (GPSHPositioningError): \u00b15 m is a fix from satellites, hundreds of metres or more a guess from Wi-Fi or cell towers.", "gps accuracy")
-	explain("Height above the sea from the GPS; often 10-50 m off, worse indoors. Negative means below the sea.", "altitude")
+	explain("Height from the GPS. EXIF means height above the sea, but many phones (Android ones among them) write the height above the GPS's ellipsoid, which is up to 100 m from sea level (in New York the sea is about 30 m above it, so a street there shows about -28 m); it is also often 10-50 m off, worse indoors. Below zero far from a sea is usually that, not a place below the sea.", "altitude")
 	explain("Which way the camera pointed, from the phone's compass (GPSImgDirection), in degrees from north clockwise: 0 north, 90 east, 180 south, 270 west. Magnetic north can be several degrees from true north; a compass near metal or a magnet in a case can be far off.", "camera facing", "camera facing (from true north)", "camera facing (from magnetic north)")
 	explain("How fast the phone moved when the photo was taken, from the GPS: a photo from a car, a train or a plane.", "speed")
 	explain("The time of the GPS fix, in UTC, from the satellites: it does not depend on the camera's clock. Compared with Taken it shows the camera's time zone, or that its clock was wrong.", "gps time (utc)", "clock")
