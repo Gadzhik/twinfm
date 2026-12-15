@@ -1138,3 +1138,55 @@ func TestOSINTNoPictures(t *testing.T) {
 		v.frame.Close()
 	})
 }
+
+// A place and a time typed for a photo without EXIF: the sky from them,
+// and the days of the year with the moon in a phase, in the place's zone.
+func TestOSINTPlace(t *testing.T) {
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.input.SetText("Sochi 2025-07-14 18:05")
+		v.lookup()
+	})
+	waitFor(t, func() bool {
+		var ok bool
+		uiDoWait(func() {
+			ok = strings.Contains(v.text, "## The place and the time") && buttonNamed(v.tools, tr("Sky")) != nil
+		})
+		return ok
+	})
+	uiDoWait(func() {
+		test.Tap(buttonNamed(v.tools, tr("Sky")))
+		if !strings.Contains(v.text, "## The sky") || !strings.Contains(v.text, "the time: 2025-07-14 18:05, taken as UTC+3 (the nearest town's zone, Europe/Moscow)") {
+			t.Errorf("%s", v.text)
+		}
+		var phase *widget.Select
+		var walk func(o fyne.CanvasObject)
+		walk = func(o fyne.CanvasObject) {
+			switch o := o.(type) {
+			case *widget.Select:
+				phase = o
+			case *fyne.Container:
+				for _, c := range o.Objects {
+					walk(c)
+				}
+			}
+		}
+		walk(v.tools)
+		if phase == nil {
+			t.Fatal("no phase to choose")
+		}
+		test.Tap(buttonNamed(v.tools, tr("When?")))
+		if strings.Contains(v.text, osint.MoonTitle) || v.status.Text == "" {
+			t.Error("no phase chosen, yet an answer")
+		}
+		phase.SetSelectedIndex(4) // full moon
+		test.Tap(buttonNamed(v.tools, tr("When?")))
+		if !strings.Contains(v.text, "## "+osint.MoonTitle) || !strings.Contains(v.text, "full moon in 2025 (days in Europe/Moscow): 2025-01-1") {
+			t.Errorf("%s", v.text)
+		}
+		v.frame.Close()
+	})
+}

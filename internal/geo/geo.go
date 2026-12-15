@@ -242,3 +242,31 @@ func km(d float64) string {
 	}
 	return fmt.Sprintf("%.0f km", d)
 }
+
+// Find gives the places of the built-in list with this name (English, as
+// GeoNames has it; case ignored), the most people first. "Name, XX" or
+// "Name, Country" keeps those of that country.
+func Find(name string) []Place {
+	once.Do(load)
+	name = strings.TrimSpace(name)
+	country := ""
+	if i := strings.LastIndex(name, ","); i > 0 {
+		name, country = strings.TrimSpace(name[:i]), strings.TrimSpace(name[i+1:])
+	}
+	if name == "" {
+		return nil
+	}
+	var out []Place
+	for i := range places {
+		r := &places[i]
+		if !strings.EqualFold(r.name, name) {
+			continue
+		}
+		if country != "" && !strings.EqualFold(words[r.code], country) && !strings.EqualFold(words[r.country], country) {
+			continue
+		}
+		out = append(out, r.place())
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].People > out[j].People })
+	return out
+}

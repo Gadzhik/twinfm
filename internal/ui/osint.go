@@ -37,7 +37,7 @@ import (
 // starting "- [kind …]" is only for those kinds of target: osintPromptFor
 // keeps the ones that apply, so a small model's context holds the
 // material.
-const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. The user investigates a photo or another file, a domain, an IP address, an e-mail address, a phone number, a user name, a file hash, a Bitcoin or Ethereum address or a MAC address with open sources, and shows you what TwinFM has already found.
+const osintPrompt = `You are the OSINT assistant inside TwinFM, a file manager. The user investigates a photo or another file, a domain, an IP address, an e-mail address, a phone number, a user name, a file hash, a Bitcoin or Ethereum address, a MAC address or a place and a time with open sources, and shows you what TwinFM has already found.
 
 Method:
 - Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB, RIPEstat's routing data, the Internet Archive, a visit to the site, the numbering plan of a phone number, a file's hashes, an address's own format). An IP's place from a geolocation database is a guess, often the company's seat: never where a person is. A guess says what it rests on and how sure it is (likely, possible, unlikely).
@@ -526,7 +526,7 @@ func (v *osintView) lookup() {
 	k, t := osint.Detect(v.input.Text)
 	switch k {
 	case osint.KindUnknown:
-		v.status.SetText(tr("Type a domain (example.com), an IP address, an e-mail address, a phone number (+7 916 123-45-67), a user name (@name), a file hash, a Bitcoin or Ethereum address or a MAC address; for a file, open the panel with the cursor on it."))
+		v.status.SetText(tr("Type a domain (example.com), an IP address, an e-mail address, a phone number (+7 916 123-45-67), a user name (@name), a file hash, a Bitcoin or Ethereum address, a MAC address, or a place and a time for the sun and the sky (43.5855, 39.7231 2025-07-14 18:05, or Sochi 2025-07-14 18:05); for a file, open the panel with the cursor on it."))
 		return
 	case osint.KindUsername:
 		v.kind, v.target, v.exif, v.path, v.log = k, t, nil, "", osint.NewLog()
@@ -653,7 +653,27 @@ func (v *osintView) showTools() {
 			v.linkButton("Mapillary", osint.MapillaryURL(lat, lon)),
 			v.linkButton("KartaView", osint.KartaViewURL(lat, lon)),
 			v.linkButton("Copernicus", osint.CopernicusURL(lat, lon)))
-		v.tools.Objects = append([]fyne.CanvasObject{row, v.sunRow(lat, lon)}, v.tools.Objects...)
+		var facing *float64
+		if v.exif.HasFacing {
+			f := v.exif.Facing
+			facing = &f
+		}
+		v.tools.Objects = append([]fyne.CanvasObject{row, v.sunRow(lat, lon, v.exif.Taken, v.exif.Zone(), facing)}, v.tools.Objects...)
+	}
+	if sp, ok := osint.ParsePlace(v.target); ok && v.kind == osint.KindPlace {
+		at := time.Time{}
+		if sp.Timed {
+			at = sp.At
+		}
+		row := container.NewHBox(widget.NewLabel(tr("The position:")),
+			v.linkButton(tr("Map"), osint.MapURL(sp.Lat, sp.Lon)),
+			v.linkButton(tr("What is here"), osint.AddressURL(sp.Lat, sp.Lon)),
+			v.linkButton("SunCalc", osint.SunCalcURL(sp.Lat, sp.Lon, at)),
+			v.linkButton("PeakVisor", osint.PeakVisorURL(sp.Lat, sp.Lon)),
+			v.linkButton("Mapillary", osint.MapillaryURL(sp.Lat, sp.Lon)))
+		v.tools.Objects = append([]fyne.CanvasObject{row, v.sunRow(sp.Lat, sp.Lon, at, sp.Zone, nil), v.moonRow(&sp)}, v.tools.Objects...)
+	} else if v.kind == osint.KindPhoto {
+		v.tools.Objects = append([]fyne.CanvasObject{v.moonRow(nil)}, v.tools.Objects...)
 	}
 	v.tools.Refresh()
 }
@@ -884,6 +904,8 @@ func osintNote(report string, k osint.Kind) string {
 	switch {
 	case k == osint.KindFile || k == osint.KindHash || k == osint.KindCrypto || k == osint.KindMAC:
 		m += "\nOnly what can be read offline is above; none of the web sites has been opened: there are no antivirus verdicts, sandbox reports, balances, transactions or makers in the material. Say which sites to open (and for a file which program to run).\n"
+	case k == osint.KindPlace:
+		m += "\nOnly what was worked out here from the typed place and time is above (the sun, the sky, the moon if asked); no photo has been looked at and no site opened.\n"
 	case k == osint.KindPhone:
 		m += "\nOnly the number itself has been read (offline); none of the sites above has been opened: there are no reviews, spam reports, names or owners in the material. Say which sites to open.\n"
 	case !strings.Contains(report, "\n## Output: ") && k != osint.KindPhoto:
@@ -1758,22 +1780,12 @@ func (v *osintView) keyFrames() {
 // sunRow works out the sun at the photo's place and time and, from a
 // shadow measured in the photo, when it was taken; and lists the
 // satellite images of the place near the date.
-func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
+func (v *osintView) sunRow(lat, lon float64, taken time.Time, camera *time.Location, facing *float64) fyne.CanvasObject {
 	what := widget.NewLabel(tr("Sun and shadow: where the sun was at the photo's time and, from an object's height and its shadow's length measured in the photo (any units, the same for both), at what times that day it gave such a shadow. Satellite images: the Sentinel-2 pictures of the place within ten days of the date, with their clouds. Sky: the light (day, twilight, night), the season, sunrise and sunset, the moon's phase, place and lit side, the planets and the brightest stars, and, when the phone wrote which way the camera faced, where the sun and the moon were from it. Address: what OpenStreetMap has at the position (sends the position to nominatim.openstreetmap.org, or the server named in the settings' address_service; \"off\" turns it off)."))
 	what.Wrapping = fyne.TextWrapWord
 	height, shadow := widget.NewEntry(), widget.NewEntry()
 	height.SetPlaceHolder(tr("height"))
 	shadow.SetPlaceHolder(tr("shadow"))
-	taken := time.Time{}
-	var camera *time.Location
-	var facing *float64
-	if v.exif != nil {
-		taken, camera = v.exif.Taken, v.exif.Zone()
-		if v.exif.HasFacing {
-			f := v.exif.Facing
-			facing = &f
-		}
-	}
 	sun := widget.NewButtonWithIcon(tr("Sun and shadow"), theme.ColorPaletteIcon(), func() {
 		h, _ := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(height.Text), ",", "."), 64)
 		sh, _ := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(shadow.Text), ",", "."), 64)
@@ -1859,4 +1871,46 @@ func withoutSection(md, title string) string {
 		return md[:i]
 	}
 	return md[:i] + md[i+1+j:]
+}
+
+// moonRow finds the days of a year when the moon had the phase seen in a
+// photo: for a photo without a date (from a messenger), or a place typed
+// without one. The days are counted in the place's zone when there is a
+// place, else in UTC.
+func (v *osintView) moonRow(sp *osint.Spot) fyne.CanvasObject {
+	what := widget.NewLabel(tr("The moon in a photo: choose its phase and a year for the days the moon was like that (the phase is the same everywhere on the Earth at one moment)."))
+	what.Wrapping = fyne.TextWrapWord
+	names := make([]string, len(osint.MoonPhases))
+	for i, p := range osint.MoonPhases {
+		names[i] = tr(p)
+	}
+	phase := widget.NewSelect(names, nil)
+	phase.PlaceHolder = tr("the phase")
+	year := widget.NewEntry()
+	y := time.Now().Year()
+	if sp != nil && !sp.At.IsZero() {
+		y = sp.At.Year()
+	} else if v.exif != nil && !v.exif.Taken.IsZero() {
+		y = v.exif.Taken.Year()
+	}
+	year.SetText(strconv.Itoa(y))
+	find := widget.NewButtonWithIcon(tr("When?"), theme.SearchIcon(), func() {
+		yi, err := strconv.Atoi(strings.TrimSpace(year.Text))
+		if err != nil || yi < 1800 || yi > 2200 || phase.SelectedIndex() < 0 {
+			v.status.SetText(tr("Choose the phase and type a year from 1800 to 2200."))
+			return
+		}
+		var zone *time.Location
+		if sp != nil {
+			zone = sp.Zone
+			if zone == nil {
+				zone = osint.PlaceZone(sp.Lat, sp.Lon)
+			}
+		}
+		r := &osint.Report{Sections: []osint.Section{osint.MoonSection(yi, osint.MoonPhases[phase.SelectedIndex()], zone)}}
+		v.status.SetText("")
+		v.setReport(withoutSection(v.text, osint.MoonTitle) + sectionsOnly(r.Markdown()))
+	})
+	inputs := container.NewHBox(widget.NewLabel(tr("The moon:")), phase, widget.NewLabel(tr("year:")), container.NewGridWrap(fyne.NewSize(80, year.MinSize().Height), year), find)
+	return container.NewVBox(what, inputs)
 }

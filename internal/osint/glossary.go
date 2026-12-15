@@ -152,6 +152,9 @@ func init() {
 	explain("The tax office that gave the company its ИНН: the first two digits are the region.", "tax office that registered it")
 	explain("ОГРН: the first digit 1 or 5 is a company's own registration record; digits 2-3 are the year; 4-5 the region.", "registration record", "year the record was made")
 
+	explain("A place and a time typed by hand, for a photo without them in its EXIF (from a messenger, a screenshot): the sun, the sky, satellite images and the address work from them as from a photo's GPS. A place by name is looked up in the list built into TwinFM, in English, the biggest of that name first.", "the place and the time")
+	explain("Other places with the same name in the list; the biggest was taken. Type the country's code after a comma (Paris, US) or the coordinates for another.", "other places of that name")
+	explain("The days of the year when the moon was in that phase at some hour, counted in the place's zone (UTC without a place). The phase is the same all over the Earth at one moment; a full or a new moon spans 3-5 days here, as the moon looks nearly the same then.", "when the moon was like that")
 	// documents
 	explain("The author the program wrote in: its user's name when the file was created.", "author")
 	explain("The user name of the program that last saved the file.", "last saved by")

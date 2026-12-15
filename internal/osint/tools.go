@@ -60,6 +60,9 @@ func Detect(s string) (Kind, string) {
 	if a, err := netip.ParseAddr(s); err == nil {
 		return KindIP, a.String()
 	}
+	if k, v, ok := detectPlace(s); ok { // before the phone: "43.5855, 39.7231" is digits too
+		return k, v
+	}
 	if k, v, ok := detectOrg(s); ok {
 		return k, v
 	}
