@@ -1,4 +1,5 @@
 {
+ "The folder has more files than the index holds (%d): files with text went in first, the rest were left out. Start the search in a smaller folder to search them.": "В папке больше файлов, чем вмещает индекс (%d): сначала взяты файлы с текстом, остальные не вошли. Чтобы искать и в них, начните поиск в папке поменьше.",
  "%s is the example from the description, word for word: check that it fits its picture.": "%s — это пример из описания слово в слово: проверьте, подходит ли он к своей картинке.",
  "[picture from %s: click to load the pictures from elsewhere]": "[картинка с %s: щёлкните, чтобы загрузить картинки извне]",
  "\n\nQuit anyway?": "\n\nВсё равно выйти?",

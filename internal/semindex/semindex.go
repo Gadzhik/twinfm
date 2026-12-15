@@ -58,7 +58,13 @@ type Index struct {
 	Model string
 	Files map[string]*File // by path relative to Root, with "/"
 	path  string
+	// capped: the last Update stopped at MaxFiles readable files
+	capped bool
 }
+
+// Capped tells whether the last Update stopped at MaxFiles readable
+// files, leaving the rest of the folder out.
+func (ix *Index) Capped() bool { return ix.capped }
 
 // Hit is a search result.
 type Hit struct {
@@ -129,7 +135,12 @@ func (ix *Index) Update(ctx context.Context, embed Embedder, textOf TextOf, docP
 	}
 	var jobs []job
 	seen := map[string]bool{}
-	count := 0
+	type found struct {
+		rel string
+		d   os.DirEntry
+	}
+	var withText, byName []found
+	ix.capped = false
 	// network folders and the trash are left out, unless the search
 	// starts inside one (then they are above the root, never met)
 	skipPath := networkMounts()
@@ -152,25 +163,41 @@ func (ix *Index) Update(ctx context.Context, embed Embedder, textOf TextOf, docP
 			}
 			return nil
 		}
-		if count >= MaxFiles {
-			return filepath.SkipAll
-		}
-		count++
+		// files with text are taken first, those indexed by their name
+		// only (photos, programs) fill what is left: 5000 photos took
+		// the whole limit, and a contract after them was never indexed
 		rel, _ := filepath.Rel(ix.Root, p)
 		rel = filepath.ToSlash(rel)
-		seen[rel] = true
-		info, err := d.Info()
-		if err != nil {
-			return nil
+		if readable(d.Name(), textOf) {
+			if len(withText) >= MaxFiles {
+				ix.capped = true
+				return filepath.SkipAll
+			}
+			withText = append(withText, found{rel, d})
+		} else if len(byName) < MaxFiles {
+			byName = append(byName, found{rel, d})
+		} else {
+			ix.capped = true
 		}
-		if f, ok := ix.Files[rel]; ok && f.Size == info.Size() && f.ModTime.Equal(info.ModTime()) {
-			return nil
-		}
-		jobs = append(jobs, job{rel, info})
 		return nil
 	})
 	if err != nil && ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if room := MaxFiles - len(withText); len(byName) > room {
+		byName = byName[:room]
+		ix.capped = true
+	}
+	for _, f := range append(withText, byName...) {
+		seen[f.rel] = true
+		info, err := f.d.Info()
+		if err != nil {
+			continue
+		}
+		if old, ok := ix.Files[f.rel]; ok && old.Size == info.Size() && old.ModTime.Equal(info.ModTime()) {
+			continue
+		}
+		jobs = append(jobs, job{f.rel, info})
 	}
 	for rel := range ix.Files {
 		if !seen[rel] {
@@ -302,6 +329,12 @@ var textExts = map[string]bool{
 }
 
 var tagRe = regexp.MustCompile(`<[^>]+>`)
+
+// readable tells whether fileText reads a file of this name.
+func readable(name string, textOf TextOf) bool {
+	ext := strings.ToLower(filepath.Ext(name))
+	return textExts[ext] || ext == ".docx" || ext == ".odt" || ext == ".pdf" && textOf != nil
+}
 
 // fileText reads the text of a file: plain text, docx/odt, or what textOf
 // gets (PDF); "" for anything else.

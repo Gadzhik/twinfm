@@ -162,6 +162,9 @@ func (v *semView) index(docPre string) {
 			}
 			v.ready = true
 			msg := fmt.Sprintf(tr("Ready: %s, model %s. Enter searches."), v.ix.String(), v.c.Model)
+			if v.ix.Capped() {
+				msg += "\n" + fmt.Sprintf(tr("The folder has more files than the index holds (%d): files with text went in first, the rest were left out. Start the search in a smaller folder to search them."), semindex.MaxFiles)
+			}
 			if !semindex.Multilingual(v.c.Model) {
 				msg += "\n" + fmt.Sprintf(tr("%s matches a query poorly with files in another language (a Russian query, English files): bge-m3 knows many languages (ollama pull bge-m3), set it in AI settings."), v.c.Model)
 			}

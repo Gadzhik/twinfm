@@ -3,6 +3,7 @@ package semindex
 import (
 	"archive/zip"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -185,4 +186,49 @@ func TestLiveLanguages(t *testing.T) {
 		t.Logf("%v %q → %s %.2f (next %s %.2f)", ok, query, hits[0].Rel, hits[0].Score, hits[1].Rel, hits[1].Score)
 	}
 	t.Logf("RESULT %s: %d of %d across languages", model, good, len(queries))
+}
+
+// Files with text come before those indexed by name only: 5000 photos
+// left a contract after them out of the index, without a word.
+func TestLimitCountsReadable(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "a-photos"), 0o755)
+	for i := 0; i < MaxFiles+10; i++ {
+		os.WriteFile(filepath.Join(root, "a-photos", fmt.Sprintf("IMG_%05d.jpg", i)), []byte{0xff, 0xd8}, 0o644)
+	}
+	os.WriteFile(filepath.Join(root, "z-contract.txt"), []byte("rent contract for the flat"), 0o644)
+	calls := 0
+	ix := Open(t.TempDir(), root, "m")
+	if err := ix.Update(context.Background(), fakeEmbed(&calls), nil, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	// the contract first, the photos (by their names) fill the rest; ten
+	// are left out, and that is said
+	if _, ok := ix.Files["z-contract.txt"]; !ok || !ix.Capped() || len(ix.Files) != MaxFiles {
+		t.Fatalf("contract indexed %v, capped %v, %d files", ok, ix.Capped(), len(ix.Files))
+	}
+	// more readable files than the limit: capped, and said so
+	more := filepath.Join(root, "notes")
+	os.MkdirAll(more, 0o755)
+	for i := 0; i < MaxFiles; i++ {
+		os.WriteFile(filepath.Join(more, fmt.Sprintf("n%05d.txt", i)), []byte("x"), 0o644)
+	}
+	if err := ix.Update(context.Background(), fakeEmbed(&calls), nil, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	photos := 0
+	for rel := range ix.Files {
+		if strings.HasSuffix(rel, ".jpg") {
+			photos++
+		}
+	}
+	if !ix.Capped() || len(ix.Files) != MaxFiles || photos != 0 {
+		t.Errorf("capped %v, %d files, %d photos", ix.Capped(), len(ix.Files), photos)
+	}
+	// a small folder: nothing left out
+	small := Open(t.TempDir(), more, "m")
+	os.RemoveAll(filepath.Join(more, "n00000.txt"))
+	if err := small.Update(context.Background(), fakeEmbed(&calls), nil, "", nil); err != nil || small.Capped() {
+		t.Errorf("small folder capped %v %v", small.Capped(), err)
+	}
 }

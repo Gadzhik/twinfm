@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Search by meaning: the index holds 5000 files, and they were taken in the folder's order, so 5000 photos (indexed by their names) left a document after them out, without a word. Files with text go in first now, files indexed by name fill what is left, and when something is left out the status line says so
 - Write a script: the file name is asked for in English words; Ministral 3 14B in Ollama named a Bash script `listar_archivos_grandes.sh` in two runs of three
 - Guide: Ollama and LM Studio on Linux (the service's variables, Vulkan, CUDA and ROCm packages, the AppImage and `lms`), libvirt's group and polkit for the system's virtual machines; the "Reasoning" setting in place of the old checkbox
 - Guides, translation: one unpaired backtick, in an HTML comment at the top of lazygit's Config.md, turned the rest of the document inside out (code taken for text, text for code), so the translation of the rest was one piece of 147 tokens: Ministral 3 14B lost seven of them in four tries, 18 minutes. Code in backticks now stays within its paragraph, comments are hidden first, and a piece holds 40 tokens at most. The same document, 50 KB, is translated in 7 pieces, each at the first try, none lost (Ollama, Ministral 3 14B on this machine's GPU, 17 minutes). A word the model put in a token's brackets ("⟦n⟧-я" for "nth") loses them
