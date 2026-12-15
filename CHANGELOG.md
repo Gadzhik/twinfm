@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- OSINT, a photo with GPS: "What is here" opens OpenStreetMap's page of the objects and addresses at the position, in the browser
 - The nearest town says which way the photo was taken from it: "Khimki (3 km to the north-west)", for the big city too
 - Pictures: a place written by name in XMP (Lightroom, Photoshop, photo libraries) or IPTC (news agencies, older programs) is read and shown as "Place written", apart from the GPS; with a GPS position it is compared with it by the town list built into TwinFM (another country, or a city more than 50 km away, is pointed out). A photo with such a place and no EXIF is read too, and "My data" counts the written place as private
 - EXIF: more of what a phone writes with its GPS: the time zone of the time taken, how accurate the position is, the height above the sea, which way the camera faced, the speed and the GPS time (UTC). The camera's clock is checked against the GPS time: it agrees, it was wrong by so much, or, with no zone written, the zone it was set to. Sun and shadow use the zone the camera wrote before the nearest town's. Each field is explained under an OSINT report

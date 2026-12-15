@@ -120,3 +120,9 @@ func TestSatellite(t *testing.T) {
 		t.Error("links")
 	}
 }
+
+func TestAddressURL(t *testing.T) {
+	if u := AddressURL(43.5855, 39.7231); u != "https://www.openstreetmap.org/query?lat=43.58550&lon=39.72310" {
+		t.Error(u)
+	}
+}

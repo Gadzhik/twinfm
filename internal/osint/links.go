@@ -16,6 +16,12 @@ func SunCalcURL(lat, lon float64, t time.Time) string {
 	return u
 }
 
+// AddressURL is OpenStreetMap's "query features" page for a position:
+// the nearby objects and addresses, in the browser.
+func AddressURL(lat, lon float64) string {
+	return fmt.Sprintf("https://www.openstreetmap.org/query?lat=%.5f&lon=%.5f", lat, lon)
+}
+
 // MapURL shows a position on OpenStreetMap.
 func MapURL(lat, lon float64) string {
 	return fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=16/%.6f/%.6f", lat, lon, lat, lon)

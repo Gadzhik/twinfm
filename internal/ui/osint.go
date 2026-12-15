@@ -647,6 +647,7 @@ func (v *osintView) showTools() {
 		lat, lon := v.exif.Lat, v.exif.Lon
 		row := container.NewHBox(widget.NewLabel(tr("The position:")),
 			v.linkButton(tr("Map"), osint.MapURL(lat, lon)),
+			v.linkButton(tr("What is here"), osint.AddressURL(lat, lon)),
 			v.linkButton("SunCalc", osint.SunCalcURL(lat, lon, v.exif.Taken)),
 			v.linkButton("PeakVisor", osint.PeakVisorURL(lat, lon)),
 			v.linkButton("Mapillary", osint.MapillaryURL(lat, lon)),
