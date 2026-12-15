@@ -833,6 +833,9 @@ func photoReport(f vfs.FS, p string) (string, *pics.Exif) {
 	for _, l := range exif.Lines() {
 		b.WriteString("- " + l + "\n")
 	}
+	if c := exif.ClockCheck(); c != "" {
+		b.WriteString("- Clock: " + c + "\n")
+	}
 	if exif.HasGPS {
 		if n, ok := geo.Nearest(exif.Lat, exif.Lon); ok {
 			b.WriteString("- Place (nearest town, from the list built into TwinFM): " + n.String() + "\n")
@@ -1756,8 +1759,9 @@ func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
 	height.SetPlaceHolder(tr("height"))
 	shadow.SetPlaceHolder(tr("shadow"))
 	taken := time.Time{}
+	var camera *time.Location
 	if v.exif != nil {
-		taken = v.exif.Taken
+		taken, camera = v.exif.Taken, v.exif.Zone()
 	}
 	sun := widget.NewButtonWithIcon(tr("Sun and shadow"), theme.ColorPaletteIcon(), func() {
 		h, _ := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(height.Text), ",", "."), 64)
@@ -1766,7 +1770,7 @@ func (v *osintView) sunRow(lat, lon float64) fyne.CanvasObject {
 		if h > 0 && sh > 0 {
 			ratio = sh / h
 		}
-		r := &osint.Report{Sections: []osint.Section{osint.SunSection(lat, lon, taken, ratio)}}
+		r := &osint.Report{Sections: []osint.Section{osint.SunSection(lat, lon, taken, camera, ratio)}}
 		v.setReport(withoutSection(v.text, osint.SunTitle) + sectionsOnly(r.Markdown()))
 	})
 	sat := widget.NewButtonWithIcon(tr("Satellite images"), theme.SearchIcon(), func() {

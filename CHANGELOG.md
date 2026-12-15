@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- EXIF: more of what a phone writes with its GPS: the time zone of the time taken, how accurate the position is, the height above the sea, which way the camera faced, the speed and the GPS time (UTC). The camera's clock is checked against the GPS time: it agrees, it was wrong by so much, or, with no zone written, the zone it was set to. Sun and shadow use the zone the camera wrote before the nearest town's. Each field is explained under an OSINT report
 - EXIF: a picture with only DateTime (when a program last saved it) was shown, sorted, renamed and put on the OSINT timeline as "Taken" on that date; Omarchy's ship-at-sea wallpaper, saved by Photoshop on 2023-08-04, was one. Taken is DateTimeOriginal (else DateTimeDigitized) only now; DateTime is shown as "Saved by a program", with its meaning under an OSINT report
 - Search by meaning: the index holds 5000 files, and they were taken in the folder's order, so 5000 photos (indexed by their names) left a document after them out, without a word. Files with text go in first now, files indexed by name fill what is left, and when something is left out the status line says so
 - Write a script: the file name is asked for in English words; Ministral 3 14B in Ollama named a Bash script `listar_archivos_grandes.sh` in two runs of three

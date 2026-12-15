@@ -34,6 +34,9 @@ func (v *viewer) showExif() {
 					ls = append(ls, tr("Place")+": "+placeText(n))
 				}
 			}
+			if f, args := e.Clock(); f != "" {
+				ls = append(ls, tr("Clock")+": "+fmt.Sprintf(tr(f), args...))
+			}
 			msg = strings.Join(ls, "\n")
 		}
 	}

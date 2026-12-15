@@ -69,7 +69,7 @@ func TestShadowTimes(t *testing.T) {
 	if ts := ShadowTimes(day, lat, lon, 80); len(ts) != 0 {
 		t.Errorf("80° in Paris: %v", ts)
 	}
-	s := SunSection(lat, lon, time.Date(2026, 6, 21, 13, 52, 0, 0, time.UTC), 1)
+	s := SunSection(lat, lon, time.Date(2026, 6, 21, 13, 52, 0, 0, time.UTC), nil, 1)
 	got := strings.Join(s.Lines, "\n")
 	// 13:52 on a Paris camera's clock is summer time, UTC+2: the sun's noon
 	for _, want := range []string{"taken as UTC+2, the nearest town's zone, Europe/Paris", "from the south", "a 1 m post casts", "means the sun 45.0° high: on 2026-06-21 at this place at"} {
@@ -77,17 +77,20 @@ func TestShadowTimes(t *testing.T) {
 			t.Errorf("no %q in\n%s", want, got)
 		}
 	}
-	night := SunSection(lat, lon, time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC), 0)
+	night := SunSection(lat, lon, time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC), nil, 0)
 	if !strings.Contains(night.Lines[0], "below the horizon") || len(night.Lines) != 1 {
 		t.Errorf("night: %q", night.Lines)
 	}
-	if !strings.Contains(strings.Join(SunSection(lat, lon, day, 0.1).Lines, "\n"), "it never was") {
+	if !strings.Contains(strings.Join(SunSection(lat, lon, day, nil, 0.1).Lines, "\n"), "it never was") {
 		t.Error("an impossible shadow not said")
 	}
-	if l := SunSection(28.6139, 77.2090, day, 0).Lines[0]; !strings.Contains(l, "taken as UTC+5:30, the nearest town's zone, Asia/Kolkata") { // New Delhi
+	if l := SunSection(28.6139, 77.2090, day, nil, 0).Lines[0]; !strings.Contains(l, "taken as UTC+5:30, the nearest town's zone, Asia/Kolkata") { // New Delhi
 		t.Errorf("India: %q", l)
 	}
-	if l := SunSection(-48.87, -123.39, day, 0).Lines[0]; !strings.Contains(l, "taken as UTC-8, the zone guessed by longitude") { // Point Nemo
+	if l := SunSection(28.6139, 77.2090, day, time.FixedZone("UTC+03:00", 3*3600), 0).Lines[0]; !strings.Contains(l, "taken as UTC+3, the zone the camera wrote") {
+		t.Error(l)
+	}
+	if l := SunSection(-48.87, -123.39, day, nil, 0).Lines[0]; !strings.Contains(l, "taken as UTC-8, the zone guessed by longitude") { // Point Nemo
 		t.Errorf("at sea: %q", l)
 	}
 }

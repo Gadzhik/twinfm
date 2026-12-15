@@ -112,13 +112,16 @@ func abs(n int) int {
 }
 
 // SunSection says where the sun was when a photo was taken (its EXIF
-// time taken as the place's time, in the nearest town's zone) and,
+// time in camera, the zone the camera wrote, else the nearest town's) and,
 // when a shadow was measured (shadow length over the object's height),
 // at what times of that day the sun gave such a shadow.
-func SunSection(lat, lon float64, taken time.Time, ratio float64) Section {
+func SunSection(lat, lon float64, taken time.Time, camera *time.Location, ratio float64) Section {
 	sec := Section{Title: SunTitle, Source: "computed here from the place and the date (NOAA's solar formulas)"}
 	add := func(f string, a ...any) { sec.Lines = append(sec.Lines, fmt.Sprintf(f, a...)) }
 	zone, how := placeZone(lat, lon)
+	if camera != nil {
+		zone, how = camera, "the zone the camera wrote"
+	}
 	if !taken.IsZero() {
 		// the EXIF time is the camera's clock without a zone
 		local := time.Date(taken.Year(), taken.Month(), taken.Day(), taken.Hour(), taken.Minute(), taken.Second(), 0, zone)

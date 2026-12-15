@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -28,10 +29,105 @@ type Exif struct {
 	Width, Height  int
 	Lat, Lon       float64
 	HasGPS         bool
+	// more from the GPS (tag numbers as in ExifTool's GPS.pm): height
+	// above the sea (negative below it), which way the camera faced
+	// (degrees from north, "T" true or "M" magnetic), how far the fix
+	// may be off (m), the fix's time in UTC, and the speed
+	Altitude    float64
+	HasAltitude bool
+	Facing      float64
+	HasFacing   bool
+	FacingRef   string
+	GPSError    float64
+	GPSTime     time.Time
+	Speed       float64
+	SpeedUnit   string
+	// Offset is the time zone the camera wrote for Taken ("+03:00"):
+	// OffsetTimeOriginal, or OffsetTimeDigitized for that date
+	Offset         string
 	Software, Lens string
 	// what tells who took the photo: the camera's and the lens's serial
 	// numbers, its owner, the author and the copyright line
 	Serial, LensSerial, Owner, Artist, Copyright string
+}
+
+// ClockCheck compares the camera's clock with the GPS fix's time (UTC):
+// with the camera's time zone, how far they differ; without it, the zone
+// they imply. "" when either is missing. A phone's fix may be a few
+// minutes older than the photo.
+func (e *Exif) ClockCheck() string {
+	f, args := e.Clock()
+	if f == "" {
+		return ""
+	}
+	return fmt.Sprintf(f, args...)
+}
+
+// Clock is ClockCheck as a format, one of a few fixed ones, and its
+// values, for the interface to translate.
+func (e *Exif) Clock() (string, []any) {
+	if e.Taken.IsZero() || e.GPSTime.IsZero() {
+		return "", nil
+	}
+	t := e.Taken
+	local := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.UTC)
+	diff := local.Sub(e.GPSTime) // the zone, if the camera's clock is right
+	off := func(d time.Duration) (string, []any) {
+		d = d.Abs()
+		switch {
+		case d >= 48*time.Hour:
+			return "The camera's clock differs from the GPS time by %g days: its clock was wrong.", []any{math.Round(d.Hours() / 24)}
+		case d >= time.Hour:
+			return "The camera's clock differs from the GPS time by %g hours: its clock was wrong, or the GPS fix is older than the photo.", []any{math.Round(d.Hours()*10) / 10}
+		}
+		return "The camera's clock differs from the GPS time by %g minutes: its clock was wrong, or the GPS fix is older than the photo.", []any{math.Round(d.Minutes())}
+	}
+	if e.Offset != "" {
+		zone, _ := offsetDuration(e.Offset)
+		if d := diff - zone; d.Abs() > 5*time.Minute {
+			return off(d)
+		}
+		return "The camera's clock agrees with the GPS time (within 5 minutes).", nil
+	}
+	zone := diff.Round(15 * time.Minute)
+	if zone.Abs() > 14*time.Hour {
+		return off(diff)
+	}
+	name := "UTC" + formatOffset(zone)
+	if r := (diff - zone).Abs(); r > 2*time.Minute {
+		return "By the GPS time, the camera's clock was set to %s, and %g minutes off it (or the GPS fix is older than the photo).", []any{name, math.Round(r.Minutes())}
+	}
+	return "By the GPS time, the camera's clock was set to %s.", []any{name}
+}
+
+// offsetDuration reads "+03:00", "-05:30".
+func offsetDuration(s string) (time.Duration, bool) {
+	if zoneOffset(s) == "" {
+		return 0, false
+	}
+	h, _ := strconv.Atoi(s[1:3])
+	m, _ := strconv.Atoi(s[4:6])
+	d := time.Duration(h)*time.Hour + time.Duration(m)*time.Minute
+	if s[0] == '-' {
+		d = -d
+	}
+	return d, true
+}
+
+func formatOffset(d time.Duration) string {
+	sign := "+"
+	if d < 0 {
+		sign, d = "-", -d
+	}
+	return fmt.Sprintf("%s%02d:%02d", sign, int(d.Hours()), int(d.Minutes())%60)
+}
+
+// Zone is the camera's time zone for Taken, when it wrote one.
+func (e *Exif) Zone() *time.Location {
+	if d, ok := offsetDuration(e.Offset); ok {
+		return time.FixedZone("UTC"+e.Offset, int(d.Seconds()))
+	}
+	return nil
 }
 
 // Private lists what in the EXIF data tells where the photo was taken or
@@ -136,6 +232,21 @@ func (t *tiff) ifd(o int) map[int]tag {
 	return tags
 }
 
+// zoneOffset checks an EXIF time zone ("+03:00", "-05:30"); "" when it
+// is not one.
+func zoneOffset(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) != 6 || (s[0] != '+' && s[0] != '-') || s[3] != ':' {
+		return ""
+	}
+	h, err1 := strconv.Atoi(s[1:3])
+	m, err2 := strconv.Atoi(s[4:6])
+	if err1 != nil || err2 != nil || h > 14 || m >= 60 {
+		return ""
+	}
+	return s
+}
+
 func (t *tiff) str(tg tag) string {
 	if tg.typ != 2 || tg.val+tg.count > len(t.b) || tg.val < 0 {
 		return ""
@@ -145,6 +256,11 @@ func (t *tiff) str(tg tag) string {
 
 func (t *tiff) int(tg tag) int {
 	switch tg.typ {
+	case 1, 7: // byte, undefined
+		if tg.val >= 0 && tg.val < len(t.b) {
+			return int(t.b[tg.val])
+		}
+		return 0
 	case 3:
 		return t.u16(tg.val)
 	case 4, 9:
@@ -211,6 +327,12 @@ func parseTIFF(b []byte) (*Exif, error) {
 		for _, id := range []int{0x9003, 0x9004} { // original, digitized
 			if tg, ok := sub[id]; ok && date == "" {
 				date = strings.TrimSpace(t.str(tg))
+				if date != "" {
+					// its zone: OffsetTimeOriginal, OffsetTimeDigitized
+					if z, ok := sub[id+0xE]; ok {
+						e.Offset = zoneOffset(t.str(z))
+					}
+				}
 			}
 		}
 		if tg, ok := sub[0x829A]; ok {
@@ -278,6 +400,41 @@ func parseTIFF(b []byte) (*Exif, error) {
 		if ok1 && ok2 {
 			e.Lat, e.Lon, e.HasGPS = lat, lon, true
 		}
+		if v, ok := g[0x06]; ok {
+			if n, d := t.rat(v, 0); d != 0 {
+				e.Altitude, e.HasAltitude = float64(n)/float64(d), true
+				if r, ok := g[0x05]; ok && (t.int(r) == 1 || t.int(r) == 3) {
+					e.Altitude = -e.Altitude
+				}
+			}
+		}
+		if v, ok := g[0x11]; ok {
+			if n, d := t.rat(v, 0); d != 0 && float64(n)/float64(d) <= 360 {
+				e.Facing, e.HasFacing = math.Mod(float64(n)/float64(d), 360), true
+				if r, ok := g[0x10]; ok {
+					e.FacingRef = t.str(r)
+				}
+			}
+		}
+		if v, ok := g[0x1F]; ok {
+			e.GPSError = t.ratf(v, 0)
+		}
+		if v, ok := g[0x0D]; ok {
+			if n, d := t.rat(v, 0); d != 0 {
+				e.Speed = float64(n) / float64(d)
+				e.SpeedUnit = map[string]string{"K": "km/h", "M": "mph", "N": "kn", "": "km/h"}[t.str(g[0x0C])]
+			}
+		}
+		if ds, ok := g[0x1D]; ok {
+			if ts, ok := g[0x07]; ok && ts.count >= 3 {
+				if d, err := time.Parse("2006:01:02", t.str(ds)); err == nil && d.Year() >= 1980 {
+					secs := t.ratf(ts, 0)*3600 + t.ratf(ts, 1)*60 + t.ratf(ts, 2)
+					if secs >= 0 && secs < 86400 {
+						e.GPSTime = d.Add(time.Duration(secs * float64(time.Second))).Truncate(time.Second)
+					}
+				}
+			}
+		}
 	}
 	return e, nil
 }
@@ -299,6 +456,7 @@ func (e *Exif) Lines() []string {
 	if !e.Taken.IsZero() {
 		add("Taken", e.Taken.Format("2006-01-02 15:04:05"))
 	}
+	add("Time zone", e.Offset)
 	if !e.Changed.IsZero() && !e.Changed.Equal(e.Taken) {
 		add("Saved by a program", e.Changed.Format("2006-01-02 15:04:05"))
 	}
@@ -324,6 +482,28 @@ func (e *Exif) Lines() []string {
 	}
 	if e.HasGPS {
 		add("GPS", fmt.Sprintf("%.6f, %.6f", e.Lat, e.Lon))
+	}
+	if e.GPSError > 0 {
+		add("GPS accuracy", fmt.Sprintf("±%g m", math.Round(e.GPSError*10)/10))
+	}
+	if e.HasAltitude {
+		add("Altitude", fmt.Sprintf("%.0f m", e.Altitude))
+	}
+	if e.HasFacing {
+		k := "Camera facing"
+		switch e.FacingRef {
+		case "T":
+			k = "Camera facing (from true north)"
+		case "M":
+			k = "Camera facing (from magnetic north)"
+		}
+		add(k, fmt.Sprintf("%.0f°", e.Facing))
+	}
+	if e.Speed > 0 {
+		add("Speed", fmt.Sprintf("%g %s", math.Round(e.Speed*10)/10, e.SpeedUnit))
+	}
+	if !e.GPSTime.IsZero() {
+		add("GPS time (UTC)", e.GPSTime.Format("2006-01-02 15:04:05"))
 	}
 	add("Software", e.Software)
 	return ls

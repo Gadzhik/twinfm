@@ -22,6 +22,7 @@ func long(id, v int) entry {
 	binary.LittleEndian.PutUint32(b, uint32(v))
 	return entry{id, 4, b, 1}
 }
+func byte1(id, v int) entry { return entry{id, 1, []byte{byte(v)}, 1} }
 func rats(id int, v ...[2]int) entry {
 	var b []byte
 	for _, r := range v {
@@ -68,6 +69,15 @@ type Photo struct {
 	Saved       time.Time // DateTime, when a program saved it; zero: none
 	Lat, Lon    float64
 	GPS         bool
+	// more GPS, written when set: height (negative: below the sea),
+	// which way the camera faced and from which north ("T", "M"), how
+	// far off the fix may be (m), the fix's time (UTC)
+	Altitude  *float64
+	Facing    *float64
+	FacingRef string
+	GPSError  float64
+	GPSTime   time.Time
+	Offset    string // OffsetTimeOriginal, "+03:00"
 }
 
 // JPEG adds p's EXIF to a JPEG of img (a grey picture when nil).
@@ -92,6 +102,9 @@ func JPEG(img image.Image, p Photo) []byte {
 	if !p.Taken.IsZero() {
 		sub = append(sub, asc(0x9003, p.Taken.Format("2006:01:02 15:04:05")))
 	}
+	if p.Offset != "" {
+		sub = append(sub, asc(0x9011, p.Offset))
+	}
 	exif := ifd(exifOff, sub)
 	ns, ew := "N", "E"
 	if p.Lat < 0 {
@@ -100,8 +113,32 @@ func JPEG(img image.Image, p Photo) []byte {
 	if p.Lon < 0 {
 		ew = "W"
 	}
-	gps := ifd(gpsOff, []entry{asc(1, ns), rats(2, dms(p.Lat)...), asc(3, ew), rats(4, dms(p.Lon)...)})
-	tf := make([]byte, 800)
+	ges := []entry{asc(1, ns), rats(2, dms(p.Lat)...), asc(3, ew), rats(4, dms(p.Lon)...)}
+	if p.Altitude != nil {
+		ref := 0
+		if *p.Altitude < 0 {
+			ref = 1
+		}
+		ges = append(ges, byte1(5, ref), rats(6, [2]int{int(math.Round(math.Abs(*p.Altitude) * 10)), 10}))
+	}
+	if !p.GPSTime.IsZero() {
+		u := p.GPSTime.UTC()
+		ges = append(ges, rats(7, [2]int{u.Hour(), 1}, [2]int{u.Minute(), 1}, [2]int{u.Second(), 1}))
+	}
+	if p.Facing != nil {
+		if p.FacingRef != "" {
+			ges = append(ges, asc(0x10, p.FacingRef))
+		}
+		ges = append(ges, rats(0x11, [2]int{int(math.Round(*p.Facing * 100)), 100}))
+	}
+	if !p.GPSTime.IsZero() {
+		ges = append(ges, asc(0x1D, p.GPSTime.UTC().Format("2006:01:02")))
+	}
+	if p.GPSError > 0 {
+		ges = append(ges, rats(0x1F, [2]int{int(math.Round(p.GPSError * 10)), 10}))
+	}
+	gps := ifd(gpsOff, ges)
+	tf := make([]byte, 1200)
 	copy(tf, []byte("II*\x00\x08\x00\x00\x00"))
 	copy(tf[8:], ifd0)
 	copy(tf[exifOff:], exif)
