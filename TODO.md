@@ -187,6 +187,15 @@ The Windows work made these better on Windows; on Linux they were already there,
 - [ ] **winget**: manifests in `packaging/winget/manifests/g/Gadzhik/TwinFM/0.1.0` pass `winget validate`. **Needs the owner**: the first submission to microsoft/winget-pkgs is a PR from your GitHub account (`wingetcreate submit`, see `packaging/winget/README.md`); after it is merged, a CI step with `wingetcreate update` and a token secret can follow
 - [ ] **Code signing**, so the "Unknown Publisher" warning goes away: SignPath Foundation (free for open source, needs an application) or Azure Trusted Signing (paid, identity validation); sign `twinfm.exe` in the release job. Needs the owner's account either way
 
+## Photos: place and sky (2026-12-15)
+
+Done on Linux (unit tests; not yet clicked in a window, please check on Windows too with a photo from a phone with location on): "Saved by a program" apart from "Taken"; the GPS's other fields (time zone, accuracy, height, camera direction, speed, GPS time) and the clock check; the place written in XMP / IPTC and its check against the GPS; the direction from the nearest town; "What is here" (OpenStreetMap); the AI checks a picture against its file's place and time; the Sky button (checked against JPL Horizons).
+
+- [ ] **Smaller places**: the built-in list has towns of 15,000 people or more (34,275, 825 KB); a village shows the district town 30 km away. GeoNames' cities5000 (5.7 MB zip) or cities1000 (11.1 MB zip, about 3x the embedded size) would fix it: waits for the owner's yes to download and for the size decision
+- [ ] **Street address in TwinFM** (Nominatim reverse geocoding): its policy allows an app to use the public API only by the developer's own informed decision (at most 1 request a second, an identifying User-Agent, results cached, attribution "© OpenStreetMap contributors"). Waits for the owner's decision; until then "What is here" opens the OSM page in the browser
+- [ ] **Sky without EXIF**: enter a place and a time by hand (a photo from a messenger has none); and the reverse: the dates in a year when the moon had the phase seen in a photo
+- [ ] A real phone photo with GPS direction and time zone, made by the owner for the test (no personal places), to check the new fields live
+
 ## OSINT: next (proposed 2026-12-13, not started; any machine can take them)
 
 The order is by use; 1, 2 and 4 first: they build on what is there and need no paid keys. Each needs tests with made-up targets only (example.com, doc IP ranges), the field explanations in `internal/osint/glossary.go` with Russian, the guide in both languages and the CHANGELOG.
