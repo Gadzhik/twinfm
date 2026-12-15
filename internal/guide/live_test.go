@@ -238,3 +238,34 @@ func TestLiveClone(t *testing.T) {
 		}
 	}
 }
+
+// TestLiveFolder lists the chapters of real documentation folders, as a
+// guide from a folder does: TWINFM_LIVE_FOLDER, folders split by the
+// system's list separator (":" on Linux, ";" on Windows).
+func TestLiveFolder(t *testing.T) {
+	v := os.Getenv("TWINFM_LIVE_FOLDER")
+	if v == "" {
+		t.Skip("TWINFM_LIVE_FOLDER not set")
+	}
+	for _, dir := range filepath.SplitList(v) {
+		items, err := CollectFolder(dir)
+		if err != nil {
+			t.Errorf("%s: %v", dir, err)
+			continue
+		}
+		on := 0
+		for _, it := range items {
+			if it.On {
+				on++
+			}
+		}
+		t.Logf("%s: %d chapters, %d ticked", dir, len(items), on)
+		for i, it := range items {
+			if i == 12 {
+				t.Logf("  …")
+				break
+			}
+			t.Logf("  [%v] %s (%s)", it.On, it.Title, it.Source)
+		}
+	}
+}

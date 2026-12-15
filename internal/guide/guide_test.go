@@ -193,6 +193,16 @@ func TestCollectPlainReadme(t *testing.T) {
 	}
 }
 
+// A manual page's text (pcre2.txt) breaks a long address with a hyphen.
+func TestLinkHyphenated(t *testing.T) {
+	txt := "       dard  39   (\"Unicode   Security   Mechanisms\",   http://unicode.org/re-\n       ports/tr39/) in allowing such mixtures.\n" +
+		"See https://example.org/a-\n\nNext paragraph.\n"
+	ls := MarkdownLinks(txt)
+	if len(ls) != 2 || ls[0].Target != "http://unicode.org/reports/tr39/" || ls[1].Target != "https://example.org/a-" {
+		t.Errorf("%+v", ls)
+	}
+}
+
 func TestNatLess(t *testing.T) {
 	if !natLess("ch2.md", "ch10.md") || natLess("ch10.md", "ch2.md") || !natLess("a", "b") {
 		t.Error("natural order")
@@ -250,6 +260,52 @@ func TestPieces(t *testing.T) {
 	long := strings.Repeat("Word word word. ", 100)
 	if ps := Pieces(long, 300); len(ps) < 5 || strings.Join(ps, "") != strings.TrimRight(long, " ")+"" && strings.Join(ps, "") != long {
 		t.Errorf("long paragraph: %d pieces", len(ps))
+	}
+}
+
+// A page of options is mostly code: few characters, many tokens. A
+// piece holds pieceTokens of them at most.
+func TestPiecesTokens(t *testing.T) {
+	md := ""
+	for i := range 60 {
+		md += fmt.Sprintf("## Option %d\n\nSet `opt%d` like this:\n\n```yaml\nopt%d: true\n```\n\n", i, i, i)
+	}
+	md += "| key | what |\n| --- | --- |\n"
+	for i := range 90 {
+		md += fmt.Sprintf("| `k%d` | the k%d thing |\n", i, i)
+	}
+	prot := Protect(md)
+	ps := Pieces(prot.Text, 2400)
+	total := 0
+	for _, p := range ps {
+		n := strings.Count(p, "⟦")
+		total += n
+		if n > pieceTokens {
+			t.Errorf("a piece of %d tokens", n)
+		}
+	}
+	if total != len(prot.Parts) || len(ps) < 4 {
+		t.Errorf("%d pieces, %d of %d tokens", len(ps), total, len(prot.Parts))
+	}
+}
+
+// lazygit's Config.md: a comment with one backtick, then code and text.
+func TestProtectUnpairedBacktick(t *testing.T) {
+	md := "Intro text.\n\n<!-- GENERATED with `go generate ./..., DO NOT UPDATE -->\n```yaml\ngui: {}\n```\n<!-- END -->\n\n" +
+		"## Editor\n\nSet `os.edit` to open files in your editor.\n\nPlain words here.\n"
+	p := Protect(md)
+	if !strings.Contains(p.Text, "to open files in your editor") || !strings.Contains(p.Text, "Plain words here") || strings.Contains(p.Text, "os.edit") {
+		t.Errorf("%q", p.Text)
+	}
+	if r, lost := p.Restore(p.Text); r != strings.ReplaceAll(md, "\r\n", "\n") || len(lost) != 0 {
+		t.Errorf("restore %q %v", r, lost)
+	}
+	// a code span may still go over a line end inside a paragraph
+	if got := inlineCode.FindString("a `b\nc` d"); got != "`b\nc`" {
+		t.Errorf("%q", got)
+	}
+	if got := inlineCode.FindString("a `b\n\nc` d"); got != "" {
+		t.Errorf("across a paragraph: %q", got)
 	}
 }
 
@@ -318,6 +374,14 @@ func fakeTranslate(text, to string) string {
 }
 
 var intoRe = regexp.MustCompile(`into (English|Russian)`)
+
+func TestFakeToken(t *testing.T) {
+	src := "it puts the nth captured subgroup ⟦7⟧ there"
+	out := Fix(src, "на этом месте будет вставлена ⟦n⟧-я захваченная подгруппа ⟦7⟧")
+	if out != "на этом месте будет вставлена n-я захваченная подгруппа ⟦7⟧" {
+		t.Errorf("%q", out)
+	}
+}
 
 func TestCleanReply(t *testing.T) {
 	if got := cleanReply("Файл `go.mod` и ⟦1⟧.", "The go.mod file and ⟦1⟧."); got != "Файл go.mod и ⟦1⟧." {

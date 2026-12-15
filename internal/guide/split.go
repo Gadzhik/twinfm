@@ -18,13 +18,14 @@ type Protected struct {
 }
 
 var (
-	tokenRe    = regexp.MustCompile(`⟦(\d+)⟧`)
-	linkTarget = regexp.MustCompile(`\]\(\s*<?[^)\s>]+>?(?:\s+["'(][^)]*["')])?\s*\)`)
-	autoLink   = regexp.MustCompile(`<(?:https?|ftp|mailto):[^>\s]+>`)
-	htmlTag    = regexp.MustCompile(`</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>|<!--[\s\S]*?-->`)
-	mathBlock  = regexp.MustCompile(`\$\$[\s\S]+?\$\$`)
-	footRef    = regexp.MustCompile(`\[\^[^\]]+\]`)
-	identifier = regexp.MustCompile(`\b(?:[A-Za-z_]\w+(?:\.[A-Za-z_]\w+)+(?:\(\))?|[A-Za-z][A-Za-z0-9]*[A-Z][a-z][A-Za-z0-9]*|[a-z][a-z0-9]*_[a-z0-9_]*[a-z0-9])\b`)
+	tokenRe     = regexp.MustCompile(`⟦(\d+)⟧`)
+	linkTarget  = regexp.MustCompile(`\]\(\s*<?[^)\s>]+>?(?:\s+["'(][^)]*["')])?\s*\)`)
+	autoLink    = regexp.MustCompile(`<(?:https?|ftp|mailto):[^>\s]+>`)
+	htmlTag     = regexp.MustCompile(`</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>|<!--[\s\S]*?-->`)
+	htmlComment = regexp.MustCompile(`<!--[\s\S]*?-->`)
+	mathBlock   = regexp.MustCompile(`\$\$[\s\S]+?\$\$`)
+	footRef     = regexp.MustCompile(`\[\^[^\]]+\]`)
+	identifier  = regexp.MustCompile(`\b(?:[A-Za-z_]\w+(?:\.[A-Za-z_]\w+)+(?:\(\))?|[A-Za-z][A-Za-z0-9]*[A-Z][a-z][A-Za-z0-9]*|[a-z][a-z0-9]*_[a-z0-9_]*[a-z0-9])\b`)
 )
 
 // Protect replaces what must stay as it is with tokens: code blocks (whole),
@@ -75,6 +76,9 @@ func Protect(md string) Protected {
 		out = append(out, l)
 	}
 	s := strings.Join(out, "\n")
+	// comments first: a backtick in one (lazygit's "GENERATED with `go
+	// generate ./..., DO NOT UPDATE") is not the start of code
+	s = htmlComment.ReplaceAllStringFunc(s, add)
 	s = mathBlock.ReplaceAllStringFunc(s, add)
 	s = inlineCode.ReplaceAllStringFunc(s, add)
 	s = linkTarget.ReplaceAllStringFunc(s, func(m string) string { return "](" + add(m[2:len(m)-1]) + ")" })
@@ -132,9 +136,16 @@ func (p Protected) Restore(text string) (string, []int) {
 	return res, lost
 }
 
-// Pieces cuts a text into pieces of at most max characters on empty
-// lines, so a piece holds whole paragraphs, lists and tables; a longer
-// paragraph is cut after sentences.
+// pieceTokens is the most ⟦n⟧ tokens a piece holds. A token is a few
+// characters for a whole code block or address, so a page of option
+// tables (lazygit's Config.md) made one "1663 characters" piece of 165
+// tokens: ministral-3:14b dropped six of them on each of four tries, 18
+// minutes for the piece. With 40 at most a model keeps them all.
+const pieceTokens = 40
+
+// Pieces cuts a text into pieces of at most max characters and
+// pieceTokens tokens on empty lines, so a piece holds whole paragraphs,
+// lists and tables; a longer paragraph is cut after sentences.
 func Pieces(text string, max int) []string {
 	blocks := strings.Split(text, "\n\n")
 	var out []string
@@ -145,13 +156,14 @@ func Pieces(text string, max int) []string {
 		}
 		cur.Reset()
 	}
+	toks := func(s string) int { return strings.Count(s, "⟦") }
 	for _, b := range blocks {
-		if utf8.RuneCountInString(b) > max {
+		if utf8.RuneCountInString(b) > max || toks(b) > pieceTokens {
 			flush()
 			out = append(out, splitLong(b, max)...)
 			continue
 		}
-		if cur.Len() > 0 && utf8.RuneCountInString(cur.String())+2+utf8.RuneCountInString(b) > max {
+		if cur.Len() > 0 && (utf8.RuneCountInString(cur.String())+2+utf8.RuneCountInString(b) > max || toks(cur.String())+toks(b) > pieceTokens) {
 			flush()
 		}
 		if cur.Len() > 0 {
@@ -174,7 +186,8 @@ func splitLong(b string, max int) []string {
 	var out []string
 	var cur strings.Builder
 	for _, p := range parts {
-		if cur.Len() > 0 && utf8.RuneCountInString(cur.String())+utf8.RuneCountInString(p) > max {
+		if cur.Len() > 0 && (utf8.RuneCountInString(cur.String())+utf8.RuneCountInString(p) > max ||
+			strings.Count(cur.String(), "⟦")+strings.Count(p, "⟦") > pieceTokens) {
 			out = append(out, strings.TrimRight(cur.String(), "\n"))
 			cur.Reset()
 		}

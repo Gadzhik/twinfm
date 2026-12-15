@@ -88,6 +88,7 @@ func (t *Translator) Piece(ctx context.Context, piece, from, to, prev string) (s
 var (
 	wrapFence = regexp.MustCompile("^```[a-zA-Z]*\\n([\\s\\S]*)\\n```\\s*$")
 	addedCode = regexp.MustCompile("`([^`\n]{1,80})`")
+	fakeToken = regexp.MustCompile(`⟦([^\d⟦⟧][^⟦⟧]{0,30})⟧`)
 	preamble  = regexp.MustCompile(`(?i)^(here is the translation|translation|перевод|вот перевод)[^\n]*:\s*\n+`)
 )
 
@@ -218,6 +219,11 @@ func cleanReply(out, src string) string {
 		out = m[1]
 	}
 	out = preamble.ReplaceAllString(out, "")
+	// brackets of a token around a word are the model imitating the
+	// tokens: lazygit's "the nth captured subgroup" came back as "⟦n⟧-я"
+	if !fakeToken.MatchString(src) {
+		out = fakeToken.ReplaceAllString(out, "$1")
+	}
 	// the source's inline code is hidden behind tokens: backticks in the
 	// translation are the model's own additions, taken away
 	if !strings.Contains(src, "`") {

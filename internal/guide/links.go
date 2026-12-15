@@ -37,12 +37,16 @@ type Link struct {
 }
 
 var (
-	fenceLine  = regexp.MustCompile("^\\s*(```|~~~)")
-	inlineCode = regexp.MustCompile("`+[^`]*`+")
+	fenceLine = regexp.MustCompile("^\\s*(```|~~~)")
+	// inline code: within a paragraph (CommonMark's code spans do not
+	// cross an empty line), so one unpaired backtick does not turn the
+	// rest of a document inside out
+	inlineCode = regexp.MustCompile("`+[^`\n]*(?:\n[^`\n]+)*`+")
 	mdLink     = regexp.MustCompile(`(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*<?([^)\s>]+)>?(?:\s+["'(][^)]*["')])?\s*\)`)
 	refLink    = regexp.MustCompile(`(!?)\[([^\[\]]+)\]\[([^\[\]]*)\]`)
 	refDef     = regexp.MustCompile(`(?m)^ {0,3}\[([^\]]+)\]:\s*<?(\S+?)>?(?:\s+.*)?$`)
 	htmlHref   = regexp.MustCompile(`(?i)<a\s[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>`)
+	urlTail    = regexp.MustCompile(`^\r?\n[ \t]*([^\s<>()\[\]"']*[^\s<>()\[\]"'.,;:!?])`)
 	bareURL    = regexp.MustCompile(`(?:^|[\s(<])(https?://[^\s<>()\[\]"']+[^\s<>()\[\]"'.,;:!?])`)
 	tagRe      = regexp.MustCompile(`<[^>]+>`)
 )
@@ -125,6 +129,13 @@ func MarkdownLinks(md string) []Link {
 				continue
 			}
 			u := clean[m[2]:m[3]]
+			if tail := clean[m[3]:]; strings.HasSuffix(u, "-") && strings.TrimRight(tail, "\r\n") == "" {
+				// a manual page's text breaks a long address with a hyphen
+				// at the line's end: "http://unicode.org/re-\n   ports/tr39/"
+				if c := urlTail.FindStringSubmatch(tail + md[off:]); c != nil {
+					u = u[:len(u)-1] + c[1]
+				}
+			}
 			found = append(found, pos{start + m[2], Link{u, u}})
 		}
 	}
