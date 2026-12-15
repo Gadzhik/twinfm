@@ -46,18 +46,18 @@ func CheckWritten(lat, lon float64, city, country, code string) (string, []any) 
 	best, found := 0.0, false
 	for i := range places {
 		p := &places[i]
-		if cc != "" && p.Code != cc {
+		if cc != "" && words[p.code] != cc {
 			continue
 		}
-		if strings.EqualFold(p.Name, city) || strings.EqualFold(p.Region, city) {
-			if d := Distance(lat, lon, p.Lat, p.Lon); !found || d < best {
+		if strings.EqualFold(p.name, city) || strings.EqualFold(words[p.region], city) {
+			if d := Distance(lat, lon, float64(p.lat), float64(p.lon)); !found || d < best {
 				best, found = d, true
 			}
 		}
 	}
 	switch {
 	case !found:
-		return "The city written (%s) is not in TwinFM's list (towns of 15,000 people or more, by their English names): compare it with the GPS place yourself.", []any{city}
+		return "The city written (%s) is not in TwinFM's list (places of 500 people or more, by their English names): compare it with the GPS place yourself.", []any{city}
 	case best <= 50:
 		return "The city written (%s) is %g km from the GPS position: they agree.", []any{city, math.Round(best)}
 	}

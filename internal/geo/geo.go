@@ -1,6 +1,7 @@
 // Package geo names the place nearest to a GPS position, from a list of
-// the world's towns of 15,000 people or more that is built into TwinFM, so
-// that a photo's position never leaves the computer.
+// the world's towns, villages and city districts of 500 people or more
+// (GeoNames' cities500, made by gen/main.go) built into TwinFM, so that
+// a photo's position never leaves the computer.
 //
 // The list comes from GeoNames (https://www.geonames.org), licensed under
 // Creative Commons Attribution 4.0.
@@ -13,6 +14,7 @@ import (
 	_ "embed"
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,11 +34,27 @@ type Place struct {
 	People                      int
 }
 
+// rec is a place as kept in memory: 238,000 of them, so small (the
+// position in float32 is good to a metre; the region, the country, its
+// code and the zone are numbers into words)
+type rec struct {
+	name                        string
+	lat, lon                    float32
+	people                      int32
+	region, country, code, zone uint16
+}
+
 var (
 	once      sync.Once
-	places    []Place
+	places    []rec // by latitude
+	words     []string
 	countries map[string]string
 )
+
+func (r *rec) place() Place {
+	return Place{Name: r.name, Region: words[r.region], Country: words[r.country], Code: words[r.code], Zone: words[r.zone],
+		Lat: float64(r.lat), Lon: float64(r.lon), People: int(r.people)}
+}
 
 func load() {
 	countries = map[string]string{}
@@ -50,6 +68,17 @@ func load() {
 	if err != nil {
 		return
 	}
+	index := map[string]uint16{}
+	word := func(s string) uint16 {
+		if i, ok := index[s]; ok {
+			return i
+		}
+		words = append(words, strings.Clone(s))
+		index[s] = uint16(len(words) - 1)
+		return index[s]
+	}
+	word("")
+	places = make([]rec, 0, 240000)
 	sc := bufio.NewScanner(zr)
 	for sc.Scan() {
 		f := strings.Split(sc.Text(), "\t")
@@ -63,12 +92,24 @@ func load() {
 		if c == "" {
 			c = f[1]
 		}
-		p := Place{Name: f[0], Region: f[2], Country: c, Code: f[1], Lat: lat, Lon: lon, People: n}
+		r := rec{name: strings.Clone(f[0]), lat: float32(lat), lon: float32(lon), people: int32(n), region: word(f[2]), country: word(c), code: word(f[1])}
 		if len(f) > 6 {
-			p.Zone = f[6]
+			r.zone = word(f[6])
 		}
-		places = append(places, p)
+		places = append(places, r)
 	}
+	if len(words) > math.MaxUint16 {
+		places = nil // more words than the numbers hold: no list rather than wrong names
+		return
+	}
+	sort.Slice(places, func(i, j int) bool { return places[i].lat < places[j].lat })
+}
+
+// band is the places within dlat degrees of latitude of lat.
+func band(lat, dlat float64) []rec {
+	lo := sort.Search(len(places), func(i int) bool { return float64(places[i].lat) >= lat-dlat })
+	hi := sort.Search(len(places), func(i int) bool { return float64(places[i].lat) > lat+dlat })
+	return places[lo:hi]
 }
 
 // Distance is the distance between two positions in kilometres.
@@ -101,19 +142,30 @@ func Nearest(lat, lon float64) (Near, bool) {
 	}
 	var n Near
 	best, bestCity := math.Inf(1), math.Inf(1)
-	for i := range places {
-		p := &places[i]
-		// cheap test first: a degree of latitude is 111 km
-		if math.Abs(p.Lat-lat) > 2 && best < 200 {
-			continue
+	var town, city *rec
+	look := func(rs []rec) {
+		for i := range rs {
+			p := &rs[i]
+			d := Distance(lat, lon, float64(p.lat), float64(p.lon))
+			if d < best {
+				best, town = d, p
+			}
+			if p.people >= 100000 && d < bestCity {
+				bestCity, city = d, p
+			}
 		}
-		d := Distance(lat, lon, p.Lat, p.Lon)
-		if d < best {
-			best, n.Town = d, *p
-		}
-		if p.People >= 100000 && d < bestCity {
-			bestCity, n.City = d, p
-		}
+	}
+	// a degree of latitude is 111 km: the big city counts within 100 km,
+	// and a town nearer than 111 km is in the band; else all of them
+	look(band(lat, 1))
+	if best > 111 {
+		best, bestCity = math.Inf(1), math.Inf(1)
+		look(places)
+	}
+	n.Town = town.place()
+	if city != nil {
+		c := city.place()
+		n.City = &c
 	}
 	n.Km = best
 	n.TooFar = best > 100
