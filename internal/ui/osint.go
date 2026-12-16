@@ -53,6 +53,7 @@ Method:
 - [asn org] An AS: its holder and announced blocks come from RIPEstat. A company's ИНН or ОГРН: only the check digit and what the number encodes are read; its name, address and director are in the register (the ЕГРЮЛ and Прозрачный бизнес links), not in the material until the user opens them.
 - [url] A link: what it shows (another site behind "@", look-alike letters, a bare address, a shortener, a new domain) is read offline; where it leads is known only after "Follow the link". Say whether it looks like phishing and why, from the warnings.
 - [headers] E-mail headers: they are read offline. Only the receiving server's verdicts (SPF, DKIM, DMARC) and the Received headers it and later servers added can be trusted; the sender writes everything else, the lower Received headers too. Say whether it looks like spoofing or phishing and why, from the warnings in the material.
+- [domain] A certificate's date (crt.sh, certificate logs) is when it was issued: the name existed by then, maybe long before. Write "existed by <date>" (in Russian «существовал уже к <дате>», «не позже <даты>»), never "not earlier than" («не ранее»). It is not when the domain was registered: that is in RDAP/WHOIS.
 - [ip domain url] Network programs (ping, traceroute, dig, nslookup, host, whois) only read what is public. Nmap actively scans the host: suggest it only for a host the user says is theirs or that they may test.
 - [domain ip email username phone hash file crypto] Search engine queries (dorks): the ready ones are listed; you may write others with Google's operators (site:, filetype:, inurl:, intitle:, ext:, intext:, OR). A query is not a result: say what it may find, never what it found.
 - Suggest next steps with the tools below, the installed ones first, with the exact command or what to open; for a map search write an Overpass QL query in an "overpass" code block.
@@ -798,8 +799,10 @@ func (v *osintView) askAINow() {
 	ask := v.a.showAsk("OSINT — "+v.target, material, what)
 	ask.system = osintPromptFor(v.kind)
 	ask.kind = "osint" // the best model for OSINT, see bestOSINT
+	ask.topics = []string{"osint", string(v.kind)}
 	ask.onAnswer = func(reply string) {
-		if missing := notInMaterial(reply, material, v.target); len(missing) > 0 {
+		// what the user's own notes say is not flagged: the answer names them as knowledge
+		if missing := notInMaterial(reply, material+"\n"+ask.knowledge.Text(), v.target); len(missing) > 0 {
 			l := widget.NewLabel(tr("Not in the data found, check it before trusting it: ") + strings.Join(missing, ", "))
 			l.Wrapping = fyne.TextWrapWord
 			l.Importance = widget.DangerImportance
@@ -1044,7 +1047,8 @@ func (v *osintView) nextStep() {
 		ctx := v.ctx
 		go func() {
 			var st osintStep
-			err := c.AskJSON(ctx, osintPromptFor(v.kind)+"\n\n"+fmt.Sprintf(osintStepPrompt, langName()),
+			kn := v.a.pickKnowledge(ctx, []string{"osint", string(v.kind)}, "What to run next? "+v.target+"\n"+headRunes(material, 2000))
+			err := c.AskJSON(ctx, withKnowledge(osintPromptFor(v.kind), kn)+"\n\n"+fmt.Sprintf(osintStepPrompt, langName()),
 				[]ai.Turn{{User: true, Text: "<material>\n" + material + "</material>\n\nWhat to run next?"}}, "medium", osintStepSchema(v.kind), &st)
 			uiDo(func() {
 				if ctx.Err() != nil {

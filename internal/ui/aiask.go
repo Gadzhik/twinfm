@@ -15,6 +15,7 @@ import (
 
 	"twinfm/internal/ai"
 	"twinfm/internal/geo"
+	"twinfm/internal/knowledge"
 	"twinfm/internal/ops"
 	"twinfm/internal/pics"
 	"twinfm/internal/vfs"
@@ -60,6 +61,11 @@ type askView struct {
 	kind   string          // "chat", or "vision" with pictures
 	quick  *fyne.Container // the ready questions
 	system string          // the instructions; "" = askSystemPrompt
+	// topics are the works whose knowledge goes along (see knowledge.go);
+	// nil: "ask"
+	topics []string
+	// knowledge went with the last question
+	knowledge knowledge.Picked
 	// onAnswer runs after each answer (the OSINT panel offers its Overpass
 	// query)
 	onAnswer func(reply string)
@@ -358,7 +364,8 @@ func (v *askView) ask() {
 		you.TextStyle.Bold = true
 		answer := widget.NewRichTextFromMarkdown("…")
 		answer.Wrapping = fyne.TextWrapWord
-		v.log.Add(container.NewVBox(widget.NewSeparator(), you, answer))
+		box := container.NewVBox(widget.NewSeparator(), you, answer)
+		v.log.Add(box)
 		v.scroll.ScrollToBottom()
 		text := q
 		if len(v.turns) == 0 {
@@ -392,6 +399,26 @@ func (v *askView) ask() {
 			system := v.system
 			if system == "" {
 				system = askSystemPrompt
+			}
+			topics := v.topics
+			if topics == nil {
+				topics = []string{"ask"}
+			}
+			kq := q
+			if len(turns) == 1 {
+				kq += "\n" + headRunes(v.context, 2000)
+			}
+			kn := v.a.pickKnowledge(ctx, topics, kq)
+			system = withKnowledge(system, kn)
+			if note := knowledgeNote(kn); note != "" {
+				uiDo(func() {
+					if ctx.Err() == nil {
+						l := widget.NewLabel(note)
+						l.Wrapping = fyne.TextWrapWord
+						l.Importance = widget.LowImportance
+						box.Add(l)
+					}
+				})
 			}
 			reply, err := c.Ask(ctx, system, turns, "medium", func(piece string) {
 				if !writing {
@@ -430,6 +457,7 @@ func (v *askView) ask() {
 				}
 				v.turns = append(turns, ai.Turn{Text: reply})
 				v.last = reply
+				v.knowledge = kn
 				if v.onAnswer != nil {
 					defer v.onAnswer(reply)
 				}

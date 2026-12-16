@@ -6,7 +6,6 @@ moving it to "In progress" with your machine's name in a commit, so the
 other side sees it after `git pull`.
 
 ## In progress
-- [ ] Line spacing (later, asked 2026-12-15): the lines of a document read in the viewer (Markdown reading mode most of all) and the editor stand too close; +/- line spacing next to the text size (Ctrl+= / Ctrl+-), kept like it. Fyne's RichText and Entry have no line spacing of their own: the Markdown view would need its paragraphs laid out with a gap, the code view its row height (`codeView.lineH`), the editor a theme size it reads, or its own text widget
 
 
 ## Checked on Windows, round 2 (kraens, 2026-12-11)
@@ -113,6 +112,8 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Knowledge base for the AI** (2026-12-16, `internal/knowledge`, `internal/ui/knowledge.go`): AI → Knowledge base opens `%AppData%\twinfm\knowledge` with its README; a `.md` with `use: rules` / `for: osint` goes with an OSINT question (the line "Knowledge base: …" under the answer); a file saved by Notepad with a BOM or CRLF lines is read; LM Studio with an embedding model loaded: "(found by words and meaning)"
+- [ ] **Line spacing** (2026-12-16, `internal/ui/linegap.go`): Ctrl+Alt+= / Ctrl+Alt+- in the viewer (Markdown and code) and the editor; with the font file from View → Text set to C:\Windows\Fonts\segoeui.ttf too
 - [ ] **Clearer text, nicer menus** (2026-12-15, `internal/ui/look.go`): the text looks solid (Noto Sans Medium) at 100 %, 125 % and 150 % scaling; the menus show the keys in a column at the right, one Quit; View → Text: font and size, with C:\Windows\Fonts\segoeui.ttf as the font file
 - [ ] **Reading mode and text size** (2026-12-15, `internal/ui/reading.go`): F3 on a text file, F11: only the text is left; the mouse at the top edge brings the bar with Menu (its submenus work), at the bottom the F-keys; Esc leaves it, a second Esc closes the viewer; Ctrl+= / Ctrl+- in the viewer and the editor (Ctrl+Shift+F4)
 - [ ] **HEIC, AVIF** (2026-12-15, `internal/pics/containers.go`, `heif.go`): I in the viewer and the OSINT panel on an iPhone HEIC show date and GPS without any program; Ctrl+I / rename by content on a HEIC: with ImageMagick or ffmpeg installed (`winget install ImageMagick.ImageMagick`) the picture goes to the model, without one the error names the programs; no console window flashes while it decodes

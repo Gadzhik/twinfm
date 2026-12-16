@@ -18,6 +18,11 @@ import (
 func TestMain(m *testing.M) {
 	os.Setenv("TWINFM_LANG", "en") // tests compare English texts
 	keyring.MockInit()             // tests never touch the system keyring
+	kdir, err := os.MkdirTemp("", "twinfm-knowledge")
+	if err != nil {
+		panic(err)
+	}
+	knowledgeDir = func() string { return kdir } // never the user's knowledge base
 	// started by TestCloud as "rclone rcd …"
 	if os.Getenv("FAKE_RCLONE_DIR") != "" && rclonetest.Main(os.Args[1:]) {
 		return
@@ -31,7 +36,9 @@ func TestMain(m *testing.M) {
 	if containerstest.Main(os.Args[1:]) { // started as "docker …" by TestContainers
 		return
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	os.RemoveAll(kdir)
+	os.Exit(code)
 }
 
 func TestCloud(t *testing.T) {

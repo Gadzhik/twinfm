@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- AI: a knowledge base (AI → Knowledge base for the AI): Markdown files in the config folder's `knowledge`, read anew for each question to Claude, LM Studio or Ollama. Rules files go whole with the work they are for (`for: osint phone`), reference files are cut at their headings and only the pieces nearest to the question go along, found by words and, with a local embedding model, by meaning. Under each answer: which files and sections went. The OSINT panel's answers and next steps use it; what the notes say is not flagged as made up, and they are never findings
+- OSINT: a certificate's date is read the right way (the name existed by then), checked with ministral-3 14B and qwen3.5 9B
+- Editor and viewer: line spacing, Ctrl+Alt+= / Ctrl+Alt+- and ↕− ↕+ (8 points by default, Fyne's was 4), kept like the text size
 - Clearer text: the interface's font is Noto Sans Medium (built in, SIL OFL), as Fyne draws text without hinting and its Noto Sans Regular's thin strokes fall between the screen's pixels and look blurred (measured at 160 % scaling). View → Text: font and size chooses Fyne's font or a .ttf/.otf file, and the size
 - Menus: an item's keys stand in a column at its right instead of "(Ctrl+X)" after its name; rounder menus, a hover that can be seen; one Quit instead of two
 - Editor and viewer: Ctrl+= / Ctrl+- / Ctrl+0 and A+ A− buttons change the text's size, kept for the next files

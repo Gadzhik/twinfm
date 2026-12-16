@@ -111,6 +111,7 @@ func defaultActions() []Action {
 		{"ai_script", "Write a script…", "AI", []string{"Alt+Shift+W"}, (*App).writeScript},
 		{"ai_organize", "Organize files by description…", "AI", []string{"Alt+Shift+O"}, (*App).organize},
 		{"ai_search", "Search by meaning…", "AI", []string{"Alt+Shift+F"}, (*App).searchByMeaning},
+		{"ai_knowledge", "Knowledge base for the AI (rules and reference)…", "AI", nil, (*App).openKnowledge},
 		{"ai_guide", "Build a guide from links…", "AI", []string{"Alt+Shift+L"}, (*App).buildGuide},
 		{"osint", "OSINT: what open sources say about a photo, a domain, an IP, a phone number or a user name…", "AI", []string{"Alt+Shift+N"}, (*App).showOSINT},
 		{"mydata", "My data: a password in the leaks, photos that give away the place, removing your number…", "AI", []string{"Alt+Shift+Y"}, (*App).showMyData},
