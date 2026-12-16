@@ -55,34 +55,35 @@ type Config struct {
 	AIModel      string            `json:"ai_model,omitempty"`   // "" = ai.DefaultModel
 	AISendOK     bool              `json:"ai_send_ok,omitempty"` // do not ask before sending files to Claude
 	// a local model server (LM Studio, Ollama…) instead of Claude
-	AIProvider       string   `json:"ai_provider,omitempty"`        // "" = Claude, "local"
-	AILocalURL       string   `json:"ai_local_url,omitempty"`       // "" = LM Studio's
-	AILocalModel     string   `json:"ai_local_model,omitempty"`     // "" = the loaded one
-	AILocalVision    string   `json:"ai_local_vision,omitempty"`    // for pictures; "" = AILocalModel
-	AILocalEmbed     string   `json:"ai_local_embed,omitempty"`     // for search by meaning; "" = the first embedding model
-	AILocalOSINT     string   `json:"ai_local_osint,omitempty"`     // for OSINT; "" = the best tested one the server has
-	AIGuideModel     string   `json:"ai_guide_model,omitempty"`     // for guides from links (translation); "" = AILocalModel
-	AILocalContext   int      `json:"ai_local_context,omitempty"`   // tokens; 0 = as the server says
-	AILocalNoThink   bool     `json:"ai_local_no_think,omitempty"`  // ask reasoning models to answer at once (kept with AILocalReasoning "off")
-	AILocalReasoning string   `json:"ai_local_reasoning,omitempty"` // "" automatic, "on" with reasoning, "off" without
-	Language         string   `json:"language,omitempty"`           // "" = English, "ru", "system" = the system's
-	Theme            string   `json:"theme"`                        // "dark", "light", "" = system
-	UIFont           string   `json:"ui_font,omitempty"`            // "" = Noto Sans Medium (built in), "thin" = Fyne's Noto Sans Regular, else a .ttf/.otf file
-	TextSize         float32  `json:"text_size,omitempty"`          // the interface's text, 0 = 14
-	EditorTextSize   float32  `json:"editor_text_size,omitempty"`   // the built-in editor's and the viewer's text, 0 = TextSize
-	UseTrash         bool     `json:"use_trash"`
-	ConfirmDelete    bool     `json:"confirm_delete"`
-	WindowW          float32  `json:"window_w"`
-	WindowH          float32  `json:"window_h"`
-	Split            float64  `json:"split"`
-	MDMode           string   `json:"md_mode,omitempty"`          // edit, split, read
-	Editor           string   `json:"editor,omitempty"`           // external editor command; "" = built-in
-	EditorMode       string   `json:"editor_mode,omitempty"`      // auto, panel (embedded terminal), window
-	PluginsOff       []string `json:"plugins_disabled,omitempty"` // plugin file names (without .js) that are not run
-	TermShell        string   `json:"term_shell,omitempty"`
-	TermSplit        float64  `json:"term_split"`
-	ClassicIcons     bool     `json:"classic_icons"` // built-in icons instead of the system theme
-	CheckUpdates     bool     `json:"check_updates"` // ask GitHub for a new release at start (once a day)
+	AIProvider        string   `json:"ai_provider,omitempty"`         // "" = Claude, "local"
+	AILocalURL        string   `json:"ai_local_url,omitempty"`        // "" = LM Studio's
+	AILocalModel      string   `json:"ai_local_model,omitempty"`      // "" = the loaded one
+	AILocalVision     string   `json:"ai_local_vision,omitempty"`     // for pictures; "" = AILocalModel
+	AILocalEmbed      string   `json:"ai_local_embed,omitempty"`      // for search by meaning; "" = the first embedding model
+	AILocalOSINT      string   `json:"ai_local_osint,omitempty"`      // for OSINT; "" = the best tested one the server has
+	AIGuideModel      string   `json:"ai_guide_model,omitempty"`      // for guides from links (translation); "" = AILocalModel
+	AILocalContext    int      `json:"ai_local_context,omitempty"`    // tokens; 0 = as the server says
+	AILocalNoThink    bool     `json:"ai_local_no_think,omitempty"`   // ask reasoning models to answer at once (kept with AILocalReasoning "off")
+	AILocalReasoning  string   `json:"ai_local_reasoning,omitempty"`  // "" automatic, "on" with reasoning, "off" without
+	Language          string   `json:"language,omitempty"`            // "" = English, "ru", "system" = the system's
+	Theme             string   `json:"theme"`                         // "dark", "light", "" = system
+	UIFont            string   `json:"ui_font,omitempty"`             // "" = Noto Sans Medium (built in), "thin" = Fyne's Noto Sans Regular, else a .ttf/.otf file
+	TextSize          float32  `json:"text_size,omitempty"`           // the interface's text, 0 = 14
+	EditorTextSize    float32  `json:"editor_text_size,omitempty"`    // the built-in editor's and the viewer's text, 0 = TextSize
+	EditorLineSpacing float32  `json:"editor_line_spacing,omitempty"` // between their lines, stored +1 (0 = 8)
+	UseTrash          bool     `json:"use_trash"`
+	ConfirmDelete     bool     `json:"confirm_delete"`
+	WindowW           float32  `json:"window_w"`
+	WindowH           float32  `json:"window_h"`
+	Split             float64  `json:"split"`
+	MDMode            string   `json:"md_mode,omitempty"`          // edit, split, read
+	Editor            string   `json:"editor,omitempty"`           // external editor command; "" = built-in
+	EditorMode        string   `json:"editor_mode,omitempty"`      // auto, panel (embedded terminal), window
+	PluginsOff        []string `json:"plugins_disabled,omitempty"` // plugin file names (without .js) that are not run
+	TermShell         string   `json:"term_shell,omitempty"`
+	TermSplit         float64  `json:"term_split"`
+	ClassicIcons      bool     `json:"classic_icons"` // built-in icons instead of the system theme
+	CheckUpdates      bool     `json:"check_updates"` // ask GitHub for a new release at start (once a day)
 	// AddressService is the Nominatim server asked for a photo's address
 	// in OSINT: "" OpenStreetMap's own, "off" none (its policy wants the
 	// server switchable without an update)

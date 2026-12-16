@@ -186,6 +186,8 @@ func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, trunc
 	v.body = container.NewStack()
 	v.zoom = a.newZoomable()
 	v.zoom.onSize(v.cv.SetTextSize)
+	v.zoom.onSpacing(v.cv.SetLineGap)
+	v.md.onRendered = v.zoom.refresh
 	v.zoom.keys(func(k string, fn func()) { v.w.shortcuts[normalizeKey(k)] = fn })
 	// two rows, so the header fits a half-screen tiled window
 	titleRow := container.NewBorder(nil, nil, nil, container.NewHBox(append(v.zoom.buttons(), findBtn, editBtn, maxBtn, closeBtn)...), v.title)

@@ -164,7 +164,7 @@ func (a *App) showEditor(f vfs.FS, p string, text string) {
 	zoom.keys(func(k string, fn func()) { ed.on(w, k, fn) })
 	ed.onEsc = w.Close
 	ed.onF11 = w.toggleMaximize
-	hint := widget.NewLabel(tr("Ctrl+S save · Ctrl+= Ctrl+- text size · Esc close · F11 maximize"))
+	hint := widget.NewLabel(tr("Ctrl+S save · Ctrl+= Ctrl+- text size · Ctrl+Alt+= Ctrl+Alt+- line spacing · Esc close · F11 maximize"))
 	w.SetContent(container.NewBorder(header, container.NewBorder(nil, nil, nil, hint, status), nil, nil, zoom.wrap(ed)))
 	w.focusObj = ed
 	w.closeIntercept = func() {

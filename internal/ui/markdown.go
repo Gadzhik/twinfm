@@ -24,11 +24,12 @@ func isMarkdownName(n string) bool {
 
 // mdView shows rendered Markdown in a scroll area.
 type mdView struct {
-	fs     vfs.FS
-	dir    string // folder of the document, for relative links and images
-	scroll *container.Scroll
-	rt     *widget.RichText
-	onLink func(target string) // relative links (other documents)
+	onRendered func() // after the text is made anew
+	fs         vfs.FS
+	dir        string // folder of the document, for relative links and images
+	scroll     *container.Scroll
+	rt         *widget.RichText
+	onLink     func(target string) // relative links (other documents)
 
 	src    string // the document shown, to show it again with its pictures
 	remote bool   // pictures from elsewhere are loaded: the reader asked
@@ -69,6 +70,9 @@ func (m *mdView) SetText(src string, keep bool) {
 	m.fixSegments(rt.Segments)
 	m.rt.Segments = rt.Segments
 	m.rt.Refresh()
+	if m.onRendered != nil {
+		m.onRendered() // lists' and quotes' own texts are made now: they take the view's theme
+	}
 	if keep {
 		m.scroll.Offset = off
 		m.scroll.Refresh()

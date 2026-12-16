@@ -229,6 +229,7 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 	zoom := a.newZoomable()
 	header, title := docHeader(tr("Edit — ")+name, append(zoom.buttons(), saveBtn, maxBtn, closeBtn)...)
 	edBox, previewBox := zoom.wrap(ed), zoom.wrap(preview.scroll)
+	preview.onRendered = zoom.refresh
 	setDirty := func() {
 		if ed.Text != saved {
 			title.SetText(tr("Edit — ") + name + " *")
@@ -435,7 +436,7 @@ func (a *App) showMDEditor(f vfs.FS, p string, text string) {
 			tr("Ctrl+B bold · Ctrl+I italic · Ctrl+E code · Ctrl+K link · Ctrl+H heading (cycles #, ##, ###)\n")+
 			tr("Ctrl+Shift+8 bullets · Ctrl+Shift+7 numbers · Ctrl+Shift+X tasks · Ctrl+Shift+Q quote · Ctrl+Shift+K code block\n")+
 			tr("Ctrl+S save · Esc close · F11 maximize · Tab (in reading mode) switch panel\n")+
-			tr("Ctrl+= / Ctrl+- text size, Ctrl+0 the usual size\n\n")+
+			tr("Ctrl+= / Ctrl+- text size, Ctrl+Alt+= / Ctrl+Alt+- line spacing, Ctrl+0 both as usual\n\n")+
 			tr("The preview follows the cursor. Relative links open other documents."), w.focus)
 	})
 	help.Importance = widget.LowImportance

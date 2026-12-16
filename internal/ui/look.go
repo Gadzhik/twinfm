@@ -81,18 +81,49 @@ func (t appTheme) Size(n fyne.ThemeSizeName) float32 {
 	return t.base.Size(n)
 }
 
-// textSizeTheme changes only the text size of what it covers (the
-// editor's text with Ctrl+= / Ctrl+-).
+// textSizeTheme changes only the text size and the line spacing of what
+// it covers (the editor's text with Ctrl+= / Ctrl+-, Ctrl+Alt+= / Ctrl+Alt+-).
 type textSizeTheme struct {
 	fyne.Theme
-	size float32
+	size    float32
+	spacing float32 // between lines; Fyne's is 4
+}
+
+// Font gives the fonts room between wrapped lines too (see withLineGap):
+// the spacing beyond Fyne's own, as a share of the text's size.
+func (t textSizeTheme) Font(s fyne.TextStyle) fyne.Resource {
+	f := t.Theme.Font(s)
+	if s.Symbol || t.size <= 0 {
+		return f
+	}
+	return withLineGap(f, (t.spacing-fyneLineSpacing)/t.size)
 }
 
 func (t textSizeTheme) Size(n fyne.ThemeSizeName) float32 {
-	if n == theme.SizeNameText {
+	switch n {
+	case theme.SizeNameText:
 		return t.size
+	case theme.SizeNameLineSpacing:
+		return t.spacing
 	}
 	return t.Theme.Size(n)
+}
+
+// Line spacing the editor and the viewer can take (points).
+const (
+	fyneLineSpacing    = 4 // Fyne's own: lines too close for reading
+	defaultLineSpacing = 8
+	maxLineSpacing     = 24
+	lineSpacingStep    = 2
+)
+
+// editorLineSpacing is the space between the lines of the editor's and the
+// viewer's text.
+func (a *App) editorLineSpacing() float32 {
+	if a.cfg.EditorLineSpacing > 0 {
+		return a.cfg.EditorLineSpacing - 1 // stored +1: 0 means unset
+	}
+	return defaultLineSpacing
 }
 
 // uiFont is the font the settings name: built in, Fyne's, or a file.
@@ -140,22 +171,38 @@ func (a *App) editorTextSize() float32 {
 // Ctrl+0 (and its A− A+ buttons) change it; the size is kept for the next
 // files.
 type zoomable struct {
-	a     *App
-	size  float32
-	boxes []*container.ThemeOverride
-	hooks []func(float32) // views that size their text themselves
-	note  func(float32)   // shows the size, may be nil
+	a        *App
+	size     float32
+	spacing  float32
+	boxes    []*container.ThemeOverride
+	hooks    []func(float32) // views that size their text themselves
+	gapHooks []func(float32) // views that space their lines themselves
+	note     func(float32)   // shows the size, may be nil
 }
 
 func (a *App) newZoomable() *zoomable {
-	return &zoomable{a: a, size: a.editorTextSize()}
+	return &zoomable{a: a, size: a.editorTextSize(), spacing: a.editorLineSpacing()}
 }
 
 // wrap gives o the zoomable's text size.
 func (z *zoomable) wrap(o fyne.CanvasObject) fyne.CanvasObject {
-	b := container.NewThemeOverride(o, textSizeTheme{fyne.CurrentApp().Settings().Theme(), z.size})
+	b := container.NewThemeOverride(o, textSizeTheme{fyne.CurrentApp().Settings().Theme(), z.size, z.spacing})
 	z.boxes = append(z.boxes, b)
 	return b
+}
+
+// refresh gives the theme again to what the wrapped views made since.
+func (z *zoomable) refresh() {
+	for _, b := range z.boxes {
+		b.Refresh()
+	}
+}
+
+// onSpacing tells f the line spacing (beyond Fyne's) now and at each change.
+func (z *zoomable) onSpacing(f func(float32)) {
+	g := func(s float32) { f(max(s-fyneLineSpacing, 0)) }
+	z.gapHooks = append(z.gapHooks, g)
+	g(z.spacing)
 }
 
 // onSize tells f the size now and at each change.
@@ -166,14 +213,28 @@ func (z *zoomable) onSize(f func(float32)) {
 
 func (z *zoomable) set(s float32) {
 	z.size = clampTextSize(s)
+	z.apply()
+}
+
+// setSpacing changes the space between lines.
+func (z *zoomable) setSpacing(s float32) {
+	z.spacing = min(max(s, 0), maxLineSpacing)
+	z.apply()
+}
+
+func (z *zoomable) apply() {
 	for _, b := range z.boxes {
-		b.Theme = textSizeTheme{fyne.CurrentApp().Settings().Theme(), z.size}
+		b.Theme = textSizeTheme{fyne.CurrentApp().Settings().Theme(), z.size, z.spacing}
 		b.Refresh()
 	}
 	for _, f := range z.hooks {
 		f(z.size)
 	}
+	for _, f := range z.gapHooks {
+		f(z.spacing)
+	}
 	z.a.cfg.EditorTextSize = z.size
+	z.a.cfg.EditorLineSpacing = z.spacing + 1
 	_ = z.a.cfg.Save()
 	if z.note != nil {
 		z.note(z.size)
@@ -188,6 +249,10 @@ func (z *zoomable) keys(add func(key string, fn func())) {
 			add(k, z.bigger)
 		case -1:
 			add(k, z.smaller)
+		case 2:
+			add(k, z.wider)
+		case -2:
+			add(k, z.narrower)
 		default:
 			add(k, z.reset)
 		}
@@ -201,24 +266,34 @@ func (z *zoomable) reset() {
 	if s <= 0 {
 		s = defaultTextSize
 	}
+	z.spacing = defaultLineSpacing
 	z.set(s)
 }
+func (z *zoomable) wider()    { z.setSpacing(z.spacing + lineSpacingStep) }
+func (z *zoomable) narrower() { z.setSpacing(z.spacing - lineSpacingStep) }
 
 // zoomKeys are the keys of zoomable: with Shift too, and the keypad's.
 var zoomKeys = map[string]int{
 	"Ctrl+=": 1, "Ctrl+Shift+=": 1, "Ctrl++": 1, "Ctrl+Shift++": 1,
 	"Ctrl+-": -1, "Ctrl+Shift+-": -1,
 	"Ctrl+0": 0,
+	// line spacing
+	"Ctrl+Alt+=": 2, "Ctrl+Alt+Shift+=": 2, "Ctrl+Alt++": 2,
+	"Ctrl+Alt+-": -2, "Ctrl+Alt+Shift+-": -2,
 }
 
-// buttons are A− and A+ for a header.
+// buttons are A− A+ (text size) and ↕− ↕+ (line spacing) for a header.
 func (z *zoomable) buttons() []fyne.CanvasObject {
-	minus := widget.NewButton("A−", z.smaller)
-	plus := widget.NewButton("A+", z.bigger)
-	for _, b := range []*widget.Button{minus, plus} {
-		b.Importance = widget.LowImportance
+	bs := []*widget.Button{
+		widget.NewButton("A−", z.smaller), widget.NewButton("A+", z.bigger),
+		widget.NewButton("↕−", z.narrower), widget.NewButton("↕+", z.wider),
 	}
-	return []fyne.CanvasObject{minus, plus}
+	out := make([]fyne.CanvasObject, len(bs))
+	for i, b := range bs {
+		b.Importance = widget.LowImportance
+		out[i] = b
+	}
+	return out
 }
 
 // showLook sets the interface's font and text size.

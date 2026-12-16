@@ -174,6 +174,8 @@ type codeView struct {
 	charW    float32
 	lineH    float32
 	textSize float32
+	gap      float32 // extra space between lines (line spacing)
+	want     float32 // the text size asked for
 	gutter   float32
 	matches  []textMatch
 	byLine   map[int][]int
@@ -209,14 +211,32 @@ func (cv *codeView) CreateRenderer() fyne.WidgetRenderer {
 	return widget.NewSimpleRenderer(cv.box)
 }
 
+// SetLineGap sets the extra space between lines.
+func (cv *codeView) SetLineGap(g float32) {
+	if g == cv.gap {
+		return
+	}
+	cv.gap = g
+	cv.textSize = 0 // measure anew
+	cv.SetTextSize(cv.sizeWanted())
+}
+
+func (cv *codeView) sizeWanted() float32 {
+	if cv.want > 0 {
+		return cv.want
+	}
+	return theme.TextSize()
+}
+
 // SetTextSize changes the text's size, keeping the place.
 func (cv *codeView) SetTextSize(s float32) {
+	cv.want = s
 	if s == cv.textSize {
 		return
 	}
 	cv.textSize = s
 	sz := fyne.MeasureText("M", s, fyne.TextStyle{Monospace: true})
-	cv.charW, cv.lineH = sz.Width, sz.Height+2
+	cv.charW, cv.lineH = sz.Width, sz.Height+2+cv.gap
 	if cv.numbers {
 		cv.gutter = float32(len(strconv.Itoa(max(1, len(cv.lines))))+1)*cv.charW + 6
 	}
@@ -505,7 +525,7 @@ func (r *codeRow) set(id int) {
 		n.TextStyle = style
 		n.TextSize = cv.textSize
 		n.Alignment = fyne.TextAlignTrailing
-		n.Move(fyne.NewPos(0, 1))
+		n.Move(fyne.NewPos(0, 1+cv.gap/2))
 		n.Resize(fyne.NewSize(cv.gutter-8, cv.lineH))
 		objs = append(objs, n)
 	}
@@ -521,7 +541,7 @@ func (r *codeRow) set(id int) {
 		t := canvas.NewText(string(line.text[s:e]), c)
 		t.TextStyle = fyne.TextStyle{Monospace: true, Bold: bold}
 		t.TextSize = cv.textSize
-		t.Move(fyne.NewPos(colX(s), 1))
+		t.Move(fyne.NewPos(colX(s), 1+cv.gap/2))
 		objs = append(objs, t)
 	}
 	pos := from
