@@ -1214,6 +1214,9 @@ func TestPhotoNameTime(t *testing.T) {
 		if (want == "" && strings.Contains(md, "file's name")) || !strings.Contains(md, want) {
 			t.Errorf("%s:\n%s", name, md)
 		}
+		if !strings.Contains(md, "## Signs of editing (the file's own data)\n\n- None found") || !strings.Contains(md, "signs, not proof") {
+			t.Errorf("%s: no edit signs part:\n%s", name, md)
+		}
 		if brief := photoBrief(f, vfs.FromOS(filepath.Join(dir, name))); (want == "") != (brief == "") {
 			t.Errorf("%s: brief %q", name, brief)
 		}

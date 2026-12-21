@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -47,6 +48,7 @@ Method:
 - Commands: give only the commands listed under the tools, with their programs; never make up a program, an option or a container command. For a web site, give its link.
 - [photo domain] Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
 - [photo] For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
+- [photo] "Signs of editing" are what the file says of itself: an editor's name, an editing history, a thumbnail that differs from the picture, Content Credentials. Report them as signs, never as proof that the picture was or was not faked: none found proves nothing. TwinFM does not check Content Credentials' signature: say to check it at contentcredentials.org/verify. A mark of generative AI in the file is what its maker wrote; a picture without one may still be generated.
 - [phone] A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
 - [file] A document's metadata (author, who saved it, company, programs, dates) is what the file says, and anyone can write it: a name there is not proof of who wrote the text.
 - [file hash crypto mac] A file, a hash, a crypto or MAC address: the hashes, the address type and checksum, and the MAC's bits are read offline. Antivirus verdicts, sandbox reports, balances, transactions and the maker are only on the sites listed: until the user opens them there are none in the material. Who owns a crypto address is not on the network.
@@ -842,19 +844,26 @@ func todayISO() string { return time.Now().Format("2006-01-02") }
 // photoReport is what TwinFM itself knows about a photo, in Markdown: its
 // EXIF lines and the place named from the built-in list.
 func photoReport(f vfs.FS, p string) (string, *pics.Exif) {
-	var b strings.Builder
-	fmt.Fprintf(&b, "# %s (photo)\n\n", vfs.Base(p))
-	var exif *pics.Exif
+	var data []byte
 	if r, err := f.Open(p); err == nil {
-		e, err := pics.ReadExif(io.LimitReader(r, 64<<20)) // a HEIC may keep its EXIF at its end; a JPEG is read only up to its picture
+		data, _ = io.ReadAll(io.LimitReader(r, 64<<20)) // a HEIC may keep its EXIF at its end
 		r.Close()
-		if err == nil {
-			exif = e
-		}
+	}
+	md, e := photoExifReport(data, vfs.Base(p))
+	return md + editSignsMarkdown(data), e
+}
+
+// photoExifReport is the photo report's EXIF part.
+func photoExifReport(data []byte, name string) (string, *pics.Exif) {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s (photo)\n\n", name)
+	var exif *pics.Exif
+	if e, err := pics.ReadExif(bytes.NewReader(data)); err == nil {
+		exif = e
 	}
 	if exif == nil {
 		b.WriteString("- " + tr("No EXIF data: no date, camera or position in the file (often removed by messengers and social networks). The place can only be guessed from the picture: ask the AI, or search for the picture by image.") + "\n")
-		if l := nameTimeLine(vfs.Base(p), nil, false); l != "" {
+		if l := nameTimeLine(name, nil, false); l != "" {
 			b.WriteString("- " + l + "\n")
 		}
 		return b.String(), nil
@@ -877,10 +886,28 @@ func photoReport(f vfs.FS, p string) (string, *pics.Exif) {
 	} else {
 		b.WriteString("- " + tr("No GPS position in the file.") + "\n")
 	}
-	if l := nameTimeLine(vfs.Base(p), exif, false); l != "" {
+	if l := nameTimeLine(name, exif, false); l != "" {
 		b.WriteString("- " + l + "\n")
 	}
 	return b.String(), exif
+}
+
+// editSignsMarkdown is the photo report's part on signs of editing.
+func editSignsMarkdown(data []byte) string {
+	if len(data) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n## Signs of editing (the file's own data)\n\n")
+	signs := pics.EditSigns(data)
+	for _, s := range signs {
+		b.WriteString("- " + osint.EscapeMarkdown(s) + "\n")
+	}
+	if len(signs) == 0 {
+		b.WriteString("- None found: no editor's name, no editing history, no Content Credentials, and no thumbnail that differs from the picture.\n")
+	}
+	b.WriteString("- TwinFM: these are signs, not proof: an editor may have changed only the size or the colours, and a careful forger, or a messenger that strips the data, leaves none.\n")
+	return b.String()
 }
 
 // nameTimeLine is the date and time in a picture's file name, when its
