@@ -2116,5 +2116,15 @@
   "Control Flow Guard": "Control Flow Guard",
   "No stack canaries": "Нет канареек стека",
   "Libraries (%d): %s": "Библиотеки (%d): %s",
-  "position-independent executable": "позиционно-независимый исполняемый файл"
+  "position-independent executable": "позиционно-независимый исполняемый файл",
+  "Indicators — ": "Индикаторы — ",
+  ", private or reserved": ", частный или зарезервированный",
+  "Found: %d. ": "Найдено: %d. ",
+  "Copied: %d": "Скопировано: %d",
+  "Enter: copy the value   C: copy all (type, value; pastes into a spreadsheet)   Esc: close. Defanged forms (hxxp, [.], [at]) are read too.": "Enter: скопировать значение   C: скопировать всё (тип, значение; вставляется в таблицу)   Esc: закрыть. Обезвреженные записи (hxxp, [.], [at]) тоже читаются.",
+  "Put the cursor on a file on this computer: a report, a log, an e-mail or a program.": "Поставьте курсор на файл на этом компьютере: отчёт, журнал, письмо или программу.",
+  "Indicators in a file: addresses, domains, hashes, CVEs…": "Индикаторы в файле: адреса, домены, хеши, CVE…",
+  "No indicators found.": "Индикаторов не найдено.",
+  "A binary file: its text strings were searched. ": "Двоичный файл: поиск шёл по его текстовым строкам. ",
+  "Copy all": "Скопировать всё"
 }

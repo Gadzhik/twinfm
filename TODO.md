@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Indicators** (2026-12-21, Ctrl+Shift+V): on a text file with addresses and on an .exe (its strings); "Copy all" pastes into Excel as two columns
 - [ ] **Inspect a program** (2026-12-21, Ctrl+Shift+F): on twinfm.exe and a signed program (e.g. notepad.exe): ASLR/DEP shown, "An Authenticode signature is attached" on the signed one
 - [ ] **Certificates and keys** (2026-12-21, Ctrl+Shift+W): on a folder with a .crt / .pem (e.g. exported from certmgr): listed with dates; "others can read it" is not checked on Windows
 - [ ] **Permissions and keys** (2026-12-21, Ctrl+Shift+X): on Windows only the SSH keys without a passphrase / weak keys and relative PATH entries are checked (modes mean nothing there): does it open and list them?
