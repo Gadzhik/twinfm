@@ -1869,5 +1869,12 @@
   "Preview and run…": "Просмотр и запуск…",
   "Give the folder.": "Укажите папку.",
   "Action": "Действие",
-  "Run by itself while TwinFM is open": "Запускать само, пока TwinFM открыт"
+  "Run by itself while TwinFM is open": "Запускать само, пока TwinFM открыт",
+  "Preparing…": "Подготовка…",
+  "Point the phone's camera at the code; the phone must be on the same Wi-Fi or network. Nothing goes through the internet. Sending stops when this window closes, or in %d minutes. If the phone cannot open it, try another address, or allow TwinFM in the firewall.": "Наведите камеру телефона на код; телефон должен быть в той же сети Wi-Fi. Через интернет ничего не идёт. Передача прекращается, когда это окно закрыто, или через %d мин. Если телефон не открывает ссылку, выберите другой адрес или разрешите TwinFM в брандмауэре.",
+  "Send to a phone: %s": "Отправить на телефон: %s",
+  "Downloads started: %d": "Начато загрузок: %d",
+  "Send to a phone (QR code)…": "Отправить на телефон (QR-код)…",
+  "Select files to send: folders are not sent (pack them to an archive first).": "Выделите файлы для отправки: папки не отправляются (сначала упакуйте их в архив).",
+  "This computer has no network address a phone could reach: connect it to Wi-Fi or a network first.": "У компьютера нет сетевого адреса, доступного телефону: сначала подключите его к Wi-Fi или сети."
 }

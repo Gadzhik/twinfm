@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Send to a phone** (2026-12-21, Alt+Shift+Q): scan the code with a phone on the same Wi-Fi, the file downloads; does Windows Firewall ask to allow TwinFM? (also check it from a phone on Linux: only tested from this computer)
 - [ ] **Folder rules** (2026-12-21, Alt+Shift+H): a rule on Downloads moving *.pdf to Documents\{year}; preview, Run; an automatic one; a trash rule goes to the Recycle Bin
 - [ ] **Similar pictures** (2026-12-21, Alt+Shift+C): a photo folder with a resized copy; the thumbnails look right; M, Del (to the Recycle Bin)
 - [ ] **~/.ssh/config and tunnels** (2026-12-21, `internal/sshconf`, `internal/tunnels`, Alt+Shift+U): on Windows %USERPROFILE%\.ssh\config; a host opens from the servers menu; a -L tunnel to a web page behind a server opens in the browser; Windows' firewall may ask about the listening port
