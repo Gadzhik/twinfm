@@ -64,8 +64,10 @@ type Config struct {
 	ShowHidden   bool              `json:"show_hidden"`
 	HideGit      bool              `json:"hide_git,omitempty"` // no git colours / branch in local folders
 	RclonePath   string            `json:"rclone_path,omitempty"`
-	AIModel      string            `json:"ai_model,omitempty"`   // "" = ai.DefaultModel
-	AISendOK     bool              `json:"ai_send_ok,omitempty"` // do not ask before sending files to Claude
+	ResticPath   string            `json:"restic_path,omitempty"`  // "" = restic on PATH
+	ResticRepos  []string          `json:"restic_repos,omitempty"` // opened repositories, newest first (never their passwords)
+	AIModel      string            `json:"ai_model,omitempty"`     // "" = ai.DefaultModel
+	AISendOK     bool              `json:"ai_send_ok,omitempty"`   // do not ask before sending files to Claude
 	// a local model server (LM Studio, Ollama…) instead of Claude
 	AIProvider        string   `json:"ai_provider,omitempty"`         // "" = Claude, "local"
 	AILocalURL        string   `json:"ai_local_url,omitempty"`        // "" = LM Studio's

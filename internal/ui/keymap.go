@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"backups", "Backups (restic snapshots)…", "Files", []string{"Alt+Shift+X"}, (*App).showBackups},
 		{"phone", "Send to a phone (QR code)…", "Files", []string{"Alt+Shift+Q"}, (*App).sendToPhone},
 		{"rules", "Folder rules (sort files automatically)…", "Files", []string{"Alt+Shift+H"}, (*App).showRules},
 		{"similar", "Find similar pictures (resized, recompressed, recoloured)…", "Commands", []string{"Alt+Shift+C"}, (*App).showSimilar},

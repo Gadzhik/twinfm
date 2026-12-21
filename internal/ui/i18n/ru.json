@@ -1876,5 +1876,20 @@
   "Downloads started: %d": "Начато загрузок: %d",
   "Send to a phone (QR code)…": "Отправить на телефон (QR-код)…",
   "Select files to send: folders are not sent (pack them to an archive first).": "Выделите файлы для отправки: папки не отправляются (сначала упакуйте их в архив).",
-  "This computer has no network address a phone could reach: connect it to Wi-Fi or a network first.": "У компьютера нет сетевого адреса, доступного телефону: сначала подключите его к Wi-Fi или сети."
+  "This computer has no network address a phone could reach: connect it to Wi-Fi or a network first.": "У компьютера нет сетевого адреса, доступного телефону: сначала подключите его к Wi-Fi или сети.",
+  "restic is not installed. Install it (Linux: the restic package of the distribution; Windows: from restic.net) or set its path in the settings file (restic_path).": "restic не установлен. Установите его (Linux: пакет restic из дистрибутива; Windows: с restic.net) или укажите путь к нему в файле настроек (restic_path).",
+  "Wrong password for this repository.": "Неверный пароль для этого репозитория.",
+  "a folder, or sftp:user@host:/path, s3:…, rest:…": "папка, или sftp:user@host:/путь, s3:…, rest:…",
+  "Repository": "Репозиторий",
+  "Give the repository.": "Укажите репозиторий.",
+  "Backups — ": "Резервные копии — ",
+  "Open a restic repository": "Открыть репозиторий restic",
+  "Backups (restic snapshots)…": "Резервные копии (снимки restic)…",
+  "The repository has no snapshots yet.": "В репозитории пока нет снимков.",
+  "Reading the snapshots…": "Читаю снимки…",
+  "Open in the panel": "Открыть в панели",
+  "There is no restic repository there.": "Там нет репозитория restic.",
+  "The password is not saved: TwinFM asks for it each time. Only the repository's address is remembered.": "Пароль не сохраняется: TwinFM спрашивает его каждый раз. Запоминается только адрес репозитория.",
+  "%d snapshots, newest first. Enter: open the snapshot in the panel, read-only; copy files back from it with F5.": "Снимков: %d, новые сверху. Enter: открыть снимок в панели только для чтения; файлы возвращаются из него через F5.",
+  "Reading the snapshot…": "Читаю снимок…"
 }

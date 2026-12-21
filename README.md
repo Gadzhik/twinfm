@@ -42,6 +42,7 @@ The **[user guide](docs/guide.md)** ([по-русски](docs/guide.ru.md)) expl
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space, with the biggest items listed. **Find duplicates** (Ctrl+Shift+D) compares files by content and deletes the extra copies
 - **SSH config and tunnels**: the hosts of ~/.ssh/config (ProxyJump too) open with one click; SSH tunnels (Alt+Shift+U) like `ssh -L` / `-R`, from your config or added, switched on and off, with their traffic
 - **Encrypt files with age** (Alt+Shift+E): a password or public keys (age's own and SSH ones), on any file system the panels show; decrypt with the same key, or view an `.age` file decrypted in memory (F3)
+- **restic backups** (Alt+Shift+X): a repository's snapshots, each opened read-only in a panel to view and copy files back
 - **Send to a phone** (Alt+Shift+Q): a QR code the phone's camera opens; served on the local network only, under a random path, until the window closes
 - **Folder rules** (Alt+Shift+H): sort files as Hazel does — mask, age, move/copy/trash to {year}/{month}/{ext} folders; preview first, or run by themselves
 - **Similar pictures** (Alt+Shift+C): the same picture resized, recompressed or recoloured, grouped with thumbnails; keep the best, delete the rest
