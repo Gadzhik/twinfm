@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"binfo", "Inspect a program (ELF / PE): hardening, libraries…", "Files", []string{"Ctrl+Shift+F"}, (*App).showBinInfo},
 		{"certs", "Certificates and keys here: expiry, weak keys…", "Commands", []string{"Ctrl+Shift+W"}, (*App).showCerts},
 		{"permaudit", "Permissions and keys: loose modes, keys without a passphrase…", "Commands", []string{"Ctrl+Shift+X"}, (*App).showPermAudit},
 		{"verify", "Verify a download (checksum, signature, origin)…", "Files", []string{"Ctrl+Shift+M"}, (*App).showVerify},
