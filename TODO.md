@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Permissions and keys** (2026-12-21, Ctrl+Shift+X): on Windows only the SSH keys without a passphrase / weak keys and relative PATH entries are checked (modes mean nothing there): does it open and list them?
 - [ ] **Verify a download** (2026-12-21, Ctrl+Shift+M): a file downloaded with a browser shows "Downloaded from" (Zone.Identifier); gpg (Gpg4win) found on PATH?
 - [ ] **What starts by itself** (2026-12-21, Ctrl+Shift+H): the Run keys and Startup folders are listed right (compare with Task Manager's Startup tab); quoted paths with spaces; nothing on Windows was run, only vetted
 - [ ] **Integrity check** (2026-12-21, Ctrl+Shift+I): snapshot a folder, edit / delete / add a file, check; owners are not compared on Windows (no uid), ACLs neither
