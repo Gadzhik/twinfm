@@ -88,6 +88,7 @@ func defaultActions() []Action {
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
 		{"age", "Encrypt or decrypt files (age: a password or keys)…", "Files", []string{"Alt+Shift+E"}, (*App).ageFiles},
+		{"tunnels", "SSH tunnels (port forwarding)…", "Commands", []string{"Alt+Shift+U"}, (*App).showTunnels},
 		{"secrets", "Find secrets (keys, tokens, passwords) in files and the git history…", "Commands", []string{"Alt+Shift+K"}, (*App).showSecrets},
 		{"hotkeys", "Configure hotkeys…", "Commands", nil, (*App).showHotkeys},
 		{"user_commands", "Edit user commands…", "Commands", nil, (*App).showUserCommands},

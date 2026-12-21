@@ -802,6 +802,10 @@ func (a *App) showLocationMenu(p *Panel, anchor fyne.CanvasObject) {
 			items = append(items, fyne.NewMenuItem("🔌 "+c.Name, func() { a.showConnect(c) }))
 		}
 	}
+	if hs := a.sshHostItems(p); len(hs) > 0 {
+		items = append(items, fyne.NewMenuItemSeparator())
+		items = append(items, hs...)
+	}
 	items = append(items, fyne.NewMenuItemSeparator(), fyne.NewMenuItem(tr("Connect…"), func() { a.showConnect(vfs.ConnParams{Proto: "sftp"}) }))
 	menu := fyne.NewMenu("", items...)
 	var pos fyne.Position

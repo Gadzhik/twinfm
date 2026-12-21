@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/binary"
+	"fmt"
 	"io"
 	"net"
 	"os/exec"
@@ -19,10 +20,18 @@ import (
 
 // Server is a running test server.
 type Server struct {
-	ln   net.Listener
-	cfg  *ssh.ServerConfig
-	mu   sync.Mutex
-	cmds []string
+	ln    net.Listener
+	cfg   *ssh.ServerConfig
+	mu    sync.Mutex
+	cmds  []string
+	dials []string // direct-tcpip targets asked for (ssh -L, jump hosts)
+}
+
+// Dials returns the host:port the clients asked the server to connect to.
+func (s *Server) Dials() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.dials...)
 }
 
 // Start listens on 127.0.0.1 and accepts user/password.
@@ -76,13 +85,17 @@ func (s *Server) accept() {
 }
 
 func (s *Server) serve(c net.Conn) {
-	_, chans, reqs, err := ssh.NewServerConn(c, s.cfg)
+	sc, chans, reqs, err := ssh.NewServerConn(c, s.cfg)
 	if err != nil {
 		c.Close()
 		return
 	}
-	go ssh.DiscardRequests(reqs)
+	go s.global(sc, reqs)
 	for nc := range chans {
+		if nc.ChannelType() == "direct-tcpip" {
+			go s.direct(nc)
+			continue
+		}
 		if nc.ChannelType() != "session" {
 			_ = nc.Reject(ssh.UnknownChannelType, "only sessions")
 			continue
@@ -92,6 +105,107 @@ func (s *Server) serve(c net.Conn) {
 			continue
 		}
 		go s.session(ch, creqs)
+	}
+}
+
+// direct connects a client's channel to host:port (ssh -L, ProxyJump).
+func (s *Server) direct(nc ssh.NewChannel) {
+	var m struct {
+		Host       string
+		Port       uint32
+		OriginHost string
+		OriginPort uint32
+	}
+	if err := ssh.Unmarshal(nc.ExtraData(), &m); err != nil {
+		nc.Reject(ssh.ConnectionFailed, "bad request")
+		return
+	}
+	addr := net.JoinHostPort(m.Host, fmt.Sprint(m.Port))
+	s.mu.Lock()
+	s.dials = append(s.dials, addr)
+	s.mu.Unlock()
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		nc.Reject(ssh.ConnectionFailed, err.Error())
+		return
+	}
+	ch, creqs, err := nc.Accept()
+	if err != nil {
+		conn.Close()
+		return
+	}
+	go ssh.DiscardRequests(creqs)
+	pipe(ch, conn)
+}
+
+func pipe(ch ssh.Channel, conn net.Conn) {
+	go func() { io.Copy(ch, conn); ch.CloseWrite() }()
+	io.Copy(conn, ch)
+	conn.Close()
+	ch.Close()
+}
+
+// global answers "tcpip-forward" (ssh -R): the server listens on
+// 127.0.0.1 and sends what comes to the client.
+func (s *Server) global(sc *ssh.ServerConn, reqs <-chan *ssh.Request) {
+	lns := map[string]net.Listener{}
+	defer func() {
+		for _, ln := range lns {
+			ln.Close()
+		}
+	}()
+	for r := range reqs {
+		var m struct {
+			Addr string
+			Port uint32
+		}
+		switch r.Type {
+		case "tcpip-forward":
+			if ssh.Unmarshal(r.Payload, &m) != nil {
+				r.Reply(false, nil)
+				continue
+			}
+			ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", fmt.Sprint(m.Port)))
+			if err != nil {
+				r.Reply(false, nil)
+				continue
+			}
+			port := uint32(ln.Addr().(*net.TCPAddr).Port)
+			lns[fmt.Sprint(m.Addr, ":", m.Port)] = ln
+			r.Reply(true, ssh.Marshal(struct{ Port uint32 }{port}))
+			go func(addr string) {
+				for {
+					c, err := ln.Accept()
+					if err != nil {
+						return
+					}
+					ra := c.RemoteAddr().(*net.TCPAddr)
+					ch, creqs, err := sc.OpenChannel("forwarded-tcpip", ssh.Marshal(struct {
+						Addr       string
+						Port       uint32
+						OriginAddr string
+						OriginPort uint32
+					}{addr, port, ra.IP.String(), uint32(ra.Port)}))
+					if err != nil {
+						c.Close()
+						continue
+					}
+					go ssh.DiscardRequests(creqs)
+					go pipe(ch, c)
+				}
+			}(m.Addr)
+		case "cancel-tcpip-forward":
+			if ssh.Unmarshal(r.Payload, &m) == nil {
+				if ln, ok := lns[fmt.Sprint(m.Addr, ":", m.Port)]; ok {
+					ln.Close()
+				}
+			}
+			r.Reply(true, nil)
+		default:
+			if r.WantReply {
+				r.Reply(false, nil)
+			}
+		}
 	}
 }
 

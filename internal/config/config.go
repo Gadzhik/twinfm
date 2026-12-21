@@ -11,6 +11,15 @@ import (
 	"twinfm/internal/vfs"
 )
 
+// Tunnel is an SSH port forwarding the user added (those of
+// ~/.ssh/config are read from there).
+type Tunnel struct {
+	Host   string `json:"host"` // an alias of ~/.ssh/config or user@host[:port]
+	Kind   string `json:"kind"` // "L" or "R"
+	Bind   string `json:"bind"`
+	Target string `json:"target"`
+}
+
 // Bookmark is a saved location. Remote bookmarks reference a connection by name.
 type Bookmark struct {
 	Name string `json:"name"`
@@ -47,6 +56,7 @@ type Config struct {
 	Hotkeys      map[string]string `json:"hotkeys,omitempty"` // action id -> "Ctrl+T, F5" (overrides)
 	UserCommands []UserCommand     `json:"user_commands,omitempty"`
 	Connections  []vfs.ConnParams  `json:"connections"`
+	Tunnels      []Tunnel          `json:"tunnels,omitempty"`
 	Left         PanelState        `json:"left"`
 	Right        PanelState        `json:"right"`
 	ShowHidden   bool              `json:"show_hidden"`

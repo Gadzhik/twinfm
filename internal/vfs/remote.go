@@ -22,17 +22,22 @@ import (
 
 // ConnParams describes a remote connection.
 type ConnParams struct {
-	Name     string `json:"name"`
-	Proto    string `json:"proto"` // "sftp" or "ftp"
-	Host     string `json:"host"`
-	Port     int    `json:"port"`
-	User     string `json:"user"`
-	KeyFile  string `json:"key_file,omitempty"`
-	Dir      string `json:"dir,omitempty"`
-	Password string `json:"-"`
-	TLS      bool   `json:"tls,omitempty"`    // explicit FTPS / https WebDAV
-	Share    string `json:"share,omitempty"`  // SMB share, S3 bucket or WebDAV path
-	Region   string `json:"region,omitempty"` // S3 region
+	Name    string `json:"name"`
+	Proto   string `json:"proto"` // "sftp" or "ftp"
+	Host    string `json:"host"`
+	Port    int    `json:"port"`
+	User    string `json:"user"`
+	KeyFile string `json:"key_file,omitempty"`
+	// KeyFiles are more private keys to try (IdentityFile lines of
+	// ~/.ssh/config); with KeyFile or these, the default keys are not tried
+	KeyFiles []string `json:"key_files,omitempty"`
+	// Jumps are the hosts to go through, in order (ProxyJump)
+	Jumps    []ConnParams `json:"jumps,omitempty"`
+	Dir      string       `json:"dir,omitempty"`
+	Password string       `json:"-"`
+	TLS      bool         `json:"tls,omitempty"`    // explicit FTPS / https WebDAV
+	Share    string       `json:"share,omitempty"`  // SMB share, S3 bucket or WebDAV path
+	Region   string       `json:"region,omitempty"` // S3 region
 }
 
 // Addr returns host:port with protocol defaults applied.
@@ -109,10 +114,11 @@ func sshAuth(p ConnParams) []ssh.AuthMethod {
 			}
 		}
 	}
-	keyFiles := []string{}
+	keyFiles := append([]string(nil), p.KeyFiles...)
 	if p.KeyFile != "" {
-		keyFiles = append(keyFiles, p.KeyFile)
-	} else {
+		keyFiles = append([]string{p.KeyFile}, keyFiles...)
+	}
+	if len(keyFiles) == 0 {
 		h, _ := os.UserHomeDir()
 		for _, n := range []string{"id_ed25519", "id_ecdsa", "id_rsa"} {
 			keyFiles = append(keyFiles, filepath.Join(h, ".ssh", n))
@@ -150,15 +156,49 @@ func sshAuth(p ConnParams) []ssh.AuthMethod {
 	return methods
 }
 
-// DialSFTP connects to an SFTP server.
-func DialSFTP(p ConnParams, prompt HostKeyPrompt) (*SFTP, error) {
-	cfg := &ssh.ClientConfig{
+func clientConfig(p ConnParams, prompt HostKeyPrompt) *ssh.ClientConfig {
+	return &ssh.ClientConfig{
 		User:            p.User,
 		Auth:            sshAuth(p),
 		HostKeyCallback: hostKeyCallback(prompt),
 		Timeout:         15 * time.Second,
 	}
-	sc, err := ssh.Dial("tcp", p.Addr(), cfg)
+}
+
+// DialSSH connects to an SSH server, through its jump hosts when it has
+// them (each checked against known_hosts like the server itself).
+func DialSSH(p ConnParams, prompt HostKeyPrompt) (*ssh.Client, error) {
+	hops := append(append([]ConnParams(nil), p.Jumps...), p)
+	c, err := ssh.Dial("tcp", hops[0].Addr(), clientConfig(hops[0], prompt))
+	if err != nil {
+		if len(hops) > 1 {
+			return nil, fmt.Errorf("jump host %s: %w", hops[0].Addr(), err)
+		}
+		return nil, err
+	}
+	for i, h := range hops[1:] {
+		conn, err := c.Dial("tcp", h.Addr())
+		if err != nil {
+			c.Close()
+			return nil, fmt.Errorf("%s from %s: %w", h.Addr(), hops[i].Addr(), err)
+		}
+		cc, chans, reqs, err := ssh.NewClientConn(conn, h.Addr(), clientConfig(h, prompt))
+		if err != nil {
+			conn.Close()
+			c.Close()
+			return nil, err
+		}
+		next := ssh.NewClient(cc, chans, reqs)
+		prev := c
+		go func() { next.Wait(); prev.Close() }() // the hop goes with the client through it
+		c = next
+	}
+	return c, nil
+}
+
+// DialSFTP connects to an SFTP server.
+func DialSFTP(p ConnParams, prompt HostKeyPrompt) (*SFTP, error) {
+	sc, err := DialSSH(p, prompt)
 	if err != nil {
 		return nil, err
 	}

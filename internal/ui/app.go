@@ -44,6 +44,7 @@ type App struct {
 	active       int
 	split        *container.Split
 	conns        map[string]vfs.FS // open remote connections by ID
+	tunnels      *tunnelSet        // running SSH tunnels
 	cloudRemotes []string          // rclone remotes, once Cloud storage was opened
 	archs        archiveSet        // open archives
 	jobs         jobManager        // operations and their queue
@@ -382,6 +383,9 @@ func (a *App) quit() {
 	}
 	a.saveState()
 	a.term.close()
+	if a.tunnels != nil {
+		a.tunnels.stopAll()
+	}
 	for _, c := range a.conns {
 		c.Close()
 	}
