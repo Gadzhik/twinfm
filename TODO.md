@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Statement check** (2026-12-21, `internal/osint/claims.go`, `internal/ui/osintclaims.go`): an OSINT answer with LM Studio, "Check each statement against the data": a table of ✓/✗ with the reasons; a date of the answer that the data do not have is in the red line under it; `TestLiveClaims` with the Windows LM Studio model
 - [ ] **Knowledge base for the AI** (2026-12-16, `internal/knowledge`, `internal/ui/knowledge.go`): AI → Knowledge base opens `%AppData%\twinfm\knowledge` with its README; a `.md` with `use: rules` / `for: osint` goes with an OSINT question (the line "Knowledge base: …" under the answer); a file saved by Notepad with a BOM or CRLF lines is read; LM Studio with an embedding model loaded: "(found by words and meaning)"
 - [ ] **Line spacing** (2026-12-16, `internal/ui/linegap.go`): Ctrl+Alt+= / Ctrl+Alt+- in the viewer (Markdown and code) and the editor; with the font file from View → Text set to C:\Windows\Fonts\segoeui.ttf too
 - [ ] **Clearer text, nicer menus** (2026-12-15, `internal/ui/look.go`): the text looks solid (Noto Sans Medium) at 100 %, 125 % and 150 % scaling; the menus show the keys in a column at the right, one Quit; View → Text: font and size, with C:\Windows\Fonts\segoeui.ttf as the font file

@@ -808,6 +808,13 @@ func (v *osintView) askAINow() {
 			l.Importance = widget.DangerImportance
 			ask.log.Add(l)
 		}
+		for _, l := range osint.ApartSentences(reply, material+"\n"+ask.knowledge.Text(), v.target) {
+			w := widget.NewLabel(fmt.Sprintf(tr("In the data %s belongs to something else: %s"), strings.Join(l.Apart, ", "), l.Text))
+			w.Wrapping = fyne.TextWrapWord
+			w.Importance = widget.DangerImportance
+			ask.log.Add(w)
+		}
+		ask.log.Add(ask.claimsButton(reply, material, ask.knowledge.Text(), v.target))
 		if q := overpassQuery(reply); q != "" {
 			b := widget.NewButtonWithIcon(tr("Open the query in Overpass Turbo"), theme.ComputerIcon(), func() {
 				if err := platform.OpenDefault(osint.OverpassTurboURL(q)); err != nil {
@@ -1207,6 +1214,12 @@ func notInMaterial(answer, material, target string) []string {
 	}
 	for _, ip := range factIPRe.FindAllString(answerNoURL, -1) {
 		add(ip, ip)
+	}
+	for _, d := range osint.DatesNotIn(answerNoURL, material) {
+		if !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
 	}
 	for _, m := range factHandle.FindAllStringSubmatch(factEmailRe.ReplaceAllString(answerNoURL, " "), -1) {
 		add("@"+m[1], m[1])
