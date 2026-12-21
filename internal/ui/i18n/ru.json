@@ -1809,5 +1809,22 @@
   "Listen on": "Слушать",
   "Direction": "Направление",
   "Add a tunnel": "Новый туннель",
-  "connecting…": "подключение…"
+  "connecting…": "подключение…",
+  "   ·   %d marked": "   ·   отмечено: %d",
+  "Find similar pictures (resized, recompressed, recoloured)…": "Найти похожие картинки (уменьшенные, пережатые, перекрашенные)…",
+  "Reading pictures… %d of %d": "Читаю картинки… %d из %d",
+  "Mark pictures to delete first: Space, or M for all but the best": "Сначала отметьте картинки для удаления: пробел или M — все, кроме лучшей",
+  "Mark all but the best": "Отметить все, кроме лучшей",
+  "Looking for pictures…": "Ищу картинки…",
+  "One picture of each group stays unmarked": "Одна картинка из каждой группы остаётся неотмеченной",
+  "No similar pictures found.": "Похожих картинок не найдено.",
+  "Similar pictures — ": "Похожие картинки — ",
+  "%d similar pictures": "Похожих картинок: %d",
+  "%d groups, %d pictures, of %d read": "Групп: %d, картинок: %d, из прочитанных %d",
+  " (%d could not be read)": " (не прочитано: %d)",
+  "  (the best: kept by M)": "  (лучшая: M её оставляет)",
+  "   ·   Space: mark   M: all but the best   Del: delete marked   G: show in the panel   F3: view   Esc: close": "   ·   Пробел: отметить   M: все, кроме лучшей   Del: удалить отмеченные   G: показать в панели   F3: просмотр   Esc: закрыть",
+  "The same picture (resized, recompressed)": "Та же картинка (уменьшена, пережата)",
+  "Very similar (also recoloured)": "Очень похожие (и перекрашенные)",
+  "Similar (check each)": "Похожие (проверьте каждую)"
 }

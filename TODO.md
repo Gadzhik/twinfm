@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Similar pictures** (2026-12-21, Alt+Shift+C): a photo folder with a resized copy; the thumbnails look right; M, Del (to the Recycle Bin)
 - [ ] **~/.ssh/config and tunnels** (2026-12-21, `internal/sshconf`, `internal/tunnels`, Alt+Shift+U): on Windows %USERPROFILE%\.ssh\config; a host opens from the servers menu; a -L tunnel to a web page behind a server opens in the browser; Windows' firewall may ask about the listening port
 - [ ] **age encryption** (2026-12-21, Alt+Shift+E, `internal/agecrypt`): encrypt a file with a password, then with "Public keys" (check that switching the radio really enables the keys field and changes the note under it: the test canvas showed the old look though the widgets had changed), F3 on the .age, decrypt; if `age` is installed, `age -d` opens TwinFM's file
 - [ ] **Find secrets** (2026-12-21, Alt+Shift+K, `internal/secrets`): in a repository with a test token committed and then removed, the finding shows "history" and its commit; Enter shows the file; git runs without a console window flashing
