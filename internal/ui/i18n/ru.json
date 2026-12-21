@@ -2170,5 +2170,16 @@
   "Ask VirusTotal": "Спросить VirusTotal",
   "The VirusTotal key was saved in the system keyring": "Ключ VirusTotal сохранён в системной связке ключей",
   "Computing SHA-256…": "Вычисляется SHA-256…",
-  "Asking VirusTotal…": "Запрос к VirusTotal…"
+  "Asking VirusTotal…": "Запрос к VirusTotal…",
+  "Open a project folder on this computer.": "Откройте папку проекта на этом компьютере.",
+  "Send the names and versions of %d packages (from %d files) to OSV.dev to look for known vulnerabilities? Nothing else is sent.": "Отправить имена и версии пакетов (%d, файлов: %d) в OSV.dev, чтобы найти известные уязвимости? Больше ничего не отправляется.",
+  "%d known vulnerabilities in %d of %d packages:": "Известных уязвимостей: %d, затронуто пакетов: %d из %d:",
+  "✓ No known vulnerabilities in %d packages. Only what OSV.dev knows of is found.": "✓ Известных уязвимостей нет (пакетов: %d). Находится только то, что известно OSV.dev.",
+  "Vulnerable dependencies — ": "Уязвимые зависимости — ",
+  "severity: %s": "серьёзность: %s",
+  "no fixed version listed": "исправленная версия не указана",
+  "No pinned dependencies found here (go.mod, Cargo.lock, package-lock.json, requirements.txt with name==version).": "Закреплённых зависимостей здесь не найдено (go.mod, Cargo.lock, package-lock.json, requirements.txt с имя==версия).",
+  "fixed in %s": "исправлено в %s",
+  "Vulnerable dependencies of this project (OSV.dev, asks first)…": "Уязвимые зависимости проекта (OSV.dev, сначала спросит)…",
+  "Asking OSV.dev…": "Запрос к OSV.dev…"
 }

@@ -42,6 +42,7 @@ The **[user guide](docs/guide.md)** ([по-русски](docs/guide.ru.md)) expl
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space, with the biggest items listed. **Find duplicates** (Ctrl+Shift+D) compares files by content and deletes the extra copies
 - **SSH config and tunnels**: the hosts of ~/.ssh/config (ProxyJump too) open with one click; SSH tunnels (Alt+Shift+U) like `ssh -L` / `-R`, from your config or added, switched on and off, with their traffic
 - **Encrypt files with age** (Alt+Shift+E): a password or public keys (age's own and SSH ones), on any file system the panels show; decrypt with the same key, or view an `.age` file decrypted in memory (F3)
+- **Vulnerable dependencies**: go.mod, Cargo.lock, package-lock.json, requirements.txt checked against OSV.dev, after asking
 - **VirusTotal by hash**: only the SHA-256 is sent, after asking; detections shown with an API key from the keyring
 - **Quarantine** (Ctrl+Shift+Z): suspicious files kept in "infected" zips, restored or deleted for good
 - **Indicators** (Ctrl+Shift+V): IPs, domains, links, hashes, CVEs and wallets from a report, a log or a binary, defanged ones too

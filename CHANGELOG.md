@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Vulnerable dependencies: go.mod (replacements followed), Cargo.lock, package-lock.json (v1–v3) and pinned requirements.txt read, and only names and versions sent to OSV.dev after asking, with paging; each vulnerability with its aliases, summary, severity and fixed versions; tested against a fake server following OSV's documented API
 - VirusTotal by hash: only the SHA-256 leaves the computer, after asking; with an API key (system keyring) the detections, name, type and dates are shown, without one the file's page opens in the browser; the fields follow VirusTotal's documented File object, tested against a fake server
 - Quarantine (Ctrl+Shift+Z, and "Move to quarantine…"): files kept in AES zips with the password "infected" with a note of their origin and SHA-256; the original is removed only after the copy reads back the same; restore never overwrites; the tests open the zips with libarchive (bsdtar)
 - Indicators (Ctrl+Shift+V): links and their domains, domains, IPv4/IPv6 (private and reserved marked), e-mail addresses, AS numbers, MD5/SHA-1/SHA-256/SHA-512, CVEs, Bitcoin and Ethereum addresses from a text file or a binary's strings, defanged forms read, each once with a count; copied as a list for a spreadsheet

@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"osv", "Vulnerable dependencies of this project (OSV.dev, asks first)…", "Commands", nil, (*App).showOSV},
 		{"virustotal", "VirusTotal by hash (asks first)…", "Files", nil, (*App).showVirusTotal},
 		{"vt_key", "VirusTotal API key…", "Commands", nil, (*App).showVTKey},
 		{"quarantine", "Quarantine: suspicious files kept where they cannot run…", "Files", []string{"Ctrl+Shift+Z"}, (*App).showQuarantine},
