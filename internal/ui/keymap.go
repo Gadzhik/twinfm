@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"secrets", "Find secrets (keys, tokens, passwords) in files and the git history…", "Commands", []string{"Alt+Shift+K"}, (*App).showSecrets},
 		{"hotkeys", "Configure hotkeys…", "Commands", nil, (*App).showHotkeys},
 		{"user_commands", "Edit user commands…", "Commands", nil, (*App).showUserCommands},
 		{"editor_settings", "Editor…", "Commands", nil, (*App).showEditorSettings},

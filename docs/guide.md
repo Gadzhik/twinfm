@@ -318,6 +318,7 @@ All tools open in a panel, filter as you type, and close with Esc. **Ctrl+I** as
 - **System journal** (Alt+Shift+J): `journalctl -f` here or on an SFTP server.
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space. G shows an item in the panel.
 - **Duplicates** (Ctrl+Shift+D): Space marks, M marks all the extra copies, Del deletes the marked ones.
+- **Secrets** (Alt+Shift+K): keys, tokens and passwords in the folder's files and, in a git repository, in its whole history, with the commit that added each. Read on this computer, sent nowhere; a secret is shown only by its start. First come those found by a format of their own (a GitHub, Stripe or AWS prefix, a private key block), then values of names like `DB_PASSWORD` that look random (a question mark: may be a secret). Findings in tests and examples are hidden by a check box. Enter shows the file in the panel, F4 opens it. A secret in the history stays with everyone who has a copy: revoke it at its service, deleting it from the file is not enough.
 
 ## 12. Terminal, command line and tasks
 

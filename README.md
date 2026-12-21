@@ -40,6 +40,7 @@ The **[user guide](docs/guide.md)** ([по-русски](docs/guide.ru.md)) expl
 - **Git** in the panels: changed, staged, new and ignored files in colour, the branch in the status line; stage, commit, diff with HEAD, history of a file, branches, pull and push from the Git menu
 - **Compare files** (Ctrl+Shift+F3): side by side, changed words marked, copy changes across and save
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space, with the biggest items listed. **Find duplicates** (Ctrl+Shift+D) compares files by content and deletes the extra copies
+- **Find secrets** (Alt+Shift+K): keys, tokens and passwords left in files and in the whole git history (with the commit that added them), read on this computer and shown only by their start
 - **Copy, move and delete between any two places**: local disks, archives, SFTP, FTP/FTPS, WebDAV, SMB and S3. Operations show progress and speed, can be paused and cancelled, and ask how to resolve conflicts (overwrite, skip, keep both, or the same for all)
 - **Operations queue**: press F2 in the copy/move dialog to queue an operation. Queued operations run one after another, and Ctrl+J lists them so you can pause, cancel or reorder
 - **Drag and drop** between panels, onto folders and from other programs, with a copy / move / queue menu (hold Shift to move, Ctrl to copy)
