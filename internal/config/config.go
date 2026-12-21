@@ -135,6 +135,15 @@ func (c *Config) IntegrityDir() string {
 	return filepath.Join(filepath.Dir(c.path), "integrity")
 }
 
+// QuarantineDir is where quarantined files are kept: next to the config
+// file.
+func (c *Config) QuarantineDir() string {
+	if c.path == "" {
+		return filepath.Join(Dir(), "quarantine")
+	}
+	return filepath.Join(filepath.Dir(c.path), "quarantine")
+}
+
 // PluginDir is where plugins (*.js) live: next to the config file.
 func (c *Config) PluginDir() string {
 	if c.path == "" {

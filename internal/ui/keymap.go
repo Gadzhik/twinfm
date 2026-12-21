@@ -87,6 +87,8 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"quarantine", "Quarantine: suspicious files kept where they cannot run…", "Files", []string{"Ctrl+Shift+Z"}, (*App).showQuarantine},
+		{"quarantine_add", "Move to quarantine…", "Files", nil, (*App).quarantineCurrent},
 		{"iocs", "Indicators in a file: addresses, domains, hashes, CVEs…", "Files", []string{"Ctrl+Shift+V"}, (*App).showIOCs},
 		{"binfo", "Inspect a program (ELF / PE): hardening, libraries…", "Files", []string{"Ctrl+Shift+F"}, (*App).showBinInfo},
 		{"certs", "Certificates and keys here: expiry, weak keys…", "Commands", []string{"Ctrl+Shift+W"}, (*App).showCerts},
