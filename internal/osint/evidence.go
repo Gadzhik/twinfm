@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"hash"
@@ -196,6 +197,7 @@ type Evidence struct {
 	Saved   time.Time
 	Records []Record
 	App     string // "TwinFM 1.2.3"
+	Graph   []byte // the case's links as a PNG, nil when none
 }
 
 // EvidenceHTML is the report as one HTML page: the report, then each
@@ -235,6 +237,10 @@ pre{white-space:pre-wrap;word-break:break-word;background:#f4f4f4;padding:.6em}
 	row("SHA-256 of the report text", "<span class=\"h\">"+sum256([]byte(e.Report))+"</span>")
 	b.WriteString("</table>\n\n<h2>Report</h2>\n")
 	b.Write(body.Bytes())
+	if len(e.Graph) > 0 {
+		b.WriteString("\n<h2>Links of the case</h2>\n<p>What every report of the panel named, linked to what it was named in (domain blue, IP address orange, AS violet, e-mail green).</p>\n")
+		b.WriteString(`<img alt="links of the case" style="max-width:100%" src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(e.Graph) + `">` + "\n")
+	}
 	b.WriteString("\n<h2>Sources</h2>\n")
 	if len(e.Records) == 0 {
 		b.WriteString("<p>No sources were recorded: the report was opened from a file, or made from this computer's files only.</p>\n")

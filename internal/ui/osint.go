@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
@@ -122,6 +123,8 @@ type osintView struct {
 	kind   osint.Kind
 	target string
 	text   string // the report, Markdown, for the AI
+	// graph links what every report of the panel named: the case
+	graph *osint.Graph
 
 	// a photo
 	fs      vfs.FS
@@ -184,7 +187,7 @@ func (a *App) showOSINT() {
 	if osint.DefaultRegion == "" {
 		osint.DefaultRegion = systemRegion()
 	}
-	v := &osintView{a: a}
+	v := &osintView{a: a, graph: osint.NewGraph()}
 	v.ctx, v.stop = context.WithCancel(context.Background())
 	f := newDocFrame(a)
 	f.owner = v
@@ -216,6 +219,7 @@ func (a *App) showOSINT() {
 		v.backBtn,
 		low(tr("Save"), theme.DocumentSaveIcon(), v.saveReport),
 		low(tr("Save as evidence"), theme.DocumentPrintIcon(), v.saveEvidence),
+		low(tr("Graph"), theme.GridIcon(), v.showGraph),
 		low(tr("E-mail headers"), theme.MailComposeIcon(), v.askHeaders),
 		low(tr("My data"), theme.AccountIcon(), a.showMyData),
 		low(tr("AI: next step"), theme.MediaSkipNextIcon(), v.nextStep),
@@ -405,6 +409,9 @@ func noPictures(segs []widget.RichTextSegment) []widget.RichTextSegment {
 func (v *osintView) setReport(md string) {
 	md = osint.WithTimeline(md, time.Now()) // all its dates in one list, put again as sections come
 	v.text = md
+	if v.graph != nil && v.target != "" {
+		v.graph.AddReport(md, v.kind, v.target)
+	}
 	// the findings can be clicked; the explanations of the fields are
 	// not findings
 	// parsed apart, not in the shown widget: a picture in it would be
@@ -1528,12 +1535,47 @@ func (v *osintView) saveEvidence() {
 	now := time.Now()
 	page := osint.EvidenceHTML(osint.Evidence{
 		Kind: v.kind, Target: v.shown(), Report: v.text, Saved: now,
-		Records: v.log.Records(), App: "TwinFM " + Version,
+		Records: v.log.Records(), App: "TwinFM " + Version, Graph: v.graph.PNG(),
 	})
 	name := fmt.Sprintf("osint-%s-%s-evidence.html", fileSafe(v.shown()), now.Format("2006-01-02-1504"))
 	if v.writeBeside(name, page) {
 		v.status.SetText(fmt.Sprintf(tr("Saved: %s, with %d sources asked, each with its time and the SHA-256 of its answer. Open it in a browser; Print saves it as PDF."), name, len(v.log.Records())))
 	}
+}
+
+// showGraph shows the case's links as a picture, with saving it and the
+// graph for Gephi and Maltego.
+func (v *osintView) showGraph() {
+	if len(v.graph.Edges()) == 0 {
+		v.status.SetText(tr("Nothing to draw yet: look a domain, an address or an e-mail up; each report adds what it names to the graph."))
+		return
+	}
+	pic := v.graph.PNG()
+	img := canvas.NewImageFromResource(fyne.NewStaticResource("graph.png", pic))
+	img.FillMode = canvas.ImageFillContain
+	img.SetMinSize(fyne.NewSize(900, 600))
+	base := fmt.Sprintf("osint-graph-%s-%s", fileSafe(v.shown()), time.Now().Format("2006-01-02-1504"))
+	var d dialog.Dialog
+	saveAs := func(ext string, data []byte, note string) func() {
+		return func() {
+			if v.writeBeside(base+ext, data) && note != "" {
+				v.status.SetText(tr("Saved: ") + base + ext + ". " + note)
+			}
+			d.Hide()
+		}
+	}
+	buttons := container.NewHBox(
+		widget.NewButtonWithIcon(tr("Save the picture"), theme.DocumentSaveIcon(), saveAs(".png", pic, "")),
+		widget.NewButton(tr("For Gephi (GEXF)"), saveAs(".gexf", v.graph.GEXF(), tr("Gephi: File, Open."))),
+		widget.NewButton("GraphML", saveAs(".graphml", v.graph.GraphML(), tr("Gephi, yEd, Cytoscape: open the file."))),
+		widget.NewButton(tr("For Maltego (CSV)"), saveAs("-maltego.csv", v.graph.MaltegoCSV(), tr("Maltego: Import, Import Graph from Table; the type columns name the entities."))),
+	)
+	n := len(v.graph.Nodes())
+	note := widget.NewLabel(fmt.Sprintf(tr("%d things found and %d links, from every report of this panel; each colour is a kind: domain blue, IP address orange, AS violet, e-mail green."), n, len(v.graph.Edges())))
+	note.Wrapping = fyne.TextWrapWord
+	d = dialog.NewCustom(tr("Links of the case"), tr("Close"), container.NewBorder(note, buttons, nil, nil, container.NewScroll(img)), v.a.win)
+	d.Resize(fyne.NewSize(1000, 760))
+	d.Show()
 }
 
 // writeBeside writes a new file into the folder of the panel beside.

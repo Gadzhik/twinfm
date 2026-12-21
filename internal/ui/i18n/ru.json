@@ -1684,5 +1684,15 @@
   "Left out of the statements, checked by TwinFM:": "Не вошло в утверждения, проверено TwinFM:",
   "nowhere in the data": "нигде в данных нет",
   "In the data %s belongs to something else: %s": "В данных %s относится к другому: %s",
-  "its quote was miscopied; this line of the data holds it": "цитата скопирована с ошибкой; эта строка данных подтверждает"
+  "its quote was miscopied; this line of the data holds it": "цитата скопирована с ошибкой; эта строка данных подтверждает",
+  "Graph": "Граф",
+  "Nothing to draw yet: look a domain, an address or an e-mail up; each report adds what it names to the graph.": "Пока нечего рисовать: найдите домен, адрес или e-mail; каждый отчёт добавляет в граф то, что в нём названо.",
+  "Save the picture": "Сохранить картинку",
+  "For Gephi (GEXF)": "Для Gephi (GEXF)",
+  "For Maltego (CSV)": "Для Maltego (CSV)",
+  "Gephi: File, Open.": "Gephi: File, Open.",
+  "Gephi, yEd, Cytoscape: open the file.": "Gephi, yEd, Cytoscape: откройте файл.",
+  "Maltego: Import, Import Graph from Table; the type columns name the entities.": "Maltego: Import, Import Graph from Table; столбцы type называют типы сущностей.",
+  "%d things found and %d links, from every report of this panel; each colour is a kind: domain blue, IP address orange, AS violet, e-mail green.": "Найдено: %d, связей: %d, из всех отчётов этой панели; цвет означает вид: домен синий, IP-адрес оранжевый, AS фиолетовый, e-mail зелёный.",
+  "Links of the case": "Связи дела"
 }

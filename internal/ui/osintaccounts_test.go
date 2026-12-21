@@ -77,3 +77,42 @@ func TestOSINTDocRisks(t *testing.T) {
 		})
 	}
 }
+
+// Every report adds to the case's graph; it shows, saves and goes into
+// the evidence page.
+func TestOSINTGraph(t *testing.T) {
+	dir := t.TempDir()
+	a := duApp(t, dir)
+	uiDoWait(func() { a.runAction("osint") })
+	var v *osintView
+	waitFor(t, func() bool { v = osintOf(a); return v != nil })
+	uiDoWait(func() {
+		v.showGraph()
+		if !strings.Contains(v.status.Text, "Nothing to draw yet") {
+			t.Errorf("empty: %q", v.status.Text)
+		}
+		v.kind, v.target = osint.KindDomain, "example.com"
+		v.setReport("# example.com (domain)\n\n## DNS\n- A: 203.0.113.10\n\n## Hosting\n- 203.0.113.10: AS64500 Example Hosting\n")
+		v.kind, v.target = osint.KindIP, "203.0.113.10"
+		v.setReport("# 203.0.113.10 (ip)\n\n## Reverse DNS\n- host-10.example.net\n")
+		// example.com → the IP twice (DNS, Hosting), the IP → AS64500 and → its name
+		if n := len(v.graph.Edges()); n != 4 {
+			t.Errorf("%d links", n)
+		}
+		v.showGraph()
+		if a.win.Canvas().Overlays().Top() == nil {
+			t.Error("no graph dialog")
+		}
+		a.win.Canvas().Overlays().Top().Hide()
+		v.saveEvidence()
+		v.frame.Close()
+	})
+	ms, _ := filepath.Glob(filepath.Join(dir, "osint-*-evidence.html"))
+	if len(ms) != 1 {
+		t.Fatalf("evidence: %v", ms)
+	}
+	b, _ := os.ReadFile(ms[0])
+	if !strings.Contains(string(b), "<h2>Links of the case</h2>") || !strings.Contains(string(b), `src="data:image/png;base64,iVBOR`) {
+		t.Errorf("no graph in the evidence page")
+	}
+}
