@@ -2194,5 +2194,13 @@
   "became another user": "стал другим пользователем",
   "from ": "с ",
   "FAILED": "НЕУДАЧА",
-  "sudo without a password: refused": "sudo без пароля: отказано"
+  "sudo without a password: refused": "sudo без пароля: отказано",
+  "%d belong to other users or the system: their programs are seen only by an administrator.": "Принадлежат другим пользователям или системе: %d — их программы видит только администратор.",
+  "another user's or the system's program": "программа другого пользователя или системы",
+  "Open ports: what listens, and who could connect…": "Открытые порты: что слушает и кто может подключиться…",
+  "this computer only": "только этот компьютер",
+  "open on one address of this computer": "открыт на одном адресе этого компьютера",
+  "Open ports": "Открытые порты",
+  "%d listening, %d reachable from a network, %d of them services that should not face one unprotected (databases, remote desktops, model servers…). A firewall may still block them.": "Слушают: %d, доступны из сети: %d, из них службы, которые не стоит открывать без защиты (базы данных, удалённые рабочие столы, серверы моделей…): %d. Брандмауэр всё ещё может их закрывать.",
+  "open to every network this computer is on": "открыт во всех сетях этого компьютера"
 }
