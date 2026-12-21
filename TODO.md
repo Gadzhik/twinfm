@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **OSINT eval** (2026-12-21, `internal/ui/ailiveeval_test.go`): `TWINFM_LIVE_LOCAL=http://localhost:1234/v1 TWINFM_LIVE_MODEL=<model> TWINFM_LIVE_NOTHINK=1 go test ./internal/ui -run TestLiveEval -v -timeout 40m` with the Windows LM Studio model; the RESULT line
 - [ ] **Graph of the case** (2026-12-21, `internal/osint/graph.go`): look up a domain, click its IP in the report, press "Graph": the picture, then each save; open the .gexf in Gephi and the CSV in Maltego if they are there
 - [ ] **E-mail: profiles and mail provider** (2026-12-21, `internal/osint/emailprofiles.go`): beau@dentedreality.com.au (Gravatar's own example) and support@keys.openpgp.org in the OSINT panel: the Gravatar profile, the OpenPGP key; gmail.com's "Mail" names Google
 - [ ] **TLS and headers of a site** (2026-12-21, `internal/osint/tlscheck.go`): "Visit the site" for github.com and tls-v1-0.badssl.com:1010: the TLS versions, the chain, HSTS and CSP lines; `TWINFM_TLS_SITES=github.com,expired.badssl.com go test ./internal/osint -run TestTLSLive -v`
