@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **What starts by itself** (2026-12-21, Ctrl+Shift+H): the Run keys and Startup folders are listed right (compare with Task Manager's Startup tab); quoted paths with spaces; nothing on Windows was run, only vetted
 - [ ] **Integrity check** (2026-12-21, Ctrl+Shift+I): snapshot a folder, edit / delete / add a file, check; owners are not compared on Windows (no uid), ACLs neither
 - [ ] **Vault** (2026-12-21, Alt+Shift+Z): make one, unlock (the working folder is in %TEMP% on Windows), edit a file there, lock; quit TwinFM with a vault open and check it was locked
 - [ ] **restic backups** (2026-12-21, Alt+Shift+X): with restic for Windows: a repository on a disk, its snapshots, one opened (are the paths /C/Users/…?), a file copied back with F5
