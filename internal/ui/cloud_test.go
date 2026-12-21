@@ -24,7 +24,8 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	knowledgeDir = func() string { return kdir } // never the user's knowledge base
-	osint.AccountsBase = "http://127.0.0.1:9"    // never the real sites: a closed port, "not checked"
+	osint.AccountsBase = "http://127.0.0.1:9"
+	osint.GravatarBase, osint.OpenPGPBase = "http://127.0.0.1:9", "http://127.0.0.1:9" // never the real sites: a closed port, "not checked"
 	// started by TestCloud as "rclone rcd …"
 	if os.Getenv("FAKE_RCLONE_DIR") != "" && rclonetest.Main(os.Args[1:]) {
 		return

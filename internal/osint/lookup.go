@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -158,6 +159,7 @@ func LookupEach(ctx context.Context, kind Kind, target string, each func(*Report
 		jobs = []func() Section{
 			func() Section { return mailSection(ctx, d) },
 			func() Section { return rdapDomain(ctx, d) },
+			func() Section { return emailProfilesSection(ctx, target) },
 		}
 	case KindPhone:
 		jobs = []func() Section{func() Section { return phoneSection(target) }}
@@ -263,6 +265,22 @@ func mailSection(ctx context.Context, d string) Section {
 				continue
 			}
 			s.Lines = append(s.Lines, fmt.Sprintf("mail server: %s (priority %d)", h, m.Pref))
+		}
+		var provs []string
+		own := false
+		for _, m := range mx {
+			if h := strings.TrimSuffix(m.Host, "."); h != "" {
+				if p := MailProvider(h); p == "" {
+					own = true
+				} else if !slices.Contains(provs, p) {
+					provs = append(provs, p)
+				}
+			}
+		}
+		if len(provs) > 0 {
+			s.Lines = append(s.Lines, "mail provider, by the mail servers' names: "+strings.Join(provs, "; "))
+		} else if own {
+			s.Lines = append(s.Lines, "mail provider: none of the big ones TwinFM knows by the mail servers' names (the domain's own server, or a host's)")
 		}
 	}
 	if len(s.Lines) == 0 {

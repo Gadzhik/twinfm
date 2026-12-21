@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **E-mail: profiles and mail provider** (2026-12-21, `internal/osint/emailprofiles.go`): beau@dentedreality.com.au (Gravatar's own example) and support@keys.openpgp.org in the OSINT panel: the Gravatar profile, the OpenPGP key; gmail.com's "Mail" names Google
 - [ ] **TLS and headers of a site** (2026-12-21, `internal/osint/tlscheck.go`): "Visit the site" for github.com and tls-v1-0.badssl.com:1010: the TLS versions, the chain, HSTS and CSP lines; `TWINFM_TLS_SITES=github.com,expired.badssl.com go test ./internal/osint -run TestTLSLive -v`
 - [ ] **Active content of documents** (2026-12-21, `internal/osint/docrisk.go`): a .docm with macros, a PDF form, an ordinary .docx in the OSINT panel: "Active content" lists the macros and scripts, says "none found" for the ordinary one; `TWINFM_RISK_DOCS=<folder> go test ./internal/osint -run TestDocRisksFiles -v` on Windows documents
 - [ ] **Signs of editing in a photo** (2026-12-21, `internal/pics/edits.go`): a photo from a phone, and the same photo after an editor: the OSINT panel's photo report ends with "Signs of editing"; `TWINFM_EDIT_PHOTOS=<folder of .jpg> go test ./internal/pics -run TestEditSignsFiles -v` lists each file's signs
