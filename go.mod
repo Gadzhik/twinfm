@@ -15,6 +15,7 @@ require (
 	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
 	github.com/fyne-io/terminal v0.0.0-20261023210238-45431670057e
 	github.com/gen2brain/go-fitz v1.28.3
+	github.com/gopacket/gopacket v1.8.1
 	github.com/hirochachacha/go-smb2 v1.1.0
 	github.com/jlaffaye/ftp v0.2.4
 	github.com/johannesboyne/gofakes3 v1.4.0

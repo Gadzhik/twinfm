@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Network capture (pcap)** (2026-12-22, command palette): open a .pcapng saved by Wireshark; with Wireshark + Npcap installed, record 10 seconds on the Wi-Fi/Ethernet interface; Enter on an HTTP line saves the file
 - [ ] **Disk health (SMART)** (2026-12-21, command palette): with smartmontools installed (smartctl.exe in PATH, the app run as administrator); a saved `smartctl --json -a` file opens
 - [ ] **What is inside a file** (2026-12-21, command palette): on a .docx (a ZIP at 0) and an .exe; the entropy chart draws
 - [ ] **Encode / decode** (2026-12-21, command palette): typing in the input updates the output; "Guess" on a Base64 text
