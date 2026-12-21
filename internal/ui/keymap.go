@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"smart", "Disk health (SMART)…", "Commands", nil, (*App).showSmart},
 		{"carve", "What is inside a file: embedded files, data after its end, entropy…", "Files", nil, (*App).showCarve},
 		{"codec", "Encode / decode: Base64, hex, ROT13, XOR, Morse…", "Commands", nil, (*App).showCodec},
 		{"ports", "Open ports: what listens, and who could connect…", "Commands", nil, (*App).showPorts},

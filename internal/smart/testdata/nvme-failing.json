@@ -1,0 +1,74 @@
+{
+ "json_format_version": [
+  1,
+  0
+ ],
+ "smartctl": {
+  "version": [
+   7,
+   5
+  ],
+  "argv": [
+   "smartctl",
+   "--json",
+   "-a",
+   "/dev/nvme0"
+  ],
+  "exit_status": 8
+ },
+ "device": {
+  "name": "/dev/nvme0",
+  "info_name": "/dev/nvme0",
+  "type": "nvme",
+  "protocol": "NVMe"
+ },
+ "model_name": "Example NVMe 1TB",
+ "firmware_version": "T1",
+ "user_capacity": {
+  "blocks": 2000409264,
+  "bytes": 1024209543168
+ },
+ "smart_support": {
+  "available": true,
+  "enabled": true
+ },
+ "smart_status": {
+  "passed": false,
+  "nvme": {
+   "value": 1
+  }
+ },
+ "nvme_smart_health_information_log": {
+  "critical_warning": 1,
+  "temperature": 81,
+  "available_spare": 9,
+  "available_spare_threshold": 10,
+  "percentage_used": 93,
+  "data_units_read": 2000000,
+  "data_units_written": 1000000,
+  "host_reads": 30000000,
+  "host_writes": 20000000,
+  "controller_busy_time": 500,
+  "power_cycles": 400,
+  "power_on_hours": 12345,
+  "unsafe_shutdowns": 7,
+  "media_errors": 2,
+  "num_err_log_entries": 3,
+  "warning_temp_time": 5,
+  "critical_comp_time": 1
+ },
+ "temperature": {
+  "op_limit_max": 80,
+  "critical_limit_max": 85,
+  "current": 81
+ },
+ "power_on_time": {
+  "hours": 12345
+ },
+ "power_cycle_count": 400,
+ "nvme_composite_temperature_threshold": {
+  "warning": 83,
+  "critical": 90
+ },
+ "serial_number": "TEST0000000001"
+}

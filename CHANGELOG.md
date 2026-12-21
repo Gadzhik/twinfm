@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Disk health (SMART): smartctl's JSON report from a saved file or read through pkexec, with NVMe critical warnings, wear, spare, media errors and the temperature explained; tested on a report with made-up figures
 - What is inside a file: embedded PNG/JPEG/GIF/ZIP/gzip/7z/RAR/xz/bzip2/PDF/ELF/PE/SQLite/Ogg/PEM/tar found at any offset with their headers checked, data after the end of a picture or an archive, an entropy chart, and carving a part out; the carved archives open in bsdtar, the xz check uses streams from the system's xz
 - Encode / decode: Base64, Base32, Base58, Ascii85, hex, binary, decimal bytes, URL, HTML, ROT13, Caesar, XOR, Morse and reverse, with a guess that peels up to four layers; checked against base64, base32, basenc, tr and Python
 - Open ports: TCP and UDP listeners with their address, program and reach (this computer, one address, every network), risky services flagged; the test checks its own listeners and agrees with `ss`
