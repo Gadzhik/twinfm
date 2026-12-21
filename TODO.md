@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Encode / decode** (2026-12-21, command palette): typing in the input updates the output; "Guess" on a Base64 text
 - [ ] **Open ports** (2026-12-21, command palette): on Windows the listeners and their programs (as netstat -ano shows them) appear
 - [ ] **Sign-ins** (2026-12-21, command palette): on Windows it says the Security log needs an administrator (Event Viewer), and does not fail
 - [ ] **Vulnerable dependencies** (2026-12-21, command palette): on a project folder, paths shown with backslashes; the answer comes back from osv.dev

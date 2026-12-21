@@ -62,6 +62,10 @@ func TestLocal(t *testing.T) {
 	if d := srv.Dials(); len(d) != 1 || d[0] != target {
 		t.Errorf("the server dialled %v", d)
 	}
+	// the copying goroutines count after the bytes are passed on
+	for end := time.Now().Add(2 * time.Second); time.Now().Before(end) && (tn.BytesIn.Load() == 0 || tn.BytesOut.Load() == 0); {
+		time.Sleep(10 * time.Millisecond)
+	}
 	if tn.Total.Load() != 1 || tn.BytesIn.Load() == 0 || tn.BytesOut.Load() == 0 {
 		t.Errorf("counts %d %d %d", tn.Total.Load(), tn.BytesIn.Load(), tn.BytesOut.Load())
 	}

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"twinfm/internal/codec"
 
 	"twinfm/docs"
 )
@@ -76,6 +77,9 @@ func TestTranslations(t *testing.T) {
 	}
 	for _, k := range []string{"F2 Rename", "F3 View", "F4 Edit", "F5 Copy", "F6 Move", "F7 MkDir", "F8 Delete", "F9 Terminal", "F10 Quit"} {
 		want[k] = "app.go: F-key bar"
+	}
+	for _, o := range codec.Ops { // shown through tr(o.Name)
+		want[o.Name] = "codec: " + o.ID
 	}
 	for _, act := range defaultActions() {
 		want[act.Title] = "keymap.go: " + act.ID

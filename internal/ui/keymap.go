@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"codec", "Encode / decode: Base64, hex, ROT13, XOR, Morse…", "Commands", nil, (*App).showCodec},
 		{"ports", "Open ports: what listens, and who could connect…", "Commands", nil, (*App).showPorts},
 		{"logins", "Sign-ins: who logged in, failed, used sudo…", "Commands", nil, (*App).showLogins},
 		{"osv", "Vulnerable dependencies of this project (OSV.dev, asks first)…", "Commands", nil, (*App).showOSV},

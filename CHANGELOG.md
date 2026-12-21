@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Encode / decode: Base64, Base32, Base58, Ascii85, hex, binary, decimal bytes, URL, HTML, ROT13, Caesar, XOR, Morse and reverse, with a guess that peels up to four layers; checked against base64, base32, basenc, tr and Python
 - Open ports: TCP and UDP listeners with their address, program and reach (this computer, one address, every network), risky services flagged; the test checks its own listeners and agrees with `ss`
 - Sign-ins (Linux): 30 days of sign-ins, failed attempts, sudo, pkexec and su from the journal and wtmp, with where most failures came from; wtmp is read directly and checked against `last -f`, the journal messages against the shapes of a real journal
 - Vulnerable dependencies: go.mod (replacements followed), Cargo.lock, package-lock.json (v1–v3) and pinned requirements.txt read, and only names and versions sent to OSV.dev after asking, with paging; each vulnerability with its aliases, summary, severity and fixed versions; tested against a fake server following OSV's documented API
