@@ -126,6 +126,15 @@ func (c *Config) OSINTWatchDir() string {
 	return filepath.Join(filepath.Dir(c.path), "osint-watch")
 }
 
+// IntegrityDir is where the integrity baselines are kept: next to the
+// config file.
+func (c *Config) IntegrityDir() string {
+	if c.path == "" {
+		return filepath.Join(Dir(), "integrity")
+	}
+	return filepath.Join(filepath.Dir(c.path), "integrity")
+}
+
 // PluginDir is where plugins (*.js) live: next to the config file.
 func (c *Config) PluginDir() string {
 	if c.path == "" {

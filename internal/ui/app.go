@@ -116,6 +116,7 @@ func Run() {
 	a.autoCheckUpdates()
 	go a.watchOSINT()
 	go a.watchRules()
+	go a.watchIntegrity()
 	a.fa.Run()
 }
 

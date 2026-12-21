@@ -42,6 +42,7 @@ The **[user guide](docs/guide.md)** ([по-русски](docs/guide.ru.md)) expl
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space, with the biggest items listed. **Find duplicates** (Ctrl+Shift+D) compares files by content and deletes the extra copies
 - **SSH config and tunnels**: the hosts of ~/.ssh/config (ProxyJump too) open with one click; SSH tunnels (Alt+Shift+U) like `ssh -L` / `-R`, from your config or added, switched on and off, with their traffic
 - **Encrypt files with age** (Alt+Shift+E): a password or public keys (age's own and SSH ones), on any file system the panels show; decrypt with the same key, or view an `.age` file decrypted in memory (F3)
+- **Integrity check** (Ctrl+Shift+I): AIDE-like snapshots of a folder (hashes, modes, owners, links) and what changed since; daily checks with notifications
 - **Vault** (Alt+Shift+Z): a folder kept encrypted with age; unlock it into a private working folder, lock it back with the changes
 - **restic backups** (Alt+Shift+X): a repository's snapshots, each opened read-only in a panel to view and copy files back
 - **Send to a phone** (Alt+Shift+Q): a QR code the phone's camera opens; served on the local network only, under a random path, until the window closes
