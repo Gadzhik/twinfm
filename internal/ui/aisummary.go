@@ -165,7 +165,7 @@ func (s *summaryPane) run() {
 				}
 				go func() {
 					var sb strings.Builder
-					reply, err := c.Ask(ctx, fmt.Sprintf(summaryPrompt, langName(), todayISO()), []ai.Turn{turn}, "low", func(p string) {
+					reply, err := c.Ask(ctx, a.knowledgeSystem(ctx, "summary", fmt.Sprintf(summaryPrompt, langName(), todayISO()), turn.Text), []ai.Turn{turn}, "low", func(p string) {
 						sb.WriteString(p)
 						txt := sb.String()
 						uiDo(func() {

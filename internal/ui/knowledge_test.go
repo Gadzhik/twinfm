@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -86,5 +87,32 @@ func TestKnowledgeInAsk(t *testing.T) {
 	}
 	if got := strings.Join(v.knowledge.Sources(), "|"); !strings.HasPrefix(got, "osint-rules.md|tools.md § Phone numbers") || v.knowledge.ByMeans != "words and meaning" {
 		t.Errorf("knowledge %s by %s (%v)", got, v.knowledge.ByMeans, v.knowledge.Err)
+	}
+}
+
+// Every AI work takes the rules meant for it, and only those; the panel's
+// status line says what went along.
+func TestKnowledgeSystem(t *testing.T) {
+	kdir := knowledgeDir()
+	t.Cleanup(func() {
+		ents, _ := os.ReadDir(kdir)
+		for _, e := range ents {
+			os.Remove(filepath.Join(kdir, e.Name()))
+		}
+	})
+	put(t, filepath.Join(kdir, "script.md"), []byte("---\nuse: rules\nfor: script\n---\nUse set -euo pipefail.\n"))
+	put(t, filepath.Join(kdir, "commit.md"), []byte("---\nuse: rules\nfor: commit\n---\nSubject under 60 characters.\n"))
+	a := duApp(t, t.TempDir())
+	got := a.knowledgeSystem(context.Background(), "script", "BASE", "list big files")
+	if !strings.HasPrefix(got, "BASE\n\n") || !strings.Contains(got, "set -euo pipefail") || strings.Contains(got, "60 characters") {
+		t.Errorf("script:\n%s", got)
+	}
+	waitFor(t, func() bool {
+		var s string
+		uiDoWait(func() { s = a.activePanel().status.Text })
+		return s == "Knowledge base: script.md"
+	})
+	if got := a.knowledgeSystem(context.Background(), "sql", "BASE", "x"); got != "BASE" {
+		t.Errorf("sql: %q", got)
 	}
 }

@@ -77,7 +77,7 @@ func TestLivePhotoRename(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 		t0 := time.Now()
-		out, err := askRename(ctx, c, entries, numberPictures(facts), turn, tc.desc)
+		out, err := askRename(ctx, c, aiRenamePrompt, entries, numberPictures(facts), turn, tc.desc)
 		cancel()
 		if err != nil {
 			t.Fatal(err)

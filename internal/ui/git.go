@@ -453,7 +453,8 @@ func (a *App) aiCommitMessage(ctx context.Context, st *gitstat.Status, all bool,
 				setNote(strings.TrimSpace(trAI("Claude is writing…") + "  " + cut))
 				go func() {
 					var sb strings.Builder
-					text, err := c.Ask(ctx, commitSystemPrompt, []ai.Turn{{User: true, Text: commitRequest(st.Branch, subjects, notes, diff, cut != "")}}, "low",
+					creq := commitRequest(st.Branch, subjects, notes, diff, cut != "")
+					text, err := c.Ask(ctx, a.knowledgeSystem(ctx, "commit", commitSystemPrompt, creq), []ai.Turn{{User: true, Text: creq}}, "low",
 						func(piece string) {
 							sb.WriteString(piece)
 							s := sb.String()

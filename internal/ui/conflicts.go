@@ -373,7 +373,7 @@ func (v *conflictView) askClaude() {
 	a.withAI(fmt.Sprintf(tr("conflict %d of %s and the file around it"), v.cur+1, v.name), len(req), func(cl *ai.Client) {
 		a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {
 			var out conflictAnswer
-			if err := cl.AskJSON(context.Background(), fmt.Sprintf(conflictPrompt, lang), []ai.Turn{{User: true, Text: req}}, "high", conflictSchema, &out); err != nil {
+			if err := cl.AskJSON(context.Background(), a.knowledgeSystem(context.Background(), "conflict", fmt.Sprintf(conflictPrompt, lang), req), []ai.Turn{{User: true, Text: req}}, "high", conflictSchema, &out); err != nil {
 				return func() { a.aiError(err) }, nil
 			}
 			return func() {

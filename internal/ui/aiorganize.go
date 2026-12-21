@@ -164,7 +164,7 @@ func (a *App) askOrganize(f vfs.FS, dir, task string) {
 			a.withAI(tr("your task and the folder's listing (names, sizes, dates)"), len(req), func(c *ai.Client) {
 				a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {
 					var plan orgPlan
-					if err := c.AskJSON(context.Background(), orgPrompt, []ai.Turn{{User: true, Text: req}}, "high", orgSchema, &plan); err != nil {
+					if err := c.AskJSON(context.Background(), a.knowledgeSystem(context.Background(), "organize", orgPrompt, req), []ai.Turn{{User: true, Text: req}}, "high", orgSchema, &plan); err != nil {
 						return func() { a.aiError(err) }, nil
 					}
 					return func() { a.showOrganize(f, dir, task, plan, have) }, nil

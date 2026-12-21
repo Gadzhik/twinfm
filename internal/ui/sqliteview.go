@@ -320,7 +320,7 @@ func (v *sqlView) askSQL() {
 		v.status.SetText(trAI("Claude is writing the query…"))
 		go func() {
 			var out aiSQL
-			err := c.AskJSON(v.ctx, sqlSystemPrompt, []ai.Turn{{User: true, Text: req}}, "medium", sqlSchemaJSON, &out)
+			err := c.AskJSON(v.ctx, v.a.knowledgeSystem(v.ctx, "sql", sqlSystemPrompt, req), []ai.Turn{{User: true, Text: req}}, "medium", sqlSchemaJSON, &out)
 			uiDo(func() {
 				if v.ctx.Err() != nil {
 					return

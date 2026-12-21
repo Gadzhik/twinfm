@@ -79,7 +79,7 @@ func (a *App) aiCommandLine(task string) {
 	a.withAI(tr("your task, the folder's path and the selected names"), len(req), func(c *ai.Client) {
 		a.runQuick(trAI("Claude is thinking…"), func() (func(), error) {
 			var out aiCommand
-			if err := c.AskJSON(context.Background(), aiCommandPrompt, []ai.Turn{{User: true, Text: req}}, "medium", aiCommandSchema, &out); err != nil {
+			if err := c.AskJSON(context.Background(), a.knowledgeSystem(context.Background(), "command", aiCommandPrompt, req), []ai.Turn{{User: true, Text: req}}, "medium", aiCommandSchema, &out); err != nil {
 				return func() { a.aiError(err) }, nil
 			}
 			if isRemote {

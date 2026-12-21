@@ -43,11 +43,17 @@ func TestSignalAndNice(t *testing.T) {
 		asked = append([]string{name}, args...)
 		return nil
 	}
-	if err := Renice(ctx, pid, -5, false); !errors.Is(err, ErrNotYours) {
-		t.Errorf("raised without root: %v", err)
-	}
-	if err := Renice(ctx, pid, -5, true); err != nil || len(asked) == 0 || asked[0] != "renice" {
-		t.Errorf("admin renice: %v %v", err, asked)
+	// below what RLIMIT_NICE allows this user (Linux: 20 − the limit)
+	high := min(-5, niceFloor()-1)
+	if high < -20 || os.Geteuid() == 0 {
+		t.Logf("any priority may be set here (floor %d, euid %d): raising without root not tried", niceFloor(), os.Geteuid())
+	} else {
+		if err := Renice(ctx, pid, high, false); !errors.Is(err, ErrNotYours) {
+			t.Errorf("raised to %d without root: %v", high, err)
+		}
+		if err := Renice(ctx, pid, high, true); err != nil || len(asked) == 0 || asked[0] != "renice" {
+			t.Errorf("admin renice: %v %v", err, asked)
+		}
 	}
 	// pid 1 is root's (as root it would really get the signal: not tried)
 	if os.Geteuid() == 0 {

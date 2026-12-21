@@ -33,9 +33,12 @@ A file may start with a header:
   how to answer, what to check, what never to do.
 - use: reference (or no header): the file is cut at its headings; only the
   pieces nearest to the question go along (at most 5, about 6000 characters).
-- for: the works it is for: ask (questions about files), osint, and the
-  kinds of OSINT targets: photo file domain ip url email username phone
-  hash crypto mac place asn org headers. No "for", or "for: all": every work.
+- for: the works it is for: ask (questions about files), summary (the quick
+  view's summary), rename, organize, script, command (AI command), commit
+  (git commit messages), conflict (merge conflicts), sql (SQLite queries),
+  guide (guides from links), osint, and the kinds of OSINT targets: photo
+  file domain ip url email username phone hash crypto mac place asn org
+  headers. No "for", or "for: all": every work.
 
 Each answer shows which files and sections went along. Rules can add to the
 built-in instructions but not undo their limits.
@@ -101,6 +104,17 @@ func headRunes(s string, n int) string {
 		return string(r[:n])
 	}
 	return s
+}
+
+// knowledgeSystem is system with what the knowledge base has for the work
+// topic and the question; the panel's status line tells what went along.
+// Not on the UI thread: it may ask the embedding model.
+func (a *App) knowledgeSystem(ctx context.Context, topic, system, question string) string {
+	kn := a.pickKnowledge(ctx, []string{topic}, headRunes(question, 3000))
+	if note := knowledgeNote(kn); note != "" {
+		uiDo(func() { a.setStatusNote(note) })
+	}
+	return withKnowledge(system, kn)
 }
 
 // withKnowledge is system with the knowledge added.

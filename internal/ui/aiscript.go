@@ -187,7 +187,7 @@ func (a *App) askScript(task string, lang scriptLang) {
 	a.withAI(tr("your task, the folder's path and the selected names"), len(req), func(c *ai.Client) {
 		a.runQuick(trAI("Claude is writing the script…"), func() (func(), error) {
 			var out aiScript
-			if err := c.AskJSON(context.Background(), aiScriptPrompt, []ai.Turn{{User: true, Text: req}}, "high", aiScriptSchema, &out); err != nil {
+			if err := c.AskJSON(context.Background(), a.knowledgeSystem(context.Background(), "script", aiScriptPrompt, req), []ai.Turn{{User: true, Text: req}}, "high", aiScriptSchema, &out); err != nil {
 				return func() { a.aiError(err) }, nil
 			}
 			return func() { a.showScript(task, lang, f, dir, out, a.scriptFixer(req, task)) }, nil
@@ -213,7 +213,7 @@ func (a *App) scriptFixer(req, task string) scriptFixFn {
 		a.withAI(tr("the script and what is wrong with it"), len(msg), func(c *ai.Client) {
 			a.runQuick(trAI("Claude is fixing the script…"), func() (func(), error) {
 				var out aiScript
-				if err := c.AskJSON(context.Background(), aiScriptPrompt, []ai.Turn{{User: true, Text: msg}}, "high", aiScriptSchema, &out); err != nil {
+				if err := c.AskJSON(context.Background(), a.knowledgeSystem(context.Background(), "script", aiScriptPrompt, msg), []ai.Turn{{User: true, Text: msg}}, "high", aiScriptSchema, &out); err != nil {
 					return func() { a.aiError(err) }, nil
 				}
 				return func() { then(out) }, nil

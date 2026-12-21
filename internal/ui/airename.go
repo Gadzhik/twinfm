@@ -161,7 +161,8 @@ func (a *App) askAIRename(f vfs.FS, items []ops.Item, entries []vfs.Entry, desc 
 					turn.Images = append(turn.Images, img)
 				}
 			}
-			out, err := askRename(context.Background(), c, entries, facts, turn, desc)
+			system := a.knowledgeSystem(context.Background(), "rename", aiRenamePrompt, desc+"\n"+turn.Text)
+			out, err := askRename(context.Background(), c, system, entries, facts, turn, desc)
 			if err != nil {
 				return func() { a.aiError(err); done(nil, "") }, nil
 			}
@@ -181,9 +182,9 @@ func (a *App) askAIRename(f vfs.FS, items []ops.Item, entries []vfs.Entry, desc 
 // alone, each line saying what its own picture shows. Asked at once, a
 // small model mixed them up: qwen3-vl-8b said rightly what five photos
 // showed, then named the Matterhorn "bridge" after the photo before it.
-func askRename(ctx context.Context, c *ai.Client, entries []vfs.Entry, facts []string, turn ai.Turn, desc string) (aiRename, error) {
+func askRename(ctx context.Context, c *ai.Client, system string, entries []vfs.Entry, facts []string, turn ai.Turn, desc string) (aiRename, error) {
 	var out aiRename
-	if err := c.AskJSON(ctx, aiRenamePrompt, []ai.Turn{turn}, "medium", aiRenameSchema, &out); err != nil || len(turn.Images) == 0 || len(facts) != len(entries) {
+	if err := c.AskJSON(ctx, system, []ai.Turn{turn}, "medium", aiRenameSchema, &out); err != nil || len(turn.Images) == 0 || len(facts) != len(entries) {
 		return out, err
 	}
 	shows := map[string]string{}
@@ -203,7 +204,7 @@ func askRename(ctx context.Context, c *ai.Client, entries []vfs.Entry, facts []s
 	}
 	var named aiRename
 	text := aiRenameMaterialWith(entries, lines, desc)
-	if err := c.AskJSON(ctx, aiRenamePrompt, []ai.Turn{{User: true, Text: text}}, "medium", aiRenameSchema, &named); err != nil {
+	if err := c.AskJSON(ctx, system, []ai.Turn{{User: true, Text: text}}, "medium", aiRenameSchema, &named); err != nil {
 		return out, nil // the first answer stands
 	}
 	for i := range named.Renames {

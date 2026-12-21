@@ -706,7 +706,7 @@ func TestRenameSeenIsNotTheLabel(t *testing.T) {
 			return `{"renames":[{"old":"IMG_0001.png","seen":"","new":"red-line.png"},{"old":"IMG_0002.png","seen":"","new":"red-dot.png"}],"note":""}`, "", 0
 		}
 		c := ai.NewLocal(ai.LocalConfig{URL: srv.API(), Model: "m"})
-		out, err := askRename(context.Background(), c, entries, facts, turn, "by what they show")
+		out, err := askRename(context.Background(), c, aiRenamePrompt, entries, facts, turn, "by what they show")
 		reqs := srv.Requests()
 		srv.Close()
 		if err != nil || len(reqs) != tc.asked || strings.Join(applyAIRename(entries, out), ",") != tc.names {

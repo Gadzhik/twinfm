@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- AI: the knowledge base goes with every AI work, each with its own `for:` name (summary, rename, organize, script, command, commit, conflict, sql, guide); the panel's status line says which pieces went
 - AI: a knowledge base (AI → Knowledge base for the AI): Markdown files in the config folder's `knowledge`, read anew for each question to Claude, LM Studio or Ollama. Rules files go whole with the work they are for (`for: osint phone`), reference files are cut at their headings and only the pieces nearest to the question go along, found by words and, with a local embedding model, by meaning. Under each answer: which files and sections went. The OSINT panel's answers and next steps use it; what the notes say is not flagged as made up, and they are never findings
 - OSINT: a certificate's date is read the right way (the name existed by then), checked with ministral-3 14B and qwen3.5 9B
 - Editor and viewer: line spacing, Ctrl+Alt+= / Ctrl+Alt+- and ↕− ↕+ (8 points by default, Fyne's was 4), kept like the text size
