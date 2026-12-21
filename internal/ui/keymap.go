@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"verify", "Verify a download (checksum, signature, origin)…", "Files", []string{"Ctrl+Shift+M"}, (*App).showVerify},
 		{"autostart", "What starts by itself (autostart, services, cron…)…", "Commands", []string{"Ctrl+Shift+H"}, (*App).showAutostart},
 		{"integrity", "Integrity check: what changed in this folder…", "Commands", []string{"Ctrl+Shift+I"}, (*App).showIntegrity},
 		{"vault", "Vault: unlock, lock or make one (age-encrypted folder)…", "Files", []string{"Alt+Shift+Z"}, (*App).vaultCommand},
