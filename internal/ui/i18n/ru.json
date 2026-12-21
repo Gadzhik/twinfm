@@ -2181,5 +2181,18 @@
   "No pinned dependencies found here (go.mod, Cargo.lock, package-lock.json, requirements.txt with name==version).": "Закреплённых зависимостей здесь не найдено (go.mod, Cargo.lock, package-lock.json, requirements.txt с имя==версия).",
   "fixed in %s": "исправлено в %s",
   "Vulnerable dependencies of this project (OSV.dev, asks first)…": "Уязвимые зависимости проекта (OSV.dev, сначала спросит)…",
-  "Asking OSV.dev…": "Запрос к OSV.dev…"
+  "Asking OSV.dev…": "Запрос к OSV.dev…",
+  "Only failures and sign-ins from the network": "Только неудачи и входы по сети",
+  "Failures most from: ": "Больше всего неудач от: ",
+  "Sign-ins": "Входы",
+  "Sign-ins: who logged in, failed, used sudo…": "Входы: кто входил, ошибался, пользовался sudo…",
+  "system started": "система запущена",
+  "until ": "до ",
+  "signed in": "вход",
+  "The last %d days: %d failed attempts, %d sign-ins (%d from the network), sudo %d times, another user %d times.": "За последние дни (%d): неудачных попыток — %d, входов — %d (по сети — %d), sudo — %d раз, вход под другим пользователем — %d раз.",
+  "Nothing to show.": "Показывать нечего.",
+  "became another user": "стал другим пользователем",
+  "from ": "с ",
+  "FAILED": "НЕУДАЧА",
+  "sudo without a password: refused": "sudo без пароля: отказано"
 }

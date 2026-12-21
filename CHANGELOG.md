@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Sign-ins (Linux): 30 days of sign-ins, failed attempts, sudo, pkexec and su from the journal and wtmp, with where most failures came from; wtmp is read directly and checked against `last -f`, the journal messages against the shapes of a real journal
 - Vulnerable dependencies: go.mod (replacements followed), Cargo.lock, package-lock.json (v1–v3) and pinned requirements.txt read, and only names and versions sent to OSV.dev after asking, with paging; each vulnerability with its aliases, summary, severity and fixed versions; tested against a fake server following OSV's documented API
 - VirusTotal by hash: only the SHA-256 leaves the computer, after asking; with an API key (system keyring) the detections, name, type and dates are shown, without one the file's page opens in the browser; the fields follow VirusTotal's documented File object, tested against a fake server
 - Quarantine (Ctrl+Shift+Z, and "Move to quarantine…"): files kept in AES zips with the password "infected" with a note of their origin and SHA-256; the original is removed only after the copy reads back the same; restore never overwrites; the tests open the zips with libarchive (bsdtar)
