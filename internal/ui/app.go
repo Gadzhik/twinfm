@@ -43,13 +43,14 @@ type App struct {
 	panels       [2]*Panel
 	active       int
 	split        *container.Split
-	conns        map[string]vfs.FS // open remote connections by ID
-	tunnels      *tunnelSet        // running SSH tunnels
-	cloudRemotes []string          // rclone remotes, once Cloud storage was opened
-	archs        archiveSet        // open archives
-	jobs         jobManager        // operations and their queue
-	drag         *dragState        // files being dragged between panels
-	plugins      *plugins.Manager  // JavaScript plugins
+	conns        map[string]vfs.FS     // open remote connections by ID
+	tunnels      *tunnelSet            // running SSH tunnels
+	vaults       map[string]*openVault // unlocked vaults by working folder
+	cloudRemotes []string              // rclone remotes, once Cloud storage was opened
+	archs        archiveSet            // open archives
+	jobs         jobManager            // operations and their queue
+	drag         *dragState            // files being dragged between panels
+	plugins      *plugins.Manager      // JavaScript plugins
 	pluginsView  *pluginsView
 	pal          *palette           // the Ctrl+P palette, when open
 	lastTask     *tasks.Task        // the project task run last, first in the list
@@ -387,6 +388,7 @@ func (a *App) quit() {
 	if a.tunnels != nil {
 		a.tunnels.stopAll()
 	}
+	a.lockAllVaults()
 	for _, c := range a.conns {
 		c.Close()
 	}
