@@ -28,7 +28,8 @@ var (
 	siteClient = &http.Client{
 		Timeout: 20 * time.Second,
 		Transport: logTransport{&http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+			// a site that speaks only old TLS is still read (and said to)
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS10},
 			Proxy:           http.ProxyFromEnvironment,
 		}},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -305,8 +306,24 @@ func websiteSection(ctx context.Context, d string) Section {
 	if len(miss) > 0 {
 		add("Protective headers missing: %s", strings.Join(miss, ", "))
 	}
+	sec.Lines = append(sec.Lines, headerLines(resp.Header, resp.TLS != nil)...)
 	if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 {
 		sec.Lines = append(sec.Lines, certLines(resp.TLS.PeerCertificates[0], resp.TLS.PeerCertificates, hostOf(u))...)
+		if pu, err := url.Parse(u); err == nil {
+			port := pu.Port()
+			if port == "" {
+				port = "443"
+			}
+			sec.Lines = append(sec.Lines, tlsLines(ctx, resp.TLS, net.JoinHostPort(pu.Hostname(), port), pu.Hostname())...)
+		}
+		// plain HTTP: does it send the visitor to HTTPS?
+		if r, _, err := get(siteURL(d, "http")); err == nil {
+			if loc := r.Header.Get("Location"); r.StatusCode >= 300 && r.StatusCode < 400 && strings.HasPrefix(strings.ToLower(loc), "https://") {
+				add("HTTP: sends visitors to HTTPS (%d)", r.StatusCode)
+			} else {
+				add("HTTP: answers %s without sending the visitor to HTTPS", r.Status)
+			}
+		}
 	}
 	if pageURL, err := url.Parse(u); err == nil {
 		fu := FaviconURL(body, pageURL)

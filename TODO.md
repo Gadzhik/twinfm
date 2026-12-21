@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **TLS and headers of a site** (2026-12-21, `internal/osint/tlscheck.go`): "Visit the site" for github.com and tls-v1-0.badssl.com:1010: the TLS versions, the chain, HSTS and CSP lines; `TWINFM_TLS_SITES=github.com,expired.badssl.com go test ./internal/osint -run TestTLSLive -v`
 - [ ] **Active content of documents** (2026-12-21, `internal/osint/docrisk.go`): a .docm with macros, a PDF form, an ordinary .docx in the OSINT panel: "Active content" lists the macros and scripts, says "none found" for the ordinary one; `TWINFM_RISK_DOCS=<folder> go test ./internal/osint -run TestDocRisksFiles -v` on Windows documents
 - [ ] **Signs of editing in a photo** (2026-12-21, `internal/pics/edits.go`): a photo from a phone, and the same photo after an editor: the OSINT panel's photo report ends with "Signs of editing"; `TWINFM_EDIT_PHOTOS=<folder of .jpg> go test ./internal/pics -run TestEditSignsFiles -v` lists each file's signs
 - [ ] **Accounts by the sites' own answers** (2026-12-21, `internal/osint/accounts.go`): @github in the OSINT panel: GitHub "an account exists", a made-up name "no account" everywhere; Sherlock in the toolbox, then the section "Sherlock's list against the sites' own answers"; `TWINFM_LIVE_ACCOUNTS=1 go test ./internal/osint -run TestAccountSitesLive`
