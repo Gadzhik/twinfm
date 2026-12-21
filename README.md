@@ -42,6 +42,7 @@ The **[user guide](docs/guide.md)** ([по-русски](docs/guide.ru.md)) expl
 - **Disk usage** (Ctrl+Shift+U): a treemap of what takes the space, with the biggest items listed. **Find duplicates** (Ctrl+Shift+D) compares files by content and deletes the extra copies
 - **SSH config and tunnels**: the hosts of ~/.ssh/config (ProxyJump too) open with one click; SSH tunnels (Alt+Shift+U) like `ssh -L` / `-R`, from your config or added, switched on and off, with their traffic
 - **Encrypt files with age** (Alt+Shift+E): a password or public keys (age's own and SSH ones), on any file system the panels show; decrypt with the same key, or view an `.age` file decrypted in memory (F3)
+- **What is inside a file**: embedded files and data after the end (binwalk-like), an entropy chart, carving out
 - **Encode / decode**: Base64/32/58/85, hex, binary, URL, HTML, ROT13, Caesar, XOR, Morse, with a layer-peeling guess
 - **Open ports**: listeners, their programs and whether a network can reach them, risky services flagged
 - **Sign-ins**: logins, failed attempts, sudo/pkexec/su from the journal and wtmp (Linux)
