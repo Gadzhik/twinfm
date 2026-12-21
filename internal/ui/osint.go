@@ -43,7 +43,7 @@ Method:
 - Separate facts from guesses. Facts are what the material says and where it comes from (EXIF, DNS, RDAP, certificate logs, Shodan InternetDB, RIPEstat's routing data, the Internet Archive, a visit to the site, the numbering plan of a phone number, a file's hashes, an address's own format). An IP's place from a geolocation database is a guess, often the company's seat: never where a person is. A guess says what it rests on and how sure it is (likely, possible, unlikely).
 - Never invent anything. Every name, account, profile link, address, e-mail, phone, port, date and place you state must be in the material word for word, and say where it is from (which tool's output or lookup). Never write what a search "would probably" find, never give example accounts or sample profiles. If a search has not been run yet, say so plainly and name the tool and exact command that searches; if a tool found nothing, say it found nothing.
 - Tools' output: report what it found exactly as it is (sites, links, user names), and what it did not find. Sherlock and Maigret only check that a site answers for the name: many sites answer for any name, so their lists hold false positives. Call each "reported by Sherlock, not checked", never an account that exists, and say to open the links to check; a real account can still belong to another person with the same name. PhoneInfoga's links are search queries, not results. holehe's [+] means a site says the address is registered there.
-- [username] On the big social networks Sherlock is weak (checked in December 2026): it reports TikTok for any name, misses Instagram accounts and has no Facebook; Maigret got Instagram, Facebook, X and Snapchat right, so prefer it there. The profile links TwinFM lists are addresses, not findings.
+- [username] On the big social networks Sherlock is weak (checked in December 2026): it reports TikTok for any name, misses Instagram accounts and has no Facebook; Maigret got Instagram, Facebook, X and Snapchat right, so prefer it there. The profile links TwinFM lists are addresses, not findings. "Accounts with this name (each site's own answer)" and a program's list "against the sites' own answers" are the sites' own yes or no: such an account exists (whose it is, the name does not tell); where a site's answer disagrees with Sherlock or Maigret, the site is right.
 - Commands: give only the commands listed under the tools, with their programs; never make up a program, an option or a container command. For a web site, give its link.
 - [photo domain] Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
 - [photo] For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
@@ -529,11 +529,6 @@ func (v *osintView) lookup() {
 	case osint.KindUnknown:
 		v.status.SetText(tr("Type a domain (example.com), an IP address, an e-mail address, a phone number (+7 916 123-45-67), a user name (@name), a file hash, a Bitcoin or Ethereum address, a MAC address, or a place and a time for the sun and the sky (43.5855, 39.7231 2025-07-14 18:05, or Sochi 2025-07-14 18:05); for a file, open the panel with the cursor on it."))
 		return
-	case osint.KindUsername:
-		v.kind, v.target, v.exif, v.path, v.log = k, t, nil, "", osint.NewLog()
-		v.setReport(fmt.Sprintf("# @%s (user name)\n\n- %s\n", t, tr("TwinFM does not look user names up itself: run Sherlock or Maigret below (they check hundreds of sites), then ask the AI about what they found.")))
-		v.showTools()
-		return
 	}
 	v.kind, v.target, v.exif, v.path, v.log = k, t, nil, "", osint.NewLog()
 	v.status.SetText(tr("Looking up…"))
@@ -982,6 +977,10 @@ func (v *osintView) runToolThen(t osint.Tool, target string, then func()) {
 		at := time.Now()
 		out, err := osint.Run(ctx, t, target, dir)
 		osint.Note(ctx, "program "+t.ID+" "+target, at, []byte(out), err)
+		var compared string
+		if (t.ID == "sherlock" || t.ID == "maigret") && out != "" && ctx.Err() == nil {
+			compared = osint.CompareFound(out, osint.CheckAccounts(ctx, target))
+		}
 		uiDo(func() {
 			if ctx.Err() != nil {
 				return
@@ -995,6 +994,9 @@ func (v *osintView) runToolThen(t osint.Tool, target string, then func()) {
 				b.WriteString("\n```\n" + strings.ReplaceAll(out, "```", "` ` `") + "\n```\n")
 				if t.ID == "sherlock" || t.ID == "maigret" {
 					b.WriteString("\n- TwinFM: this list is not checked. These programs only see that a site answers for the name, and many sites answer for any name: open a link to see whether the profile is real.\n")
+					if compared != "" {
+						fmt.Fprintf(&b, "\n## %s's list against the sites' own answers\n_%s_\n\n%s", t.Name, "each site's API, asked by TwinFM: where they disagree, the site is right", compared)
+					}
 				}
 				if t.ID == "phoneinfoga" {
 					b.WriteString("\n- TwinFM: the links above are search queries PhoneInfoga prepared, not pages where the number was found: nothing has been searched until they are opened.\n")
