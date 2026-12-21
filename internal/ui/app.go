@@ -114,6 +114,7 @@ func Run() {
 	}
 	a.autoCheckUpdates()
 	go a.watchOSINT()
+	go a.watchRules()
 	a.fa.Run()
 }
 

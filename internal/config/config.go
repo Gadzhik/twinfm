@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"twinfm/internal/rules"
 	"twinfm/internal/vfs"
 )
 
@@ -57,6 +58,7 @@ type Config struct {
 	UserCommands []UserCommand     `json:"user_commands,omitempty"`
 	Connections  []vfs.ConnParams  `json:"connections"`
 	Tunnels      []Tunnel          `json:"tunnels,omitempty"`
+	Rules        []rules.Rule      `json:"rules,omitempty"` // folder rules
 	Left         PanelState        `json:"left"`
 	Right        PanelState        `json:"right"`
 	ShowHidden   bool              `json:"show_hidden"`
