@@ -3,6 +3,7 @@ module twinfm
 go 1.27.3
 
 require (
+	filippo.io/age v1.4.0
 	fyne.io/fyne/v2 v2.8.3
 	github.com/ActiveState/termtest/conpty v0.5.0
 	github.com/BurntSushi/toml v1.6.0
@@ -36,6 +37,8 @@ require (
 )
 
 require (
+	filippo.io/edwards25519 v1.2.0 // indirect
+	filippo.io/hpke v0.4.0 // indirect
 	fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4 // indirect
 	github.com/Azure/go-ansiterm v0.0.0-20170929234023-d6e3b3328b78 // indirect
 	github.com/FyshOS/fancyfs v0.0.1 // indirect

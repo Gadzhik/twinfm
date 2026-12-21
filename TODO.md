@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **age encryption** (2026-12-21, Alt+Shift+E, `internal/agecrypt`): encrypt a file with a password, then with "Public keys" (check that switching the radio really enables the keys field and changes the note under it: the test canvas showed the old look though the widgets had changed), F3 on the .age, decrypt; if `age` is installed, `age -d` opens TwinFM's file
 - [ ] **Find secrets** (2026-12-21, Alt+Shift+K, `internal/secrets`): in a repository with a test token committed and then removed, the finding shows "history" and its commit; Enter shows the file; git runs without a console window flashing
 - [ ] **OSINT eval** (2026-12-21, `internal/ui/ailiveeval_test.go`): `TWINFM_LIVE_LOCAL=http://localhost:1234/v1 TWINFM_LIVE_MODEL=<model> TWINFM_LIVE_NOTHINK=1 go test ./internal/ui -run TestLiveEval -v -timeout 40m` with the Windows LM Studio model; the RESULT line
 - [ ] **Graph of the case** (2026-12-21, `internal/osint/graph.go`): look up a domain, click its IP in the report, press "Graph": the picture, then each save; open the .gexf in Gephi and the CSV in Maltego if they are there

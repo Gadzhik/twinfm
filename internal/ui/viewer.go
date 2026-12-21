@@ -3,11 +3,13 @@ package ui
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"io"
 	"net/url"
 	"strings"
+	"twinfm/internal/agecrypt"
 	"twinfm/internal/media"
 	"twinfm/internal/pics"
 	"twinfm/internal/plugins"
@@ -80,6 +82,12 @@ func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
 		data, trunc, err := readHead(f, p, e)
 		if err != nil {
 			return nil, err
+		}
+		if k := agecrypt.KindOf(data); k != agecrypt.NotAge && strings.HasSuffix(strings.ToLower(e.Name), agecrypt.Ext) {
+			if trunc {
+				return nil, errors.New(tr("This encrypted file is too large to view: decrypt it to a file (Alt+Shift+E)."))
+			}
+			return func() { a.viewAge(f, p, e, data, k) }, nil
 		}
 		if lp, ok := f.(vfs.LocalPather); ok && bytes.HasPrefix(data, []byte(sqlitedb.Magic)) {
 			if db, err := sqlitedb.Open(lp.LocalPath(p)); err == nil {
