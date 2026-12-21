@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Active content of documents** (2026-12-21, `internal/osint/docrisk.go`): a .docm with macros, a PDF form, an ordinary .docx in the OSINT panel: "Active content" lists the macros and scripts, says "none found" for the ordinary one; `TWINFM_RISK_DOCS=<folder> go test ./internal/osint -run TestDocRisksFiles -v` on Windows documents
 - [ ] **Signs of editing in a photo** (2026-12-21, `internal/pics/edits.go`): a photo from a phone, and the same photo after an editor: the OSINT panel's photo report ends with "Signs of editing"; `TWINFM_EDIT_PHOTOS=<folder of .jpg> go test ./internal/pics -run TestEditSignsFiles -v` lists each file's signs
 - [ ] **Accounts by the sites' own answers** (2026-12-21, `internal/osint/accounts.go`): @github in the OSINT panel: GitHub "an account exists", a made-up name "no account" everywhere; Sherlock in the toolbox, then the section "Sherlock's list against the sites' own answers"; `TWINFM_LIVE_ACCOUNTS=1 go test ./internal/osint -run TestAccountSitesLive`
 - [ ] **Statement check** (2026-12-21, `internal/osint/claims.go`, `internal/ui/osintclaims.go`): an OSINT answer with LM Studio, "Check each statement against the data": a table of ✓/✗ with the reasons; a date of the answer that the data do not have is in the red line under it; `TestLiveClaims` with the Windows LM Studio model

@@ -317,7 +317,7 @@ func apart(vals []claimValue, lines []textIndex, target string, after bool) []st
 		}
 		var doms []claimValue
 		for _, d := range vals {
-			if d.kind == 'h' && d.key != target && (after || d.at < v.at) {
+			if d.kind == 'h' && d.key != target && (after || d.at < v.at) && subject(d, lines) {
 				doms = append(doms, d)
 			}
 		}
@@ -344,6 +344,24 @@ func apart(vals []claimValue, lines []textIndex, target string, after bool) []st
 		}
 	}
 	return out
+}
+
+// subject tells a domain that the material gives dates, addresses or
+// e-mails of: one that stands in a line with one. A source named in the
+// material ("_crt.sh_") or the answer ("по данным CRT.sh") is not one, so
+// a date next to it belongs to no other domain.
+func subject(d claimValue, lines []textIndex) bool {
+	for _, l := range lines {
+		if !l.has(d) {
+			continue
+		}
+		for _, v := range valuesOf(l.raw) {
+			if v.kind == 'd' || v.kind == 'i' || v.kind == 'e' {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // lineWithAll finds a line of the material with all the values, one of

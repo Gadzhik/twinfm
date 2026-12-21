@@ -19,6 +19,19 @@ func TestDates(t *testing.T) {
 
 const claimsMaterial = "domain: example-shop.test\n\n## Certificates (crt.sh)\n\n| Name | Issued |\n|---|---|\n| shop.example-shop.test | 2025-03-14 |\n| mail.example-shop.test | 2026-01-09 |\n\nA: 203.0.113.10\nOpen ports: 443, 8443\nphoto.jpg, taken 2023:07:01\n"
 
+// A source named in the answer is not a domain a date is said of.
+func TestApartSource(t *testing.T) {
+	material := "# example-shop.test (domain)\n\n## Registration\n_RDAP_\n\n- registered: 2019-05-01\n\n## Certificates\n_crt.sh_\n\n- example-shop.test: first certificate 2024-02-10\n- shop.example-shop.test: first certificate 2025-03-14\n"
+	ok := "Домен example-shop.test зарегистрирован 2019-05-01. Сертификат в логе CRT.sh датирован 2024-02-10, что подтверждает существование сайта к этой дате."
+	if l := ApartSentences(ok, material, "example-shop.test"); len(l) != 0 {
+		t.Errorf("a source taken for a domain: %+v", l)
+	}
+	bad := "Поддомен shop.example-shop.test появился 2024-02-10."
+	if l := ApartSentences(bad, material, "example-shop.test"); len(l) != 1 {
+		t.Errorf("another's date not caught: %+v", l)
+	}
+}
+
 func TestCheckClaims(t *testing.T) {
 	answer := "shop.example-shop.test существовал уже к 14 марта 2025 года по данным crt.sh [knowledge: methods.md § Certificates]. " +
 		"mail.example-shop.test существовал уже к 14.03.2025. Есть dev.example-shop.test. Адрес 203.0.113.10, открыты порты 443 и 8443. " +

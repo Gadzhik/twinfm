@@ -1,8 +1,12 @@
 package ui
 
 import (
+	"archive/zip"
+	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -40,4 +44,36 @@ func TestOSINTAccounts(t *testing.T) {
 		}
 		v.frame.Close()
 	})
+}
+
+// A document opened in the panel gets its active content listed.
+func TestOSINTDocRisks(t *testing.T) {
+	dir := t.TempDir()
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	for n, s := range map[string]string{"word/document.xml": "<w:document/>", "word/vbaProject.bin": "x", "docProps/core.xml": "<cp:coreProperties/>"} {
+		f, _ := w.Create(n)
+		f.Write([]byte(s))
+	}
+	w.Close()
+	os.WriteFile(filepath.Join(dir, "invoice.docm"), b.Bytes(), 0o644)
+	os.WriteFile(filepath.Join(dir, "old.rtf"), []byte(`{\rtf1 {\object\objupdate{\*\objdata 01}}}`), 0o644)
+	a := duApp(t, dir)
+	for name, want := range map[string]string{"invoice.docm": "VBA macros (word/vbaProject.bin)", "old.rtf": "embedded OLE objects"} {
+		cursorOn(t, a.panels[0], name)
+		uiDoWait(func() { a.runAction("osint") })
+		var v *osintView
+		waitFor(t, func() bool { v = osintOf(a); return v != nil })
+		waitFor(t, func() bool {
+			var s string
+			uiDoWait(func() { s = v.text })
+			return strings.Contains(s, "## Active content")
+		})
+		uiDoWait(func() {
+			if !strings.Contains(v.text, want) || !strings.Contains(v.text, "does not make a document malicious") {
+				t.Errorf("%s:\n%s", name, v.text)
+			}
+			v.frame.Close()
+		})
+	}
 }

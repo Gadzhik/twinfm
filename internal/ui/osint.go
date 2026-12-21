@@ -49,6 +49,7 @@ Method:
 - [photo domain] Check one source against another: a photo's GPS position against what the picture shows (landscape, buildings, writing, which side the traffic drives on); its time against the light and shadows (SunCalc); a domain's registration against its certificates and DNS.
 - [photo] For a photo without a position: read the clues (language and script of signs, architecture, vegetation, terrain, road markings, plugs, licence plates, weather) and narrow down country, region and town step by step.
 - [photo] "Signs of editing" are what the file says of itself: an editor's name, an editing history, a thumbnail that differs from the picture, Content Credentials. Report them as signs, never as proof that the picture was or was not faked: none found proves nothing. TwinFM does not check Content Credentials' signature: say to check it at contentcredentials.org/verify. A mark of generative AI in the file is what its maker wrote; a picture without one may still be generated.
+- [file] "Active content" is what TwinFM found in a document's bytes without opening it: macros, scripts, embedded files, DDE, things loaded from outside. Say what each can do, as the section says; having it does not make the document malicious, and "none found" does not make it safe. Never tell the user to enable macros or editing to see more.
 - [phone] A phone number: its country, area, type and the carrier its range was given to come from the numbering plan, not from a lookup (the number may have moved to another carrier). Reviews, spam reports and caller-ID names are only on the sites listed: until the user opens them there are none in the material. A caller-ID name is what other users saved, not a checked owner.
 - [file] A document's metadata (author, who saved it, company, programs, dates) is what the file says, and anyone can write it: a name there is not proof of who wrote the text.
 - [file hash crypto mac] A file, a hash, a crypto or MAC address: the hashes, the address type and checksum, and the MAC's bits are read offline. Antivirus verdicts, sandbox reports, balances, transactions and the maker are only on the sites listed: until the user opens them there are none in the material. Who owns a crypto address is not on the network.
@@ -296,12 +297,15 @@ func (v *osintView) openFile(f vfs.FS, p string) {
 			r, sum, err = osint.HashFile(vfs.Base(p), rc)
 			rc.Close()
 		}
-		if err == nil && osint.IsDocument(vfs.Base(p)) {
+		if err == nil && osint.IsRiskDoc(vfs.Base(p)) {
 			if rc, err := f.Open(p); err == nil {
 				data, rerr := io.ReadAll(io.LimitReader(rc, myDataMaxDoc))
 				rc.Close()
 				if rerr == nil {
-					r.Sections = append(r.Sections, osint.DocSection(vfs.Base(p), data))
+					if osint.IsDocument(vfs.Base(p)) {
+						r.Sections = append(r.Sections, osint.DocSection(vfs.Base(p), data))
+					}
+					r.Sections = append(r.Sections, osint.DocRiskSection(vfs.Base(p), data))
 				}
 			}
 		}
