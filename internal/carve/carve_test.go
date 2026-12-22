@@ -34,6 +34,29 @@ func zipOf(t *testing.T, name, body string) []byte {
 	return b.Bytes()
 }
 
+// A document of several parts (a .docx is a ZIP) is one archive, not one
+// per file header in it; a ZIP stored inside it is still told.
+func TestZipOfParts(t *testing.T) {
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	for _, n := range []string{"[Content_Types].xml", "word/document.xml", "word/styles.xml"} {
+		w, _ := zw.Create(n)
+		w.Write([]byte("<x>made-up</x>"))
+	}
+	inner := zipOf(t, "in.txt", "inside")
+	w, _ := zw.CreateHeader(&zip.FileHeader{Name: "word/embeddings/x.zip", Method: zip.Store})
+	w.Write(inner)
+	zw.Close()
+	fs := ScanBytes(b.Bytes())
+	var kinds []string
+	for _, f := range fs {
+		kinds = append(kinds, f.Kind)
+	}
+	if len(fs) != 2 || fs[0].Offset != 0 || fs[1].Offset == 0 {
+		t.Fatalf("%q %+v", kinds, fs)
+	}
+}
+
 // A zip hidden after a PNG: found, its end known, and copied out whole.
 func TestPNGWithZip(t *testing.T) {
 	var p bytes.Buffer

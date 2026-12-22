@@ -193,6 +193,22 @@ func ScanBytes(d []byte) []Found {
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Offset < out[j].Offset })
+	// a later entry of the same archive (a ZIP's second file header) ends
+	// where the archive ends: it is that archive, not another one
+	kept := out[:0]
+	for _, f := range out {
+		same := false
+		for _, k := range kept {
+			if k.Kind == f.Kind && k.End > 0 && f.End == k.End && f.Offset > k.Offset {
+				same = true
+				break
+			}
+		}
+		if !same {
+			kept = append(kept, f)
+		}
+	}
+	out = kept
 	// things inside a found thing that ends are its own parts, except at
 	// offset 0 the file itself; data after the end of the first one is a
 	// classic way to hide something
