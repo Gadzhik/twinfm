@@ -283,3 +283,47 @@ func TestCommitDiff(t *testing.T) {
 		t.Fatalf("subjects %q", s)
 	}
 }
+
+// Root starts git only under a .git, and there, not in the folder asked
+// about (Windows will not delete a folder a process works in)
+func TestRootWithoutGit(t *testing.T) {
+	if !Available() {
+		t.Skip("no git")
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	ctx := context.Background()
+	plain := t.TempDir()
+	write(t, filepath.Join(plain, "deep", "x.txt"), "x")
+	if dotGitAbove(filepath.Join(plain, "deep")) != "" && Root(ctx, filepath.Join(plain, "deep")) != "" {
+		t.Skip("the temporary folder is inside a repository")
+	}
+	if r := Root(ctx, filepath.Join(plain, "deep")); r != "" {
+		t.Fatal("outside a repository:", r)
+	}
+	repo := t.TempDir()
+	git(t, repo, "init", "-q", "-b", "main")
+	write(t, filepath.Join(repo, "src", "pkg", "a.go"), "package a\n")
+	sub := filepath.Join(repo, "src", "pkg")
+	if dotGitAbove(sub) != repo {
+		t.Fatal("found", dotGitAbove(sub))
+	}
+	same := func(a, b string) bool {
+		x, _ := filepath.EvalSymlinks(a)
+		y, _ := filepath.EvalSymlinks(b)
+		return strings.EqualFold(filepath.Clean(x), filepath.Clean(y))
+	}
+	if r := Root(ctx, sub); !same(r, repo) {
+		t.Fatalf("root %q, want %q", r, repo)
+	}
+	if err := os.RemoveAll(sub); err != nil { // nothing works in it any more
+		t.Fatal(err)
+	}
+	// a .git file (a worktree or a submodule) counts too
+	wt := filepath.Join(t.TempDir(), "wt")
+	git(t, repo, "commit", "-q", "--allow-empty", "-m", "init")
+	git(t, repo, "worktree", "add", "-q", wt)
+	if r := Root(ctx, wt); !same(r, wt) {
+		t.Fatalf("worktree root %q, want %q", r, wt)
+	}
+}

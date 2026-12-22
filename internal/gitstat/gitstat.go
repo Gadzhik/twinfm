@@ -78,12 +78,40 @@ func runIn(ctx context.Context, dir string, in io.Reader, args ...string) ([]byt
 }
 
 // Root returns the work tree root holding dir, or "" outside a repository.
+// git runs only where a .git is found, in the folder holding it: a panel
+// asks on each reading, and a process working in a folder keeps Windows
+// from deleting that folder while it runs.
 func Root(ctx context.Context, dir string) string {
-	out, err := run(ctx, dir, "rev-parse", "--show-toplevel")
+	at := dir
+	if os.Getenv("GIT_DIR") == "" && os.Getenv("GIT_WORK_TREE") == "" {
+		if at = dotGitAbove(dir); at == "" {
+			return ""
+		}
+	}
+	out, err := run(ctx, at, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return ""
 	}
 	return filepath.FromSlash(strings.TrimSpace(string(out)))
+}
+
+// dotGitAbove is the nearest folder from dir up that holds a .git (a
+// folder, or the file of a worktree or submodule), or "".
+func dotGitAbove(dir string) string {
+	d, err := filepath.Abs(dir)
+	if err != nil {
+		return dir // let git decide
+	}
+	for {
+		if _, err := os.Lstat(filepath.Join(d, ".git")); err == nil {
+			return d
+		}
+		up := filepath.Dir(d)
+		if up == d {
+			return ""
+		}
+		d = up
+	}
 }
 
 // Read runs `git status` for the work tree holding dir.

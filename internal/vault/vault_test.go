@@ -60,12 +60,13 @@ func TestVaultRoundTrip(t *testing.T) {
 	write(t, filepath.Join(work, "паспорт.txt"), "secret one")
 	write(t, filepath.Join(work, "deep", "er", "b.txt"), "secret two")
 	os.MkdirAll(filepath.Join(work, "empty"), 0o755)
-	os.Symlink("паспорт.txt", filepath.Join(work, "link"))
+	// Windows lets only administrators and Developer Mode make links
+	linked := os.Symlink("паспорт.txt", filepath.Join(work, "link")) == nil
 	ch, err := v.Lock(ctx, work)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ch.Added) != 2 || len(ch.Skipped) != 1 || ch.Skipped[0] != "link" {
+	if len(ch.Added) != 2 || linked && (len(ch.Skipped) != 1 || ch.Skipped[0] != "link") || !linked && len(ch.Skipped) != 0 {
 		t.Errorf("%+v", ch)
 	}
 	if _, err := os.Stat(work); err == nil {

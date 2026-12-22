@@ -27,7 +27,8 @@ func TestWalk(t *testing.T) {
 	fresh := put("fresh.txt", "new")
 	old := put("sub/old.txt", "set back")
 	future := put("sub/future.txt", "ahead")
-	os.Symlink("fresh.txt", filepath.Join(dir, "link"))
+	// Windows lets only administrators and Developer Mode make links
+	linked := os.Symlink("fresh.txt", filepath.Join(dir, "link")) == nil
 	back := time.Date(2019, 5, 1, 12, 0, 0, 0, time.UTC)
 	os.Chtimes(old, back, back)
 	ahead := time.Now().Add(72 * time.Hour)
@@ -36,14 +37,18 @@ func TestWalk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Files) != 6 { // the folder, sub, three files, the link (not followed)
+	want := 6 // the folder, sub, three files, the link (not followed)
+	if !linked {
+		want = 5
+	}
+	if len(r.Files) != want {
 		t.Fatalf("%d files", len(r.Files))
 	}
 	byName := map[string]*File{}
 	for _, f := range r.Files {
 		byName[filepath.Base(f.Path)] = f
 	}
-	if byName["link"].Mode&os.ModeSymlink == 0 {
+	if linked && byName["link"].Mode&os.ModeSymlink == 0 {
 		t.Error("the link was followed")
 	}
 	// the stamps, against stat(1)

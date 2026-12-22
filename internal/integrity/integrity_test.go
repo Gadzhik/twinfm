@@ -33,7 +33,8 @@ func TestScanCompare(t *testing.T) {
 	write(t, filepath.Join(dir, "sub", "c"), "c")
 	write(t, filepath.Join(dir, "touched"), "same")
 	write(t, filepath.Join(dir, "skipme", "x"), "x")
-	os.Symlink("a.conf", filepath.Join(dir, "link"))
+	// Windows lets only administrators and Developer Mode make links
+	linked := os.Symlink("a.conf", filepath.Join(dir, "link")) == nil
 	skip := func(rel string) bool { return rel == "skipme" }
 	ctx := context.Background()
 	old, err := Scan(ctx, dir, skip, nil)
@@ -63,6 +64,9 @@ func TestScanCompare(t *testing.T) {
 	want := "a.conf:content b.conf:removed link:link sub/c:perms sub/new:added"
 	if runtime.GOOS == "windows" {
 		want = "a.conf:content b.conf:removed link:link sub/new:added"
+	}
+	if !linked {
+		want = strings.Replace(want, " link:link", "", 1)
 	}
 	if got := kinds(Compare(old, now)); got != want {
 		t.Errorf("\n got %s\nwant %s", got, want)

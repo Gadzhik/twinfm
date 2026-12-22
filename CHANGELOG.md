@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows fixes from a check on a laptop: a folder open in a panel can be deleted at once (git was asked in that folder on each reading and kept it in use; now git starts only under a .git, in the repository's root); the chronicle's live watch no longer tells a folder "changed" when something in it changes, nor records node_modules and the like, nor tells twice of a file in a folder just made; Fyne's own "(Select one)" and "(Parent)" in Russian
 - Look at my network: devices (found by MAC even with every port shut), makers, open services and the risky ones, new devices, another device with the router's MAC; asked for first
 - Check my site: certificate, TLS, the move to HTTPS, headers, cookies, CORS and files that must not be served; every request is listed and asked for first
 - Docker files checked: Dockerfiles and compose files for root, privileges, the Docker socket, host folders, secrets, unchecked downloads and open ports

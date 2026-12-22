@@ -23,6 +23,12 @@ import (
 //go:embed i18n/*.json
 var catalogs embed.FS
 
+// Fyne's own Russian lacks these (a Select with nothing chosen, the file
+// dialog's parent folder): without them it logs a failure each time.
+func init() {
+	lang.AddTranslationsForLocale([]byte(`{"(Select one)": "(выберите)", "(Parent)": "(наверх)"}`), fyne.Locale("ru"))
+}
+
 // Languages offered in the settings: code → own name.
 var Languages = []struct{ Code, Name string }{
 	{"en", "English"}, {"ru", "Русский"}, {"system", "System"},

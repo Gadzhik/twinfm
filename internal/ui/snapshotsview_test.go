@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"twinfm/internal/platform"
 	"twinfm/internal/snapshots"
 )
 
@@ -55,14 +56,24 @@ func TestSystemSnapshots(t *testing.T) {
 	uiDoWait(func() { v.sel = 1; v.restore() })
 	waitFor(t, func() bool { return strings.Contains(overlayText(a), "goes to the trash first") })
 	tapButton(t, a, "Bring back")
-	waitFor(t, func() bool { b, _ := os.ReadFile(doc); return string(b) == "old\n" })
-	if fi, _ := os.Stat(doc); fi.ModTime().Unix() != t1.Unix() {
-		t.Fatal("time not kept")
-	}
-	// (on Windows it went to the Recycle Bin, which has no folder to look in)
-	trashed, _ := filepath.Glob(filepath.Join(os.Getenv("XDG_DATA_HOME"), "Trash", "files", "plan*"))
-	if runtime.GOOS != "windows" && len(trashed) != 1 {
-		t.Fatal("the present file is not in the trash", trashed)
+	if _, no := platform.NoTrash(doc); no {
+		// a Windows drive with its Recycle Bin turned off: nothing is
+		// replaced, a copy is offered instead
+		waitFor(t, func() bool { return strings.Contains(overlayText(a), "bring it back as a copy instead") })
+		tapButton(t, a, "OK")
+		if b, _ := os.ReadFile(doc); string(b) != "now\n" {
+			t.Fatal("replaced with no trash to keep it:", string(b))
+		}
+	} else {
+		waitFor(t, func() bool { b, _ := os.ReadFile(doc); return string(b) == "old\n" })
+		if fi, _ := os.Stat(doc); fi.ModTime().Unix() != t1.Unix() {
+			t.Fatal("time not kept")
+		}
+		// (on Windows it went to the Recycle Bin, which has no folder to look in)
+		trashed, _ := filepath.Glob(filepath.Join(os.Getenv("XDG_DATA_HOME"), "Trash", "files", "plan*"))
+		if runtime.GOOS != "windows" && len(trashed) != 1 {
+			t.Fatal("the present file is not in the trash", trashed)
+		}
 	}
 	// as a copy
 	uiDoWait(func() { v.sel = 0; v.restoreCopy() })

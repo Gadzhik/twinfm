@@ -225,6 +225,10 @@ func (l *liveWatch) created(p string, now time.Time) {
 			break
 		}
 	}
+	waiting := false // removed a moment ago: made again, not already known
+	for _, o := range l.removed {
+		waiting = waiting || o.path == p
+	}
 	if from == nil && !x.dir {
 		l.born[p] = now
 	}
@@ -246,6 +250,13 @@ func (l *liveWatch) created(p string, now time.Time) {
 		moveState(tx, from.path, p, root, x)
 		insert(tx, []Event{{Time: now, Kind: Moved, Path: p, From: from.path, Size: x.size, Dir: x.dir, Live: true}})
 	} else {
+		if _, known := stateIn(tx, p); known && !waiting {
+			// already told: found in a folder made a moment ago, before
+			// the watch on that folder told of it too
+			putState(tx, p, root, x)
+			tx.Commit()
+			return
+		}
 		putState(tx, p, root, x)
 		evs := []Event{{Time: now, Kind: Created, Path: p, Size: x.size, Dir: x.dir, Live: true}}
 		if x.dir { // what came with it (a folder copied or unpacked)
@@ -332,6 +343,15 @@ func (l *liveWatch) flush(all bool) {
 		}
 		x := recOf(fi)
 		old, known := stateIn(tx, p)
+		if x.dir {
+			// Windows tells of a write to a folder when what is in it
+			// changes: no change of its own, as the looks see it, and an
+			// unknown folder (node_modules…) is one left out
+			if known {
+				putState(tx, p, l.rootOf(p), x)
+			}
+			continue
+		}
 		putState(tx, p, l.rootOf(p), x)
 		if !t.IsZero() && known && old != x {
 			evs = append(evs, Event{Time: t, Kind: Changed, Path: p, Size: x.size, Live: true})
