@@ -133,6 +133,15 @@ func abs(dir, p string) string {
 	return path.Join(dir, p)
 }
 
+// quietDevice: /dev/null and the terminal, where output goes away.
+func quietDevice(p string) bool {
+	switch p {
+	case "/dev/null", "/dev/zero", "/dev/full", "/dev/tty", "/dev/stdout", "/dev/stderr", "/dev/stdin":
+		return true
+	}
+	return strings.HasPrefix(p, "/dev/fd/") || strings.HasPrefix(p, "/proc/self/fd/")
+}
+
 func systemPath(p string) bool {
 	for _, pre := range []string{"/usr/", "/etc/", "/proc/", "/dev/", "/sys/", "/lib", "/bin/", "/sbin/"} {
 		if strings.HasPrefix(p, pre) {
@@ -331,7 +340,7 @@ func ParseTrace(out []byte, cwd string) *Trace {
 			}
 			write := strings.Contains(flags, "O_WRONLY") || strings.Contains(flags, "O_RDWR") || strings.Contains(flags, "O_CREAT")
 			switch {
-			case strings.Contains(flags, "O_DIRECTORY"):
+			case strings.Contains(flags, "O_DIRECTORY"), quietDevice(p):
 			case write && ok:
 				written.add(p)
 			case write && (errno == "EACCES" || errno == "EROFS" || errno == "EPERM"):

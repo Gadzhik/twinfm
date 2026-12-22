@@ -27,6 +27,7 @@ const madeUp = `10 execve("/usr/bin/sh", ["sh", "-c", "exec 3>&-; exec \"$@\"", 
 11 execve("/usr/bin/curl", ["curl", "http://192.0.2.7/"], 0x3 /* 4 vars */) = 0
 11 connect(5<socket:[9]>, {sa_family=AF_INET, sin_port=htons(80), sin_addr=inet_addr("192.0.2.7")}, 16 <unfinished ...>
 10 openat(AT_FDCWD, "out.bin", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 4</sandbox/work/out.bin>
+10 openat(AT_FDCWD, "/dev/null", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 5</dev/null<char 1:3>>
 11 <... connect resumed>) = -1 ENETUNREACH (Network is unreachable)
 10 openat(AT_FDCWD, "/home/someone/.bashrc", O_WRONLY|O_APPEND) = -1 ENOENT (No such file or directory)
 10 openat(AT_FDCWD, "/usr/bin/ls", O_WRONLY) = -1 EROFS (Read-only file system)
