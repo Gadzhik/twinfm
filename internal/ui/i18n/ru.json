@@ -3388,5 +3388,22 @@
   "This folder is not in any of Syncthing's folders.": "Эта папка не входит ни в одну папку Syncthing.",
   "Conflict copies: %d": "Конфликтные копии: %d",
   "Syncthing is not running, so its state is not known. Conflict copies and old versions are found by their files all the same.": "Syncthing не запущен, поэтому его состояние неизвестно. Конфликтные копии и старые версии всё равно находятся по файлам.",
-  "Its Syncthing folder (.stfolder) begins at %s.": "Её папка Syncthing (.stfolder) начинается в %s."
+  "Its Syncthing folder (.stfolder) begins at %s.": "Её папка Syncthing (.stfolder) начинается в %s.",
+  "Forward": "Вперёд",
+  "Up one folder (Backspace)": "На папку выше (Backspace)",
+  "Undo the last file operation": "Отменить последнюю операцию с файлами",
+  "Swap the panels": "Поменять панели местами",
+  "The same folder in the other panel": "Та же папка в соседней панели",
+  "Bookmarks and drives": "Закладки и диски",
+  "Go to a recent folder, bookmark or tab": "Перейти к недавней папке, закладке или вкладке",
+  "Sessions: saved sets of tabs": "Сеансы: сохранённые наборы вкладок",
+  "Search files": "Поиск файлов",
+  "Flat view: all files of the subfolders": "Плоский вид: все файлы подпапок",
+  "Quick view in the other panel": "Быстрый просмотр в соседней панели",
+  "Compare folders": "Сравнить папки",
+  "Connect to a server (SFTP, FTP…)": "Подключиться к серверу (SFTP, FTP…)",
+  "All commands": "Все команды",
+  "Show or hide hidden files": "Показать или скрыть скрытые файлы",
+  "Light or dark theme": "Светлая или тёмная тема",
+  "Keyboard shortcuts and help": "Клавиши и справка"
 }

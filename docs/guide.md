@@ -11,6 +11,7 @@ Contents: 1. The window · 2. Moving around · 3. Selecting files · 4. File ope
 ## 1. The window
 
 - **Two panels**, each with **tabs**, an **address bar** on top and a **status line** below: the selection, free space and, in a git repository, the branch.
+- The **toolbar** above the panels: back, forward, up, refresh, undo; new tab, swap panels, the same folder in the other panel, bookmarks, recent folders, sessions; search, flat view, quick view, compare folders, batch rename, connect to a server, terminal; on the right all commands, hidden files (the eye), theme, help. **Rest the mouse on a button** for its name and keys.
 - The **command line** under the panels runs commands in the active panel's folder.
 - The **function key bar** at the bottom: F2 Rename, F3 View, F4 Edit, F5 Copy, F6 Move, F7 New folder, F8 Delete, F9 Terminal, F10 Quit. You can click the keys too.
 - Viewers, editors and tools (services, processes and others) open **inside a panel**, not in separate windows. **Esc** closes them, **F11** stretches one over both panels.

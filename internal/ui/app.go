@@ -65,6 +65,7 @@ type App struct {
 	dirs         *config.DirHistory // folders opened, for Ctrl+P      // the plugin manager, when open
 	dropMenu     *fyne.Menu         // last copy/move menu shown after a drop
 	dragLayer    *fyne.Container    // holds the drag "ghost" above everything
+	tip          fyne.CanvasObject  // the button tip shown, if any
 	clip         clipboard
 	cmdLine      *widget.Entry
 	term         *termPane
@@ -275,7 +276,10 @@ func (a *App) typedKey(ev *fyne.KeyEvent) {
 // Enter and gives the rest (Escape, F10, arrows) to the window.
 type keyButton struct {
 	widget.Button
-	a *App
+	a      *App
+	tip    func() string // its tip on hovering, if any
+	hover  int           // counts hovers, so a late tip of an old one stays away
+	inside bool
 }
 
 func (a *App) newKeyButton(label string, icon fyne.Resource, f func()) *keyButton {
@@ -295,16 +299,22 @@ func (b *keyButton) TypedKey(ev *fyne.KeyEvent) {
 	b.a.typedKey(ev)
 }
 
-// keyAction is a toolbar item made of a keyButton.
+// keyAction is a toolbar item made of a keyButton, with a short tip and
+// the keys of the action id (when it has one).
 type keyAction struct {
 	a    *App
 	icon fyne.Resource
 	f    func()
+	tip  string
+	id   string
 }
 
 func (t keyAction) ToolbarObject() fyne.CanvasObject {
 	b := t.a.newKeyButton("", t.icon, t.f)
 	b.Importance = widget.LowImportance
+	if t.tip != "" {
+		b.tip = func() string { return t.a.tipText(t.tip, t.id) }
+	}
 	return b
 }
 
@@ -491,24 +501,35 @@ func (a *App) info(title, msg string) {
 // ---------------------------------------------------------------- toolbar & menus
 
 func (a *App) buildToolbar() fyne.CanvasObject {
+	run := func(id string) func() { return func() { a.runAction(id) } }
 	tb := widget.NewToolbar(
-		keyAction{a, theme.NavigateBackIcon(), func() { a.activePanel().back(); a.focusActive() }},
-		keyAction{a, theme.NavigateNextIcon(), func() { a.activePanel().forward(); a.focusActive() }},
-		keyAction{a, theme.MoveUpIcon(), func() { a.activePanel().goUp(); a.focusActive() }},
-		keyAction{a, theme.ViewRefreshIcon(), func() { a.refreshBoth(); a.focusActive() }},
+		keyAction{a, theme.NavigateBackIcon(), func() { a.activePanel().back(); a.focusActive() }, "Back", "back"},
+		keyAction{a, theme.NavigateNextIcon(), func() { a.activePanel().forward(); a.focusActive() }, "Forward", "forward"},
+		keyAction{a, theme.MoveUpIcon(), func() { a.activePanel().goUp(); a.focusActive() }, "Up one folder (Backspace)", ""},
+		keyAction{a, theme.ViewRefreshIcon(), func() { a.refreshBoth(); a.focusActive() }, "Refresh", "refresh"},
+		keyAction{a, theme.ContentUndoIcon(), run("undo"), "Undo the last file operation", "undo"},
 		widget.NewToolbarSeparator(),
-		keyAction{a, theme.ContentAddIcon(), func() { a.newTab() }},
-		keyAction{a, theme.SearchIcon(), func() { a.showSearch() }},
-		keyAction{a, theme.ComputerIcon(), func() { a.showConnect(vfs.ConnParams{Proto: "sftp"}) }},
-		keyAction{a, theme.ListIcon(), func() { a.compareDirs() }},
-		keyAction{a, theme.DocumentCreateIcon(), func() { a.batchRename() }},
-		keyAction{a, theme.MediaPlayIcon(), func() { a.term.toggleVisible() }},
+		keyAction{a, theme.ContentAddIcon(), func() { a.newTab() }, "New tab", "new_tab"},
+		keyAction{a, iconSwap, run("swap"), "Swap the panels", "swap"},
+		keyAction{a, theme.FolderOpenIcon(), run("same_dir"), "The same folder in the other panel", "same_dir"},
+		keyAction{a, iconBookmark, run("bookmarks"), "Bookmarks and drives", "bookmarks"},
+		keyAction{a, theme.HistoryIcon(), run("palette"), "Go to a recent folder, bookmark or tab", "palette"},
+		keyAction{a, iconSessions, run("sessions"), "Sessions: saved sets of tabs", "sessions"},
+		widget.NewToolbarSeparator(),
+		keyAction{a, theme.SearchIcon(), func() { a.showSearch() }, "Search files", "search"},
+		keyAction{a, theme.ListIcon(), run("flat_view"), "Flat view: all files of the subfolders", "flat_view"},
+		keyAction{a, theme.DocumentIcon(), run("quick_view"), "Quick view in the other panel", "quick_view"},
+		keyAction{a, iconCompare, func() { a.compareDirs() }, "Compare folders", "compare"},
+		keyAction{a, theme.DocumentCreateIcon(), func() { a.batchRename() }, "Batch rename", "batch_rename"},
+		keyAction{a, theme.ComputerIcon(), func() { a.showConnect(vfs.ConnParams{Proto: "sftp"}) }, "Connect to a server (SFTP, FTP…)", "connect"},
+		keyAction{a, theme.MediaPlayIcon(), func() { a.term.toggleVisible() }, "Terminal", "terminal"},
 	)
 	// the operations indicator sits left of the right-hand tool icons
 	right := widget.NewToolbar(
-		keyAction{a, theme.VisibilityIcon(), func() { a.toggleHidden() }},
-		keyAction{a, theme.ColorPaletteIcon(), func() { a.toggleTheme() }},
-		keyAction{a, theme.HelpIcon(), func() { a.showHelp() }},
+		keyAction{a, theme.MoreHorizontalIcon(), run("commands"), "All commands", "commands"},
+		keyAction{a, theme.VisibilityIcon(), func() { a.toggleHidden() }, "Show or hide hidden files", "hidden"},
+		keyAction{a, theme.ColorPaletteIcon(), func() { a.toggleTheme() }, "Light or dark theme", "theme"},
+		keyAction{a, theme.HelpIcon(), func() { a.showHelp() }, "Keyboard shortcuts and help", "help"},
 	)
 	row := container.NewBorder(nil, nil, nil, container.NewHBox(a.jobsIndicator(), right), tb)
 	a.jobs.indBox = row // refreshed when the indicator changes width
