@@ -36,7 +36,7 @@ func (a *App) showDockerAudit() {
 		return func() {
 			a.maldocDoc(p, target, reps, n, docLook{
 				title:   tr("Docker files — "),
-				summary: tr("%d Dockerfiles and compose files read: %d with dangerous settings, %d with settings to look at."),
+				summary: tr("Dockerfiles and compose files read: %d. With dangerous settings: %d. With settings to look at: %d."),
 				help:    tr("Read only: nothing is built or started. Each sign says why it matters and what to write instead. Enter shows the file at its place."),
 				empty:   tr("Nothing unsafe found: no root without need, no privileged containers, no host folders or Docker socket given, no secrets written in."),
 			})

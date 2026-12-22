@@ -23,8 +23,8 @@ func TestMaldocView(t *testing.T) {
 	cursorOn(t, app.panels[0], "in")
 	uiDoWait(func() { app.runAction("maldoc") })
 	var text string
-	waitFor(t, func() bool { text = docText(app); return strings.Contains(text, "files read") })
-	if !strings.Contains(text, "3 files read: 2 with dangerous content, 0 to look at.") {
+	waitFor(t, func() bool { text = docText(app); return strings.Contains(text, "Files read") })
+	if !strings.Contains(text, "Files read: 3. With dangerous content: 2. To look at: 0.") {
 		t.Errorf("%s", text)
 	}
 	var lines []string
@@ -58,5 +58,5 @@ func TestMaldocView(t *testing.T) {
 	waitFor(t, func() bool { return strings.Contains(docText(app), `Shell("calc.exe")`) })
 	// Escape goes back to the list, not out of both
 	uiDoWait(func() { app.panels[1].doc.onKey(&fyne.KeyEvent{Name: fyne.KeyEscape}) })
-	waitFor(t, func() bool { return app.panels[1].doc != nil && strings.Contains(docText(app), "files read") })
+	waitFor(t, func() bool { return app.panels[1].doc != nil && strings.Contains(docText(app), "Files read") })
 }

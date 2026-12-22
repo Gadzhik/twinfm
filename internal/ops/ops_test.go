@@ -288,9 +288,10 @@ func TestOverwriteStoppedKeepsOld(t *testing.T) {
 	dst := filepath.FromSlash(root + "/dst/big.bin")
 	os.WriteFile(dst, []byte("old"), 0o644)
 	ctx, cancel := context.WithCancel(context.Background())
-	c := &Copier{Src: l, Dst: l, OnConflict: func(string, vfs.Entry, vfs.Entry) Resolution { return Overwrite }}
+	pr := &Progress{} // set before Run: the watcher below reads it at once
+	c := &Copier{Src: l, Dst: l, Progress: pr, OnConflict: func(string, vfs.Entry, vfs.Entry) Resolution { return Overwrite }}
 	go func() {
-		for c.Progress.DoneBytes.Load() < 1<<20 {
+		for pr.DoneBytes.Load() < 1<<20 && ctx.Err() == nil {
 			time.Sleep(time.Millisecond)
 		}
 		cancel()

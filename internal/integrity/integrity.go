@@ -319,9 +319,21 @@ func (s Store) read(p string) (*Baseline, error) {
 }
 
 // Sum is the hash of root's stored baseline, to note down elsewhere: if
-// it changes without a new snapshot, the baseline was rewritten.
+// it changes without a new snapshot, the baseline was rewritten. It covers
+// the folder, when the snapshot was taken and what it holds, not when it
+// was last checked or whether it is checked daily: those change with use.
 func (s Store) Sum(root string) (string, error) {
-	data, err := os.ReadFile(s.file(root))
+	b, err := s.Load(root)
+	if err != nil {
+		return "", err
+	}
+	// encoding/json writes a map's keys sorted: the same snapshot gives
+	// the same bytes
+	data, err := json.Marshal(struct {
+		Root  string          `json:"root"`
+		Taken time.Time       `json:"taken"`
+		Items map[string]Item `json:"items"`
+	}{b.Root, b.Taken.UTC(), b.Items})
 	if err != nil {
 		return "", err
 	}

@@ -36,7 +36,7 @@ func (a *App) showProgCap() {
 		return func() {
 			a.maldocDoc(p, target, reps, n, docLook{
 				title:   tr("What programs can do — "),
-				summary: tr("%d programs read: %d can do dangerous things, %d have abilities to look at."),
+				summary: tr("Programs read: %d. Can do dangerous things: %d. Have abilities to look at: %d."),
 				help:    tr("Read from what each program imports and holds; nothing is run. An ability is a possibility, not intent: a debugger reads other programs' memory too. Enter shows the file, Q moves it into quarantine."),
 				empty:   tr("No programs here (ELF, PE or Mach-O)."),
 			})

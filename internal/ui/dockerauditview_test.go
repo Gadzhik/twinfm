@@ -15,7 +15,7 @@ func TestDockerAuditView(t *testing.T) {
 	cursorOn(t, app.panels[0], "app")
 	uiDoWait(func() { app.runAction("dockeraudit") })
 	waitFor(t, func() bool { return strings.Contains(docText(app), "compose files read") })
-	if txt := docText(app); !strings.Contains(txt, "2 Dockerfiles and compose files read: 1 with dangerous settings, 1 with settings to look at.") {
+	if txt := docText(app); !strings.Contains(txt, "Dockerfiles and compose files read: 2. With dangerous settings: 1. With settings to look at: 1.") {
 		t.Error(txt)
 	}
 	all := listRows(app, 1)

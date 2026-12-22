@@ -26,8 +26,8 @@ func TestProgCapView(t *testing.T) {
 	app := duApp(t, dir)
 	cursorOn(t, app.panels[0], "bin")
 	uiDoWait(func() { app.runAction("progcap") })
-	waitFor(t, func() bool { return strings.Contains(docText(app), "programs read") })
-	if txt := docText(app); !strings.Contains(txt, "1 programs read: 0 can do dangerous things, 1 have abilities to look at.") {
+	waitFor(t, func() bool { return strings.Contains(docText(app), "Programs read") })
+	if txt := docText(app); !strings.Contains(txt, "Programs read: 1. Can do dangerous things: 0. Have abilities to look at: 1.") {
 		t.Error(txt)
 	}
 	var rows []string

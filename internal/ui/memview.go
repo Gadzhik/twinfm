@@ -56,7 +56,7 @@ func (a *App) analyzeDump(p *Panel, path string) {
 		return func() {
 			a.maldocDoc(p, path, []*maldoc.Report{r}, 1, docLook{
 				title:   tr("Memory dump — "),
-				summary: tr("%d dump read: %d dangerous signs, %d to look at."),
+				summary: tr("Dumps read: %d. Dangerous signs: %d. To look at: %d."),
 				help:    tr("Read from the program's own memory, not from the files it loaded. The dump can also be checked with Scan for malware (YARA rules). Q moves it into quarantine."),
 				empty:   tr("Nothing found in the program's own memory."),
 			})

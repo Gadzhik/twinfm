@@ -74,11 +74,9 @@ func TestDecoyAlarm(t *testing.T) {
 			t.Errorf("no %q in\n%s", w, rows)
 		}
 	}
-	// R writes the decoy again and keeps the changed file aside
-	uiDoWait(func() {
-		app.panels[1].doc.owner.(*docList).Select(1)
-		app.panels[1].doc.onRune('r')
-	})
+	// R writes the decoy again and keeps the changed file aside: at once,
+	// the touched decoy is selected when the alarm opens
+	uiDoWait(func() { app.panels[1].doc.onRune('r') })
 	if decoy.Check(app.decoyStore().All()[0]).State != decoy.OK {
 		t.Error("not restored")
 	}

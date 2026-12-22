@@ -119,6 +119,18 @@ func TestStore(t *testing.T) {
 	if len(sum) != 64 || len(s.All()) != 1 {
 		t.Errorf("%q %d", sum, len(s.All()))
 	}
+	// a check (its time saved) or daily turned off: the same snapshot
+	got.Checked, got.Daily = time.Now(), false
+	s.Save(got)
+	if again, _ := s.Sum(b.Root); again != sum {
+		t.Error("the hash changed with the time of a check")
+	}
+	// rewritten: another hash
+	got.Items["a"] = Item{Kind: "f", Hash: strings.Repeat("0", 64)}
+	s.Save(got)
+	if again, _ := s.Sum(b.Root); again == sum {
+		t.Error("a rewritten snapshot has the same hash")
+	}
 	s.Remove(b.Root)
 	if len(s.All()) != 0 {
 		t.Error("not removed")

@@ -59,7 +59,7 @@ type docLook struct {
 func maldocLook() docLook {
 	return docLook{
 		title:   tr("Dangerous content — "),
-		summary: tr("%d files read: %d with dangerous content, %d to look at."),
+		summary: tr("Files read: %d. With dangerous content: %d. To look at: %d."),
 		help:    tr("Nothing is opened or run. Enter shows the file, M its macros, Q moves it into quarantine. A sign is a reason to look, not proof."),
 		empty:   tr("Nothing that makes these files act by themselves: no macros, scripts, automatic actions or outside links found."),
 	}

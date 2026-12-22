@@ -249,6 +249,14 @@ func (a *App) decoyAlarm(rs []decoy.Result, holders []procs.Holder, ws []decoy.W
 			}
 		}
 	}
+	// the first decoy touched is selected: R works at once, as the help says
+	for i, r := range rows {
+		if r.res != nil {
+			sel = i
+			list.Select(i)
+			break
+		}
+	}
 	a.panels[1].openDoc(f)
 	f.focus()
 	a.win.RequestFocus()
