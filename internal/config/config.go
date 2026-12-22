@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"twinfm/internal/flows"
 	"twinfm/internal/rules"
 	"twinfm/internal/vfs"
 )
@@ -122,6 +123,7 @@ type Config struct {
 	Chronicle    Chronicle         `json:"chronicle"`
 	Versions     Versions          `json:"versions"`
 	Rules        []rules.Rule      `json:"rules,omitempty"` // folder rules
+	Flows        []flows.Flow      `json:"flows,omitempty"` // scenarios
 	Left         PanelState        `json:"left"`
 	Right        PanelState        `json:"right"`
 	ShowHidden   bool              `json:"show_hidden"`

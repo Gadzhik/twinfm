@@ -138,6 +138,7 @@ func Run() {
 	a.autoCheckUpdates()
 	go a.watchOSINT()
 	go a.watchRules()
+	go a.watchFlows()
 	go a.watchIntegrity()
 	go a.watchDecoys()
 	a.startPeersAtLaunch()
