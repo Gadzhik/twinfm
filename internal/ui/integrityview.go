@@ -72,6 +72,19 @@ func (a *App) showIntegrity() {
 	v.body = container.NewStack()
 	f.SetContent(container.NewBorder(container.NewVBox(header, v.info), v.summary, nil, nil, v.body))
 	f.onKey = v.key
+	// the buttons from the keyboard: F5 check, S snapshot, D daily
+	f.onRune = func(ch rune) {
+		switch ch {
+		case 's', 'S', 'ы', 'Ы':
+			if !v.busy {
+				v.snapshot()
+			}
+		case 'd', 'D', 'в', 'В':
+			if !v.daily.Disabled() {
+				v.daily.SetChecked(!v.daily.Checked)
+			}
+		}
+	}
 	f.onClosed = func() {
 		if v.cancel != nil {
 			v.cancel()
@@ -106,7 +119,7 @@ func (v *integrityView) showNone() {
 	for _, b := range v.a.integrityStore().All() {
 		watched = append(watched, b.Root)
 	}
-	msg := tr("Take a new snapshot: the button above.")
+	msg := tr("Take a new snapshot: S, or the button above.")
 	if len(watched) > 0 {
 		msg += "\n\n" + tr("Folders with a snapshot:") + "\n" + strings.Join(watched, "\n")
 	}
@@ -198,7 +211,7 @@ func (v *integrityView) save(b *integrity.Baseline) {
 	}
 	v.now, v.changes = nil, nil
 	v.setBase(b)
-	v.show(centered(tr("Snapshot taken. A check lists what changes from now on.")))
+	v.show(centered(tr("Snapshot taken. A check (F5) lists what changes from now on.")))
 	v.summary.SetText("")
 	v.a.setStatusNote(fmt.Sprintf(tr("Snapshot of %s taken"), v.root))
 }
@@ -219,7 +232,7 @@ func (v *integrityView) check() {
 
 func (v *integrityView) showChanges() {
 	if len(v.changes) == 0 {
-		v.show(centered(tr("No changes since the snapshot.")))
+		v.show(centered(tr("No changes since the snapshot. F5: check again, D: check daily.")))
 		v.summary.SetText("")
 		return
 	}
@@ -258,7 +271,7 @@ func (v *integrityView) showChanges() {
 			mod++
 		}
 	}
-	v.summary.SetText(fmt.Sprintf(tr("%d added, %d removed, %d changed. If they are yours, take a new snapshot to accept them. Enter: show in the panel   F3: view   Esc: close"), add, rem, mod))
+	v.summary.SetText(fmt.Sprintf(tr("%d added, %d removed, %d changed. If they are yours, take a new snapshot (S) to accept them. Enter: show in the panel   F3: view   F5: check again   Esc: close"), add, rem, mod))
 }
 
 func kindName(k string) string {
@@ -381,6 +394,10 @@ func (v *integrityView) key(ev *fyne.KeyEvent) {
 		v.reveal()
 	case fyne.KeyF3:
 		v.view()
+	case fyne.KeyF5:
+		if !v.busy {
+			v.check()
+		}
 	}
 }
 

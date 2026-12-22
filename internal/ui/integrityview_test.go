@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"fyne.io/fyne/v2"
+
 	"twinfm/internal/integrity"
 )
 
@@ -24,7 +26,7 @@ func TestIntegrityView(t *testing.T) {
 		if v.base != nil {
 			t.Fatal("a snapshot already")
 		}
-		v.snapshot()
+		v.frame.onRune('s') // S takes the snapshot
 	})
 	waitFor(t, func() bool {
 		ok := false
@@ -37,7 +39,7 @@ func TestIntegrityView(t *testing.T) {
 	put(t, filepath.Join(dir, "a.conf"), []byte("a=2, longer"))
 	os.Remove(filepath.Join(dir, "b.conf"))
 	put(t, filepath.Join(dir, "c.sh"), []byte("#!/bin/sh"))
-	uiDoWait(func() { v.check() })
+	uiDoWait(func() { v.key(&fyne.KeyEvent{Name: fyne.KeyF5}) }) // F5 checks
 	waitFor(t, func() bool {
 		ok := false
 		uiDoWait(func() { ok = !v.busy && len(v.changes) == 3 })
@@ -57,7 +59,7 @@ func TestIntegrityView(t *testing.T) {
 		if !strings.Contains(v.summary.Text, "1 added, 1 removed, 1 changed") {
 			t.Errorf("summary %q", v.summary.Text)
 		}
-		v.snapshot() // accept
+		v.frame.onRune('S') // accept
 	})
 	waitFor(t, func() bool {
 		b, err := app.integrityStore().Load(dir)
