@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	xdraw "golang.org/x/image/draw"
@@ -112,13 +113,14 @@ func makeThumb(f vfs.FS, p string, e vfs.Entry) image.Image {
 
 type thumbTile struct {
 	widget.BaseWidget
-	fl    *FileList
-	index int
-	bg    *canvas.Rectangle
-	img   *canvas.Image
-	icon  *widget.Icon
-	name  *canvas.Text
-	full  string
+	fl       *FileList
+	index    int
+	bg       *canvas.Rectangle
+	img      *canvas.Image
+	icon     *widget.Icon
+	name     *canvas.Text
+	full     string
+	downDone bool // MouseDown already moved the cursor
 }
 
 func newThumbTile(fl *FileList) *thumbTile {
@@ -158,8 +160,25 @@ func (t *thumbTile) CreateRenderer() fyne.WidgetRenderer {
 	return widget.NewSimpleRenderer(container.New(&tileLayout{t}, t.bg, t.img, t.icon, t.name))
 }
 
-func (t *thumbTile) Tapped(*fyne.PointEvent) { t.fl.panel.rowTapped(t.index, currentModifiers()) }
+// MouseDown moves the cursor at once, as on a row (see fileRow.MouseDown).
+func (t *thumbTile) MouseDown(ev *desktop.MouseEvent) {
+	if ev.Button == desktop.MouseButtonPrimary {
+		t.downDone = true
+		t.fl.panel.rowTapped(t.index, ev.Modifier)
+	}
+}
+
+func (t *thumbTile) MouseUp(*desktop.MouseEvent) {}
+
+func (t *thumbTile) Tapped(*fyne.PointEvent) {
+	if t.downDone {
+		t.downDone = false
+		return
+	}
+	t.fl.panel.rowTapped(t.index, currentModifiers())
+}
 func (t *thumbTile) DoubleTapped(*fyne.PointEvent) {
+	t.downDone = false
 	t.fl.panel.rowActivated(t.index)
 }
 func (t *thumbTile) TappedSecondary(ev *fyne.PointEvent) {

@@ -134,6 +134,7 @@ type fileRow struct {
 	texts    []*canvas.Text
 	fullName string
 	nameW    float32
+	downDone bool // MouseDown already moved the cursor: Tapped has nothing to do
 }
 
 func (r *fileRow) fitName() {
@@ -163,11 +164,30 @@ func (r *fileRow) CreateRenderer() fyne.WidgetRenderer {
 	return widget.NewSimpleRenderer(container.New(&rowLayout{cols: []float32{colExt, colSize, colDate, colPerm}, row: r}, objs...))
 }
 
+// A click moves the cursor as the button goes down. Fyne gives Tapped only
+// after the double-click time (300 ms) to rows that also take double clicks,
+// so a key pressed right after a click (F3, Enter, Del) acted on the file
+// the cursor was on before, and the late tap then took the keys back from
+// the view the key had opened.
+func (r *fileRow) MouseDown(ev *desktop.MouseEvent) {
+	if ev.Button == desktop.MouseButtonPrimary {
+		r.downDone = true
+		r.fl.panel.rowTapped(r.index, ev.Modifier)
+	}
+}
+
+func (r *fileRow) MouseUp(*desktop.MouseEvent) {}
+
 func (r *fileRow) Tapped(*fyne.PointEvent) {
+	if r.downDone {
+		r.downDone = false
+		return
+	}
 	r.fl.panel.rowTapped(r.index, currentModifiers())
 }
 
 func (r *fileRow) DoubleTapped(*fyne.PointEvent) {
+	r.downDone = false
 	r.fl.panel.rowActivated(r.index)
 }
 

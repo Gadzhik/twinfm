@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A click on a file moves the cursor as the mouse button goes down. Before, the cursor moved only after the double-click time (0.3 s): F3, Enter or Del pressed right after a click acted on the file the cursor was on before, and a view opened that way lost the keyboard to the list
 - Delete securely: a phrase typed by mistake that ends with a space ("ok " and Enter) no longer ticks the box and deletes; a space within 1.5 s of a letter unticks it, only a space on its own ticks
 - Address of a photo's position: the second between questions to OpenStreetMap's Nominatim counts from the end of the last answer, so a slow answer never brings two questions closer than a second
 - Integrity on Windows names Windows' folders worth a snapshot (.ssh, the Startup folder, drivers\etc) instead of Linux ones
