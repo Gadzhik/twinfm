@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Dependencies with known vulnerabilities updated (found by TwinFM's own "Vulnerable dependencies"): brotli 1.2.7, used to open .7z archives (GO-2026-6888, in CISA's list of exploited vulnerabilities: crafted data took too much memory), OpenTelemetry 1.47, golang.org/x/net 0.64. go-smb2 has no fixed version yet
 - Check an e-mail on Windows: an attachment saved with S was not marked as coming from the internet, so Windows would run it without asking; the mark went to an empty file of the same name in TwinFM's working folder instead
 - Decoy alarm: a program started after the last sample of disk writes (a ransomware run just now) was left out of "Programs that wrote most"; it is now counted with all it wrote. K on a program that has already ended says so instead of "process does not exist"
 - A click on a file moves the cursor as the mouse button goes down. Before, the cursor moved only after the double-click time (0.3 s): F3, Enter or Del pressed right after a click acted on the file the cursor was on before, and a view opened that way lost the keyboard to the list
