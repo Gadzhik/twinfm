@@ -1,0 +1,37 @@
+services:
+  web:
+    image: nginx
+    ports:
+      - "8080:80"
+      - "127.0.0.1:8443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./site:/usr/share/nginx/html:ro
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: secret123
+      POSTGRES_USER: app
+      AUTH_SERVICE_URL: http://auth:8080
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      OPENAI_API_KEY: "***"
+      SESSION_TOKEN_TTL: 3600
+      PASSWORD_RESET_ENABLED: true
+    ports:
+      - target: 5432
+        published: 5432
+  agent:
+    image: example/agent:1.2@sha256:00
+    privileged: true
+    network_mode: host
+    pid: host
+    cap_add: [SYS_ADMIN, NET_ADMIN]
+    security_opt:
+      - seccomp:unconfined
+    volumes:
+      - /:/host:ro
+      - /etc:/hostetc
+    environment:
+      - API_KEY=${API_KEY}
+      - TOKEN=abc
+    user: root

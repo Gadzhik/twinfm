@@ -88,6 +88,7 @@ func defaultActions() []Action {
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
 		{"mailcheck", "Check an e-mail: real sender, servers, signatures, links, attachments…", "Commands", nil, (*App).showMailCheck},
+		{"dockeraudit", "Check Dockerfiles and compose files: root, privileges, secrets, open ports…", "Commands", nil, (*App).showDockerAudit},
 		{"firewall", "Firewall rules explained: what each rule does, which ports are open…", "Commands", nil, (*App).showFirewall},
 		{"decoys", "Decoy files: notice ransomware at work…", "Commands", nil, (*App).showDecoys},
 		{"memdump", "Memory of a process: its map, a dump, programs loaded by hand…", "Commands", nil, (*App).showMemDump},
