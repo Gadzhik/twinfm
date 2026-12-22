@@ -130,6 +130,7 @@ func defaultActions() []Action {
 		{"rules", "Folder rules (sort files automatically)…", "Files", []string{"Alt+Shift+H"}, (*App).showRules},
 		{"similar", "Find similar pictures (resized, recompressed, recoloured)…", "Commands", []string{"Alt+Shift+C"}, (*App).showSimilar},
 		{"age", "Encrypt or decrypt files (age: a password or keys)…", "Files", []string{"Alt+Shift+E"}, (*App).ageFiles},
+		{"syncthing", "Syncthing: this folder's sync state, conflict copies and old versions…", "Commands", nil, (*App).showSyncthing},
 		{"tunnels", "SSH tunnels (port forwarding)…", "Commands", []string{"Alt+Shift+U"}, (*App).showTunnels},
 		{"secrets", "Find secrets (keys, tokens, passwords) in files and the git history…", "Commands", []string{"Alt+Shift+K"}, (*App).showSecrets},
 		{"hotkeys", "Configure hotkeys…", "Commands", nil, (*App).showHotkeys},
