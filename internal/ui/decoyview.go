@@ -237,8 +237,14 @@ func (a *App) decoyAlarm(rs []decoy.Result, holders []procs.Holder, ws []decoy.W
 			}
 			confirm(a.win, tr("End the program"), fmt.Sprintf(tr("End %s (%d) now? What it holds in memory is lost."), x.pnm, x.pid), tr("End"), func(yes bool) {
 				if yes {
-					if err := procs.Kill(context.Background(), x.pid, true); err != nil {
+					err := procs.Kill(context.Background(), x.pid, true)
+					switch {
+					case errors.Is(err, procs.ErrGone):
+						a.setStatusNote(fmt.Sprintf(tr("%s (%d) has already ended."), x.pnm, x.pid))
+					case err != nil:
 						a.showError(err)
+					default:
+						a.setStatusNote(fmt.Sprintf(tr("%s (%d) was ended."), x.pnm, x.pid))
 					}
 				}
 			})

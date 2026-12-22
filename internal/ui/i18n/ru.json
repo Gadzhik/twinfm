@@ -2932,6 +2932,8 @@
   "Decoys": "Приманки",
   "Decoys placed in %s: %d (%d were there already)": "Приманки размещены в %s: %d (уже были: %d)",
   "End %s (%d) now? What it holds in memory is lost.": "Завершить %s (%d) сейчас? Всё, что у него в памяти, будет потеряно.",
+  "%s (%d) has already ended.": "Программа %s (%d) уже завершилась.",
+  "%s (%d) was ended.": "Программа %s (%d) завершена.",
   "End the program": "Завершить программу",
   "If you changed these files yourself, R writes the decoy again. Otherwise: select a program and press M to see and dump its memory, K to end it. Disconnect from the network and keep your backups safe.": "Если вы меняли эти файлы сами, R запишет приманку заново. Иначе: выберите программу и нажмите M, чтобы увидеть и сохранить её память, K — чтобы завершить её. Отключитесь от сети и берегите резервные копии.",
   "If you changed these files yourself, R writes the decoy again. Otherwise: select a program and press P to pause it (its memory stays, and the key may still be in it), M to see and dump its memory, K to end it. Pausing does not undo what was encrypted; disconnect from the network and keep your backups safe.": "Если вы меняли эти файлы сами, R запишет приманку заново. Иначе: выберите программу и нажмите P, чтобы приостановить её (память сохранится, и ключ может быть ещё в ней), M — чтобы увидеть и сохранить её память, K — чтобы завершить. Пауза не вернёт уже зашифрованное; отключитесь от сети и берегите резервные копии.",

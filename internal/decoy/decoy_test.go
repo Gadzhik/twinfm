@@ -211,3 +211,31 @@ func TestWatchNewDecoy(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// A process that started after the sample before (ransomware run just now)
+// is counted with all it wrote; one with a number used before by another
+// (a smaller count) too; one that wrote nothing is not.
+func TestWritersNewProcess(t *testing.T) {
+	ctx := context.Background()
+	me := int32(os.Getpid())
+	for _, c := range []struct {
+		before IOSample
+		want   uint64
+	}{
+		{IOSample{}, 300},
+		{IOSample{me: 900}, 300},
+		{IOSample{me: 100}, 200},
+		{IOSample{me: 300}, 0},
+	} {
+		ws := Writers(ctx, c.before, IOSample{me: 300}, 5)
+		var got uint64
+		for _, w := range ws {
+			if w.PID == me {
+				got = w.Bytes
+			}
+		}
+		if got != c.want {
+			t.Errorf("before %v: %d, want %d", c.before, got, c.want)
+		}
+	}
+}

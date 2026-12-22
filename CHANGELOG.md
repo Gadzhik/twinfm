@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Decoy alarm: a program started after the last sample of disk writes (a ransomware run just now) was left out of "Programs that wrote most"; it is now counted with all it wrote. K on a program that has already ended says so instead of "process does not exist"
 - A click on a file moves the cursor as the mouse button goes down. Before, the cursor moved only after the double-click time (0.3 s): F3, Enter or Del pressed right after a click acted on the file the cursor was on before, and a view opened that way lost the keyboard to the list
 - Delete securely: a phrase typed by mistake that ends with a space ("ok " and Enter) no longer ticks the box and deletes; a space within 1.5 s of a letter unticks it, only a space on its own ticks
 - Address of a photo's position: the second between questions to OpenStreetMap's Nominatim counts from the end of the last answer, so a slow answer never brings two questions closer than a second

@@ -110,11 +110,17 @@ var ErrNotYours = errors.New("the process belongs to another user: only the admi
 
 // Kill ends a process: politely (SIGTERM; on Windows there is only the
 // hard way) or at once (SIGKILL).
+// ErrGone: the program ended before it was asked to.
+var ErrGone = errors.New("the program has already ended")
+
 func Kill(ctx context.Context, pid int32, force bool) error {
 	if int(pid) == os.Getpid() {
 		return fmt.Errorf("process %d is TwinFM itself", pid)
 	}
 	p, err := process.NewProcessWithContext(ctx, pid)
+	if errors.Is(err, process.ErrorProcessNotRunning) {
+		return ErrGone
+	}
 	if err != nil {
 		return err
 	}

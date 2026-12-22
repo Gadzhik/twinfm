@@ -114,8 +114,14 @@ func SampleIO(ctx context.Context) IOSample {
 func Writers(ctx context.Context, before, now IOSample, n int) []Writer {
 	var out []Writer
 	for pid, w := range now {
+		// A process missing from the sample before started since then (a
+		// ransomware run just now): all it wrote counts. A smaller count
+		// is a new process that got a used number.
 		b, ok := before[pid]
-		if !ok || w <= b {
+		if !ok || w < b {
+			b = 0
+		}
+		if w <= b {
 			continue
 		}
 		out = append(out, Writer{PID: pid, Bytes: w - b})

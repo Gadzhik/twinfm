@@ -94,3 +94,15 @@ func TestShort(t *testing.T) {
 		t.Fatal("no cmdline")
 	}
 }
+
+// Ending a program that has already ended says so in plain words.
+func TestKillGone(t *testing.T) {
+	exe, _ := os.Executable()
+	cmd := exec.Command(exe, "-test.run=^$")
+	if err := cmd.Run(); err != nil {
+		t.Skip(err)
+	}
+	if err := Kill(context.Background(), int32(cmd.Process.Pid), true); err != ErrGone {
+		t.Fatal(err)
+	}
+}
