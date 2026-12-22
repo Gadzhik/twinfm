@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"twinfm/internal/codec"
+	"twinfm/internal/harden"
 
 	"twinfm/docs"
 )
@@ -77,6 +78,9 @@ func TestTranslations(t *testing.T) {
 	}
 	for _, k := range []string{"F2 Rename", "F3 View", "F4 Edit", "F5 Copy", "F6 Move", "F7 MkDir", "F8 Delete", "F9 Terminal", "F10 Quit"} {
 		want[k] = "app.go: F-key bar"
+	}
+	for _, s := range harden.Texts { // shown through tr(c.Title) and the like
+		want[s] = "harden"
 	}
 	for _, o := range codec.Ops { // shown through tr(o.Name)
 		want[o.Name] = "codec: " + o.ID

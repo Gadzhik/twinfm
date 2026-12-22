@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- System hardening audit: kernel settings, boot, processor flaws, disk and swap encryption, firewall, SSH server, clock, accounts, umask and the last update on Linux; Defender, firewall, UAC, Remote Desktop, Secure Boot, BitLocker and updates on Windows; nothing changed, the fixes copied as a sysctl.d file and commands
 - Network capture: pcap and pcapng read with TCP streams put back together; hosts, conversations, DNS, TLS server names, HTTP requests with their files, passwords sent in clear, and following a stream; recording through Wireshark's dumpcap. Checked against tshark (packets, streams, DNS, SNI and ALPN, HTTP requests, exported objects) and on 169 real captures
 - Disk health (SMART): smartctl's JSON report from a saved file or read through pkexec, with NVMe critical warnings, wear, spare, media errors and the temperature explained; tested on a report with made-up figures
 - What is inside a file: embedded PNG/JPEG/GIF/ZIP/gzip/7z/RAR/xz/bzip2/PDF/ELF/PE/SQLite/Ogg/PEM/tar found at any offset with their headers checked, data after the end of a picture or an archive, an entropy chart, and carving a part out; the carved archives open in bsdtar, the xz check uses streams from the system's xz
