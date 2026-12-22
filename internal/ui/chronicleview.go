@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -61,6 +62,22 @@ func (a *App) chronStart() error {
 	}
 	s := &chronService{r: r, stop: make(chan struct{})}
 	a.chron = s
+	// what the live watch records shows at once in an open window, read
+	// again at most twice a second
+	var pending atomic.Bool
+	r.OnLive = func() {
+		if pending.Swap(true) {
+			return
+		}
+		time.AfterFunc(500*time.Millisecond, func() {
+			pending.Store(false)
+			uiDo(func() {
+				if a.chron == s {
+					a.chronRefresh()
+				}
+			})
+		})
+	}
 	every := a.chronInterval()
 	go func() {
 		// first a look (what happened while TwinFM was closed), then live

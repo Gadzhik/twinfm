@@ -281,7 +281,9 @@ func (l *liveWatch) created(p string, now time.Time) {
 		}
 		insert(tx, evs)
 	}
-	tx.Commit()
+	if tx.Commit() == nil {
+		r.told()
+	}
 }
 
 // flush records the writes that settled and the removals not paired.
@@ -358,7 +360,9 @@ func (l *liveWatch) flush(all bool) {
 		}
 	}
 	insert(tx, evs)
-	tx.Commit()
+	if tx.Commit() == nil && len(evs) > 0 {
+		r.told()
+	}
 }
 
 func (r *Recorder) stateOf(p string) (rec, bool) {

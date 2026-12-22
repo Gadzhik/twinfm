@@ -40,9 +40,16 @@ func TestChronicle(t *testing.T) {
 		uiDoWait(func() { a.chronView.lookNow() })
 	}
 	v := a.chronView
+	// live: the open window shows it by itself, nothing pressed
 	waitFor(t, func() bool {
-		uiDoWait(v.apply)
-		return len(v.evs) == 1 && strings.HasSuffix(v.evs[0].Path, "report.pdf") && v.evs[0].Kind == chronicle.Created
+		ok := false
+		uiDoWait(func() {
+			if !live {
+				v.apply()
+			}
+			ok = len(v.evs) == 1 && strings.HasSuffix(v.evs[0].Path, "report.pdf") && v.evs[0].Kind == chronicle.Created
+		})
+		return ok
 	})
 	if !strings.Contains(v.status.Text, "1 changes shown") {
 		t.Error(v.status.Text)

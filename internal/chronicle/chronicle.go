@@ -64,6 +64,18 @@ type Recorder struct {
 	ignore  []string // its own files, and others' (TwinFM's version store)
 
 	live *liveWatch
+
+	// OnLive, set before StartLive, hears that the live watch recorded
+	// something (a window showing the journal reads it again). It is
+	// called on a goroutine of its own.
+	OnLive func()
+}
+
+// told lets OnLive hear of a live record.
+func (r *Recorder) told() {
+	if f := r.OnLive; f != nil {
+		go f()
+	}
 }
 
 // Open opens (or makes) the journal file.
