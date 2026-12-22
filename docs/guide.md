@@ -128,6 +128,24 @@ Commands work on the selection, or on the file under the cursor when nothing is 
 - **Ctrl+Shift+N** opens **cloud storage** through [rclone](https://rclone.org): Google Drive, OneDrive, Dropbox, S3 and others. Install rclone and set up your clouds with `rclone config` first; TwinFM tells you how.
 - Passwords are never saved.
 
+### Other computers with TwinFM
+
+**Ctrl+Alt+N** (Network menu) opens the folders of another computer that runs TwinFM, in a panel, as if they were here: copy both ways, view, search. Linux, Windows and macOS work together.
+
+1. On the computer to open: **S** shares a folder (read-only at first; Enter switches it), then **L** (*Let a computer in…*) shows its address and a one-time code.
+2. On this computer: **A** (*Add a computer…*), type that address and the code. Done: it opens in the panel. Next time, Enter on it.
+
+How it is kept safe:
+
+- Each TwinFM has its own key (in the system keyring). The connection is encrypted (TLS 1.3), and each side talks only to the keys it paired with. If another computer answers at the address, TwinFM says so and stops.
+- The code works once, for 10 minutes; five wrong codes end it. A computer in between cannot pair, as the code is never sent: both sides only prove they know it.
+- The other computer sees only the folders you share, never their paths on your disk, and nothing outside them (links out are refused). A read-only folder cannot be changed. A file being copied is kept as a hidden part file and put in place only when all of it came.
+- Del on a computer let in shuts it out from its next request. Sharing off (O) closes the port.
+
+The computers must reach each other: the same network, or a VPN between them (Tailscale, ZeroTier, the one of your work). Port 47390 must be open on the sharing one (Windows asks once). A relay for computers that cannot reach each other comes next.
+
+**At work, ask your IT first**: copying work files to a home computer may break your company's rules even when it works.
+
 ## 9. Git
 
 In a git repository the panels colour changed, staged, new and ignored files, and the status line shows the branch.

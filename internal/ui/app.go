@@ -27,6 +27,7 @@ import (
 	"twinfm/internal/assets"
 	"twinfm/internal/config"
 	"twinfm/internal/decoy"
+	"twinfm/internal/peer"
 	"twinfm/internal/platform"
 	"twinfm/internal/plugins"
 	"twinfm/internal/vfs"
@@ -52,6 +53,9 @@ type App struct {
 	split        *container.Split
 	conns        map[string]vfs.FS     // open remote connections by ID
 	tunnels      *tunnelSet            // running SSH tunnels
+	peers        *peerHost             // sharing with other computers
+	peerID       *peer.Identity        // this install's key (from the keyring)
+	peerView     *peersView            // the open "Other computers" window
 	vaults       map[string]*openVault // unlocked vaults by working folder
 	cloudRemotes []string              // rclone remotes, once Cloud storage was opened
 	archs        archiveSet            // open archives
@@ -127,6 +131,7 @@ func Run() {
 	go a.watchRules()
 	go a.watchIntegrity()
 	go a.watchDecoys()
+	a.startPeersAtLaunch()
 	a.fa.Run()
 }
 
@@ -422,6 +427,7 @@ func (a *App) quit() {
 	if a.tunnels != nil {
 		a.tunnels.stopAll()
 	}
+	a.peerStop()
 	a.lockAllVaults()
 	for _, c := range a.conns {
 		c.Close()

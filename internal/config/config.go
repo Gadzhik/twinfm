@@ -21,6 +21,32 @@ type Tunnel struct {
 	Target string `json:"target"`
 }
 
+// Peers are this computer's side of TwinFM to TwinFM: what it shares,
+// who may open it, and the computers it opens. Its key is in the keyring.
+type Peers struct {
+	Name    string      `json:"name,omitempty"` // as the others see it; "" = the host name
+	Port    int         `json:"port,omitempty"` // 0 = peer.DefaultPort
+	On      bool        `json:"on,omitempty"`   // sharing, also at the next start
+	Shares  []PeerShare `json:"shares,omitempty"`
+	Allowed []PeerKey   `json:"allowed,omitempty"` // may open the shares
+	Known   []PeerKey   `json:"known,omitempty"`   // opened from here
+}
+
+// PeerShare is a folder shared with the allowed computers.
+type PeerShare struct {
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	ReadOnly bool   `json:"read_only,omitempty"`
+}
+
+// PeerKey is a paired computer: its public key, name and address.
+type PeerKey struct {
+	Key   string    `json:"key"`
+	Name  string    `json:"name"`
+	Addr  string    `json:"addr,omitempty"`
+	Added time.Time `json:"added"`
+}
+
 // Bookmark is a saved location. Remote bookmarks reference a connection by name.
 type Bookmark struct {
 	Name string `json:"name"`
@@ -69,6 +95,7 @@ type Config struct {
 	UserCommands []UserCommand     `json:"user_commands,omitempty"`
 	Connections  []vfs.ConnParams  `json:"connections"`
 	Tunnels      []Tunnel          `json:"tunnels,omitempty"`
+	Peers        Peers             `json:"peers"`           // other computers with TwinFM
 	Rules        []rules.Rule      `json:"rules,omitempty"` // folder rules
 	Left         PanelState        `json:"left"`
 	Right        PanelState        `json:"right"`

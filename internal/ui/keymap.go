@@ -183,6 +183,7 @@ func defaultActions() []Action {
 		{"connect", "Connect…", "Network", []string{"Ctrl+N"}, func(a *App) { a.showConnect(vfs.ConnParams{Proto: "sftp"}) }},
 		{"disconnect", "Disconnect current", "Network", nil, (*App).disconnectCurrent},
 		{"cloud", "Cloud storage (rclone)…", "Network", []string{"Ctrl+Shift+N"}, (*App).showCloud},
+		{"peers", "Other computers (TwinFM): open their folders, share yours…", "Network", []string{"Ctrl+Alt+N"}, (*App).showPeers},
 		// view
 		{"hidden", "Show hidden files", "View", []string{"Ctrl+H"}, (*App).toggleHidden},
 		{"thumbs", "Thumbnails / list", "View", []string{"Ctrl+G"}, (*App).toggleThumbs},
