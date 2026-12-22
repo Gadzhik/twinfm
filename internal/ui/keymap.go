@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"timeline", "Timeline of a folder: when files were modified, read, changed, created…", "Files", nil, (*App).showTimeline},
 		{"prochunt", "Suspicious processes: deleted programs, reverse shells, hidden processes…", "Commands", nil, (*App).showProcHunt},
 		{"harden", "System hardening audit: kernel, boot, disks, firewall, SSH, updates…", "Commands", nil, (*App).showHarden},
 		{"netcap", "Network capture (pcap): who talked to whom, DNS, TLS, HTTP files, passwords; or record one…", "Commands", nil, (*App).showNetcap},

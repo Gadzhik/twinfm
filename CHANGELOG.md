@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Folder timeline: modified, read, changed and created times (statx on Linux, the file times on Windows) laid out as mactime does, with a time window, bars by day or hour, stamps that look set by hand, and CSV and Sleuthkit body file export; the stamps are checked against stat(1)
 - Suspicious processes: deleted and in-memory programs, shells wired to TCP connections, LD_PRELOAD (system-wide too), fake kernel threads, programs and libraries in writable temporary folders, system programs no package owns, tracers, and processes hidden from /proc; on Windows, system names out of place and one-letter look-alikes. Each sign is tested on a real process made to show it
 - System hardening audit: kernel settings, boot, processor flaws, disk and swap encryption, firewall, SSH server, clock, accounts, umask and the last update on Linux; Defender, firewall, UAC, Remote Desktop, Secure Boot, BitLocker and updates on Windows; nothing changed, the fixes copied as a sysctl.d file and commands
 - Network capture: pcap and pcapng read with TCP streams put back together; hosts, conversations, DNS, TLS server names, HTTP requests with their files, passwords sent in clear, and following a stream; recording through Wireshark's dumpcap. Checked against tshark (packets, streams, DNS, SNI and ALPN, HTTP requests, exported objects) and on 169 real captures
