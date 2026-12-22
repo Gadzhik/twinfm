@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"twinfm/internal/codec"
+	"twinfm/internal/firewall"
 	"twinfm/internal/harden"
 	"twinfm/internal/mailcheck"
 	"twinfm/internal/maldoc"
@@ -102,6 +103,9 @@ func TestTranslations(t *testing.T) {
 	}
 	for _, s := range progcap.Texts() {
 		want[s] = "progcap"
+	}
+	for _, s := range firewall.Texts {
+		want[s] = "firewall"
 	}
 	for _, s := range decoyTexts {
 		want[s] = "decoys"

@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Firewall rules explained** (2026-12-22, "Firewall rules explained…"): Linux only for this computer's rules (pkexec); on Windows, with the cursor on a JSON file of `nft -j list ruleset`, it must explain it, and elsewhere tell that nftables is the firewall of Linux
 - [ ] **Decoy files** (2026-12-22, "Decoy files…"): Insert in Documents; then rename one decoy to "x.locked" in Explorer: the alarm must come within seconds, with a notification; R must write the decoy again
 - [ ] **Memory of a process** (2026-12-22, Ctrl+M in Processes): on Windows D must write a .dmp of a process of yours (e.g. notepad) that opens in WinDbg or Visual Studio; on a process of another user or a protected one it must say to run as administrator
 - [ ] **What a program can do** (2026-12-22, "What a program can do…"): on C:\Windows\System32\notepad.exe and on a folder of .exe files; a .NET program must say ".NET program"
