@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Suspicious processes** (2026-12-22, command palette): on Windows it should list nothing for svchost.exe and the like from System32; copy notepad.exe to %TEMP%\svhost.exe, run it, and it should be flagged twice (look-alike name, temporary folder)
 - [ ] **System hardening audit** (2026-12-22, command palette): on Windows it should show Defender, the three firewall profiles, UAC, Remote Desktop, Secure Boot, BitLocker of C: and the last update without asking for an administrator; tell which lines say "could not be read"
 - [ ] **Network capture (pcap)** (2026-12-22, command palette): open a .pcapng saved by Wireshark; with Wireshark + Npcap installed, record 10 seconds on the Wi-Fi/Ethernet interface; Enter on an HTTP line saves the file
 - [ ] **Disk health (SMART)** (2026-12-21, command palette): with smartmontools installed (smartctl.exe in PATH, the app run as administrator); a saved `smartctl --json -a` file opens
