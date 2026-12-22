@@ -80,6 +80,7 @@ type Config struct {
 	AIModel      string            `json:"ai_model,omitempty"`     // "" = ai.DefaultModel
 	AISendOK     bool              `json:"ai_send_ok,omitempty"`   // do not ask before sending files to Claude
 	// a local model server (LM Studio, Ollama…) instead of Claude
+	OCRLangs          string   `json:"ocr_langs,omitempty"`           // tesseract's languages, "eng+rus"
 	AIProvider        string   `json:"ai_provider,omitempty"`         // "" = Claude, "local"
 	AILocalURL        string   `json:"ai_local_url,omitempty"`        // "" = LM Studio's
 	AILocalModel      string   `json:"ai_local_model,omitempty"`      // "" = the loaded one
