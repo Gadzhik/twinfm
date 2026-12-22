@@ -80,7 +80,9 @@ func (a *App) openSession(s config.Session) {
 	a.panels[min(max(s.Focus, 0), 1)].focus()
 	note := fmt.Sprintf(tr("Session \"%s\" opened"), s.Name)
 	if missing > 0 {
-		note += "; " + fmt.Sprintf(tr("%d of its folder(s) are no longer there and were left out"), missing)
+		// a dialog: the status line is written over once the panel loads
+		a.info(tr("Sessions"), note+"; "+fmt.Sprintf(tr("%d of its folder(s) are no longer there and were left out"), missing))
+		return
 	}
 	a.setStatusNote(note)
 }
@@ -224,9 +226,11 @@ func (a *App) showSessions() {
 	var content fyne.CanvasObject
 	content, k = withKeys(box, open, closeAll)
 	k.keys = map[fyne.KeyName]func(){
-		fyne.KeyUp: func() { move(-1) }, fyne.KeyDown: func() { move(1) },
-		fyne.KeyS: save, fyne.KeyDelete: remove,
+		fyne.KeyUp: func() { move(-1) }, fyne.KeyDown: func() { move(1) }, fyne.KeyDelete: remove,
 	}
+	// the letter, not the key: answered on the key, the letter would go on
+	// into the name field it opens (ы: S on a Russian layout)
+	k.runes = map[rune]func(){'s': save, 'ы': save}
 	d = dialog.NewCustomWithoutButtons(tr("Sessions"), content, a.win)
 	d.SetButtons([]fyne.CanvasObject{
 		widget.NewButtonWithIcon(tr("Close"), theme.CancelIcon(), closeAll),

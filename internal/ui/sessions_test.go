@@ -49,7 +49,11 @@ func TestSessions(t *testing.T) {
 		if k == nil {
 			t.Fatal("the list has no keys")
 		}
-		k.TypedKey(&fyne.KeyEvent{Name: fyne.KeyS})
+		k.TypedKey(&fyne.KeyEvent{Name: fyne.KeyS}) // nothing yet: the letter follows
+		if _, still := app.win.Canvas().Focused().(*keyCatcher); !still {
+			t.Error("the key S alone opened the name field")
+		}
+		k.TypedRune('s')
 	})
 	var e *dlgEntry
 	waitFor(t, func() bool { e, _ = app.win.Canvas().Focused().(*dlgEntry); return e != nil })
@@ -82,11 +86,8 @@ func TestSessions(t *testing.T) {
 		k.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
 	})
 	waitFor(t, func() bool { return tabPaths(l) == "*beta" && tabPaths(r) == "*gamma" && app.activePanel() == r })
-	uiDoWait(func() {
-		if !strings.Contains(r.status.Text, "1 of its folder(s) are no longer there") {
-			t.Error(r.status.Text)
-		}
-	})
+	waitFor(t, func() bool { return strings.Contains(overlayText(app), "1 of its folder(s) are no longer there") })
+	tapButton(t, app, "OK")
 
 	// the same name replaces it, after asking
 	uiDoWait(func() { app.saveSession("PROJECT x", func() {}) })
