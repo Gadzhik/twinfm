@@ -49,7 +49,36 @@ func Find() string {
 	return ""
 }
 
+// UserData is a folder of the user's own for tesseract's languages
+// (*.traineddata), for one who cannot write into the program's folder
+// (Windows' Program Files needs an administrator). When it holds any, it
+// is used instead of the program's own: eng and osd go there too.
+var UserData = func() string {
+	if d, err := os.UserCacheDir(); err == nil && runtime.GOOS == "windows" {
+		return filepath.Join(d, "twinfm", "tessdata") // %LOCALAPPDATA%
+	}
+	if d, err := os.UserHomeDir(); err == nil {
+		return filepath.Join(d, ".local", "share", "twinfm", "tessdata")
+	}
+	return ""
+}
+
+// userData gives UserData when it holds languages.
+func userData() string {
+	d := UserData()
+	if d == "" {
+		return ""
+	}
+	if m, _ := filepath.Glob(filepath.Join(d, "*.traineddata")); len(m) > 0 {
+		return d
+	}
+	return ""
+}
+
 func command(ctx context.Context, bin string, args ...string) *exec.Cmd {
+	if d := userData(); d != "" {
+		args = append([]string{"--tessdata-dir", d}, args...)
+	}
 	c := exec.CommandContext(ctx, bin, args...)
 	platform.HideWindow(c)
 	return c

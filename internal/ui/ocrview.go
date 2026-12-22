@@ -30,7 +30,8 @@ func ocrInstallHint() string {
 // ocrLangHint says how to add languages to a tesseract that is there.
 func ocrLangHint(missing []string) string {
 	if runtime.GOOS == "windows" {
-		return tr("Run the Tesseract installer again and tick the languages under \"Additional language data\".")
+		return tr("Run the Tesseract installer again and tick the languages under \"Additional language data\".") + " " +
+			fmt.Sprintf(tr("Without an administrator: put the language's file (rus.traineddata, from github.com/tesseract-ocr/tessdata) with eng.traineddata and osd.traineddata into %s; TwinFM uses that folder when it holds languages."), ocr.UserData())
 	}
 	l := missing[0]
 	// Debian writes chi_sim as chi-sim

@@ -160,3 +160,20 @@ func TestPickAndParse(t *testing.T) {
 		t.Error("supported")
 	}
 }
+
+// A folder of the user's own with languages is given to tesseract; an
+// empty one is not.
+func TestUserData(t *testing.T) {
+	old := UserData
+	defer func() { UserData = old }()
+	d := t.TempDir()
+	UserData = func() string { return d }
+	if c := command(context.Background(), "tesseract", "--list-langs"); len(c.Args) != 2 {
+		t.Fatal(c.Args)
+	}
+	os.WriteFile(filepath.Join(d, "rus.traineddata"), []byte("made-up"), 0o644)
+	c := command(context.Background(), "tesseract", "--list-langs")
+	if strings.Join(c.Args[1:], " ") != "--tessdata-dir "+d+" --list-langs" {
+		t.Fatal(c.Args)
+	}
+}

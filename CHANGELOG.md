@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Text in pictures: languages can be added without an administrator, into %LOCALAPPDATA%\twinfm\tessdata (~/.local/share/twinfm/tessdata elsewhere), used when it holds any; the Windows hint says so
+- Tests listen on the loopback only: on Windows the firewall no longer asks about each new test build
 - Windows and macOS: a folder chosen in another case (c:\users\… for C:\Users\…) no longer makes the chronicle record its own journal and the versions' store, nor Versions of files keep its own store again at each look (it grew without end); Versions of files no longer asks again for a folder already kept, and Alt+Shift+Z in a vault's working folder locks it, when the folder is written in another case
 - Icons… on Windows and macOS: "The system's icons", without the Linux note on Papirus; Versions of files: an empty list of deleted files says a deletion is noticed at the next look
 - Windows fixes from a check on a laptop: a folder open in a panel can be deleted at once (git was asked in that folder on each reading and kept it in use; now git starts only under a .git, in the repository's root); the chronicle's live watch no longer tells a folder "changed" when something in it changes, nor records node_modules and the like, nor tells twice of a file in a folder just made; Fyne's own "(Select one)" and "(Parent)" in Russian
