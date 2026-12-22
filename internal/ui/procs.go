@@ -209,6 +209,7 @@ func (a *App) openProcesses() *procView {
 		fr.shortcuts["Ctrl+K"] = func() { v.signalMenu() }
 	}
 	fr.shortcuts["Ctrl+I"] = func() { v.askClaude() }
+	fr.shortcuts["Ctrl+M"] = v.memory
 	a.activePanel().other().openDoc(fr)
 	fr.focus()
 	v.updateStatus()
@@ -393,6 +394,7 @@ func (v *procView) updateStatus() {
 	if runtime.GOOS == "linux" {
 		keys += "   " + tr("Ctrl+O: its /proc folder   Ctrl+Y: its service   Ctrl+K: signal, pause, priority")
 	}
+	keys += "   " + tr("Ctrl+M: its memory")
 	v.status.SetText(v.note.prefix() + s + "   " + keys)
 }
 

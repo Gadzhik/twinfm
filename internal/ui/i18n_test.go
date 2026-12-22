@@ -15,6 +15,7 @@ import (
 	"twinfm/internal/harden"
 	"twinfm/internal/mailcheck"
 	"twinfm/internal/maldoc"
+	"twinfm/internal/memdump"
 	"twinfm/internal/prochunt"
 	"twinfm/internal/progcap"
 	"twinfm/internal/timeline"
@@ -101,6 +102,9 @@ func TestTranslations(t *testing.T) {
 	}
 	for _, s := range progcap.Texts() {
 		want[s] = "progcap"
+	}
+	for _, s := range memdump.Texts {
+		want[s] = "memdump"
 	}
 	for _, s := range append(append([]string(nil), codec.JWTTexts...), codec.HashTexts...) {
 		want[s] = "codec report"
