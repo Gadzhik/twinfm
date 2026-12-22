@@ -114,6 +114,7 @@ func defaultActions() []Action {
 		{"scenario_7", "Run scenario 7", "Files", nil, (*App).runFlow7},
 		{"scenario_8", "Run scenario 8", "Files", nil, (*App).runFlow8},
 		{"scenario_9", "Run scenario 9", "Files", nil, (*App).runFlow9},
+		{"snapshots", "Snapshots of the system: a file or folder as it was (btrfs, shadow copies, Time Machine)…", "Files", []string{"Ctrl+Alt+T"}, (*App).showSystemSnapshots},
 		{"versions", "Versions of a file: earlier states, deleted files, bring back…", "Files", []string{"Ctrl+Alt+V"}, (*App).showVersions},
 		{"chronicle", "Chronicle of changes: what was created, changed, deleted, moved, and when…", "Files", []string{"Ctrl+Alt+H"}, (*App).showChronicle},
 		{"prochunt", "Suspicious processes: deleted programs, reverse shells, hidden processes…", "Commands", nil, (*App).showProcHunt},
