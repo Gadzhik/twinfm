@@ -75,6 +75,7 @@ func (a *App) dragStart(p *Panel, index int) bool {
 		p.setCursor(index)
 		e := t.items[index]
 		items = []ops.Item{{Path: t.fs.Join(t.path, e.Name), Entry: e}}
+		items[0].Entry.Name = flatBase(e.Name) // the flat view: without its folders
 	}
 	what := items[0].Entry.Name
 	if len(items) > 1 {

@@ -59,6 +59,7 @@ Commands work on the selection, or on the file under the cursor when nothing is 
 | F7 | new folder |
 | F8, Delete | to the trash / Recycle Bin; **Shift+Delete** deletes permanently |
 | Ctrl+Z | undo the last file operation |
+| Alt+B | flat view: every file of the subfolders in one list |
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut and paste files between folders (other programs get the paths as text) |
 | Ctrl+Shift+C | copy full paths |
 | Alt+Enter | properties and permissions |
@@ -76,6 +77,8 @@ Commands work on the selection, or on the file under the cursor when nothing is 
 **Drag and drop** works between the panels, onto folders and from other programs. A menu asks copy, move or queue; hold Shift to move, Ctrl to copy.
 
 **Undo** (Ctrl+Z) takes back the last rename, batch rename, move, copy, new folder or move to the trash, one after another back to when TwinFM was started (the last 100). It asks first and says what it will do. Each file is looked at before it is put back, and nothing is written over: a file whose old place is taken again, a copy changed since or one whose original is gone, a new folder with files in it now are left as they are, and the report says which and why. A copy or move that wrote over a file cannot bring that file's earlier content back; the question says so beforehand. Only local files are kept for undo: not servers, archives or clouds. Files deleted permanently (Shift+Delete) cannot be brought back. On Windows a file in the Recycle Bin is found by its note there ($I…); if it is no longer there, restore it from the Recycle Bin yourself.
+
+**Flat view** (Alt+B) lists every file of the folder and of all its subfolders in one list, each by its path below the folder (`photos/2024/a.jpg`), like the branch view of Total Commander. Sort it by size or date to find the largest or newest files anywhere below, select and copy, move, pack or delete them together: copies go into the target folder by their own names, without the folders above them (two files of the same name ask, as any conflict does). F2 renames a file in its own folder. Alt+B again leaves the view, into the folder of the file under the cursor. Folders themselves are not listed and links to folders are not followed; hidden folders are gone into only when hidden files are shown (Ctrl+H). At most 100 000 files are listed: the status line says when there were more, and how many folders could not be read.
 
 **Batch rename** (Ctrl+M) uses masks: `[N]` name, `[E]` extension, `[C]` counter, `[D]` date, plus regular expressions and case changes. You can also describe the new names in words and let Claude propose them; you see the preview before anything is renamed.
 

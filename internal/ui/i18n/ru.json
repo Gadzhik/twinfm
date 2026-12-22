@@ -3271,5 +3271,9 @@
   "the folder has files in it now: kept": "в папке теперь есть файлы: оставлена",
   "Undo the rename of %s to \"%s\"? It gets its old name back.": "Отменить переименование %s в «%s»? Ему вернётся прежнее имя.",
   "Undoing": "Отмена",
-  "Undone: %d change(s) taken back": "Отменено: возвращено изменений — %d"
+  "Undone: %d change(s) taken back": "Отменено: возвращено изменений — %d",
+  "Flat view: the files of %d folders (Alt+B leaves it)": "Плоский вид: файлы из папок — %d (Alt+B — выйти)",
+  "only the first %d files": "показаны только первые %d файлов",
+  "Flat view: all files of the subfolders in one list (again: the folder of the file)": "Плоский вид: все файлы подпапок одним списком (ещё раз — папка файла)",
+  "%d folder(s) could not be read": "не удалось прочитать папок: %d"
 }

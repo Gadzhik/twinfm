@@ -40,6 +40,7 @@ func defaultActions() []Action {
 		{"batch_rename", "Batch rename", "Files", []string{"Ctrl+M"}, (*App).batchRename},
 		{"pictures", "Convert pictures (size, format, rotation)…", "Files", []string{"Alt+Shift+P"}, (*App).convertPictures},
 		{"mkdir", "New folder", "Files", []string{"F7"}, (*App).mkdir},
+		{"flat_view", "Flat view: all files of the subfolders in one list (again: the folder of the file)", "Files", []string{"Alt+B"}, (*App).toggleFlat},
 		{"undo", "Undo the last file operation (rename, move, copy, new folder, trash)", "Files", []string{"Ctrl+Z"}, (*App).undoLast},
 		{"delete", "Delete to trash", "Files", []string{"F8", "Delete"}, func(a *App) { a.deleteSel(false) }},
 		{"delete_perm", "Delete permanently", "Files", []string{"Shift+Delete", "Shift+F8"}, func(a *App) { a.deleteSel(true) }},

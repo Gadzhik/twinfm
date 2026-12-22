@@ -417,14 +417,20 @@ func (a *App) rename() {
 		a.showError(vfs.ErrReadOnly)
 		return
 	}
+	// in the flat view the name has its folders before it: they stay
+	sub, base := "", e.Name
+	if i := strings.LastIndex(e.Name, "/"); i >= 0 {
+		sub, base = e.Name[:i+1], e.Name[i+1:]
+	}
 	entry := newDlgEntry()
-	entry.SetText(e.Name)
+	entry.SetText(base)
 	d := dialog.NewForm(tr("Rename"), tr("Rename"), tr("Cancel"), []*widget.FormItem{widget.NewFormItem(tr("New name"), entry)}, func(ok bool) {
 		defer a.focusActive()
 		name := strings.TrimSpace(entry.Text)
-		if !ok || name == "" || name == e.Name || strings.ContainsAny(name, "/\\") {
+		if !ok || name == "" || name == base || strings.ContainsAny(name, "/\\") {
 			return
 		}
+		name = sub + name
 		to := t.fs.Join(t.path, name)
 		if _, err := t.fs.Stat(to); err == nil && !strings.EqualFold(name, e.Name) {
 			a.showError(fmt.Errorf(tr("%s already exists"), name))
@@ -444,9 +450,9 @@ func (a *App) rename() {
 	d.Resize(fyne.NewSize(480, 150))
 	armForm(a.win, d, entry, entry)
 	// select the name without its extension, ready to be overtyped
-	end := len([]rune(e.Name))
-	if i := strings.LastIndex(e.Name, "."); i > 0 && !e.IsDir {
-		end = len([]rune(e.Name[:i]))
+	end := len([]rune(base))
+	if i := strings.LastIndex(base, "."); i > 0 && !e.IsDir {
+		end = len([]rune(base[:i]))
 	}
 	entry.selectRange(0, end)
 }

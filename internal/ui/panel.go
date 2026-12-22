@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"image/color"
 	"strings"
@@ -55,6 +56,11 @@ type Tab struct {
 	gitSt    *gitstat.Status
 	gitGen   int
 	err      error
+	// flat: every file below the folder in one list (Alt+B); flatRes
+	// tells how the last walk went
+	flat       bool
+	flatRes    flatResult
+	loadCancel context.CancelFunc
 }
 
 func (t *Tab) current() (vfs.Entry, bool) {
@@ -283,15 +289,30 @@ func (p *Panel) load(t *Tab, focusName string) {
 	gen := t.loadGen
 	t.loading = true
 	f, dir := t.fs, t.path
+	if t.loadCancel != nil {
+		t.loadCancel() // a flat walk still going
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.loadCancel = cancel
+	flat, hidden := t.flat, p.app.cfg.ShowHidden
 	p.updateStatus()
 	go func() {
-		entries, err := f.List(dir)
+		var entries []vfs.Entry
+		var fr flatResult
+		var err error
+		if flat {
+			fr, err = flatList(ctx, f, dir, hidden)
+			entries = fr.entries
+		} else {
+			entries, err = f.List(dir)
+		}
 		uiDo(func() {
 			if gen != t.loadGen {
 				return
 			}
 			t.loading = false
 			t.err = err
+			t.flatRes = fr
 			if err != nil {
 				p.app.showError(fmt.Errorf(tr("%s: %w"), locDisplay(f, dir), err))
 				if t.all == nil {
@@ -323,10 +344,14 @@ func (p *Panel) rebuild(t *Tab, focusName string) {
 	items := make([]vfs.Entry, 0, len(t.all)+1)
 	filter := strings.ToLower(t.filter)
 	for _, e := range t.all {
-		if !p.app.cfg.ShowHidden && e.Hidden() {
+		name := e.Name
+		if t.flat {
+			name = flatBase(name)
+		}
+		if !p.app.cfg.ShowHidden && (vfs.Entry{Name: name, Attrs: e.Attrs}).Hidden() {
 			continue
 		}
-		if filter != "" && !ops.MatchGlob(filter, e.Name) {
+		if filter != "" && !ops.MatchGlob(filter, name) {
 			continue
 		}
 		items = append(items, e)
@@ -413,6 +438,9 @@ func (p *Panel) updateStatus() {
 	if t.filter != "" {
 		s = fmt.Sprintf(tr("Filter: %q  —  %s"), t.filter, s)
 	}
+	if t.flat {
+		s = flatStatus(t.flatRes) + "  —  " + s
+	}
 	p.status.SetText(gitStatusText(t.gitSt) + s)
 	p.free.SetText("")
 	if lp, ok := t.fs.(vfs.LocalPather); ok {
@@ -463,6 +491,7 @@ func (p *Panel) setLocation(t *Tab, f vfs.FS, dir string, stack []archFrame, foc
 		t.cmp = nil
 	}
 	t.fs, t.path, t.stack = f, dir, stack
+	t.flat = false
 	t.filter = ""
 	t.sel = map[string]bool{}
 	t.sizes = map[string]int64{}
@@ -658,6 +687,12 @@ func (p *Panel) selectedItems() []ops.Item {
 	if len(out) == 0 {
 		if e, ok := t.current(); ok && e.Name != ".." {
 			out = append(out, ops.Item{Path: t.fs.Join(t.path, e.Name), Entry: e})
+		}
+	}
+	if t.flat {
+		// copied or packed by their own names, without the folders above
+		for i := range out {
+			out[i].Entry.Name = flatBase(out[i].Entry.Name)
 		}
 	}
 	return out

@@ -678,7 +678,9 @@ func (a *App) toggleHidden() {
 	a.cfg.ShowHidden = !a.cfg.ShowHidden
 	for _, p := range a.panels {
 		for _, t := range p.tabs {
-			if t.all != nil {
+			if t.flat {
+				p.load(t, "") // hidden folders are gone into, or not
+			} else if t.all != nil {
 				p.rebuild(t, "")
 			}
 		}
