@@ -1953,6 +1953,7 @@
   "owner %d:%d → %d:%d": "владелец %d:%d → %d:%d",
   "Take a new snapshot: S, or the button above.": "Сделайте новый снимок: S или кнопка вверху.",
   "Integrity — ": "Целостность — ",
+  "Good folders to watch: %USERPROFILE%\\.ssh, the Startup folder (shell:startup), C:\\Windows\\System32\\drivers\\etc, a website's files. Not a whole user folder: it changes all the time.": "Что стоит отслеживать: %USERPROFILE%\\.ssh, папку автозагрузки (shell:startup), C:\\Windows\\System32\\drivers\\etc, файлы сайта. Не всю папку пользователя: она всё время меняется.",
   "Good folders to watch: ~/.ssh, ~/.config/autostart, ~/.local/bin, /etc, a website's files. Not a whole home folder: it changes all the time.": "Что стоит отслеживать: ~/.ssh, ~/.config/autostart, ~/.local/bin, /etc, файлы сайта. Не всю домашнюю папку: она меняется постоянно.",
   "Folders with a snapshot:": "Папки со снимком:",
   "Integrity check: what changed in this folder…": "Контроль целостности: что изменилось в этой папке…",

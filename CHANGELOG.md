@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Address of a photo's position: the second between questions to OpenStreetMap's Nominatim counts from the end of the last answer, so a slow answer never brings two questions closer than a second
+- Integrity on Windows names Windows' folders worth a snapshot (.ssh, the Startup folder, drivers\etc) instead of Linux ones
 - Chronicle of changes: what the live watch records shows at once in the open window (it showed only after Look now or the next look, up to 5 minutes later); a file made and written a moment after shows the size it ended with, not 0 B
 - Text in pictures: languages can be added without an administrator, into %LOCALAPPDATA%\twinfm\tessdata (~/.local/share/twinfm/tessdata elsewhere), used when it holds any; the Windows hint says so
 - Tests listen on the loopback only: on Windows the firewall no longer asks about each new test build

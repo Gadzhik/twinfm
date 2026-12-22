@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -124,7 +125,7 @@ func (v *integrityView) showNone() {
 		msg += "\n\n" + tr("Folders with a snapshot:") + "\n" + strings.Join(watched, "\n")
 	}
 	v.show(centered(msg))
-	v.summary.SetText(tr("Good folders to watch: ~/.ssh, ~/.config/autostart, ~/.local/bin, /etc, a website's files. Not a whole home folder: it changes all the time."))
+	v.summary.SetText(integrityHint())
 }
 
 func (v *integrityView) setBase(b *integrity.Baseline) {
@@ -437,4 +438,12 @@ func (a *App) checkDailyIntegrity(now time.Time) {
 			})
 		}
 	}
+}
+
+// integrityHint names folders worth a snapshot, those of this system.
+func integrityHint() string {
+	if runtime.GOOS == "windows" {
+		return tr("Good folders to watch: %USERPROFILE%\\.ssh, the Startup folder (shell:startup), C:\\Windows\\System32\\drivers\\etc, a website's files. Not a whole user folder: it changes all the time.")
+	}
+	return tr("Good folders to watch: ~/.ssh, ~/.config/autostart, ~/.local/bin, /etc, a website's files. Not a whole home folder: it changes all the time.")
 }

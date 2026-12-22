@@ -124,6 +124,13 @@ func cachedGet(ctx context.Context, u, cache string) ([]byte, error) {
 	}
 	nominatimLast = time.Now()
 	nominatimMu.Unlock()
+	// the gap counts from the end of this answer too: a slow answer does
+	// not bring the next question closer than the gap to the server
+	defer func() {
+		nominatimMu.Lock()
+		nominatimLast = time.Now()
+		nominatimMu.Unlock()
+	}()
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if err != nil {
 		return nil, err
