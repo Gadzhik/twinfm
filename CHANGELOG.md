@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Delete securely: a phrase typed by mistake that ends with a space ("ok " and Enter) no longer ticks the box and deletes; a space within 1.5 s of a letter unticks it, only a space on its own ticks
 - Address of a photo's position: the second between questions to OpenStreetMap's Nominatim counts from the end of the last answer, so a slow answer never brings two questions closer than a second
 - Integrity on Windows names Windows' folders worth a snapshot (.ssh, the Startup folder, drivers\etc) instead of Linux ones
 - Chronicle of changes: what the live watch records shows at once in the open window (it showed only after Look now or the next look, up to 5 minutes later); a file made and written a moment after shows the size it ended with, not 0 B

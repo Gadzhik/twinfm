@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -147,12 +148,22 @@ func (a *App) wipeAsk(p *Panel, items []ops.Item, paths []string, n int, size in
 	// Letters typed here were meant for another place (a palette that
 	// closed, a field): they untick the box, so a phrase with a space in
 	// it followed by Enter cannot delete anything.
+	// A space just after a letter is one of such a phrase too ("ok " and
+	// Enter): it unticks; only a space on its own ticks.
+	var lastLetter time.Time
 	k.other = func(r rune) {
 		if r != ' ' {
+			lastLetter = time.Now()
 			sure.SetChecked(false)
 		}
 	}
-	k.keys = map[fyne.KeyName]func(){fyne.KeySpace: func() { sure.SetChecked(!sure.Checked) }}
+	k.keys = map[fyne.KeyName]func(){fyne.KeySpace: func() {
+		if time.Since(lastLetter) < wipeTyping {
+			sure.SetChecked(false)
+			return
+		}
+		sure.SetChecked(!sure.Checked)
+	}}
 	cancel.OnTapped = func() {
 		d.Hide()
 		a.focusActive()
@@ -206,3 +217,7 @@ func (a *App) wipeRun(p *Panel, paths []string, size int64) {
 		a.info(tr("Secure delete"), msg)
 	})
 }
+
+// wipeTyping: a space this soon after a letter in the secure delete
+// dialog is taken as typing, not as ticking the box.
+var wipeTyping = 1500 * time.Millisecond

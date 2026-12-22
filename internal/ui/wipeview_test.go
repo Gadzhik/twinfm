@@ -71,6 +71,22 @@ func TestWipeView(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "secret.txt")); err != nil || sure.Checked {
 		t.Fatal("typing answered the dialog:", err, sure.Checked)
 	}
+	// a phrase ending with a space ("ok " and Enter) does not either
+	uiDoWait(func() {
+		foc.TypedRune('o')
+		foc.TypedRune('k')
+		foc.TypedKey(&fyne.KeyEvent{Name: fyne.KeySpace})
+		foc.TypedRune(' ')
+		foc.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+	})
+	time.Sleep(300 * time.Millisecond)
+	if _, err := os.Stat(filepath.Join(dir, "secret.txt")); err != nil || sure.Checked {
+		t.Fatal("a phrase ending with a space answered the dialog:", err, sure.Checked)
+	}
+	old := wipeTyping
+	wipeTyping = 100 * time.Millisecond
+	defer func() { wipeTyping = old }()
+	time.Sleep(200 * time.Millisecond)                                     // a pause after the typing
 	uiDoWait(func() { foc.TypedKey(&fyne.KeyEvent{Name: fyne.KeySpace}) }) // Space ticks the box on purpose
 	uiDoWait(func() { disabled = run.Disabled() })
 	if disabled {
