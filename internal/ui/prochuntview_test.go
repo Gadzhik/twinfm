@@ -36,4 +36,10 @@ func TestProcHuntView(t *testing.T) {
 	if killed != 4242 {
 		t.Errorf("killed %d", killed)
 	}
+	// the ended process leaves the list
+	var n int
+	uiDoWait(func() { n = app.panels[1].doc.owner.(*docList).Length() })
+	if n != 0 {
+		t.Errorf("%d lines left", n)
+	}
 }

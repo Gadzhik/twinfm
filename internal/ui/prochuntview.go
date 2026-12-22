@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -148,11 +149,29 @@ func (a *App) prochuntDoc(p *Panel, r *prochunt.Result) {
 			if !yes {
 				return
 			}
-			if err := prochuntKill(context.Background(), x.PID, false); err != nil {
+			switch err := prochuntKill(context.Background(), x.PID, false); {
+			case errors.Is(err, procs.ErrGone):
+				a.setStatusNote(fmt.Sprintf(tr("%s (%d) has already ended."), x.Name, x.PID))
+			case err != nil:
 				a.showError(err)
 				return
+			default:
+				a.setStatusNote(fmt.Sprintf(tr("Process %d was asked to end"), x.PID))
 			}
-			a.setStatusNote(fmt.Sprintf(tr("Process %d was asked to end"), x.PID))
+			// its lines go: a process that has ended is no longer a sign to look at
+			kept := make([]prochunt.Finding, 0, len(items))
+			for _, y := range items {
+				if y.PID != x.PID {
+					kept = append(kept, y)
+				}
+			}
+			items = kept
+			sel = min(sel, len(items)-1)
+			list.UnselectAll()
+			list.Refresh()
+			if sel >= 0 {
+				list.Select(sel)
+			}
 		})
 	}
 	p.other().openDoc(f)
