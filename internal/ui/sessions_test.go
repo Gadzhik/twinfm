@@ -78,7 +78,11 @@ func TestSessions(t *testing.T) {
 		l.navigate(app.local, vfs.FromOS(filepath.Join(root, "delta")), nil, "")
 		l.focus()
 	})
-	os.Remove(filepath.Join(root, "alpha"))
+	// Windows (its virus scanner, the indexer) may hold a new folder for a moment
+	waitFor(t, func() bool {
+		err := os.Remove(filepath.Join(root, "alpha"))
+		return err == nil || os.IsNotExist(err)
+	})
 	uiDoWait(func() { app.runAction("sessions") })
 	waitFor(t, func() bool { return strings.Contains(overlayText(app), "project X") })
 	uiDoWait(func() {
