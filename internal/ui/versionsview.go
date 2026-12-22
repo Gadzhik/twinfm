@@ -375,6 +375,9 @@ func (v *verView) reload() {
 	if len(v.vs) == 0 && v.file != "" {
 		s = tr("No versions of this file yet: it is kept at the next look, and each change after.") + " " + s
 	}
+	if len(v.vs) == 0 && v.file == "" {
+		s = tr("No deleted files found here yet: a deletion is noticed at the next look (Keep now looks at once).") + " " + s
+	}
 	v.say(s)
 }
 

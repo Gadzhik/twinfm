@@ -33,6 +33,13 @@ func TestVersions(t *testing.T) {
 	waitFor(t, func() bool { return a.verView != nil && a.vers != nil })
 	v := a.verView
 	waitFor(t, func() bool { uiDoWait(v.reload); return len(v.vs) == 1 })
+	// nothing deleted yet: the list says when a deletion is noticed
+	was := v.file
+	uiDoWait(func() { v.file = ""; v.reload() })
+	if len(v.vs) != 0 || !strings.Contains(v.status.Text, "noticed at the next look") {
+		t.Fatal(len(v.vs), v.status.Text)
+	}
+	uiDoWait(func() { v.file = was; v.reload() })
 	if a.cfg.Versions.Roots[0] != dir || !a.cfg.Versions.On {
 		t.Fatal(a.cfg.Versions)
 	}

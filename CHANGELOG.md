@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Icons… on Windows and macOS: "The system's icons", without the Linux note on Papirus; Versions of files: an empty list of deleted files says a deletion is noticed at the next look
 - Windows fixes from a check on a laptop: a folder open in a panel can be deleted at once (git was asked in that folder on each reading and kept it in use; now git starts only under a .git, in the repository's root); the chronicle's live watch no longer tells a folder "changed" when something in it changes, nor records node_modules and the like, nor tells twice of a file in a folder just made; Fyne's own "(Select one)" and "(Parent)" in Russian
 - Windows, checked against the system: open ports name the program of every listener (svchost of a service, System) through a process snapshot, as tasklist does, where opening another user's process needs an administrator (78 of 136 had no name); "What starts by itself" shows the entries Task Manager turned off as off (StartupApproved) and no longer calls a program missing when its path has spaces and no quotes (C:\Program Files\Docker\Docker\Docker Desktop.exe); suspicious processes tell both signs of a look-alike name in a temporary folder, and say what a user's Temp folder is instead of "anyone may write there"
 - What is inside a file: a .docx, .xlsx or .jar is one ZIP archive, not one for each file in it (each file header was told as another archive)

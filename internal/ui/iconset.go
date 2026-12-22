@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -169,8 +170,12 @@ func (a *App) applyIcons(reload bool) {
 // shows each at once.
 func (a *App) showIcons() {
 	type choice struct{ set, theme, name string }
+	system := tr("The system's icon theme")
+	if runtime.GOOS != "linux" {
+		system = tr("The system's icons") // Windows and macOS have no icon themes
+	}
 	choices := []choice{
-		{"", "", tr("The system's icon theme")},
+		{"", "", system},
 		{"colour", "", tr("TwinFM's own, in colour")},
 		{"mono", "", tr("Plain, in the theme's colour")},
 	}
@@ -204,7 +209,11 @@ func (a *App) showIcons() {
 			a.win.Canvas().Focus(k)
 		}
 	}
-	note := widget.NewLabel(tr("Up / Down: the panels show the icons at once. Enter keeps them, Escape brings back what there was. More icon themes (Papirus, for one) come from the system's packages."))
+	text := tr("Up / Down: the panels show the icons at once. Enter keeps them, Escape brings back what there was.")
+	if runtime.GOOS == "linux" {
+		text += " " + tr("More icon themes (Papirus, for one) come from the system's packages.")
+	}
+	note := widget.NewLabel(text)
 	note.Wrapping = fyne.TextWrapWord
 	var d *dialog.CustomDialog
 	finish := func(keep bool) {
