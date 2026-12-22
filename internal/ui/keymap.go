@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"sbom", "Bill of materials (SBOM) of a project: CycloneDX and SPDX…", "Commands", nil, (*App).showSBOM},
 		{"timeline", "Timeline of a folder: when files were modified, read, changed, created…", "Files", nil, (*App).showTimeline},
 		{"prochunt", "Suspicious processes: deleted programs, reverse shells, hidden processes…", "Commands", nil, (*App).showProcHunt},
 		{"harden", "System hardening audit: kernel, boot, disks, firewall, SSH, updates…", "Commands", nil, (*App).showHarden},

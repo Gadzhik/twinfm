@@ -22,6 +22,7 @@ type Package struct {
 	Name      string
 	Version   string
 	From      string // the file
+	Raw       string // the version as the file writes it, when OSV's differs (Go: v1.2.3+incompatible)
 }
 
 // Lockfiles are the files read, by name.
@@ -143,6 +144,7 @@ func goMod(s string) []Package {
 		if r, ok := replace[out[i].Name]; ok {
 			out[i].Name, out[i].Version = r.name, r.version
 		}
+		out[i].Raw = out[i].Version
 		out[i].Version = strings.TrimPrefix(strings.TrimSuffix(out[i].Version, "+incompatible"), "v")
 	}
 	return out

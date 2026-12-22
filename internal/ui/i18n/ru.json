@@ -2539,5 +2539,13 @@
   "Save CSV": "Сохранить CSV",
   "modified before it was created: the time was set back, or the file was copied keeping its time": "изменён раньше, чем создан: время перевели назад, или файл скопировали с сохранением времени",
   "only stamps that look set by hand": "только метки, похожие на выставленные вручную",
-  "to: 2026-12-21 15:00": "по: 2026-12-21 15:00"
+  "to: 2026-12-21 15:00": "по: 2026-12-21 15:00",
+  "None of them is in CISA's list of vulnerabilities attackers use (catalog %s).": "Ни одной из них нет в списке CISA уязвимостей, которые используют атакующие (каталог %s).",
+  "Send the names and versions of %d packages (from %d files) to OSV.dev to look for known vulnerabilities? Nothing else is sent. CISA's list of exploited vulnerabilities is also downloaded from cisa.gov (nothing is sent there).": "Отправить имена и версии %d пакетов (из %d файлов) в OSV.dev для поиска известных уязвимостей? Больше ничего не отправляется. Ещё с cisa.gov скачивается список CISA эксплуатируемых уязвимостей (туда ничего не отправляется).",
+  "EXPLOITED: in CISA's list since %s": "ЭКСПЛУАТИРУЕТСЯ: в списке CISA с %s",
+  "Bill of materials of %d packages from %d files written: %s (CycloneDX 1.6) and %s (SPDX 2.3)": "Записан состав ПО — %d пакетов из %d файлов: %s (CycloneDX 1.6) и %s (SPDX 2.3)",
+  "CISA's list of exploited vulnerabilities could not be read: %v": "Не удалось прочитать список CISA эксплуатируемых уязвимостей: %v",
+  "used by ransomware": "используется вымогателями",
+  "Bill of materials (SBOM) of a project: CycloneDX and SPDX…": "Состав ПО проекта (SBOM): CycloneDX и SPDX…",
+  "%d of them are in CISA's list of vulnerabilities attackers use (catalog %s): fix these first.": "Из них %d — в списке CISA уязвимостей, которые используют атакующие (каталог %s): исправьте их первыми."
 }

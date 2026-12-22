@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **SBOM and CISA KEV** (2026-12-22, command palette): "Bill of materials" on a project writes two .json files into the other panel; the vulnerable-dependencies report downloads the KEV list (proxy, firewall)
 - [ ] **Folder timeline** (2026-12-22, command palette): on a folder in Documents, the "created (b)" times should match the file properties; "Save CSV" writes into the other panel
 - [ ] **Suspicious processes** (2026-12-22, command palette): on Windows it should list nothing for svchost.exe and the like from System32; copy notepad.exe to %TEMP%\svhost.exe, run it, and it should be flagged twice (look-alike name, temporary folder)
 - [ ] **System hardening audit** (2026-12-22, command palette): on Windows it should show Defender, the three firewall profiles, UAC, Remote Desktop, Secure Boot, BitLocker of C: and the last update without asking for an administrator; tell which lines say "could not be read"

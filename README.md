@@ -51,7 +51,8 @@ The **[user guide](docs/guide.md)** ([по-русски](docs/guide.ru.md)) expl
 - **Encode / decode**: Base64/32/58/85, hex, binary, URL, HTML, ROT13, Caesar, XOR, Morse, with a layer-peeling guess
 - **Open ports**: listeners, their programs and whether a network can reach them, risky services flagged
 - **Sign-ins**: logins, failed attempts, sudo/pkexec/su from the journal and wtmp (Linux)
-- **Vulnerable dependencies**: go.mod, Cargo.lock, package-lock.json, requirements.txt checked against OSV.dev, after asking
+- **Vulnerable dependencies**: go.mod, Cargo.lock, package-lock.json, requirements.txt checked against OSV.dev, after asking; the ones in CISA's Known Exploited list first
+- **Bill of materials (SBOM)**: the same dependencies as CycloneDX 1.6 and SPDX 2.3 with purls
 - **VirusTotal by hash**: only the SHA-256 is sent, after asking; detections shown with an API key from the keyring
 - **Quarantine** (Ctrl+Shift+Z): suspicious files kept in "infected" zips, restored or deleted for good
 - **Indicators** (Ctrl+Shift+V): IPs, domains, links, hashes, CVEs and wallets from a report, a log or a binary, defanged ones too
