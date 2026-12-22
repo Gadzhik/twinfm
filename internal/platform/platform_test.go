@@ -59,3 +59,25 @@ func TestNoRecycleBin(t *testing.T) {
 		}
 	}
 }
+
+func TestWithin(t *testing.T) {
+	sep := string(filepath.Separator)
+	dir := filepath.Join(sep+"Users", "Me")
+	for _, c := range []struct {
+		p    string
+		want bool
+	}{
+		{dir, true},
+		{filepath.Join(dir, "docs", "a.txt"), true},
+		{dir + "2", false},
+		{filepath.Join(sep+"Users", "Other"), false},
+		{filepath.Join(sep+"users", "me", "x"), runtime.GOOS == "windows" || runtime.GOOS == "darwin"},
+	} {
+		if got := Within(c.p, dir); got != c.want {
+			t.Errorf("Within(%q, %q) = %v", c.p, dir, got)
+		}
+	}
+	if !Within(filepath.Join(dir, "x"), dir+sep) {
+		t.Error("a folder given with its separator")
+	}
+}

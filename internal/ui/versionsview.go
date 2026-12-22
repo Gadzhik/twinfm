@@ -19,6 +19,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/platform"
 	"twinfm/internal/versions"
 	"twinfm/internal/vfs"
 )
@@ -160,7 +161,7 @@ func (a *App) startVersionsAtLaunch() {
 
 func (a *App) verRootOf(p string) string {
 	for _, r := range a.cfg.Versions.Roots {
-		if p == r || strings.HasPrefix(p, r+string(filepath.Separator)) {
+		if platform.Within(p, r) {
 			return r
 		}
 	}
@@ -230,7 +231,7 @@ func (a *App) verOffer(dir string, then func()) {
 		}
 		var roots []string
 		for _, r := range a.cfg.Versions.Roots {
-			if !strings.HasPrefix(r, dir+string(filepath.Separator)) { // one inside the new is in it
+			if !platform.Within(r, dir) { // one inside the new (or the same) is in it
 				roots = append(roots, r)
 			}
 		}

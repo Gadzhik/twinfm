@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/agecrypt"
+	"twinfm/internal/platform"
 	"twinfm/internal/vault"
 	"twinfm/internal/vfs"
 )
@@ -40,7 +41,7 @@ func (a *App) vaultCommand() {
 	}
 	// in an unlocked vault's working folder: lock it
 	for _, ov := range a.vaults {
-		if dir == ov.work || strings.HasPrefix(dir, ov.work+string(filepath.Separator)) {
+		if platform.Within(dir, ov.work) {
 			a.lockVault(ov)
 			return
 		}
@@ -155,7 +156,7 @@ func (a *App) lockVault(ov *openVault) {
 	// panels in the working folder go to the vault first: a folder shown
 	// (and watched) cannot be removed on Windows
 	inWork := func(dir string) bool {
-		return dir == ov.work || strings.HasPrefix(dir, ov.work+string(filepath.Separator))
+		return platform.Within(dir, ov.work)
 	}
 	for _, p := range a.panels {
 		if dir, ok := p.currentDirLocal(); ok && inWork(dir) {

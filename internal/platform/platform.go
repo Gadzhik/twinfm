@@ -13,6 +13,15 @@ import (
 	"time"
 )
 
+// Within tells whether path p is dir or under it. Names on Windows and
+// macOS are the same in any case: c:\users\me\x is within C:\Users\me.
+func Within(p, dir string) bool {
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		p, dir = strings.ToLower(p), strings.ToLower(dir)
+	}
+	return p == dir || strings.HasPrefix(p, strings.TrimSuffix(dir, string(filepath.Separator))+string(filepath.Separator))
+}
+
 // OpenDefault opens a file with the system's default application.
 func OpenDefault(path string) error {
 	var cmd *exec.Cmd
