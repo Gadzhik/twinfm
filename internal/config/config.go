@@ -173,7 +173,16 @@ type Config struct {
 	TermShell         string   `json:"term_shell,omitempty"`
 	TermSplit         float64  `json:"term_split"`
 	ClassicIcons      bool     `json:"classic_icons"` // built-in icons instead of the system theme
-	CheckUpdates      bool     `json:"check_updates"` // ask GitHub for a new release at start (once a day)
+	// IconSet: "" the system's icon theme, "colour" or "mono" TwinFM's own;
+	// IconTheme names an installed icon theme to use instead of the
+	// system's (Linux)
+	IconSet   string `json:"icon_set,omitempty"`
+	IconTheme string `json:"icon_theme,omitempty"`
+	// Highlight is how the active panel is marked ("" violet bar);
+	// HighlightColor overrides its colour: "#rrggbb", "accent" the theme's
+	Highlight      string `json:"highlight,omitempty"`
+	HighlightColor string `json:"highlight_color,omitempty"`
+	CheckUpdates   bool   `json:"check_updates"` // ask GitHub for a new release at start (once a day)
 	// AddressService is the Nominatim server asked for a photo's address
 	// in OSINT: "" OpenStreetMap's own, "off" none (its policy wants the
 	// server switchable without an update)

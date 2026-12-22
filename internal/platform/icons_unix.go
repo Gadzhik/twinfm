@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -44,7 +45,73 @@ func WarmIcons(done func()) {
 	}()
 }
 
+// themeOverride is the icon theme chosen in TwinFM's settings ("" the
+// system's).
+var themeOverride string
+
+// SetIconTheme uses the installed icon theme name instead of the
+// system's ("" back to the system's); ReloadIcons then reads it.
+func SetIconTheme(name string) {
+	iconsMu.Lock()
+	themeOverride = name
+	iconsMu.Unlock()
+}
+
+// ReloadIcons builds the icon index again (another theme) and calls done.
+func ReloadIcons(done func()) {
+	go func() {
+		db := buildIconDB()
+		iconsMu.Lock()
+		icons = db
+		iconsMu.Unlock()
+		if done != nil {
+			done()
+		}
+	}()
+}
+
+// IconThemes lists the installed icon themes that have icons for files
+// (not cursor themes), by name, sorted.
+func IconThemes() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, b := range iconBaseDirs() {
+		es, _ := os.ReadDir(b)
+		for _, e := range es {
+			n := e.Name()
+			if seen[n] || n == "hicolor" || n == "default" || !e.IsDir() {
+				continue
+			}
+			d := filepath.Join(b, n)
+			if _, err := os.Stat(filepath.Join(d, "index.theme")); err != nil {
+				continue
+			}
+			files := false
+			for _, sub := range []string{"places", "mimetypes"} {
+				if m, _ := filepath.Glob(filepath.Join(d, "*", sub)); len(m) > 0 {
+					files = true
+				}
+				if m, _ := filepath.Glob(filepath.Join(d, sub, "*")); len(m) > 0 {
+					files = true
+				}
+			}
+			if files {
+				seen[n] = true
+				out = append(out, n)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 func iconThemeName() string {
+	iconsMu.RLock()
+	o := themeOverride
+	iconsMu.RUnlock()
+	if o != "" {
+		return o
+	}
 	if out, err := exec.Command("gsettings", "get", "org.gnome.desktop.interface", "icon-theme").Output(); err == nil {
 		if n := strings.Trim(strings.TrimSpace(string(out)), "'\""); n != "" {
 			return n

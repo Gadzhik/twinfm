@@ -479,7 +479,9 @@ All tools open in a panel, filter as you type, and close with Esc. **Ctrl+I** as
 - Settings are kept in `~/.config/twinfm/config.json` on Linux and in `%AppData%\twinfm` on Windows.
 - **Commands → Configure hotkeys…** changes any shortcut.
 - **Commands → Edit user commands…** adds your own commands with hotkeys. In the command, `%p` is the folder, `%n` the name, `%f` the full path, `%s` the selection, `%o` the other panel's folder, `%O` the path under the other panel's cursor. Example: `git -C %p log --oneline -20`.
-- **View** switches the theme (dark or light), the icons (system or built-in) and the language.
+- **View** switches the theme (dark or light) and the language, and has:
+  - **Active panel highlight…**: how the panel with the cursor is marked — a violet bar with a tinted header (the default), a neon or gradient frame, a stripe on the left, the other panel dimmed, a coloured status line, a thin line (as before) and more, in the style's own colour or one you choose. Up / Down change the style, Left / Right the colour, and the panels show it at once; Enter keeps it, Escape brings back what there was.
+  - **Icons…**: the system's icon theme, any other installed icon theme (Linux: Adwaita, Breeze, Papirus… whatever the system has), TwinFM's own coloured icons (folders, documents, sheets, slides, PDF, pictures, video, music, code, archives, programs, disk images, keys) or plain ones in the theme's colour. Shown at once, as the highlight.
 
 ## 14. Plugins
 

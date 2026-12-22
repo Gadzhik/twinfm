@@ -121,6 +121,7 @@ type Panel struct {
 	statusRow *fyne.Container // status + free: laid out again when the texts change
 	root      fyne.CanvasObject
 	activeBar *canvas.Rectangle
+	marks     *panelMarks // the other marks of the active panel (highlight.go)
 	switching bool
 	normal    *fyne.Container // header + list + status
 	qv        *quickView      // preview shown instead of the list (Ctrl+Q)
@@ -190,15 +191,16 @@ func newPanel(a *App, side int) *Panel {
 	top := container.NewBorder(nil, nil, container.NewHBox(locBtn, homeBtn), upBtn, p.addr)
 	p.activeBar = canvas.NewRectangle(theme.Color(theme.ColorNamePrimary))
 	p.activeBar.SetMinSize(fyne.NewSize(0, 3))
-	header := container.NewVBox(p.activeBar, top, p.docTabs)
+	p.marks = newPanelMarks()
+	header := container.NewStack(p.marks.headerTint, container.NewVBox(p.activeBar, top, p.docTabs))
 	bottom := container.NewBorder(nil, nil, nil, p.free, p.status)
 	p.statusRow = bottom
-	p.normal = container.NewBorder(header, bottom, nil, nil, p.list)
+	p.normal = container.NewBorder(header, container.NewStack(p.marks.statusTint, bottom), p.marks.stripe, nil, p.list)
 	p.qv = newQuickView(a)
 	p.qv.box.Hide()
 	p.docBox = container.NewStack()
 	p.docBox.Hide()
-	p.root = container.NewStack(p.normal, p.qv.box, p.docBox)
+	p.root = container.NewStack(p.normal, p.qv.box, p.docBox, p.marks.layer)
 	return p
 }
 

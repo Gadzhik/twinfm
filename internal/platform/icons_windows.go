@@ -81,6 +81,15 @@ var (
 	winIconMu    sync.Mutex
 )
 
+// SetIconTheme: Windows has one set of shell icons.
+func SetIconTheme(string) {}
+
+// ReloadIcons has nothing to read again on Windows.
+func ReloadIcons(done func()) { WarmIcons(done) }
+
+// IconThemes: none to choose on Windows.
+func IconThemes() []string { return nil }
+
 // WarmIcons has nothing to index on Windows; icons are fetched on demand.
 func WarmIcons(done func()) {
 	if done != nil {

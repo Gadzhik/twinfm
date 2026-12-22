@@ -384,8 +384,8 @@ func (a *App) showLook() {
 
 // afterThemeChange redraws what keeps the theme's colors itself.
 func (a *App) afterThemeChange() {
+	a.applyHighlight()
 	for _, p := range a.panels {
-		p.activeBar.FillColor = theme.Color(theme.ColorNamePrimary)
 		p.list.refreshAll()
 	}
 }

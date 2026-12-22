@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"fyne.io/fyne/v2/dialog"
-	"image/color"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -210,7 +209,8 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 	}
 	a.loadPlugins()
 	a.applyTheme()
-	useSystemIcons = !a.cfg.ClassicIcons
+	platform.SetIconTheme(a.cfg.IconTheme)
+	a.applyIcons(false)
 	platform.WarmIcons(func() {
 		uiDo(func() {
 			for _, p := range a.panels {
@@ -471,14 +471,6 @@ func (a *App) toggleTheme() {
 	a.afterThemeChange()
 }
 
-func (a *App) toggleIcons() {
-	a.cfg.ClassicIcons = !a.cfg.ClassicIcons
-	useSystemIcons = !a.cfg.ClassicIcons
-	for _, p := range a.panels {
-		p.list.refreshItems()
-	}
-}
-
 func (a *App) activePanel() *Panel { return a.panels[a.active] }
 
 // activeDoc is the viewer/editor frame shown in the active panel, if any.
@@ -498,17 +490,7 @@ func (a *App) setActive(p *Panel) {
 	}
 	prev := a.active
 	a.active = p.side
-	for _, q := range a.panels {
-		if q == nil {
-			continue
-		}
-		if q.side == a.active {
-			q.activeBar.FillColor = theme.Color(theme.ColorNamePrimary)
-		} else {
-			q.activeBar.FillColor = color.Transparent
-		}
-		q.activeBar.Refresh()
-	}
+	a.applyHighlight()
 	if prev != a.active && a.panels[prev] != nil {
 		a.panels[prev].list.refreshItems()
 		p.list.refreshItems()

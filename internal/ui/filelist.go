@@ -424,6 +424,9 @@ func iconFor(e vfs.Entry) fyne.Resource {
 	if e.Name == ".." {
 		return theme.NavigateBackIcon()
 	}
+	if r := iconSetFor(e); r != nil {
+		return r
+	}
 	if useSystemIcons {
 		if r := systemIcon(e); r != nil {
 			return r
