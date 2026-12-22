@@ -3314,5 +3314,7 @@
   "Written in %s: %s": "Записано в %s: %s",
   "tesseract is not installed: it reads the text in pictures": "tesseract не установлен: он читает текст на картинках",
   "its own text, taken from the PDF": "собственный текст, взят из PDF",
-  "Install tesseract with the system's packages: pacman -S tesseract tesseract-data-eng tesseract-data-rus (Arch), apt install tesseract-ocr tesseract-ocr-rus (Debian, Ubuntu), dnf install tesseract tesseract-langpack-rus (Fedora).": "Установите tesseract из пакетов системы: pacman -S tesseract tesseract-data-eng tesseract-data-rus (Arch), apt install tesseract-ocr tesseract-ocr-rus (Debian, Ubuntu), dnf install tesseract tesseract-langpack-rus (Fedora)."
+  "Install tesseract with the system's packages: pacman -S tesseract tesseract-data-eng tesseract-data-rus (Arch), apt install tesseract-ocr tesseract-ocr-rus (Debian, Ubuntu), dnf install tesseract tesseract-langpack-rus (Fedora).": "Установите tesseract из пакетов системы: pacman -S tesseract tesseract-data-eng tesseract-data-rus (Arch), apt install tesseract-ocr tesseract-ocr-rus (Debian, Ubuntu), dnf install tesseract tesseract-langpack-rus (Fedora).",
+  "Run the Tesseract installer again and tick the languages under \"Additional language data\".": "Запустите установщик Tesseract ещё раз и отметьте языки в разделе «Additional language data».",
+  "A language is a package of its own: tesseract-data-%s (Arch), tesseract-ocr-%s (Debian, Ubuntu), tesseract-langpack-%s (Fedora).": "Каждый язык — отдельный пакет: tesseract-data-%s (Arch), tesseract-ocr-%s (Debian, Ubuntu), tesseract-langpack-%s (Fedora)."
 }

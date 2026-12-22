@@ -27,6 +27,16 @@ func ocrInstallHint() string {
 	return tr("Install tesseract with the system's packages: pacman -S tesseract tesseract-data-eng tesseract-data-rus (Arch), apt install tesseract-ocr tesseract-ocr-rus (Debian, Ubuntu), dnf install tesseract tesseract-langpack-rus (Fedora).")
 }
 
+// ocrLangHint says how to add languages to a tesseract that is there.
+func ocrLangHint(missing []string) string {
+	if runtime.GOOS == "windows" {
+		return tr("Run the Tesseract installer again and tick the languages under \"Additional language data\".")
+	}
+	l := missing[0]
+	// Debian writes chi_sim as chi-sim
+	return fmt.Sprintf(tr("A language is a package of its own: tesseract-data-%s (Arch), tesseract-ocr-%s (Debian, Ubuntu), tesseract-langpack-%s (Fedora)."), l, strings.ReplaceAll(l, "_", "-"), l)
+}
+
 // ocrFiles reads the text in the pictures, TIFF scans and PDFs selected,
 // after asking which languages they are in.
 func (a *App) ocrFiles() {
@@ -70,7 +80,7 @@ func (a *App) ocrAsk(f vfs.FS, items []ops.Item, bin string, installed []string)
 	hint.Importance = widget.WarningImportance
 	check := func(s string) {
 		if _, miss := ocr.Pick(s, installed); len(miss) > 0 {
-			hint.SetText(fmt.Sprintf(tr("Not installed: %s; the others are used. %s"), strings.Join(miss, ", "), ocrInstallHint()))
+			hint.SetText(fmt.Sprintf(tr("Not installed: %s; the others are used. %s"), strings.Join(miss, ", "), ocrLangHint(miss)))
 			hint.Show()
 		} else {
 			hint.Hide()
