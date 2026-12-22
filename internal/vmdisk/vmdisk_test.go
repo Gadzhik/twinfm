@@ -252,3 +252,17 @@ func TestUnsupported(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestSweep(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	empty, _ := os.MkdirTemp("", "twinfm-nbd-")
+	busy, _ := os.MkdirTemp("", "twinfm-nbd-")
+	os.WriteFile(filepath.Join(busy, "s"), nil, 0o600)
+	sweepSockets()
+	if _, err := os.Stat(empty); !os.IsNotExist(err) {
+		t.Error("the empty one stayed")
+	}
+	if _, err := os.Stat(busy); err != nil {
+		t.Error("the busy one went")
+	}
+}

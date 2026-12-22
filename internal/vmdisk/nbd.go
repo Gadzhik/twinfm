@@ -71,6 +71,7 @@ func openNBD(path, format string) (*Image, error) {
 	if bin == "" {
 		return nil, ErrNoQemu
 	}
+	sweepSockets()
 	dir, err := os.MkdirTemp("", "twinfm-nbd-")
 	if err != nil {
 		return nil, err
@@ -249,4 +250,16 @@ func (n *nbdConn) ReadAt(p []byte, off int64) (int, error) {
 		done += k
 	}
 	return done, short
+}
+
+// sweepSockets removes the empty socket folders left when TwinFM was
+// killed (qemu-nbd then ends and removes its socket); a folder still
+// holding a socket belongs to a running TwinFM and stays.
+func sweepSockets() {
+	dirs, _ := filepath.Glob(filepath.Join(os.TempDir(), "twinfm-nbd-*"))
+	for _, d := range dirs {
+		if fi, err := os.Lstat(d); err == nil && fi.IsDir() {
+			os.Remove(d) // only an empty folder goes
+		}
+	}
 }
