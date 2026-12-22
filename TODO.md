@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Dangerous content in documents** (2026-12-22, "Dangerous content in documents…"): on a folder of Office files, PDFs and .lnk shortcuts; a real .lnk made by Windows (Explorer → Create shortcut) must show its target and arguments
 - [ ] **Malware scan** (2026-12-22, "Scan for malware…"): with ClamAV for Windows (clamscan.exe in Program Files\ClamAV) and yara64.exe on the PATH; on Windows the rules files get no namespaces, so two files with the same rule name fail together
 - [ ] **Sandbox** (2026-12-22, command palette "Run in a sandbox"): on Windows it must only say it works on Linux
 - [ ] **JWT and hash kinds** (2026-12-22, "Encode / decode"): pick "JWT…" and paste a token, then a public key (PEM) into the one-line key field; pick "What kind of hash…"

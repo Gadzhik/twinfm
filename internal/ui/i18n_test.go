@@ -13,6 +13,7 @@ import (
 	"testing"
 	"twinfm/internal/codec"
 	"twinfm/internal/harden"
+	"twinfm/internal/maldoc"
 	"twinfm/internal/prochunt"
 	"twinfm/internal/timeline"
 
@@ -89,6 +90,9 @@ func TestTranslations(t *testing.T) {
 	}
 	for _, s := range harden.Texts { // shown through tr(c.Title) and the like
 		want[s] = "harden"
+	}
+	for _, s := range maldoc.Texts {
+		want[s] = "maldoc"
 	}
 	for _, s := range append(append([]string(nil), codec.JWTTexts...), codec.HashTexts...) {
 		want[s] = "codec report"

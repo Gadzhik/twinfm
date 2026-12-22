@@ -1,0 +1,45 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Open#41ction 4 0 R /Names << /EmbeddedFiles 6 0 R >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [5 0 R] >>
+endobj
+4 0 obj
+<< /S /J#61vaScript /JS (var x = 1; app.alert\(x\);) >>
+endobj
+5 0 obj
+<< /Type /Annot /Subtype /Link /Rect [0 0 10 10] /A << /S /URI /URI (https://example.com/landing) >> >>
+endobj
+6 0 obj
+<< /Names [(note.txt) 7 0 R] >>
+endobj
+7 0 obj
+<< /Type /Filespec /F (note.txt) /EF << /F 8 0 R >> >>
+endobj
+8 0 obj
+<< /Type /EmbeddedFile /Length 5 >>
+stream
+hello
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000118 00000 n 
+0000000175 00000 n 
+0000000262 00000 n 
+0000000333 00000 n 
+0000000452 00000 n 
+0000000499 00000 n 
+0000000569 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+643
+%%EOF
