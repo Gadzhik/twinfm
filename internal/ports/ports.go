@@ -74,6 +74,7 @@ func List(ctx context.Context) ([]Listener, error) {
 		return nil, err
 	}
 	names := map[int32]string{}
+	var snap map[int32]string // asked once, if a name is closed
 	seen := map[string]bool{}
 	var out []Listener
 	for _, c := range cs {
@@ -93,6 +94,12 @@ func List(ctx context.Context) ([]Listener, error) {
 			if !ok {
 				if p, err := process.NewProcessWithContext(ctx, l.PID); err == nil {
 					n, _ = p.NameWithContext(ctx)
+				}
+				if n == "" {
+					if snap == nil {
+						snap = snapshotNames()
+					}
+					n = snap[l.PID]
 				}
 				names[l.PID] = n
 			}

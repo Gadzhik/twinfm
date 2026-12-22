@@ -39,7 +39,7 @@ func Scan(ctx context.Context) (*Result, error) {
 			add(Finding{Status: Bad, Kind: "Program file deleted", Detail: "its file %s was deleted after it started: a usual way to hide", Args: []any{exe}})
 		}
 		if runtime.GOOS == "windows" {
-			if fd, ok := winPlace(name, exe, sysRoot); ok {
+			for _, fd := range winPlace(name, exe, sysRoot) {
 				add(fd)
 			}
 		} else if strings.HasPrefix(exe, "/tmp/") || strings.HasPrefix(exe, "/private/tmp/") {

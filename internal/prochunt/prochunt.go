@@ -63,6 +63,7 @@ var Texts = []string{
 	"Named like a Windows program", "%s normally runs from %s, this one from %s",
 	"Named almost like a Windows program", "%s looks like %s",
 	"Hidden process", "process %d answers but is missing from the process list: a rootkit hides processes this way",
+	"%s: downloaded and unpacked files land there; installed programs do not run from it",
 }
 
 // temp says whether a path is in a folder anyone may write.
@@ -148,8 +149,11 @@ func oneInsert(short, long []rune) bool {
 	return string(short[i:]) == string(long[i+1:])
 }
 
-// winPlace says what is wrong with where a Windows program runs from.
-func winPlace(name, exe, sysRoot string) (Finding, bool) {
+// winPlace says what is wrong with a Windows program's name and with
+// where it runs from: both, as a look-alike name in a temporary folder
+// is two signs.
+func winPlace(name, exe, sysRoot string) []Finding {
+	var out []Finding
 	ln := strings.ToLower(name)
 	le := strings.ToLower(exe)
 	root := strings.ToLower(strings.TrimRight(sysRoot, `\`))
@@ -160,16 +164,21 @@ func winPlace(name, exe, sysRoot string) (Finding, bool) {
 		}
 		dir := le[:max(0, strings.LastIndex(le, `\`))]
 		if dir != want && !(sub != "" && dir == root+`\syswow64`) {
-			return Finding{Status: Bad, Kind: "Named like a Windows program", Detail: "%s normally runs from %s, this one from %s", Args: []any{name, sysRoot + `\` + sub, exe}}, true
+			out = append(out, Finding{Status: Bad, Kind: "Named like a Windows program", Detail: "%s normally runs from %s, this one from %s", Args: []any{name, sysRoot + `\` + sub, exe}})
 		}
 	}
 	if sys, ok := lookalike(ln); ok {
-		return Finding{Status: Bad, Kind: "Named almost like a Windows program", Detail: "%s looks like %s", Args: []any{name, sys}}, true
+		out = append(out, Finding{Status: Bad, Kind: "Named almost like a Windows program", Detail: "%s looks like %s", Args: []any{name, sys}})
 	}
 	for _, d := range []string{`\appdata\local\temp\`, `\windows\temp\`, `\users\public\`, `\downloads\`} {
 		if strings.Contains(le, d) {
-			return Finding{Status: Warn, Kind: "Runs from a temporary folder", Detail: "%s: anyone may write there", Args: []any{exe}}, true
+			detail := "%s: downloaded and unpacked files land there; installed programs do not run from it"
+			if d == `\windows\temp\` || d == `\users\public\` {
+				detail = "%s: anyone may write there"
+			}
+			out = append(out, Finding{Status: Warn, Kind: "Runs from a temporary folder", Detail: detail, Args: []any{exe}})
+			break
 		}
 	}
-	return Finding{}, false
+	return out
 }

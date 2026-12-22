@@ -150,7 +150,8 @@ func TestWriters(t *testing.T) {
 	if err != nil {
 		t.Skip()
 	}
-	out := filepath.Join(t.TempDir(), "big")
+	// forward slashes: the sh of Git for Windows eats backslashes
+	out := filepath.ToSlash(filepath.Join(t.TempDir(), "big"))
 	cmd := exec.Command(sh, "-c", "sleep 0.5; head -c 20000000 /dev/zero > "+out+"; sync "+out+" 2>/dev/null; sleep 3")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)

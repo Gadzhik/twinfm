@@ -2486,6 +2486,7 @@
   "Libraries forced in (LD_PRELOAD)": "Принудительно подгружаемые библиотеки (LD_PRELOAD)",
   "Hidden process": "Скрытый процесс",
   "%s: anyone may write there": "%s: писать туда может кто угодно",
+  "%s: downloaded and unpacked files land there; installed programs do not run from it": "%s: туда попадают скачанные и распакованные файлы, установленные программы оттуда не запускаются",
   "/etc/ld.so.preload loads %s into every program": "/etc/ld.so.preload подгружает %s в каждую программу",
   "%s looks like %s": "%s похоже на %s",
   "Named almost like a Windows program": "Имя почти как у программы Windows",
