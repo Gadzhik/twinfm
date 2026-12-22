@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Chronicle of changes: what the live watch records shows at once in the open window (it showed only after Look now or the next look, up to 5 minutes later)
+- Chronicle of changes: what the live watch records shows at once in the open window (it showed only after Look now or the next look, up to 5 minutes later); a file made and written a moment after shows the size it ended with, not 0 B
 - Text in pictures: languages can be added without an administrator, into %LOCALAPPDATA%\twinfm\tessdata (~/.local/share/twinfm/tessdata elsewhere), used when it holds any; the Windows hint says so
 - Tests listen on the loopback only: on Windows the firewall no longer asks about each new test build
 - Windows and macOS: a folder chosen in another case (c:\users\… for C:\Users\…) no longer makes the chronicle record its own journal and the versions' store, nor Versions of files keep its own store again at each look (it grew without end); Versions of files no longer asks again for a folder already kept, and Alt+Shift+Z in a vault's working folder locks it, when the folder is written in another case

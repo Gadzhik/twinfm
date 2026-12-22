@@ -347,3 +347,47 @@ func TestReusedInode(t *testing.T) {
 		t.Errorf("got %s", strings.Join(got, "|"))
 	}
 }
+
+// A file made empty and written a moment after is one "created" line
+// with the size it ended with, and OnLive hears of it.
+func TestLiveCreatedSize(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		t.Skip("no live watch here")
+	}
+	old := settle
+	settle = 200 * time.Millisecond
+	defer func() { settle = old }()
+	root := t.TempDir()
+	r := open(t, root)
+	heard := make(chan struct{}, 10)
+	r.OnLive = func() { heard <- struct{}{} }
+	r.Scan(context.Background())
+	if err := r.StartLive(); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(root, "made.txt")
+	f, err := os.Create(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	f.WriteString("made-up text")
+	f.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	var evs []Event
+	for time.Now().Before(deadline) {
+		evs, _ = r.Query(Filter{})
+		if len(evs) == 1 && evs[0].Size == 12 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if len(evs) != 1 || evs[0].Kind != Created || evs[0].Size != 12 {
+		t.Fatalf("%+v", evs)
+	}
+	select {
+	case <-heard:
+	case <-time.After(2 * time.Second):
+		t.Fatal("OnLive not called")
+	}
+}

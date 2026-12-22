@@ -78,6 +78,9 @@ func TestSystemSnapshots(t *testing.T) {
 	// as a copy
 	uiDoWait(func() { v.sel = 0; v.restoreCopy() })
 	waitFor(t, func() bool { m, _ := filepath.Glob(filepath.Join(vol, "plan (*).txt")); return len(m) == 1 })
+	// the copy is shown in the panel after it is written: wait for that, or
+	// it may come after the snapshot's folder opened below
+	waitFor(t, func() bool { return p.tab().path == filepath.ToSlash(vol) })
 	// the snapshot's folder in the panel
 	uiDoWait(func() { v.sel = 0; v.open() })
 	waitFor(t, func() bool { return p.tab().path == filepath.ToSlash(filepath.Join(snapDir, "3")) })

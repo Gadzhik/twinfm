@@ -328,6 +328,7 @@ func (l *liveWatch) flush(all bool) {
 	}
 	defer tx.Rollback()
 	var evs []Event
+	grew := false // a created line got its final size
 	for _, o := range lost {
 		evs = append(evs, Event{Time: o.at, Kind: Changed, Path: o.path, Size: o.rec.size, Live: true})
 	}
@@ -358,9 +359,18 @@ func (l *liveWatch) flush(all bool) {
 		if !t.IsZero() && known && old != x {
 			evs = append(evs, Event{Time: t, Kind: Changed, Path: p, Size: x.size, Live: true})
 		}
+		if t.IsZero() && known && old.size != x.size {
+			// a file just made, written after: its "created" line gets the
+			// size it ended with (it was told at once, often empty)
+			if res, err := tx.Exec(`UPDATE events SET size = ? WHERE rowid = (SELECT rowid FROM events WHERE path = ? AND kind = ? AND live = 1 ORDER BY t DESC LIMIT 1)`, x.size, p, string(Created)); err == nil {
+				if n, _ := res.RowsAffected(); n > 0 {
+					grew = true
+				}
+			}
+		}
 	}
 	insert(tx, evs)
-	if tx.Commit() == nil && len(evs) > 0 {
+	if tx.Commit() == nil && (len(evs) > 0 || grew) {
 		r.told()
 	}
 }
