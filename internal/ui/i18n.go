@@ -129,7 +129,7 @@ func (a *App) showLanguage() {
 	choice.SetSelected(names[sel])
 	note := widget.NewLabel(tr("The new language is used after TwinFM is restarted."))
 	note.Wrapping = fyne.TextWrapWord
-	dialog.ShowCustomConfirm(tr("Language"), tr("Save"), tr("Cancel"), container.NewVBox(choice, note), func(ok bool) {
+	d := dialog.NewCustomConfirm(tr("Language"), tr("Save"), tr("Cancel"), container.NewVBox(choice, note), func(ok bool) {
 		if !ok {
 			a.focusActive()
 			return
@@ -143,4 +143,5 @@ func (a *App) showLanguage() {
 		a.setStatusNote(tr("Language saved: restart TwinFM to apply it"))
 		a.focusActive()
 	}, a.win)
+	showDialog(a.win, d) // Escape closes it
 }

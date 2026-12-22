@@ -47,7 +47,7 @@ func (a *App) showBackups() {
 		a.showError(errors.New(tr("restic is not installed. Install it (Linux: the restic package of the distribution; Windows: from restic.net) or set its path in the settings file (restic_path).")))
 		return
 	}
-	repo := widget.NewSelectEntry(a.cfg.ResticRepos)
+	repo := newDlgSelectEntry(a.cfg.ResticRepos)
 	repo.SetPlaceHolder(tr("a folder, or sftp:user@host:/path, s3:…, rest:…"))
 	if dir, ok := a.activePanel().currentDirLocal(); ok && looksLikeRestic(dir) {
 		repo.SetText(dir)
@@ -83,6 +83,7 @@ func (a *App) showBackups() {
 		})
 	}, a.win)
 	d.Resize(fyne.NewSize(640, 0))
+	repo.onEnter, repo.onEsc = d.Submit, d.Dismiss
 	armForm(a.win, d, pw, pw)
 }
 

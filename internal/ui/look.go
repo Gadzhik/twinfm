@@ -359,7 +359,7 @@ func (a *App) showLook() {
 	note.Wrapping = fyne.TextWrapWord
 	wide := canvas.NewRectangle(color.Transparent)
 	wide.SetMinSize(fyne.NewSize(520, 0)) // the font's name and the slider are seen whole
-	dialog.ShowCustomConfirm(tr("Text"), tr("Apply"), tr("Cancel"), container.NewVBox(wide, form, note), func(ok bool) {
+	d := dialog.NewCustomConfirm(tr("Text"), tr("Apply"), tr("Cancel"), container.NewVBox(wide, form, note), func(ok bool) {
 		if !ok {
 			return
 		}
@@ -372,6 +372,7 @@ func (a *App) showLook() {
 		a.applyTheme()
 		a.afterThemeChange()
 	}, a.win)
+	showDialog(a.win, d) // Escape closes it
 }
 
 // afterThemeChange redraws what keeps the theme's colors itself.

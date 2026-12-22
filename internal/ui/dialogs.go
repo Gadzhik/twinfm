@@ -77,6 +77,32 @@ func newDlgEntry() *dlgEntry {
 	return e
 }
 
+// dlgSelectEntry is a SelectEntry (text with a list to pick from) that gives
+// Escape and Enter to its dialog: a plain one keeps them, so Escape did not
+// close the dialog while the cursor was in it.
+type dlgSelectEntry struct {
+	widget.SelectEntry
+	onEnter, onEsc func()
+}
+
+func newDlgSelectEntry(options []string) *dlgSelectEntry {
+	e := &dlgSelectEntry{}
+	e.ExtendBaseWidget(e)
+	e.SetOptions(options)
+	return e
+}
+
+func (e *dlgSelectEntry) TypedKey(ev *fyne.KeyEvent) {
+	switch {
+	case ev.Name == fyne.KeyEscape && e.onEsc != nil:
+		e.onEsc()
+	case (ev.Name == fyne.KeyReturn || ev.Name == fyne.KeyEnter) && e.onEnter != nil:
+		e.onEnter()
+	default:
+		e.SelectEntry.TypedKey(ev)
+	}
+}
+
 func newDlgPassword() *dlgEntry {
 	e := newDlgEntry()
 	e.Password = true

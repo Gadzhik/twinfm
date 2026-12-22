@@ -465,7 +465,7 @@ func (a *App) showAISettings(then, cancelled func()) {
 		"Either sign in once in a terminal with  ant auth login  (the Anthropic CLI), or set ANTHROPIC_API_KEY, " +
 		"or paste an API key from platform.claude.com here: it is kept in the system keyring."))
 	info.Wrapping = fyne.TextWrapWord
-	model := widget.NewSelectEntry(ai.Models)
+	model := newDlgSelectEntry(ai.Models)
 	model.SetText(a.cfg.AIModel)
 	if a.cfg.AIModel == "" {
 		model.SetText(ai.DefaultModel)
@@ -492,16 +492,16 @@ func (a *App) showAISettings(then, cancelled func()) {
 	url := newDlgEntry()
 	url.SetText(a.cfg.AILocalURL)
 	url.SetPlaceHolder(ai.LMStudioURL)
-	lmodel := widget.NewSelectEntry(nil)
+	lmodel := newDlgSelectEntry(nil)
 	lmodel.SetText(a.cfg.AILocalModel)
 	lmodel.SetPlaceHolder(tr("the loaded model"))
-	vision := widget.NewSelectEntry(nil)
+	vision := newDlgSelectEntry(nil)
 	vision.SetText(a.cfg.AILocalVision)
 	vision.SetPlaceHolder(tr("the same, if it sees pictures"))
-	osintM := widget.NewSelectEntry(nil)
+	osintM := newDlgSelectEntry(nil)
 	osintM.SetText(a.cfg.AILocalOSINT)
 	osintM.SetPlaceHolder(tr("the best tested one: Ministral 3 14B, Gemma 4 26B A4B, gpt-oss 20B"))
-	embed := widget.NewSelectEntry(nil)
+	embed := newDlgSelectEntry(nil)
 	embed.SetText(a.cfg.AILocalEmbed)
 	embed.SetPlaceHolder(tr("the first embedding model"))
 	ctxE := newDlgEntry()
@@ -703,6 +703,9 @@ func (a *App) showAISettings(then, cancelled func()) {
 	key.onEnter = func() { d.Confirm() }
 	key.onEsc = func() { d.Dismiss() }
 	for _, e := range []*dlgEntry{url, ctxE, lkey} {
+		e.onEsc = func() { d.Dismiss() }
+	}
+	for _, e := range []*dlgSelectEntry{model, lmodel, vision, osintM, embed} {
 		e.onEsc = func() { d.Dismiss() }
 	}
 	url.onEnter = refresh

@@ -447,7 +447,7 @@ func (v *tunnelsView) remove() {
 func (v *tunnelsView) add() {
 	hosts := sshConfig().Hosts()
 	sort.Strings(hosts)
-	host := widget.NewSelectEntry(hosts)
+	host := newDlgSelectEntry(hosts)
 	host.SetPlaceHolder(tr("a host of ~/.ssh/config, or user@host[:port]"))
 	kind := widget.NewRadioGroup([]string{tr("Here → the server's side (-L)"), tr("The server → here (-R)")}, nil)
 	kind.SetSelected(tr("Here → the server's side (-L)"))
@@ -484,7 +484,8 @@ func (v *tunnelsView) add() {
 		v.list.Select(v.sel)
 	}, v.a.win)
 	d.Resize(fyne.NewSize(640, 0))
-	d.Show()
+	host.onEnter, host.onEsc = d.Submit, d.Dismiss
+	armForm(v.a.win, d, host, bind, target)
 }
 
 type tunnelItem struct {
