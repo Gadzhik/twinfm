@@ -45,6 +45,7 @@ func defaultActions() []Action {
 		{"undo", "Undo the last file operation (rename, move, copy, new folder, trash)", "Files", []string{"Ctrl+Z"}, (*App).undoLast},
 		{"delete", "Delete to trash", "Files", []string{"F8", "Delete"}, func(a *App) { a.deleteSel(false) }},
 		{"delete_perm", "Delete permanently", "Files", []string{"Shift+Delete", "Shift+F8"}, func(a *App) { a.deleteSel(true) }},
+		{"wipe", "Delete securely: overwrite with random bytes, then delete…", "Files", nil, (*App).wipeSel},
 		{"open_default", "Open with default app", "Files", nil, (*App).openDefaultCurrent},
 		{"link_target", "Go to the link's target", "Files", []string{"Ctrl+Shift+J"}, (*App).goToLinkTarget},
 		{"compare_files", "Compare files", "Files", []string{"Ctrl+Shift+F3"}, (*App).compareFiles},
