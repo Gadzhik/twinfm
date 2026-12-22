@@ -44,7 +44,7 @@ func (a *App) showLAN() {
 	first, each := lan.Attempts(hosts)
 	msg := fmt.Sprintf(tr("TwinFM will look at the network %s (interface %s): it tries %d addresses on ports 80, 443, 22 and 445, then each device found on these ports too:"), n.Prefix, n.Iface, hosts) +
 		"\n" + strings.Join(names, ", ") + "\n\n" +
-		fmt.Sprintf(tr("%d connections, then %d for each device found. It only connects and reads what a service says first: it sends nothing, tries no passwords. Look only at a network that is yours or that you are allowed to scan: on others, a scan may break the rules."), first, each)
+		fmt.Sprintf(tr("%d connections, then at most %d for each device found and for this computer. It only connects and reads what a service says first: it sends nothing, tries no passwords. Look only at a network that is yours or that you are allowed to scan: on others, a scan may break the rules."), first, each)
 	confirm(a.win, tr("Look at my network"), msg, tr("Look"), func(yes bool) {
 		if !yes {
 			return
@@ -115,8 +115,11 @@ func lanRows(n *lan.Network, devs []*lan.Device) []mailRow {
 				ps = append(ps, fmt.Sprintf("%d %s", pn, byN[pn].Name))
 			}
 			rows = append(rows, mailRow{text: "      " + tr("open: ") + strings.Join(ps, ", "), detail: strings.Join(det, "\n")})
-		} else if !d.Self {
+		} else {
 			rows = append(rows, mailRow{text: "      " + tr("no port of the list is open")})
+		}
+		if d.Self && len(d.Open) > 0 {
+			rows = append(rows, mailRow{text: "      " + tr("i tried from this computer itself: its firewall may still keep the others out")})
 		}
 		fs := append([]maldoc.Finding(nil), d.Findings...)
 		sort.SliceStable(fs, func(i, j int) bool { return fs[i].Level > fs[j].Level })

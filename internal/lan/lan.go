@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -194,9 +195,10 @@ type Options struct {
 	Progress  func(done, all int)
 }
 
-// Attempts tells how many connections a scan makes: first and then for
-// each device found.
-func Attempts(hosts int) (first, each int) { return hosts * len(quick), len(Ports) - len(quick) }
+// Attempts tells how many connections a scan makes: first, and then at
+// most for each device found and for this computer (every port of the
+// list, a silent one tried twice).
+func Attempts(hosts int) (first, each int) { return hosts * len(quick), 2 * len(Ports) }
 
 // More are the ports tried only on devices found.
 func More() []int {
@@ -289,7 +291,10 @@ func Scan(ctx context.Context, n *Network, o Options) ([]*Device, error) {
 	for _, h := range hosts {
 		results[h] = &res{open: map[int]string{}}
 	}
-	run := func(jobs [][2]int, list []netip.Addr) {
+	if results[n.Self] == nil {
+		results[n.Self] = &res{open: map[int]string{}}
+	}
+	run := func(jobs [][2]int, list []netip.Addr, timeout time.Duration, tries int) {
 		sem := make(chan struct{}, o.Parallel)
 		var wg sync.WaitGroup
 		done := 0
@@ -303,7 +308,12 @@ func Scan(ctx context.Context, n *Network, o Options) ([]*Device, error) {
 			wg.Add(1)
 			go func() {
 				defer func() { <-sem; wg.Done() }()
-				p := try(ctx, a, port, o.Timeout)
+				// on Wi-Fi a lost packet looks like a closed port: a port
+				// that stayed silent (not refused) is tried again
+				p := try(ctx, a, port, timeout)
+				for i := 1; i < tries && !p.open && !p.alive && ctx.Err() == nil; i++ {
+					p = try(ctx, a, port, timeout)
+				}
 				r := results[a]
 				r.mu.Lock()
 				if p.alive {
@@ -329,7 +339,7 @@ func Scan(ctx context.Context, n *Network, o Options) ([]*Device, error) {
 			jobs = append(jobs, [2]int{i, p})
 		}
 	}
-	run(jobs, hosts)
+	run(jobs, hosts, o.Timeout, 1)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -342,15 +352,20 @@ func Scan(ctx context.Context, n *Network, o Options) ([]*Device, error) {
 			found = append(found, h)
 		}
 	}
+	// the devices found and this computer, on every port not seen open:
+	// the quick ports again too, with more time, as one try may be lost
+	if !slices.Contains(found, n.Self) {
+		found = append(found, n.Self)
+	}
 	jobs = jobs[:0]
-	for i := range found {
+	for i, h := range found {
 		for _, p := range ports {
-			if !contains(qk, p.N) {
+			if _, open := results[h].open[p.N]; !open {
 				jobs = append(jobs, [2]int{i, p.N})
 			}
 		}
 	}
-	run(jobs, found)
+	run(jobs, found, 2*o.Timeout, 2)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -358,7 +373,7 @@ func Scan(ctx context.Context, n *Network, o Options) ([]*Device, error) {
 	var devs []*Device
 	for _, h := range found {
 		r := results[h]
-		d := &Device{Addr: h, MAC: table[h], Banners: map[int]string{}, Gateway: h == n.Gateway}
+		d := &Device{Addr: h, MAC: table[h], Banners: map[int]string{}, Gateway: h == n.Gateway, Self: h == n.Self}
 		for p, b := range r.open {
 			d.Open = append(d.Open, p)
 			if b != "" {
@@ -370,10 +385,13 @@ func Scan(ctx context.Context, n *Network, o Options) ([]*Device, error) {
 			d.Vendor = oui[ouiKey(d.MAC)]
 			d.Random = randomMAC(d.MAC)
 		}
-		d.Name = names(h)
+		if d.Self {
+			d.Name = hostname()
+		} else {
+			d.Name = names(h)
+		}
 		devs = append(devs, d)
 	}
-	devs = append(devs, &Device{Addr: n.Self, Self: true, Name: hostname(), Banners: map[int]string{}})
 	sort.Slice(devs, func(i, j int) bool { return devs[i].Addr.Less(devs[j].Addr) })
 	if o.Known != nil {
 		o.Known.Mark(devs, time.Now())

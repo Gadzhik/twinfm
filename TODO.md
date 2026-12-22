@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Look at my network: no port missed** (2026-12-22): devices found and this computer are tried on every port again, a silent port twice, with more time; on Windows a port open on this computer (e.g. 3389 or a database) must show under "this computer"
 - [ ] **Escape closes every dialog** (2026-12-22): "Text: font and size", "Language", AI settings with the cursor in the model field, "Open a restic repository" in the repository field, "Add a tunnel" in the host field: Escape closes each, nothing is saved
 - [ ] **Look at my network** (2026-12-22, "Look at my network…"): on Windows the devices come from "arp -a" and makers are not known (no hwdata list); check the network and the router are found
 - [ ] **Check my site** (2026-12-22, "Check my site…"): only on a site of yours (or a local test server); the list of requests must show before anything is sent, and the report must open

@@ -3151,7 +3151,7 @@
   "TLS versions accepted: %s": "принимаемые версии TLS: %s",
   "TwinFM will make these requests to %s, and only these:": "TwinFM сделает к %s эти запросы, и только их:",
   "a database open to the whole network": "база данных открыта для всей сети",
-  "%d connections, then %d for each device found. It only connects and reads what a service says first: it sends nothing, tries no passwords. Look only at a network that is yours or that you are allowed to scan: on others, a scan may break the rules.": "%d подключений, затем по %d на каждое найденное устройство. Программа только подключается и читает то, что служба говорит первой: ничего не отправляет, паролей не подбирает. Смотрите только свою сеть или ту, которую вам разрешено сканировать: в чужой сети сканирование может нарушать правила.",
+  "%d connections, then at most %d for each device found and for this computer. It only connects and reads what a service says first: it sends nothing, tries no passwords. Look only at a network that is yours or that you are allowed to scan: on others, a scan may break the rules.": "%d подключений, затем не больше %d на каждое найденное устройство и на этот компьютер. Программа только подключается и читает то, что служба говорит первой: ничего не отправляет, паролей не подбирает. Смотрите только свою сеть или ту, которую вам разрешено сканировать: в чужой сети сканирование может нарушать правила.",
   "camera video: often without a password, or with the maker's": "видео с камеры: часто без пароля или с паролем производителя",
   "devices found: %d": "найдено устройств: %d",
   "FTP sends passwords unencrypted": "FTP передаёт пароли незашифрованными",
@@ -3184,5 +3184,6 @@
   "TwinFM will look at the network %s (interface %s): it tries %d addresses on ports 80, 443, 22 and 445, then each device found on these ports too:": "TwinFM посмотрит сеть %s (интерфейс %s): проверит %d адресов на портах 80, 443, 22 и 445, а каждое найденное устройство — ещё и на этих портах:",
   "VNC: its passwords are short, and often there is none": "VNC: пароли у него короткие, а часто их нет вовсе",
   "this computer is on no private network (10.x, 172.16-31.x, 192.168.x): nothing to look at": "этот компьютер не подключён к частной сети (10.x, 172.16-31.x, 192.168.x): смотреть нечего",
-  "Scans the file %s on this computer; nothing is sent. Files over %d MB are skipped. YARA rules: a .yar file, or a folder of them (put rules from sources you trust into %s).": "Проверяет файл %s на этом компьютере; ничего не отправляется. Файлы больше %d МБ пропускаются. Правила YARA: файл .yar или папка с ними (кладите правила из источников, которым доверяете, в %s)."
+  "Scans the file %s on this computer; nothing is sent. Files over %d MB are skipped. YARA rules: a .yar file, or a folder of them (put rules from sources you trust into %s).": "Проверяет файл %s на этом компьютере; ничего не отправляется. Файлы больше %d МБ пропускаются. Правила YARA: файл .yar или папка с ними (кладите правила из источников, которым доверяете, в %s).",
+  "i tried from this computer itself: its firewall may still keep the others out": "i проверено с самого этого компьютера: его файрвол может всё же не пускать других"
 }

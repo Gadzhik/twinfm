@@ -2,6 +2,7 @@ package lan
 
 import (
 	"context"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -9,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -217,5 +219,62 @@ func TestTexts(t *testing.T) {
 	}
 	if n < 15 {
 		t.Error(n)
+	}
+}
+
+// A port silent in the first try is tried again on a device found, and
+// this computer's own ports are looked at.
+func TestScanSecondTry(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	l.Close() // refused in the first phase
+	self, err := net.Listen("tcp", "127.0.0.3:0")
+	if err != nil {
+		t.Skip("no 127.0.0.3 here:", err)
+	}
+	defer self.Close()
+	sp := self.Addr().(*net.TCPAddr).Port
+	a := netip.MustParseAddr("127.0.0.1")
+	var again net.Listener
+	defer func() {
+		if again != nil {
+			again.Close()
+		}
+	}()
+	first := true
+	o := Options{
+		Hosts: []netip.Addr{a},
+		Ports: []Port{{port, "A", -1, ""}, {sp, "B", -1, ""}},
+		Quick: []int{port}, Timeout: 300 * time.Millisecond,
+		Neighbors: func() map[netip.Addr]string { return nil },
+		Names:     func(netip.Addr) string { return "" },
+		OUI:       filepath.Join(t.TempDir(), "none"),
+		Progress: func(done, all int) {
+			if first && done == all {
+				first = false
+				again, _ = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+			}
+		},
+	}
+	n := &Network{Self: netip.MustParseAddr("127.0.0.3")}
+	devs, err := Scan(context.Background(), n, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again == nil {
+		t.Skip("the port was taken in between")
+	}
+	by := map[netip.Addr]*Device{}
+	for _, d := range devs {
+		by[d.Addr] = d
+	}
+	if d := by[a]; d == nil || !slices.Contains(d.Open, port) {
+		t.Errorf("the quick port was not tried again: %+v", d)
+	}
+	if d := by[n.Self]; d == nil || !d.Self || !slices.Contains(d.Open, sp) {
+		t.Errorf("this computer's port was not seen: %+v", d)
 	}
 }
