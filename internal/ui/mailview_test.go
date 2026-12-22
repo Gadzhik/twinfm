@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -91,6 +92,17 @@ func TestMailView(t *testing.T) {
 	waitFor(t, func() bool { _, err := os.Stat(saved); return err == nil })
 	if got, _ := os.ReadFile(saved); len(got) != 4096 || string(got[:2]) != "MZ" {
 		t.Error(len(got))
+	}
+	// Windows asks before running it: it is marked as from the internet
+	if runtime.GOOS == "windows" {
+		if z, err := os.ReadFile(saved + ":Zone.Identifier"); err != nil || !strings.Contains(string(z), "ZoneId=3") {
+			t.Errorf("no mark of the web: %q %v", z, err)
+		}
+	}
+	// and nothing is made in the working folder (the mark went there)
+	if _, err := os.Stat("invoice.pdf.exe"); err == nil {
+		os.Remove("invoice.pdf.exe")
+		t.Error("a file was made in the working folder")
 	}
 }
 

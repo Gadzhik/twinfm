@@ -11,6 +11,7 @@ import (
 )
 
 // writeNew writes data as name in dir, never over a file: name-1, name-2…
+// It returns the name it used, not the path.
 func writeNew(dir, name string, data []byte) (string, error) {
 	ext := ""
 	for _, e := range []string{".cdx.json", ".spdx.json"} {

@@ -254,11 +254,12 @@ func (a *App) mailDoc(p *Panel, r *mailcheck.Report) {
 			a.showError(err)
 			return
 		}
-		out, err := writeNew(dir, safeName(at.Name), at.Data)
+		name, err := writeNew(dir, safeName(at.Name), at.Data)
 		if err != nil {
 			a.showError(err)
 			return
 		}
+		out := filepath.Join(dir, name) // writeNew gives the name only
 		markFromInternet(out)
 		a.refreshBoth()
 		a.setStatusNote(fmt.Sprintf(tr("Saved: %s"), out))
