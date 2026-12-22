@@ -88,6 +88,7 @@ func defaultActions() []Action {
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
 		{"mailcheck", "Check an e-mail: real sender, servers, signatures, links, attachments…", "Commands", nil, (*App).showMailCheck},
+		{"progcap", "What a program can do: network, processes, keyboard, code injection…", "Commands", nil, (*App).showProgCap},
 		{"maldoc", "Dangerous content in documents: macros, PDF scripts, links, shortcuts…", "Commands", nil, (*App).showMaldoc},
 		{"malscan", "Scan for malware (ClamAV, YARA)…", "Commands", nil, (*App).showMalscan},
 		{"sandbox", "Run in a sandbox: no network, no home folder…", "Commands", nil, (*App).showSandbox},

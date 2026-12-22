@@ -40,17 +40,34 @@ func (a *App) showMaldoc() {
 		target = filepath.Join(dir, e.Name)
 	}
 	a.runQuick(fmt.Sprintf(tr("Looking into %s…"), filepath.Base(target)), func() (func(), error) {
-		reps, n, err := maldocScan(target)
+		reps, n, err := maldocScan(target, maldoc.Scan)
 		if err != nil {
 			return nil, err
 		}
-		return func() { a.maldocDoc(p, target, reps, n) }, nil
+		return func() { a.maldocDoc(p, target, reps, n, maldocLook()) }, nil
 	})
+}
+
+// docLook is what a report window of files says.
+type docLook struct {
+	title   string // "Dangerous content — "
+	summary string // "%d files read: %d with…, %d to look at."
+	help    string
+	empty   string
+}
+
+func maldocLook() docLook {
+	return docLook{
+		title:   tr("Dangerous content — "),
+		summary: tr("%d files read: %d with dangerous content, %d to look at."),
+		help:    tr("Nothing is opened or run. Enter shows the file, M its macros, Q moves it into quarantine. A sign is a reason to look, not proof."),
+		empty:   tr("Nothing that makes these files act by themselves: no macros, scripts, automatic actions or outside links found."),
+	}
 }
 
 // maldocScan reads target, a file or a folder with its folders; it gives
 // the reports with findings and how many files were read.
-func maldocScan(target string) ([]*maldoc.Report, int, error) {
+func maldocScan(target string, scan func(string) (*maldoc.Report, error)) ([]*maldoc.Report, int, error) {
 	fi, err := os.Stat(target)
 	if err != nil {
 		return nil, 0, err
@@ -78,7 +95,7 @@ func maldocScan(target string) ([]*maldoc.Report, int, error) {
 	var reps []*maldoc.Report
 	n := 0
 	for _, p := range paths {
-		r, err := maldoc.Scan(p)
+		r, err := scan(p)
 		if err != nil {
 			continue
 		}
@@ -110,7 +127,7 @@ type maldocRow struct {
 	f   *maldoc.Finding // nil: the file's own row
 }
 
-func (a *App) maldocDoc(p *Panel, target string, reps []*maldoc.Report, scanned int) {
+func (a *App) maldocDoc(p *Panel, target string, reps []*maldoc.Report, scanned int, look docLook) {
 	f := newDocFrame(a)
 	base := target
 	if fi, err := os.Stat(target); err == nil && !fi.IsDir() {
@@ -196,7 +213,7 @@ func (a *App) maldocDoc(p *Panel, target string, reps []*maldoc.Report, scanned 
 		return b.String()
 	}
 	low := func(b *widget.Button) *widget.Button { b.Importance = widget.LowImportance; return b }
-	header, _ := docHeader(tr("Dangerous content — ")+filepath.Base(target),
+	header, _ := docHeader(look.title+filepath.Base(target),
 		low(widget.NewButtonWithIcon(tr("Copy all"), theme.ContentCopyIcon(), func() { a.fa.Clipboard().SetContent(all()) })),
 		low(widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() })),
 		low(widget.NewButtonWithIcon("", theme.CancelIcon(), f.Close)))
@@ -209,16 +226,16 @@ func (a *App) maldocDoc(p *Panel, target string, reps []*maldoc.Report, scanned 
 			warn++
 		}
 	}
-	text := fmt.Sprintf(tr("%d files read: %d with dangerous content, %d to look at."), scanned, bad, warn)
+	text := fmt.Sprintf(look.summary, scanned, bad, warn)
 	if scanned >= maldocMaxFiles {
 		text += " " + fmt.Sprintf(tr("Only the first %d files were read."), maldocMaxFiles)
 	}
-	text += " " + tr("Nothing is opened or run. Enter shows the file, M its macros, Q moves it into quarantine. A sign is a reason to look, not proof.")
+	text += " " + look.help
 	sum := widget.NewLabel(text)
 	sum.Wrapping = fyne.TextWrapWord
 	var body fyne.CanvasObject = list
 	if len(rows) == 0 {
-		body = centered(tr("Nothing that makes these files act by themselves: no macros, scripts, automatic actions or outside links found."))
+		body = centered(look.empty)
 	}
 	f.owner = list
 	f.SetContent(container.NewBorder(container.NewVBox(header, sum), container.NewVScroll(detail), nil, nil, body))
