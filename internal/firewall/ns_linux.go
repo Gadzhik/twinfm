@@ -93,10 +93,23 @@ func privateOnce(ctx context.Context, path string, iptables, v6 bool, ifaces []s
 		if errors.Is(err, syscall.EPERM) || strings.Contains(err.Error(), "operation not permitted") {
 			return nil, errors.New("this system does not let programs make a private network namespace (user namespaces are off), where the rules would be loaded to be read")
 		}
+		if denied(msg) {
+			// made, but without the rights to load rules in it: Ubuntu
+			// 24.04 and later give unprivileged user namespaces no
+			// capabilities (AppArmor's restrict_unprivileged_userns)
+			return nil, errors.New("this system makes the private network namespace, where the rules would be loaded to be read, without the right to load rules in it (Ubuntu does so through AppArmor for programs that are not allowed user namespaces): " + msg)
+		}
 		if msg == "" {
 			msg = err.Error()
 		}
 		return nil, errors.New(msg)
 	}
 	return out.Bytes(), nil
+}
+
+// denied tells nft's and iptables' answers when they were not allowed to
+// touch the namespace's rules, as opposed to a mistake in the file
+func denied(msg string) bool {
+	return strings.Contains(msg, "cache initialization failed: Operation not permitted") ||
+		strings.Contains(msg, "Permission denied (you must be root)")
 }

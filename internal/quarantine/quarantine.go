@@ -240,14 +240,16 @@ func (s Store) Restore(id, to string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer zr.Close()
-	defer rc.Close()
+	// closed before the zip is deleted: Windows refuses to delete an open file
+	closeZip := func() { rc.Close(); zr.Close() }
 	out, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, e.Mode|0o200)
 	if err != nil {
+		closeZip()
 		return "", err
 	}
 	h := sha256.New()
 	_, err = io.Copy(io.MultiWriter(out, h), rc)
+	closeZip()
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}

@@ -97,7 +97,7 @@ func TestHardened(t *testing.T) {
 		"systemctl is-active sshd":                      "active",
 		"timedatectl show -p NTPSynchronized --value":   "yes",
 	})
-	r := Run(context.Background())
+	r := &Report{Checks: linuxChecks(context.Background())} // Linux files, on every system
 	checkTexts(t, r)
 	for _, c := range r.Checks {
 		if c.Status != Good {
@@ -156,7 +156,7 @@ func TestWeak(t *testing.T) {
 		"systemctl is-active ssh":                     "active",
 		"timedatectl show -p NTPSynchronized --value": "no",
 	})
-	r := Run(context.Background())
+	r := &Report{Checks: linuxChecks(context.Background())} // Linux files, on every system
 	checkTexts(t, r)
 	want := map[string]Status{
 		"Address space randomization (ASLR)": Bad, "Kernel addresses hidden (kptr_restrict)": Warn, "Programs may not read each other (ptrace_scope)": Warn,

@@ -19,6 +19,9 @@ func TestFirewallFile(t *testing.T) {
 	if _, err := exec.LookPath("nft"); err != nil {
 		t.Skip("no nft")
 	}
+	if _, err := firewall.File(context.Background(), filepath.Join("..", "firewall", "testdata", "arch.nft")); err != nil && strings.Contains(err.Error(), "namespace") {
+		t.Skip(err)
+	}
 	dir := t.TempDir()
 	b, err := os.ReadFile(filepath.Join("..", "firewall", "testdata", "arch.nft"))
 	if err != nil {

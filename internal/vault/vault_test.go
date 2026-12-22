@@ -53,7 +53,8 @@ func TestVaultRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info, _ := os.Stat(work); info.Mode().Perm() != 0o700 {
+	// Windows has no such modes (Go shows 0777 for a folder)
+	if info, _ := os.Stat(work); runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
 		t.Errorf("working folder %v", info.Mode())
 	}
 	write(t, filepath.Join(work, "паспорт.txt"), "secret one")

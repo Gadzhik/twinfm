@@ -49,7 +49,7 @@ func TestAgainstTools(t *testing.T) {
 	if got, want := run(t, "a85-enc", msg, ""), tool(t, msg, "python3", "-I", "-c", "import base64,sys;print(base64.a85encode(sys.stdin.buffer.read()).decode())"); got != want {
 		t.Errorf("ascii85 %q vs %q", got, want)
 	}
-	if got, want := run(t, "url-enc", "a b&c=d/é", ""), tool(t, "a b&c=d/é", "python3", "-I", "-c", "import urllib.parse,sys;print(urllib.parse.quote_plus(sys.stdin.read()))"); got != want {
+	if got, want := run(t, "url-enc", "a b&c=d/é", ""), tool(t, "a b&c=d/é", "python3", "-I", "-c", "import urllib.parse,sys;print(urllib.parse.quote_plus(sys.stdin.buffer.read()))"); got != want {
 		t.Errorf("url %q vs %q", got, want)
 	}
 	if got, want := run(t, "rot13", "Hello, World", ""), tool(t, "Hello, World", "tr", "A-Za-z", "N-ZA-Mn-za-m"); got != want {

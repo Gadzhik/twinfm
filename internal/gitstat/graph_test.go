@@ -102,7 +102,9 @@ func TestGraphLikeGit(t *testing.T) {
 	want := map[string]int{}
 	for _, l := range strings.Split(string(out), "\n") {
 		if i := strings.Index(l, "*"); i >= 0 {
-			want[strings.TrimSpace(l[i+1:])] = i / 2
+			// the hash is the last field: lines of other branches may follow the *
+			f := strings.Fields(l)
+			want[f[len(f)-1]] = i / 2
 		}
 	}
 	if len(es) != 7 || len(want) != 7 {

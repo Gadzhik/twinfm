@@ -17,7 +17,8 @@ func sum(t *testing.T, tool, p string) string {
 	if err != nil {
 		t.Skip(tool + " missing")
 	}
-	return strings.Fields(string(out))[0]
+	// GNU marks a line whose name has a backslash (any Windows path) with one
+	return strings.TrimPrefix(strings.Fields(string(out))[0], `\`)
 }
 
 func TestChecksums(t *testing.T) {
