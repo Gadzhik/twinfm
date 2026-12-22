@@ -30,14 +30,18 @@ const (
 type appTheme struct {
 	base    fyne.Theme
 	variant fyne.ThemeVariant
-	forced  bool          // the variant above, not the system's
-	font    fyne.Resource // nil: Fyne's
-	text    float32       // 0: Fyne's
+	forced  bool                                // the variant above, not the system's
+	font    fyne.Resource                       // nil: Fyne's
+	text    float32                             // 0: Fyne's
+	colors  map[fyne.ThemeColorName]color.Color // a palette's own; nil: Fyne's
 }
 
 func (t appTheme) Color(n fyne.ThemeColorName, v fyne.ThemeVariant) color.Color {
 	if t.forced {
 		v = t.variant
+	}
+	if c, ok := t.colors[n]; ok {
+		return c
 	}
 	switch n {
 	case theme.ColorNameHover:
@@ -147,6 +151,9 @@ func clampTextSize(s float32) float32 {
 
 func (a *App) applyTheme() {
 	t := appTheme{base: theme.DefaultTheme(), font: uiFont(a.cfg.UIFont), text: a.cfg.TextSize}
+	if p := findPalette(a.cfg.Theme); p != nil {
+		t.forced, t.variant, t.colors = true, p.variant, p.colors
+	}
 	switch a.cfg.Theme {
 	case "dark":
 		t.forced, t.variant = true, theme.VariantDark

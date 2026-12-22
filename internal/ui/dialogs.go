@@ -156,7 +156,8 @@ type keyCatcher struct {
 	widget.BaseWidget
 	onEnter func()
 	onEsc   func()
-	runes   map[rune]func() // extra single-letter answers (lower case)
+	runes   map[rune]func()         // extra single-letter answers (lower case)
+	keys    map[fyne.KeyName]func() // other keys (the theme list's Up and Down)
 }
 
 func newKeyCatcher() *keyCatcher {
@@ -190,6 +191,10 @@ func (k *keyCatcher) TypedRune(r rune) {
 	}
 }
 func (k *keyCatcher) TypedKey(ev *fyne.KeyEvent) {
+	if f, ok := k.keys[ev.Name]; ok {
+		f()
+		return
+	}
 	switch ev.Name {
 	case fyne.KeyReturn, fyne.KeyEnter, fyne.KeySpace:
 		if k.onEnter != nil {

@@ -122,6 +122,9 @@ func TestTranslations(t *testing.T) {
 	for _, s := range decoyTexts {
 		want[s] = "decoys"
 	}
+	for _, p := range palettes {
+		want[p.name] = "themes"
+	}
 	for _, s := range memdump.Texts {
 		want[s] = "memdump"
 	}

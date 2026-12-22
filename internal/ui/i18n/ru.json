@@ -3185,5 +3185,22 @@
   "VNC: its passwords are short, and often there is none": "VNC: пароли у него короткие, а часто их нет вовсе",
   "this computer is on no private network (10.x, 172.16-31.x, 192.168.x): nothing to look at": "этот компьютер не подключён к частной сети (10.x, 172.16-31.x, 192.168.x): смотреть нечего",
   "Scans the file %s on this computer; nothing is sent. Files over %d MB are skipped. YARA rules: a .yar file, or a folder of them (put rules from sources you trust into %s).": "Проверяет файл %s на этом компьютере; ничего не отправляется. Файлы больше %d МБ пропускаются. Правила YARA: файл .yar или папка с ними (кладите правила из источников, которым доверяете, в %s).",
-  "i tried from this computer itself: its firewall may still keep the others out": "i проверено с самого этого компьютера: его файрвол может всё же не пускать других"
+  "i tried from this computer itself: its firewall may still keep the others out": "i проверено с самого этого компьютера: его файрвол может всё же не пускать других",
+  "Neon": "Неон",
+  "Ocean": "Океан",
+  "Forest": "Лес",
+  "Sand (light)": "Песок (светлая)",
+  "High contrast": "Высокий контраст",
+  "System (dark or light, as the system is)": "Как в системе (тёмная или светлая)",
+  "Dark": "Тёмная",
+  "Light": "Светлая",
+  "Theme": "Тема",
+  "Keep": "Оставить",
+  "Up / Down: the theme is shown at once. Enter keeps it, Escape brings back the one there was.": "Вверх / вниз: тема показывается сразу. Enter оставляет её, Escape возвращает прежнюю.",
+  "Theme: neon, ocean, forest, sand, high contrast…": "Тема: неон, океан, лес, песок, высокий контраст…",
+  "Branch tree": "Дерево веток",
+  "The repository has no commits yet.": "В репозитории ещё нет коммитов.",
+  "all branches": "все ветки",
+  "Branch tree: the last %d commits": "Дерево веток: последние %d коммитов",
+  "Branch tree (all branches)": "Дерево веток (все ветки)"
 }
