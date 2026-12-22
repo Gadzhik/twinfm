@@ -23,6 +23,7 @@ import (
 	"twinfm/internal/containers"
 	"twinfm/internal/ops"
 	"twinfm/internal/platform"
+	"twinfm/internal/undo"
 	"twinfm/internal/vfs"
 	"twinfm/internal/vms"
 )
@@ -215,10 +216,15 @@ func (a *App) doCopy(srcFS vfs.FS, items []ops.Item, dstFS vfs.FS, dstDir, newNa
 		start = a.queueJob
 		title += " " + fmt.Sprint(len(items)) + " item(s) to " + vfs.Base(dstDir)
 	}
+	u := newCopyUndo(srcFS, dstFS)
 	start(title, func(ctx context.Context, pr *ops.Progress) error {
-		c := &ops.Copier{Src: srcFS, Dst: dstFS, Move: move, OnConflict: a.conflictAsker(ctx), Progress: pr}
+		c := &ops.Copier{Src: srcFS, Dst: dstFS, Move: move, OnConflict: a.conflictAsker(ctx), Progress: pr, Log: u.log()}
 		return c.Run(ctx, items, dstDir, newName)
-	}, func(error) { after() })
+	}, func(error) {
+		// what was done is kept, also when it stopped half-way
+		u.add(a, move, items, dstDir)
+		after()
+	})
 }
 
 // ---------------------------------------------------------------- clipboard
@@ -356,6 +362,10 @@ func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after
 	}
 	run := func() {
 		if useTrash {
+			rec := undo.Record{Kind: undo.KindTrash, Items: len(items)}
+			if len(items) == 1 {
+				rec.Name = items[0].Entry.Name
+			}
 			a.runJob(tr("Moving to trash"), func(ctx context.Context, pr *ops.Progress) error {
 				pr.TotalFiles.Store(int64(len(items)))
 				for _, it := range items {
@@ -363,13 +373,20 @@ func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after
 						return ctx.Err()
 					}
 					pr.SetCurrent(it.Path)
-					if err := platform.Trash(lp.LocalPath(it.Path)); err != nil {
+					t, err := platform.TrashItem(lp.LocalPath(it.Path))
+					if err != nil {
 						return err
 					}
+					rec.Steps = append(rec.Steps, undo.Step{Op: undo.Trashed, From: t.Original, Trash: t})
 					pr.DoneFiles.Add(1)
 				}
 				return nil
-			}, done)
+			}, func(err error) {
+				if _, ok := undoLocal(f); ok {
+					a.undo.Add(rec)
+				}
+				done(err)
+			})
 			return
 		}
 		a.runJob(tr("Deleting"), func(ctx context.Context, pr *ops.Progress) error {
@@ -413,9 +430,14 @@ func (a *App) rename() {
 			a.showError(fmt.Errorf(tr("%s already exists"), name))
 			return
 		}
-		if err := t.fs.Rename(t.fs.Join(t.path, e.Name), to); err != nil {
+		from := t.fs.Join(t.path, e.Name)
+		if err := t.fs.Rename(from, to); err != nil {
 			a.showError(err)
 			return
+		}
+		if lp, ok := undoLocal(t.fs); ok {
+			a.undo.Add(undo.Record{Kind: undo.KindRename, Items: 1, Name: e.Name, Where: name,
+				Steps: []undo.Step{{Op: undo.Renamed, From: lp.LocalPath(from), To: lp.LocalPath(to)}}})
 		}
 		p.load(t, name)
 	}, a.win)
@@ -444,9 +466,22 @@ func (a *App) mkdir() {
 		if !ok || name == "" {
 			return
 		}
-		if err := vfs.MkdirAll(t.fs, t.fs.Join(t.path, name)); err != nil {
+		full := t.fs.Join(t.path, name)
+		lp, local := undoLocal(t.fs)
+		var made []string
+		if local {
+			made = madeDirs(lp.LocalPath(full))
+		}
+		if err := vfs.MkdirAll(t.fs, full); err != nil {
 			a.showError(err)
 			return
+		}
+		if len(made) > 0 {
+			rec := undo.Record{Kind: undo.KindMkdir, Items: 1, Name: name}
+			for _, d := range made {
+				rec.Steps = append(rec.Steps, undo.Step{Op: undo.Made, To: d})
+			}
+			a.undo.Add(rec)
 		}
 		first := strings.Split(name, "/")[0]
 		p.load(t, first)

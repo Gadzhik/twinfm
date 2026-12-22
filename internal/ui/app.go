@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"twinfm/internal/tasks"
+	"twinfm/internal/undo"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -33,7 +34,8 @@ import (
 
 // App is the main application.
 type App struct {
-	lastSite  string // the site of the last site check, for the next
+	undo      undo.Journal // the file operations of the session, for Ctrl+Z
+	lastSite  string       // the site of the last site check, for the next
 	decoys    *decoy.Store
 	decoyOnce sync.Once
 	// quickDlg is the progress of the latest runQuick; asking (a host

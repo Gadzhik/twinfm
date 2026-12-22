@@ -3,11 +3,13 @@
 package platform
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"syscall"
+	"time"
 	"unicode/utf8"
 	"unsafe"
 
@@ -104,7 +106,7 @@ var procSHFileOperationW = windows.NewLazySystemDLL("shell32.dll").NewProc("SHFi
 // process (a PowerShell per item took about half a second each). Where
 // there is no Recycle Bin (some USB and network drives), Windows asks
 // before deleting for good instead of doing it silently.
-func trash(path string) error {
+func trash(path string) (Trashed, error) {
 	const (
 		foDelete           = 3
 		fofSilent          = 0x0004
@@ -115,16 +117,17 @@ func trash(path string) error {
 	)
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return err
+		return Trashed{}, err
 	}
 	if root, no := noRecycleBin(abs); no {
 		// FOF_ALLOWUNDO there deletes for good, silently with these flags
-		return fmt.Errorf("%w (%s)", ErrNoTrash, root)
+		return Trashed{}, fmt.Errorf("%w (%s)", ErrNoTrash, root)
 	}
 	from, err := windows.UTF16FromString(filepath.Clean(abs))
 	if err != nil {
-		return err
+		return Trashed{}, err
 	}
+	start := time.Now()
 	from = append(from, 0) // the list ends with an empty string
 	op := shFileOpStruct{
 		wFunc:  foDelete,
@@ -134,9 +137,43 @@ func trash(path string) error {
 	r, _, _ := procSHFileOperationW.Call(uintptr(unsafe.Pointer(&op)))
 	switch {
 	case r != 0:
-		return fmt.Errorf("recycle bin: cannot delete %s (shell error 0x%x)", abs, r)
+		return Trashed{}, fmt.Errorf("recycle bin: cannot delete %s (shell error 0x%x)", abs, r)
 	case op.fAnyOperationsAborted != 0:
-		return fmt.Errorf("recycle bin: deleting %s was cancelled", abs)
+		return Trashed{}, fmt.Errorf("recycle bin: deleting %s was cancelled", abs)
+	}
+	t := Trashed{Original: filepath.Clean(abs)}
+	if dir, err := recycleDir(abs); err == nil {
+		t.File, t.Info = findRecycled(dir, t.Original, start)
+	}
+	return t, nil
+}
+
+// recycleDir is the user's folder of the Recycle Bin on the file's drive:
+// <drive>\$Recycle.Bin\<the user's SID>.
+func recycleDir(abs string) (string, error) {
+	u, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.VolumeName(abs)+`\`, "$Recycle.Bin", u.User.Sid.String()), nil
+}
+
+func renameNoReplace(from, to string) error {
+	f, err := windows.UTF16PtrFromString(from)
+	if err != nil {
+		return err
+	}
+	t, err := windows.UTF16PtrFromString(to)
+	if err != nil {
+		return err
+	}
+	// no MOVEFILE_REPLACE_EXISTING: an existing file is an error
+	err = windows.MoveFileEx(f, t, 0)
+	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) || errors.Is(err, windows.ERROR_FILE_EXISTS) {
+		return ErrRestoreExists
+	}
+	if err != nil {
+		return &os.LinkError{Op: "rename", Old: from, New: to, Err: err}
 	}
 	return nil
 }

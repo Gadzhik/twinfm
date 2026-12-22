@@ -185,6 +185,32 @@ type Copier struct {
 	Progress   *Progress
 	sticky     Resolution
 	hasSticky  bool
+	// Log, when set, hears each change made, for undo: in that order
+	Log func(Done)
+}
+
+// What a Done reports.
+const (
+	DoneRename = "rename" // From renamed to To (a whole tree, on a move)
+	DoneDir    = "dir"    // the folder To made
+	DoneFile   = "file"   // From copied to To (and removed, on a move)
+	DoneRmdir  = "rmdir"  // the folder From removed after its files moved
+)
+
+// Done is one change a Copier made. Replaced: To was there before and is
+// written over. Kept: the original From is still there (a copy, or a move
+// whose original could not be removed).
+type Done struct {
+	Op       string
+	From, To string
+	Replaced bool
+	Kept     bool
+}
+
+func (c *Copier) log(d Done) {
+	if c.Log != nil {
+		c.Log(d)
+	}
 }
 
 // Run copies items into dstDir. If len(items)==1 and newName != "", the item
@@ -217,6 +243,7 @@ func (c *Copier) Run(ctx context.Context, items []Item, dstDir, newName string) 
 				rest = append(rest, it)
 				continue
 			}
+			c.log(Done{Op: DoneRename, From: it.Path, To: dst})
 			c.Progress.DoneFiles.Add(1)
 		}
 		items = rest
@@ -314,9 +341,14 @@ func (c *Copier) copyOne(ctx context.Context, src string, e vfs.Entry, dst strin
 	case RenameNew:
 		dst = c.Dst.Join(c.Dst.Parent(dst), UniqueName(c.Dst, c.Dst.Parent(dst), vfs.Base(dst)))
 	}
+	_, statErr := c.Dst.Stat(dst)
+	existed := statErr == nil
 	if e.IsDir && !e.IsLink {
 		if err := vfs.MkdirAll(c.Dst, dst); err != nil {
 			return err
+		}
+		if !existed {
+			c.log(Done{Op: DoneDir, To: dst})
 		}
 		children, err := c.Src.List(src)
 		if err != nil {
@@ -328,7 +360,10 @@ func (c *Copier) copyOne(ctx context.Context, src string, e vfs.Entry, dst strin
 			}
 		}
 		if c.Move {
-			return c.Src.Remove(src)
+			if err := c.Src.Remove(src); err != nil {
+				return err
+			}
+			c.log(Done{Op: DoneRmdir, From: src})
 		}
 		return nil
 	}
@@ -338,8 +373,13 @@ func (c *Copier) copyOne(ctx context.Context, src string, e vfs.Entry, dst strin
 	}
 	c.Progress.DoneFiles.Add(1)
 	if c.Move {
-		return c.Src.Remove(src)
+		if err := c.Src.Remove(src); err != nil {
+			// copied, but the original stays: undo would remove the copy
+			c.log(Done{Op: DoneFile, From: src, To: dst, Replaced: existed, Kept: true})
+			return err
+		}
 	}
+	c.log(Done{Op: DoneFile, From: src, To: dst, Replaced: existed, Kept: !c.Move})
 	return nil
 }
 

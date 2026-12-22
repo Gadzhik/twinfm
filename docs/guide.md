@@ -58,6 +58,7 @@ Commands work on the selection, or on the file under the cursor when nothing is 
 | F2 | rename; **Ctrl+M** renames many files by a mask |
 | F7 | new folder |
 | F8, Delete | to the trash / Recycle Bin; **Shift+Delete** deletes permanently |
+| Ctrl+Z | undo the last file operation |
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut and paste files between folders (other programs get the paths as text) |
 | Ctrl+Shift+C | copy full paths |
 | Alt+Enter | properties and permissions |
@@ -73,6 +74,8 @@ Commands work on the selection, or on the file under the cursor when nothing is 
 **The queue**: press **F2** in the copy or move dialog to queue the operation instead of starting it. Queued operations run one after another. **Ctrl+J** lists them: Space pauses, Del cancels, Ctrl+↑/↓ reorders.
 
 **Drag and drop** works between the panels, onto folders and from other programs. A menu asks copy, move or queue; hold Shift to move, Ctrl to copy.
+
+**Undo** (Ctrl+Z) takes back the last rename, batch rename, move, copy, new folder or move to the trash, one after another back to when TwinFM was started (the last 100). It asks first and says what it will do. Each file is looked at before it is put back, and nothing is written over: a file whose old place is taken again, a copy changed since or one whose original is gone, a new folder with files in it now are left as they are, and the report says which and why. A copy or move that wrote over a file cannot bring that file's earlier content back; the question says so beforehand. Only local files are kept for undo: not servers, archives or clouds. Files deleted permanently (Shift+Delete) cannot be brought back. On Windows a file in the Recycle Bin is found by its note there ($I…); if it is no longer there, restore it from the Recycle Bin yourself.
 
 **Batch rename** (Ctrl+M) uses masks: `[N]` name, `[E]` extension, `[C]` counter, `[D]` date, plus regular expressions and case changes. You can also describe the new names in words and let Claude propose them; you see the preview before anything is renamed.
 

@@ -112,3 +112,30 @@ func TestSystemMount(t *testing.T) {
 		t.Errorf("fsTypeAt = %q", got)
 	}
 }
+
+// TrashItem tells where the file went, and Untrash brings it back.
+func TestTrashItemBack(t *testing.T) {
+	data, dir := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	old := otherDeviceOf
+	defer func() { otherDeviceOf = old }()
+	otherDeviceOf = func(string, string) (string, bool) { return "", false }
+	f := filepath.Join(dir, "a.txt")
+	os.WriteFile(f, []byte("x"), 0o644)
+	tr, err := trashFreedesktopItem(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.Original != f || tr.File != filepath.Join(data, "Trash", "files", "a.txt") || tr.Info != filepath.Join(data, "Trash", "info", "a.txt.trashinfo") {
+		t.Errorf("%+v", tr)
+	}
+	if err := Untrash(tr); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(f); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(tr.Info); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the .trashinfo is left")
+	}
+}

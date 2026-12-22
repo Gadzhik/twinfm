@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Undo, Ctrl+Z** (2026-12-22): rename a file (F2), move one to the other panel (F6), copy a folder (F5), make a folder (F7), send a file to the Recycle Bin (F8): Ctrl+Z after each must ask and take it back. The Recycle Bin one is found by its $I note in `C:\$Recycle.Bin\<SID>` (never tried on Windows yet): the file must come back to its folder and be gone from the Recycle Bin. Also a case-only rename (a.txt → A.txt) and a move to another drive (D: or a USB stick): undo must bring it back. Ctrl+Z in the command line or a text field must undo the typing, not a file operation
 - [ ] **Sandbox trace** (2026-12-22, Linux only, needs strace): "Run in a sandbox" with "Trace what it does" on a made-up script that reads a file, writes and deletes one and runs curl: the report lists each; on Windows the box is greyed out with the install hint
 - [ ] **Themes** (2026-12-22, View → "Theme: neon, ocean…"): Up/Down shows each theme at once, Escape brings back the old one, Enter keeps it (after a restart too); Neon, Ocean, Forest, Sand, High contrast
 - [ ] **Branch tree** (2026-12-22, Git → "Branch tree"): in a repository with branches and merges the lines must join where git log --graph joins them; Enter / C shows a commit

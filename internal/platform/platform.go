@@ -82,7 +82,64 @@ func RunShell(dir, cmdline string) (string, error) {
 
 // Trash moves a local file or directory to the system trash
 // (the Recycle Bin on Windows, the freedesktop.org trash elsewhere).
-func Trash(path string) error { return trash(path) }
+func Trash(path string) error {
+	_, err := trash(path)
+	return err
+}
+
+// Trashed tells where a file went in the trash, so that it can be brought
+// back: File is the file (or folder) in the trash, Info the note beside it
+// (a .trashinfo; on Windows the $I file of the Recycle Bin). File is ""
+// when it could not be found there.
+type Trashed struct {
+	Original, File, Info string
+}
+
+// TrashItem is Trash telling where the file went.
+func TrashItem(path string) (Trashed, error) { return trash(path) }
+
+var (
+	// ErrRestoreExists: something is at the file's old place again.
+	ErrRestoreExists = errors.New("something is at its old place again")
+	// ErrNotInTrash: it is no longer in the trash (emptied, restored).
+	ErrNotInTrash = errors.New("it is no longer in the trash")
+)
+
+// RenameNoReplace renames a file or folder, never over one that exists
+// (os.Rename replaces a file there): ErrRestoreExists then.
+func RenameNoReplace(from, to string) error { return renameNoReplace(from, to) }
+
+// renameChecked is the fallback: looked at, then renamed
+func renameChecked(from, to string) error {
+	if _, err := os.Lstat(to); err == nil {
+		return ErrRestoreExists
+	}
+	return os.Rename(from, to)
+}
+
+// Untrash puts a trashed file back at its old place, never over another
+// file, and removes its note from the trash.
+func Untrash(t Trashed) error {
+	if t.File == "" {
+		return ErrNotInTrash
+	}
+	if _, err := os.Lstat(t.Original); err == nil {
+		return ErrRestoreExists
+	}
+	if _, err := os.Lstat(t.File); err != nil {
+		return ErrNotInTrash
+	}
+	if err := os.MkdirAll(filepath.Dir(t.Original), 0o755); err != nil {
+		return err
+	}
+	if err := RenameNoReplace(t.File, t.Original); err != nil {
+		return err
+	}
+	if t.Info != "" {
+		os.Remove(t.Info)
+	}
+	return nil
+}
 
 // RegisterAppID gives Windows the program's name and icon (a PNG file)
 // for the AppUserModelID its notifications are sent with, in the user's
@@ -131,6 +188,12 @@ func trashData() string {
 }
 
 func trashFreedesktop(path string) error {
+	_, err := trashFreedesktopItem(path)
+	return err
+}
+
+// trashFreedesktopItem is trashFreedesktop telling where the file went.
+func trashFreedesktopItem(path string) (Trashed, error) {
 	data := trashData()
 	trash := filepath.Join(data, "Trash")
 	abs, _ := filepath.Abs(path)
@@ -141,11 +204,11 @@ func trashFreedesktop(path string) error {
 	if top, ok := otherDeviceOf(abs, data); ok {
 		if systemMountOf(top) {
 			// a trash the desktop does not show would only hide the file
-			return fmt.Errorf("%w (%s)", ErrNoTrash, top)
+			return Trashed{}, fmt.Errorf("%w (%s)", ErrNoTrash, top)
 		}
 		t, err := topTrash(top)
 		if err != nil {
-			return fmt.Errorf("this drive (%s) has no trash we may use: %w", top, err)
+			return Trashed{}, fmt.Errorf("this drive (%s) has no trash we may use: %w", top, err)
 		}
 		trash = t
 		if rel, err := filepath.Rel(top, abs); err == nil {
@@ -154,10 +217,10 @@ func trashFreedesktop(path string) error {
 	}
 	files, info := filepath.Join(trash, "files"), filepath.Join(trash, "info")
 	if err := os.MkdirAll(files, 0o700); err != nil {
-		return err
+		return Trashed{}, err
 	}
 	if err := os.MkdirAll(info, 0o700); err != nil {
-		return err
+		return Trashed{}, err
 	}
 	base := filepath.Base(abs)
 	name := base
@@ -174,13 +237,13 @@ func trashFreedesktop(path string) error {
 		urlEscapePath(shown), time.Now().Format("2006-01-02T15:04:05"))
 	infoPath := filepath.Join(info, name+".trashinfo")
 	if err := os.WriteFile(infoPath, []byte(infoText), 0o600); err != nil {
-		return err
+		return Trashed{}, err
 	}
 	if err := os.Rename(abs, filepath.Join(files, name)); err != nil {
 		os.Remove(infoPath)
-		return fmt.Errorf("cannot move to trash (different volume?): %w", err)
+		return Trashed{}, fmt.Errorf("cannot move to trash (different volume?): %w", err)
 	}
-	return nil
+	return Trashed{Original: abs, File: filepath.Join(files, name), Info: infoPath}, nil
 }
 
 func urlEscapePath(p string) string {

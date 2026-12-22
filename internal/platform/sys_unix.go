@@ -15,7 +15,7 @@ func registerAppID(string, string, string) error { return nil }
 
 func setHidden(string, bool) error { return errors.ErrUnsupported }
 
-func trash(path string) error { return trashFreedesktop(path) }
+func trash(path string) (Trashed, error) { return trashFreedesktopItem(path) }
 
 func decodeOutput(b []byte) string { return string(b) }
 

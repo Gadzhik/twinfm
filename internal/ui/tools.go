@@ -29,6 +29,7 @@ import (
 	"twinfm/internal/config"
 	"twinfm/internal/ops"
 	"twinfm/internal/platform"
+	"twinfm/internal/undo"
 	"twinfm/internal/vfs"
 )
 
@@ -524,6 +525,8 @@ func (a *App) batchRename() {
 				tmp[i] = ""
 			}
 		}
+		lp, local := undoLocal(t.fs)
+		rec := undo.Record{Kind: undo.KindBatch}
 		for i := range entries {
 			if tmp[i] == "" {
 				continue
@@ -531,8 +534,12 @@ func (a *App) batchRename() {
 			if err := t.fs.Rename(tmp[i], t.fs.Join(t.path, newNames[i])); err != nil {
 				errs = append(errs, err.Error())
 				_ = t.fs.Rename(tmp[i], t.fs.Join(t.path, entries[i].Name))
+			} else if local {
+				rec.Steps = append(rec.Steps, undo.Step{Op: undo.Renamed, From: lp.LocalPath(t.fs.Join(t.path, entries[i].Name)), To: lp.LocalPath(t.fs.Join(t.path, newNames[i]))})
 			}
 		}
+		rec.Items = len(rec.Steps)
+		a.undo.Add(rec)
 		if len(errs) > 0 {
 			a.showError(fmt.Errorf(tr("%s"), strings.Join(errs, "\n")))
 		}

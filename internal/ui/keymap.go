@@ -40,6 +40,7 @@ func defaultActions() []Action {
 		{"batch_rename", "Batch rename", "Files", []string{"Ctrl+M"}, (*App).batchRename},
 		{"pictures", "Convert pictures (size, format, rotation)…", "Files", []string{"Alt+Shift+P"}, (*App).convertPictures},
 		{"mkdir", "New folder", "Files", []string{"F7"}, (*App).mkdir},
+		{"undo", "Undo the last file operation (rename, move, copy, new folder, trash)", "Files", []string{"Ctrl+Z"}, (*App).undoLast},
 		{"delete", "Delete to trash", "Files", []string{"F8", "Delete"}, func(a *App) { a.deleteSel(false) }},
 		{"delete_perm", "Delete permanently", "Files", []string{"Shift+Delete", "Shift+F8"}, func(a *App) { a.deleteSel(true) }},
 		{"open_default", "Open with default app", "Files", nil, (*App).openDefaultCurrent},
