@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Check an e-mail (.eml and Outlook .msg): the real sender, the servers it passed, the receiving server's verdict, links that lie about where they go, attachments; DKIM, SPF and DMARC online after asking
 - Dangerous content in documents: macros (VBA read from the project, Excel 4.0, LibreOffice Basic), DDE, templates and objects fetched from outside, PDF JavaScript and actions, RTF objects, Windows shortcuts, scripts and HTML smuggling, read without opening anything
 - Scan for malware: ClamAV's virus database and your YARA rules over a file or folder, with unreadable files and broken rules named, and found files moved into quarantine
 - Run in a sandbox (Linux, bubblewrap): a file or command with no network, no home folder, no display, no other processes and a time limit, writing only in a fresh folder; the report lists its output and the files it left

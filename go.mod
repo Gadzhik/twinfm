@@ -3,6 +3,7 @@ module twinfm
 go 1.27.3
 
 require (
+	blitiri.com.ar/go/spf v1.6.0
 	filippo.io/age v1.4.0
 	fyne.io/fyne/v2 v2.8.3
 	github.com/ActiveState/termtest/conpty v0.5.0
@@ -13,6 +14,7 @@ require (
 	github.com/creack/pty v1.1.21
 	github.com/dhowden/tag v0.0.0-20240417053706-3d75831295e8
 	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
+	github.com/emersion/go-msgauth v0.7.1
 	github.com/fyne-io/terminal v0.0.0-20261023210238-45431670057e
 	github.com/gen2brain/go-fitz v1.28.3
 	github.com/gopacket/gopacket v1.8.1

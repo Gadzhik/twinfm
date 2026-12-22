@@ -9,3 +9,5 @@
   for the scanner to find.
 - `js-objstm.pdf`, `hexed.pdf`, `plain.pdf`: written by hand; qpdf 12
   packed `js-objstm.pdf` into object streams. Their JavaScript is `var x = 1; app.alert(x);`.
+
+- `made-up.msg`: built by `TestMadeUpMsg` in msg_test.go (an invented phishing mail, reserved names and addresses only); `TWINFM_WRITE_TESTDATA=1 go test -run MadeUpMsg` writes it again.

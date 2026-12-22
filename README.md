@@ -43,6 +43,7 @@ The **[user guide](docs/guide.md)** ([по-русски](docs/guide.ru.md)) expl
 - **SSH config and tunnels**: the hosts of ~/.ssh/config (ProxyJump too) open with one click; SSH tunnels (Alt+Shift+U) like `ssh -L` / `-R`, from your config or added, switched on and off, with their traffic
 - **Encrypt files with age** (Alt+Shift+E): a password or public keys (age's own and SSH ones), on any file system the panels show; decrypt with the same key, or view an `.age` file decrypted in memory (F3)
 - **Folder timeline**: MACB times as mactime lays them out, a window, bursts, stamps set by hand; CSV and body file
+- **Check an e-mail** (.eml, .msg): the real sender, the servers on the way, the receiving server's verdict, DKIM/SPF/DMARC online when asked, lying links, attachments checked like documents
 - **Dangerous content in documents**: VBA and Excel 4.0 macros with their source, DDE, remote templates, PDF JavaScript (also in object streams), RTF objects, .lnk targets, scripts, HTML smuggling, double endings
 - **Scan for malware** with ClamAV and your YARA rules, when installed; found files go into quarantine
 - **Run in a sandbox** (Linux, bubblewrap): no network, no home folder, no display, a time limit, only a fresh folder to write in

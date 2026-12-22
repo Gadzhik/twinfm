@@ -140,7 +140,7 @@ func scanData(r *Report, name string, data []byte, where string, depth int) {
 	default:
 		kind = textFile(r, name, data, where)
 	}
-	if where == "" {
+	if where == "" || r.Kind == "" && depth == 0 {
 		r.Kind = kind
 	}
 }
