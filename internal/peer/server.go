@@ -296,7 +296,31 @@ type target struct {
 	full  string
 }
 
-func (s *Server) locate(p string) (*target, error) {
+func (s *Server) locate(p string) (*target, error) { return locateIn(s.shares(), p) }
+
+// Target is a path among shares, on this computer.
+type Target = target
+
+// Share of the target, its path in the share ("" for the top) and on disk.
+func (t *target) Share() Share { return t.share }
+func (t *target) Rel() string  { return t.rel }
+func (t *target) Full() string { return t.full }
+
+// Locate finds "/share/rel" among the shares: nil for "/" (the list of
+// shares), fs.ErrNotExist for no such share. Then Inside before use.
+func Locate(shares []Share, p string) (*Target, error) { return locateIn(shares, p) }
+
+// Inside makes sure the target, its links followed (all of them when
+// follow, else all but its last part), stays in its share.
+func Inside(t *Target, follow bool) error { return inside(t, follow) }
+
+// ErrDenied: outside the shares, or a share itself where a file is meant.
+var ErrDenied = errDenied
+
+// ErrReadOnlyShare: the share is read-only.
+var ErrReadOnlyShare = errReadOnly
+
+func locateIn(shares []Share, p string) (*target, error) {
 	// on Windows a backslash is a separator: "a\..\.." would walk up
 	if runtime.GOOS == "windows" && strings.ContainsAny(p, `\:`) {
 		return nil, errDenied
@@ -306,7 +330,7 @@ func (s *Server) locate(p string) (*target, error) {
 		return nil, nil // the list of shares
 	}
 	first, rest, _ := strings.Cut(p, "/")
-	for _, sh := range s.shares() {
+	for _, sh := range shares {
 		if sh.Name == first {
 			return &target{share: sh, rel: rest, full: filepath.Join(sh.Path, filepath.FromSlash(rest))}, nil
 		}

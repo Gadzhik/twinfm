@@ -31,6 +31,8 @@ type Peers struct {
 	Allowed []PeerKey   `json:"allowed,omitempty"` // may open the shares
 	Known   []PeerKey   `json:"known,omitempty"`   // opened from here
 	Relay   string      `json:"relay,omitempty"`   // host:port of a twinfm-relay (its password is in the keyring)
+	// WebHTTPS: phone access over HTTPS (a self-signed certificate)
+	WebHTTPS bool `json:"web_https,omitempty"`
 }
 
 // PeerShare is a folder shared with the allowed computers.

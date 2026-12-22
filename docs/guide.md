@@ -175,6 +175,17 @@ In TwinFM on **both** computers: Other computers → **R** (*Relay…*): the ser
 
 The relay's traffic is plain TCP to your server, seen as such by any network administrator: it is not hidden or disguised.
 
+### Phone access (browser)
+
+**Ctrl+Alt+B** (Network menu) shows your shared folders (the same as for other computers, with the same read-only settings) in the browser of a phone, tablet or any computer on the same network, with no app to install. Point the phone's camera at the QR code.
+
+- Browse folders; photos have thumbnails; photos, videos (with seeking), music, PDF and text open in the browser; ⬇ downloads a file, **Folder as zip** a whole folder; **Upload** sends files from the phone into a folder that is not read-only (a name already there gets " (2)": nothing is written over).
+- Each new browser must be **allowed on the computer**: TwinFM asks, with the code the phone shows. The link's key is new at each start.
+- Nothing outside the shared folders is served, links out included. Files a browser would run (HTML, SVG…) are only downloaded, never shown.
+- Access stays on when the window closes, and stops with **Stop**, after an hour unused, or when TwinFM quits. With nothing shared yet, TwinFM offers the active folder, read only.
+- Without HTTPS the files cross your network unencrypted: fine at home, not on a public Wi-Fi. Tick **HTTPS** for an encrypted link: the browser warns once about the certificate (TwinFM shows its fingerprint to compare).
+- The pages are in Russian or English, as the phone's language. Port 47392 (Windows asks once).
+
 **At work, ask your IT first**: copying work files to a home computer may break your company's rules even when it works.
 
 ## 9. Git

@@ -103,8 +103,10 @@ func (a *App) peerHost() *peerHost {
 	return a.peers
 }
 
-// peerSync hands the settings to the server: called after each change.
+// peerSync hands the settings to the server (and to phone access):
+// called after each change.
 func (a *App) peerSync() {
+	a.webSync()
 	h := a.peerHost()
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -31,6 +31,7 @@ import (
 	"twinfm/internal/platform"
 	"twinfm/internal/plugins"
 	"twinfm/internal/vfs"
+	"twinfm/internal/webaccess"
 )
 
 // App is the main application.
@@ -51,11 +52,15 @@ type App struct {
 	panels       [2]*Panel
 	active       int
 	split        *container.Split
-	conns        map[string]vfs.FS     // open remote connections by ID
-	tunnels      *tunnelSet            // running SSH tunnels
-	peers        *peerHost             // sharing with other computers
-	peerID       *peer.Identity        // this install's key (from the keyring)
-	peerView     *peersView            // the open "Other computers" window
+	conns        map[string]vfs.FS // open remote connections by ID
+	tunnels      *tunnelSet        // running SSH tunnels
+	peers        *peerHost         // sharing with other computers
+	peerID       *peer.Identity    // this install's key (from the keyring)
+	peerView     *peersView        // the open "Other computers" window
+	web          *webaccess.Server // phone access, while on
+	webMu        sync.Mutex
+	webShareList []peer.Share
+	webRefresh   func()                // of the open phone access window
 	vaults       map[string]*openVault // unlocked vaults by working folder
 	cloudRemotes []string              // rclone remotes, once Cloud storage was opened
 	archs        archiveSet            // open archives
@@ -428,6 +433,7 @@ func (a *App) quit() {
 		a.tunnels.stopAll()
 	}
 	a.peerStop()
+	a.webStop()
 	a.lockAllVaults()
 	for _, c := range a.conns {
 		c.Close()
