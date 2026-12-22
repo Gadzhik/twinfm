@@ -217,7 +217,9 @@ func (l *liveWatch) created(p string, now time.Time) {
 	var from *pend
 	for i := range l.removed {
 		o := l.removed[i]
-		if o.rec.dir == x.dir && ((x.ino != 0 && o.rec.ino == x.ino) || (x.ino == 0 && o.rec.size == x.size && o.rec.mtime == x.mtime)) {
+		// a reused inode is not a move: a moved file keeps size and time too
+		sameFile := o.rec.size == x.size && o.rec.mtime == x.mtime
+		if o.rec.dir == x.dir && ((x.ino != 0 && o.rec.ino == x.ino && (x.dir || sameFile)) || (x.ino == 0 && sameFile)) {
 			from = &o
 			l.removed = append(l.removed[:i], l.removed[i+1:]...)
 			break

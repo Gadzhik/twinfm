@@ -384,8 +384,11 @@ func diff(old, now map[string]rec, last, at time.Time) []Event {
 				}
 			}
 		}
+		// a file keeps its size and time when moved; a new one may get the
+		// inode a deleted one had (ext4 hands them out again), so the
+		// inode alone does not make a move
 		for _, q := range cands {
-			if !usedNew[q] && now[q].dir == o.dir && (o.dir || now[q].size == o.size) {
+			if !usedNew[q] && now[q].dir == o.dir && (o.dir || (now[q].size == o.size && now[q].mtime == o.mtime)) {
 				moved[q], usedNew[q] = p, true
 				break
 			}

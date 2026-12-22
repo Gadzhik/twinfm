@@ -103,9 +103,10 @@ func TestScan(t *testing.T) {
 		"moved new/renamed.pdf<-rename me.pdf",
 		"moved new<-old", // nor what moved with a folder
 	}
-	if runtime.GOOS == "windows" { // no inodes: a folder's move is seen by name, a renamed file is not
-		want = []string{"changed edit.txt", "created fresh.txt", "created new", "created new/a.txt", "created new/b.txt", "created new/renamed.pdf",
-			"deleted gone.txt", "deleted old", "deleted rename me.pdf", "deleted trash"}
+	if runtime.GOOS == "windows" { // no inodes: a file moved under its own name is seen (by size and time), a renamed one or a folder is not
+		want = []string{"changed edit.txt", "created fresh.txt", "created new", "created new/renamed.pdf",
+			"deleted gone.txt", "deleted old", "deleted rename me.pdf", "deleted trash",
+			"moved new/a.txt<-old/a.txt", "moved new/b.txt<-old/b.txt"}
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		// what the moves were judged by
@@ -321,5 +322,28 @@ func TestOwnFiles(t *testing.T) {
 	got := lines(t, r, root)
 	if strings.Join(got, ",") != "created real.txt" {
 		t.Fatal("live", live, got)
+	}
+}
+
+// A new file given the inode of a deleted one (ext4 does that) is not a
+// move; a moved file, same inode, size and time, is.
+func TestReusedInode(t *testing.T) {
+	t0, t1 := time.Unix(100, 0), time.Unix(200, 0)
+	old := map[string]rec{
+		"/r/gone.txt": {size: 3, mtime: t0.UnixNano(), ino: 7},
+		"/r/a.pdf":    {size: 8, mtime: t0.UnixNano(), ino: 9},
+	}
+	now := map[string]rec{
+		"/r/fresh.txt": {size: 3, mtime: t1.UnixNano(), ino: 7}, // new, the old inode
+		"/r/b.pdf":     {size: 8, mtime: t0.UnixNano(), ino: 9}, // renamed
+	}
+	var got []string
+	for _, e := range diff(old, now, t0, t1) {
+		got = append(got, string(e.Kind)+" "+e.Path+"<-"+e.From)
+	}
+	sort.Strings(got)
+	want := "created /r/fresh.txt<-|deleted /r/gone.txt<-|moved /r/b.pdf<-/r/a.pdf"
+	if strings.Join(got, "|") != want {
+		t.Errorf("got %s", strings.Join(got, "|"))
 	}
 }
