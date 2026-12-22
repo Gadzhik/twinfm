@@ -54,6 +54,7 @@ func (a *App) chronStart() error {
 	if err != nil {
 		return err
 	}
+	r.Ignore(versionsDir(a)) // the versions' store changes by itself
 	if err := r.SetRoots(a.cfg.Chronicle.Roots, a.chronExclude()); err != nil {
 		r.Close()
 		return err
@@ -122,6 +123,7 @@ type chronView struct {
 	evs    []chronicle.Event
 	sel    int
 	from   *Panel // the panel beside the window
+	body   *fyne.Container
 }
 
 var chronPeriods = []string{"Last hour", "Today", "Yesterday", "Last 7 days", "Last 30 days", "Everything kept"}
@@ -187,7 +189,8 @@ func (a *App) showChronicle() {
 	controls := container.NewVBox(buttons,
 		container.NewGridWithColumns(2, v.period, v.kind),
 		container.NewBorder(nil, nil, nil, v.here, v.text), v.status)
-	f.SetContent(container.NewBorder(container.NewVBox(header, controls), nil, nil, nil, v.list))
+	v.body = container.NewBorder(container.NewVBox(header, controls), nil, nil, nil, v.list)
+	f.SetContent(v.body)
 	f.onKey = func(ev *fyne.KeyEvent) {
 		switch ev.Name {
 		case fyne.KeyEscape:
@@ -344,6 +347,7 @@ func (v *chronView) apply() {
 	}
 	v.status.SetText(fmt.Sprintf(tr("%d changes shown. Watching %s (%d files): changes are recorded %s by a look every %d minutes (the last at %s). Enter: show the file in the panel."),
 		len(evs), strings.Join(a.cfg.Chronicle.Roots, ", "), st.Files, live, int(a.chronInterval().Minutes()), look))
+	v.body.Refresh() // the list moves down when the text takes more lines
 }
 
 func liveWhy(err error) string {

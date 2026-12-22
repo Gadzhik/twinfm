@@ -63,6 +63,8 @@ type App struct {
 	webRefresh   func()        // of the open phone access window
 	chron        *chronService // the chronicle of changes, while recording
 	chronView    *chronView
+	vers         *verService // automatic versions, while kept
+	verView      *verView
 	vaults       map[string]*openVault // unlocked vaults by working folder
 	cloudRemotes []string              // rclone remotes, once Cloud storage was opened
 	archs        archiveSet            // open archives
@@ -140,6 +142,7 @@ func Run() {
 	go a.watchDecoys()
 	a.startPeersAtLaunch()
 	a.startChronicleAtLaunch()
+	a.startVersionsAtLaunch()
 	a.fa.Run()
 }
 
@@ -438,6 +441,7 @@ func (a *App) quit() {
 	a.peerStop()
 	a.webStop()
 	a.chronStop()
+	a.verStop()
 	a.lockAllVaults()
 	for _, c := range a.conns {
 		c.Close()

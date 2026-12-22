@@ -104,6 +104,7 @@ func defaultActions() []Action {
 		{"sandbox", "Run in a sandbox: no network, no home folder…", "Commands", nil, (*App).showSandbox},
 		{"sbom", "Bill of materials (SBOM) of a project: CycloneDX and SPDX…", "Commands", nil, (*App).showSBOM},
 		{"timeline", "Timeline of a folder: when files were modified, read, changed, created…", "Files", nil, (*App).showTimeline},
+		{"versions", "Versions of a file: earlier states, deleted files, bring back…", "Files", []string{"Ctrl+Alt+V"}, (*App).showVersions},
 		{"chronicle", "Chronicle of changes: what was created, changed, deleted, moved, and when…", "Files", []string{"Ctrl+Alt+H"}, (*App).showChronicle},
 		{"prochunt", "Suspicious processes: deleted programs, reverse shells, hidden processes…", "Commands", nil, (*App).showProcHunt},
 		{"harden", "System hardening audit: kernel, boot, disks, firewall, SSH, updates…", "Commands", nil, (*App).showHarden},

@@ -21,6 +21,18 @@ type Tunnel struct {
 	Target string `json:"target"`
 }
 
+// Versions: earlier versions of the files in some folders.
+type Versions struct {
+	On       bool     `json:"on,omitempty"`
+	Roots    []string `json:"roots,omitempty"`
+	Exclude  []string `json:"exclude,omitempty"`   // nil = the default
+	Store    string   `json:"store,omitempty"`     // where they are kept; "" = this computer's data folder
+	Interval int      `json:"interval,omitempty"`  // minutes between looks; 0 = 10
+	MaxFile  int      `json:"max_file,omitempty"`  // MiB; larger files are not kept; 0 = 100
+	KeepDays int      `json:"keep_days,omitempty"` // 0 = 365
+	SpaceGiB int      `json:"space_gib,omitempty"` // 0 = no limit
+}
+
 // Chronicle is the journal of changes in some folders.
 type Chronicle struct {
 	On       bool     `json:"on,omitempty"`
@@ -108,6 +120,7 @@ type Config struct {
 	Tunnels      []Tunnel          `json:"tunnels,omitempty"`
 	Peers        Peers             `json:"peers"` // other computers with TwinFM
 	Chronicle    Chronicle         `json:"chronicle"`
+	Versions     Versions          `json:"versions"`
 	Rules        []rules.Rule      `json:"rules,omitempty"` // folder rules
 	Left         PanelState        `json:"left"`
 	Right        PanelState        `json:"right"`
