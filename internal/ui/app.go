@@ -33,6 +33,7 @@ import (
 
 // App is the main application.
 type App struct {
+	lastSite  string // the site of the last site check, for the next
 	decoys    *decoy.Store
 	decoyOnce sync.Once
 	// quickDlg is the progress of the latest runQuick; asking (a host

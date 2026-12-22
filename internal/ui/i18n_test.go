@@ -20,6 +20,7 @@ import (
 	"twinfm/internal/memdump"
 	"twinfm/internal/prochunt"
 	"twinfm/internal/progcap"
+	"twinfm/internal/sitecheck"
 	"twinfm/internal/timeline"
 
 	"twinfm/docs"
@@ -104,6 +105,9 @@ func TestTranslations(t *testing.T) {
 	}
 	for _, s := range progcap.Texts() {
 		want[s] = "progcap"
+	}
+	for _, s := range sitecheck.Texts {
+		want[s] = "sitecheck"
 	}
 	for _, s := range dockeraudit.Texts {
 		want[s] = "dockeraudit"
