@@ -38,6 +38,11 @@ type Server struct {
 	done  chan struct{}
 }
 
+// listenAddr is every interface (a phone fetches the files); the tests
+// use the loopback, so Windows does not ask to let them through its
+// firewall.
+var listenAddr = ":0"
+
 // Start serves files (OS paths of regular files) on every interface, on
 // a random port, for at most life.
 func Start(files []string, life time.Duration) (*Server, error) {
@@ -57,7 +62,7 @@ func Start(files []string, life time.Duration) (*Server, error) {
 	if _, err := rand.Read(b); err != nil {
 		return nil, err
 	}
-	ln, err := net.Listen("tcp", ":0")
+	ln, err := net.Listen("tcp", listenAddr)
 	if err != nil {
 		return nil, err
 	}

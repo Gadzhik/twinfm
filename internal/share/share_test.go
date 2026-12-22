@@ -13,6 +13,12 @@ import (
 	"time"
 )
 
+// the loopback only: no firewall question on Windows
+func TestMain(m *testing.M) {
+	listenAddr = "127.0.0.1:0"
+	os.Exit(m.Run())
+}
+
 func get(t *testing.T, u string) (int, string, http.Header) {
 	t.Helper()
 	r, err := http.Get(u)
