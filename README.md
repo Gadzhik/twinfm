@@ -48,7 +48,7 @@ The **[user guide](docs/guide.md)** ([по-русски](docs/guide.ru.md)) expl
 - **Network capture (pcap)**: conversations, DNS, TLS server names, HTTP files, passwords in clear, TCP streams; recording through dumpcap
 - **Disk health (SMART)**: smartctl's report read and explained (wear, spare, media errors, temperature), from a saved file or through pkexec
 - **What is inside a file**: embedded files and data after the end (binwalk-like), an entropy chart, carving out
-- **Encode / decode**: Base64/32/58/85, hex, binary, URL, HTML, ROT13, Caesar, XOR, Morse, with a layer-peeling guess
+- **Encode / decode**: Base64/32/58/85, hex, binary, URL, HTML, ROT13, Caesar, XOR, Morse, with a layer-peeling guess; a JWT reader that checks signatures and weak secrets, and a hash identifier with hashcat modes
 - **Open ports**: listeners, their programs and whether a network can reach them, risky services flagged
 - **Sign-ins**: logins, failed attempts, sudo/pkexec/su from the journal and wtmp (Linux)
 - **Vulnerable dependencies**: go.mod, Cargo.lock, package-lock.json, requirements.txt checked against OSV.dev, after asking; the ones in CISA's Known Exploited list first

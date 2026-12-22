@@ -32,6 +32,9 @@ type Op struct {
 
 var errEmpty = errors.New("nothing to work on")
 
+// Tr translates the report texts (JWTTexts, HashTexts); the UI sets it.
+var Tr = func(s string) string { return s }
+
 func clean(in []byte) string { return strings.Join(strings.Fields(string(in)), "") }
 
 const b58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -325,6 +328,14 @@ var Ops = []Op{
 		return Caesar(b, n), nil
 	}},
 	{"xor", "XOR with the key", false, xor},
+	{"jwt", "JWT: read and check (key: the secret or public key)", false, func(b []byte, key string) ([]byte, error) {
+		s, err := JWTText(b, key, Tr)
+		return []byte(s), err
+	}},
+	{"hashid", "What kind of hash is this?", false, func(b []byte, _ string) ([]byte, error) {
+		s, err := HashText(b, Tr)
+		return []byte(s), err
+	}},
 	{"morse-dec", "Morse → text", true, noKey(morseDec)},
 	{"morse-enc", "text → Morse", false, noKey(morseEnc)},
 	{"reverse", "reverse", false, ok(func(b []byte) []byte {

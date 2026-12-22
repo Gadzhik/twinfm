@@ -25,6 +25,8 @@ type codecView struct {
 	status *widget.Label
 }
 
+func init() { codec.Tr = func(s string) string { return tr(s) } }
+
 func (a *App) showCodec() {
 	p := a.activePanel()
 	v := &codecView{a: a}

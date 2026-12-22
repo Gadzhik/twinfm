@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 )
@@ -18,7 +19,7 @@ func TestCodecView(t *testing.T) {
 		if v.out.Text != "flag{x}" {
 			t.Errorf("%q %q", v.out.Text, v.status.Text)
 		}
-		v.op.SetSelectedIndex(len(v.op.Options) - 4) // XOR
+		v.op.SetSelected("XOR with the key")
 		if v.status.Text == "" || v.out.Text != "" {
 			t.Errorf("no key: %q %q", v.out.Text, v.status.Text)
 		}
@@ -26,6 +27,18 @@ func TestCodecView(t *testing.T) {
 		v.guess()
 		if !strings.Contains(v.out.Text, "hex → text\nlfgm") {
 			t.Errorf("%q", v.out.Text)
+		}
+		b64 := func(s string) string { return base64.RawURLEncoding.EncodeToString([]byte(s)) }
+		v.op.SetSelected("JWT: read and check (key: the secret or public key)")
+		v.key.SetText("")
+		v.in.SetText(b64(`{"alg":"none"}`) + "." + b64(`{"sub":"tester"}`) + ".")
+		if !strings.Contains(v.out.Text, `"sub": "tester"`) || !strings.Contains(v.out.Text, "alg none") {
+			t.Errorf("%q %q", v.out.Text, v.status.Text)
+		}
+		v.op.SetSelected("What kind of hash is this?")
+		v.in.SetText("$2b$05$JbVhN9JGv8hx3TgHTgb2DepyV3egDiqhYtr.C/HP.VawUpz0mwV6W")
+		if !strings.Contains(v.out.Text, "bcrypt — hashcat -m 3200") {
+			t.Errorf("%q %q", v.out.Text, v.status.Text)
 		}
 	})
 }

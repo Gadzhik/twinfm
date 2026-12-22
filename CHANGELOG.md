@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Encode / decode: a JWT reader (claims, expiry, alg none, jku/jwk, 39 well-known HMAC secrets, signatures checked with the secret or a PEM public key) and a hash identifier with hashcat's current modes
 - Bill of materials: a project's pinned dependencies written as CycloneDX 1.6 and SPDX 2.3 JSON with package URLs, both validated against the official schemas; the vulnerable-dependencies report now puts the vulnerabilities in CISA's Known Exploited catalog first
 - Folder timeline: modified, read, changed and created times (statx on Linux, the file times on Windows) laid out as mactime does, with a time window, bars by day or hour, stamps that look set by hand, and CSV and Sleuthkit body file export; the stamps are checked against stat(1)
 - Suspicious processes: deleted and in-memory programs, shells wired to TCP connections, LD_PRELOAD (system-wide too), fake kernel threads, programs and libraries in writable temporary folders, system programs no package owns, tracers, and processes hidden from /proc; on Windows, system names out of place and one-letter look-alikes. Each sign is tested on a real process made to show it

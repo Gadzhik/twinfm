@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **JWT and hash kinds** (2026-12-22, "Encode / decode"): pick "JWT…" and paste a token, then a public key (PEM) into the one-line key field; pick "What kind of hash…"
 - [ ] **SBOM and CISA KEV** (2026-12-22, command palette): "Bill of materials" on a project writes two .json files into the other panel; the vulnerable-dependencies report downloads the KEV list (proxy, firewall)
 - [ ] **Folder timeline** (2026-12-22, command palette): on a folder in Documents, the "created (b)" times should match the file properties; "Save CSV" writes into the other panel
 - [ ] **Suspicious processes** (2026-12-22, command palette): on Windows it should list nothing for svchost.exe and the like from System32; copy notepad.exe to %TEMP%\svhost.exe, run it, and it should be flagged twice (look-alike name, temporary folder)

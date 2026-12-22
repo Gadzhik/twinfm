@@ -90,6 +90,9 @@ func TestTranslations(t *testing.T) {
 	for _, s := range harden.Texts { // shown through tr(c.Title) and the like
 		want[s] = "harden"
 	}
+	for _, s := range append(append([]string(nil), codec.JWTTexts...), codec.HashTexts...) {
+		want[s] = "codec report"
+	}
 	for _, o := range codec.Ops { // shown through tr(o.Name)
 		want[o.Name] = "codec: " + o.ID
 	}
