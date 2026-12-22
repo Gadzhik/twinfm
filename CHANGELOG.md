@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Decoy files: documents placed among yours and watched; a change raises the alarm with the programs writing there, to pause, dump or end
 - Memory of a process: the map with the signs of code not loaded from a file, a dump after asking (gcore on Linux, MiniDumpWriteDump on Windows), and the dump read for programs loaded by hand, secrets and addresses
 - What a program can do: abilities of ELF, PE and Mach-O programs (Go too) from their imports, functions and texts, each with its evidence
 - Check an e-mail (.eml and Outlook .msg): the real sender, the servers it passed, the receiving server's verdict, links that lie about where they go, attachments; DKIM, SPF and DMARC online after asking

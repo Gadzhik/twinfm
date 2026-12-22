@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"twinfm/internal/tasks"
 
 	"fyne.io/fyne/v2"
@@ -24,6 +25,7 @@ import (
 	"twinfm/docs"
 	"twinfm/internal/assets"
 	"twinfm/internal/config"
+	"twinfm/internal/decoy"
 	"twinfm/internal/platform"
 	"twinfm/internal/plugins"
 	"twinfm/internal/vfs"
@@ -31,6 +33,8 @@ import (
 
 // App is the main application.
 type App struct {
+	decoys    *decoy.Store
+	decoyOnce sync.Once
 	// quickDlg is the progress of the latest runQuick; asking (a host
 	// key…) hides it and keeps it from showing over the question
 	quickDlg  *dialog.CustomDialog
@@ -117,6 +121,7 @@ func Run() {
 	go a.watchOSINT()
 	go a.watchRules()
 	go a.watchIntegrity()
+	go a.watchDecoys()
 	a.fa.Run()
 }
 

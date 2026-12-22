@@ -15,6 +15,7 @@ require (
 	github.com/dhowden/tag v0.0.0-20240417053706-3d75831295e8
 	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
 	github.com/emersion/go-msgauth v0.7.1
+	github.com/fsnotify/fsnotify v1.9.0
 	github.com/fyne-io/terminal v0.0.0-20261023210238-45431670057e
 	github.com/gen2brain/go-fitz v1.28.3
 	github.com/gopacket/gopacket v1.8.1
@@ -58,7 +59,6 @@ require (
 	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
-	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/fyne-io/gl-js v0.2.1-0.20260315212741-029c47fd27e8 // indirect
 	github.com/fyne-io/glfw-js v0.4.0 // indirect
 	github.com/fyne-io/image v0.1.1 // indirect

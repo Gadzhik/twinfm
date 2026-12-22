@@ -144,6 +144,14 @@ func (c *Config) QuarantineDir() string {
 	return filepath.Join(filepath.Dir(c.path), "quarantine")
 }
 
+// DecoysFile is the list of decoy files: next to the config file.
+func (c *Config) DecoysFile() string {
+	if c.path == "" {
+		return filepath.Join(Dir(), "decoys.json")
+	}
+	return filepath.Join(filepath.Dir(c.path), "decoys.json")
+}
+
 // PluginDir is where plugins (*.js) live: next to the config file.
 func (c *Config) PluginDir() string {
 	if c.path == "" {

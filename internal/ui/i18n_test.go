@@ -103,6 +103,9 @@ func TestTranslations(t *testing.T) {
 	for _, s := range progcap.Texts() {
 		want[s] = "progcap"
 	}
+	for _, s := range decoyTexts {
+		want[s] = "decoys"
+	}
 	for _, s := range memdump.Texts {
 		want[s] = "memdump"
 	}
