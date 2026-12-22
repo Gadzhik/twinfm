@@ -15,6 +15,7 @@ import (
 	"twinfm/internal/dockeraudit"
 	"twinfm/internal/firewall"
 	"twinfm/internal/harden"
+	"twinfm/internal/lan"
 	"twinfm/internal/mailcheck"
 	"twinfm/internal/maldoc"
 	"twinfm/internal/memdump"
@@ -105,6 +106,9 @@ func TestTranslations(t *testing.T) {
 	}
 	for _, s := range progcap.Texts() {
 		want[s] = "progcap"
+	}
+	for _, s := range lan.Texts {
+		want[s] = "lan"
 	}
 	for _, s := range sitecheck.Texts {
 		want[s] = "sitecheck"

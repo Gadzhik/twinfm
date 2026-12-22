@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Look at my network: devices (found by MAC even with every port shut), makers, open services and the risky ones, new devices, another device with the router's MAC; asked for first
 - Check my site: certificate, TLS, the move to HTTPS, headers, cookies, CORS and files that must not be served; every request is listed and asked for first
 - Docker files checked: Dockerfiles and compose files for root, privileges, the Docker socket, host folders, secrets, unchecked downloads and open ports
 - Firewall rules explained: each rule in words, and on each port whether a new connection comes in, with the rule that decides; Docker ports that pass by the input rules

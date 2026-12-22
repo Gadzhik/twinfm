@@ -152,6 +152,14 @@ func (c *Config) DecoysFile() string {
 	return filepath.Join(filepath.Dir(c.path), "decoys.json")
 }
 
+// LANFile remembers the devices seen on the local network.
+func (c *Config) LANFile() string {
+	if c.path == "" {
+		return filepath.Join(Dir(), "lan.json")
+	}
+	return filepath.Join(filepath.Dir(c.path), "lan.json")
+}
+
 // PluginDir is where plugins (*.js) live: next to the config file.
 func (c *Config) PluginDir() string {
 	if c.path == "" {

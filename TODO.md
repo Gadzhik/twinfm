@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Look at my network** (2026-12-22, "Look at my network…"): on Windows the devices come from "arp -a" and makers are not known (no hwdata list); check the network and the router are found
 - [ ] **Check my site** (2026-12-22, "Check my site…"): only on a site of yours (or a local test server); the list of requests must show before anything is sent, and the report must open
 - [ ] **Docker files checked** (2026-12-22, "Check Dockerfiles and compose files…"): on a folder with a Dockerfile and a compose.yaml (made up, e.g. privileged: true and a port 5432:5432), the findings must show with their lines; Enter must open the file
 - [ ] **Firewall rules explained** (2026-12-22, "Firewall rules explained…"): Linux only for this computer's rules (pkexec); on Windows, with the cursor on a JSON file of `nft -j list ruleset`, it must explain it, and elsewhere tell that nftables is the firewall of Linux
