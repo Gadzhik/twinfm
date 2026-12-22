@@ -37,6 +37,7 @@ type liveWatch struct {
 	mu      sync.Mutex
 	roots   []string
 	exclude []string
+	ignore  []string
 	removed []pend               // removals waiting for a pair
 	writes  map[string]time.Time // last write, gathered
 	lost    []pend               // written, then removed before it settled
@@ -59,13 +60,13 @@ func (r *Recorder) StartLive() error {
 	}
 	r.StopLive()
 	r.mu.Lock()
-	roots, exclude := append([]string(nil), r.roots...), append([]string(nil), r.exclude...)
+	roots, exclude, ign := append([]string(nil), r.roots...), append([]string(nil), r.exclude...), append([]string(nil), r.ignore...)
 	r.mu.Unlock()
 	w, err := fsnotify.NewWatcher()
 	if err != nil {
 		return err
 	}
-	l := &liveWatch{r: r, w: w, roots: roots, exclude: exclude, writes: map[string]time.Time{}, born: map[string]time.Time{}, done: make(chan struct{}), running: true}
+	l := &liveWatch{r: r, w: w, roots: roots, exclude: exclude, ignore: ign, writes: map[string]time.Time{}, born: map[string]time.Time{}, done: make(chan struct{}), running: true}
 	n := 0
 	for _, root := range roots {
 		if err := l.addTree(root, &n); err != nil {
@@ -116,7 +117,7 @@ func (l *liveWatch) addTree(dir string, n *int) error {
 		if !d.IsDir() {
 			return nil
 		}
-		if p != root && excluded(l.exclude, root, p, d.Name()) {
+		if p != root && (excluded(l.exclude, root, p, d.Name()) || ignored(l.ignore, p)) {
 			return filepath.SkipDir
 		}
 		*n++
@@ -130,7 +131,7 @@ func (l *liveWatch) addTree(dir string, n *int) error {
 
 func (l *liveWatch) skip(p string) bool {
 	root := l.rootOf(p)
-	if root == "" {
+	if root == "" || ignored(l.ignore, p) {
 		return true
 	}
 	rel, _ := filepath.Rel(root, p)

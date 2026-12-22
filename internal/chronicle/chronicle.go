@@ -60,6 +60,7 @@ type Recorder struct {
 	mu      sync.Mutex // one writer
 	roots   []string
 	exclude []string
+	ignore  []string // its own files, and others' (TwinFM's version store)
 
 	live *liveWatch
 }
@@ -96,7 +97,8 @@ func Open(path string) (*Recorder, error) {
 			return nil, err
 		}
 	}
-	return &Recorder{db: db}, nil
+	path, _ = filepath.Abs(path)
+	return &Recorder{db: db, ignore: []string{path, path + "-wal", path + "-shm", path + "-journal"}}, nil
 }
 
 // Close stops watching and closes the journal.
@@ -180,11 +182,11 @@ func recOf(fi fs.FileInfo) rec {
 // (nothing the first time: that look only keeps the state).
 func (r *Recorder) Scan(ctx context.Context) (int, error) {
 	r.mu.Lock()
-	roots, exclude := append([]string(nil), r.roots...), append([]string(nil), r.exclude...)
+	roots, exclude, ign := append([]string(nil), r.roots...), append([]string(nil), r.exclude...), append([]string(nil), r.ignore...)
 	r.mu.Unlock()
 	total := 0
 	for _, root := range roots {
-		n, err := r.scanRoot(ctx, root, exclude)
+		n, err := r.scanRoot(ctx, root, exclude, ign)
 		total += n
 		if err != nil {
 			return total, err
@@ -196,7 +198,28 @@ func (r *Recorder) Scan(ctx context.Context) (int, error) {
 	return total, nil
 }
 
-func walk(ctx context.Context, root string, exclude []string) (map[string]rec, error) {
+// Ignore leaves out files and folders that change by themselves, as
+// TwinFM's own (the journal's file is left out already).
+func (r *Recorder) Ignore(paths ...string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, p := range paths {
+		if p, err := filepath.Abs(p); err == nil {
+			r.ignore = append(r.ignore, p)
+		}
+	}
+}
+
+func ignored(ign []string, p string) bool {
+	for _, x := range ign {
+		if p == x || under(p, x) {
+			return true
+		}
+	}
+	return false
+}
+
+func walk(ctx context.Context, root string, exclude, ign []string) (map[string]rec, error) {
 	now := map[string]rec{}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
@@ -217,6 +240,12 @@ func walk(ctx context.Context, root string, exclude []string) (map[string]rec, e
 		if d.IsDir() && excluded(exclude, root, p, d.Name()) {
 			return filepath.SkipDir
 		}
+		if ignored(ign, p) {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
 		fi, err := d.Info()
 		if err != nil {
 			return nil
@@ -227,9 +256,9 @@ func walk(ctx context.Context, root string, exclude []string) (map[string]rec, e
 	return now, err
 }
 
-func (r *Recorder) scanRoot(ctx context.Context, root string, exclude []string) (int, error) {
+func (r *Recorder) scanRoot(ctx context.Context, root string, exclude, ign []string) (int, error) {
 	started := time.Now()
-	now, err := walk(ctx, root, exclude)
+	now, err := walk(ctx, root, exclude, ign)
 	if err != nil {
 		return 0, err
 	}
@@ -251,7 +280,9 @@ func (r *Recorder) scanRoot(ctx context.Context, root string, exclude []string) 
 		var ino int64
 		rows.Scan(&p, &x.size, &x.mtime, &ino, &x.dir)
 		x.ino = uint64(ino)
-		old[p] = x
+		if !ignored(ign, p) { // left out since: not told as deleted
+			old[p] = x
+		}
 	}
 	rows.Close()
 

@@ -275,3 +275,30 @@ func TestPrivate(t *testing.T) {
 		}
 	}
 }
+
+// the journal kept inside a folder watched does not record itself
+func TestOwnFiles(t *testing.T) {
+	old := settle
+	settle = 100 * time.Millisecond
+	defer func() { settle = old }()
+	root := t.TempDir()
+	store := filepath.Join(root, "store")
+	put(t, filepath.Join(store, "blob"), "x")
+	r, err := Open(filepath.Join(root, ".config", "j.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	r.Ignore(store)
+	r.SetRoots([]string{root}, nil)
+	r.Scan(context.Background())
+	live := r.StartLive() == nil
+	put(t, filepath.Join(store, "blob2"), "y")
+	put(t, filepath.Join(root, "real.txt"), "z")
+	time.Sleep(time.Second)
+	r.Scan(context.Background())
+	got := lines(t, r, root)
+	if strings.Join(got, ",") != "created real.txt" {
+		t.Fatal("live", live, got)
+	}
+}
