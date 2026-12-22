@@ -188,6 +188,17 @@ The relay's traffic is plain TCP to your server, seen as such by any network adm
 
 **At work, ask your IT first**: copying work files to a home computer may break your company's rules even when it works.
 
+### LocalSend
+
+**Ctrl+Alt+P** (Network menu) makes TwinFM one more device for [LocalSend](https://localsend.org), the free app for Android, iPhone, Windows, macOS and Linux: files go straight across the Wi-Fi, with no cloud and no cable.
+
+- **Sending:** choose files or folders in the panel (or put the cursor on one), then **Enter** on a device in the list. LocalSend there asks its person; folders keep their inner folders. If the device asks for a PIN, TwinFM asks you for it.
+- **Receiving:** a device sending to TwinFM always asks you first: who, which files and how big. **Accept** saves them in Downloads (or the folder set in **Settings**), **Into the panel's folder** in the folder of the active panel, **Decline** refuses. No answer in two minutes declines. A name already there gets " (2)": nothing is written over. Names are cleaned, so no file lands outside the chosen folder.
+- TwinFM is seen by the others, and offered files, while this window is open. **Receiving on / off** (O) keeps it seen while TwinFM runs.
+- Devices find each other by multicast on port 53317. If a device does not appear: LocalSend must be open on it, on the same network; a firewall must let port 53317 (TCP and UDP) through; a guest Wi-Fi often keeps devices apart. **Look through the network** (N) then asks each address of your home network directly (only after you agree).
+- The link is encrypted (HTTPS, as in LocalSend): TwinFM keeps its own certificate, and sends only to the device whose certificate is the one it announced. **Without encryption** in Settings is only for devices with LocalSend's Encryption turned off.
+- Checked against LocalSend 1.19 on Linux: finding each other both ways and offering files.
+
 ## 9. Git
 
 In a git repository the panels colour changed, staged, new and ignored files, and the status line shows the branch.

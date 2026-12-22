@@ -34,6 +34,15 @@ type Versions struct {
 	SpaceGiB int      `json:"space_gib,omitempty"` // 0 = no limit
 }
 
+// LocalSend: files to and from the LocalSend app on phones and computers
+// of the same network.
+type LocalSend struct {
+	On    bool   `json:"on,omitempty"`    // seen and offered files while TwinFM runs, not only while its window is open
+	Name  string `json:"name,omitempty"`  // "" = the computer's name
+	Inbox string `json:"inbox,omitempty"` // "" = Downloads
+	Plain bool   `json:"plain,omitempty"` // without encryption (as LocalSend's "Encryption" off)
+}
+
 // Chronicle is the journal of changes in some folders.
 type Chronicle struct {
 	On       bool     `json:"on,omitempty"`
@@ -122,6 +131,7 @@ type Config struct {
 	Peers        Peers             `json:"peers"` // other computers with TwinFM
 	Chronicle    Chronicle         `json:"chronicle"`
 	Versions     Versions          `json:"versions"`
+	LocalSend    LocalSend         `json:"localsend"`
 	Rules        []rules.Rule      `json:"rules,omitempty"` // folder rules
 	Flows        []flows.Flow      `json:"flows,omitempty"` // scenarios
 	Left         PanelState        `json:"left"`
@@ -190,6 +200,15 @@ func (c *Config) OSINTWatchDir() string {
 		return filepath.Join(Dir(), "osint-watch")
 	}
 	return filepath.Join(filepath.Dir(c.path), "osint-watch")
+}
+
+// LocalSendCert is the file with this computer's LocalSend certificate
+// and key: next to the config file.
+func (c *Config) LocalSendCert() string {
+	if c.path == "" {
+		return filepath.Join(Dir(), "localsend.pem")
+	}
+	return filepath.Join(filepath.Dir(c.path), "localsend.pem")
 }
 
 // IntegrityDir is where the integrity baselines are kept: next to the

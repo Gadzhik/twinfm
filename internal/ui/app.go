@@ -27,6 +27,7 @@ import (
 	"twinfm/internal/assets"
 	"twinfm/internal/config"
 	"twinfm/internal/decoy"
+	"twinfm/internal/localsend"
 	"twinfm/internal/peer"
 	"twinfm/internal/platform"
 	"twinfm/internal/plugins"
@@ -65,6 +66,9 @@ type App struct {
 	chronView    *chronView
 	vers         *verService // automatic versions, while kept
 	verView      *verView
+	ls           *localsend.Node // LocalSend, while on
+	lsView       *lsView
+	lsMu         sync.Mutex
 	vaults       map[string]*openVault // unlocked vaults by working folder
 	cloudRemotes []string              // rclone remotes, once Cloud storage was opened
 	archs        archiveSet            // open archives
@@ -144,6 +148,7 @@ func Run() {
 	a.startPeersAtLaunch()
 	a.startChronicleAtLaunch()
 	a.startVersionsAtLaunch()
+	a.startLocalSendAtLaunch()
 	a.fa.Run()
 }
 
@@ -443,6 +448,7 @@ func (a *App) quit() {
 	a.webStop()
 	a.chronStop()
 	a.verStop()
+	a.lsStop()
 	a.lockAllVaults()
 	for _, c := range a.conns {
 		c.Close()

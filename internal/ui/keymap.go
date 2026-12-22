@@ -197,6 +197,7 @@ func defaultActions() []Action {
 		{"disconnect", "Disconnect current", "Network", nil, (*App).disconnectCurrent},
 		{"cloud", "Cloud storage (rclone)…", "Network", []string{"Ctrl+Shift+N"}, (*App).showCloud},
 		{"peers", "Other computers (TwinFM): open their folders, share yours…", "Network", []string{"Ctrl+Alt+N"}, (*App).showPeers},
+		{"localsend", "LocalSend: send files to phones and computers nearby, receive from them…", "Network", []string{"Ctrl+Alt+P"}, (*App).showLocalSend},
 		{"web_access", "Phone access (browser): your shared folders on the phone…", "Network", []string{"Ctrl+Alt+B"}, (*App).showWebAccess},
 		// view
 		{"hidden", "Show hidden files", "View", []string{"Ctrl+H"}, (*App).toggleHidden},
