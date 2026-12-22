@@ -27,26 +27,33 @@ func TestList(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer loc.Close()
-	all, err := net.Listen("tcp4", "0.0.0.0:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer all.Close()
 	u, err := net.ListenPacket("udp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer u.Close()
+	type want struct {
+		proto string
+		addr  net.Addr
+		reach Reach
+	}
+	cases := []want{{"tcp", loc.Addr(), Local}, {"udp", u.LocalAddr(), Local}}
+	// every address: on a Windows desktop the firewall would ask about
+	// each new test build, so there only in CI
+	if runtime.GOOS != "windows" || os.Getenv("CI") != "" {
+		all, err := net.Listen("tcp4", "0.0.0.0:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer all.Close()
+		cases = append(cases, want{"tcp", all.Addr(), Everyone})
+	}
 	ls, err := List(context.Background())
 	if err != nil {
 		t.Skip("connections not readable here:", err)
 	}
 	me := int32(os.Getpid())
-	for _, c := range []struct {
-		proto string
-		addr  net.Addr
-		reach Reach
-	}{{"tcp", loc.Addr(), Local}, {"tcp", all.Addr(), Everyone}, {"udp", u.LocalAddr(), Local}} {
+	for _, c := range cases {
 		_, ps, _ := net.SplitHostPort(c.addr.String())
 		port, _ := strconv.Atoi(ps)
 		l, ok := find(ls, c.proto, port)

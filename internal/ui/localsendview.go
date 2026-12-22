@@ -34,6 +34,10 @@ var lsPort = 0
 // lsMulticast: off in tests, which find each other directly.
 var lsMulticast = true
 
+// lsBind: the address listened on, every one ("") but in tests (the
+// loopback: Windows' firewall asks about nothing there).
+var lsBind = ""
+
 func (a *App) lsName() string {
 	if n := strings.TrimSpace(a.cfg.LocalSend.Name); n != "" {
 		return n
@@ -95,6 +99,7 @@ func (a *App) lsStart() error {
 		HTTP:        a.cfg.LocalSend.Plain,
 		CertFile:    a.cfg.LocalSendCert(),
 		NoMulticast: !lsMulticast,
+		Bind:        lsBind,
 		Ask:         a.lsAsk,
 		Received:    a.lsReceived,
 		Changed: func() {

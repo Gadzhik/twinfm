@@ -6,6 +6,7 @@ import (
 	"twinfm/internal/devices/devicestest"
 	"twinfm/internal/osint"
 	"twinfm/internal/services/servicestest"
+	"twinfm/internal/share"
 
 	"os"
 	"path/filepath"
@@ -25,6 +26,11 @@ func TestMain(m *testing.M) {
 	}
 	knowledgeDir = func() string { return kdir } // never the user's knowledge base
 	osint.AccountsBase = "http://127.0.0.1:9"
+	// listen on the loopback only: on Windows a test listening on every
+	// address makes the firewall ask, again for each build
+	lsBind, peerBind, webBind = "127.0.0.1", "127.0.0.1", "127.0.0.1"
+	lsMulticast = false
+	share.ListenAddr = "127.0.0.1:0"
 	osint.GravatarBase, osint.OpenPGPBase = "http://127.0.0.1:9", "http://127.0.0.1:9" // never the real sites: a closed port, "not checked"
 	// started by TestCloud as "rclone rcd …"
 	if os.Getenv("FAKE_RCLONE_DIR") != "" && rclonetest.Main(os.Args[1:]) {

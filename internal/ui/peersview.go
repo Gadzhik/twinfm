@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -89,6 +90,10 @@ func (a *App) peerName() string {
 	return "TwinFM"
 }
 
+// peerBind: the address listened on, every one ("") but in tests (the
+// loopback: Windows' firewall asks about nothing there).
+var peerBind = ""
+
 func (a *App) peerPort() int {
 	if p := a.cfg.Peers.Port; p > 0 && p < 65536 {
 		return p
@@ -141,7 +146,7 @@ func (a *App) peerStart() error {
 		return err
 	}
 	a.peerSync()
-	l, err := net.Listen("tcp", fmt.Sprintf(":%d", a.peerPort()))
+	l, err := net.Listen("tcp", net.JoinHostPort(peerBind, strconv.Itoa(a.peerPort())))
 	if err != nil {
 		return fmt.Errorf(tr("cannot listen on port %d: %w"), a.peerPort(), err)
 	}

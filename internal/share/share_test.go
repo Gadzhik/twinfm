@@ -15,7 +15,7 @@ import (
 
 // the loopback only: no firewall question on Windows
 func TestMain(m *testing.M) {
-	listenAddr = "127.0.0.1:0"
+	ListenAddr = "127.0.0.1:0"
 	os.Exit(m.Run())
 }
 

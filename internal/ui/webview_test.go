@@ -18,7 +18,7 @@ func TestWebAccess(t *testing.T) {
 	webBind = "127.0.0.1"
 	old := shareAddresses
 	shareAddresses = func() []string { return []string{"127.0.0.1"} }
-	defer func() { webBind = ""; shareAddresses = old }()
+	defer func() { webBind = "127.0.0.1"; shareAddresses = old }()
 
 	dir := t.TempDir()
 	put(t, filepath.Join(dir, "holiday.txt"), []byte("sea"))
