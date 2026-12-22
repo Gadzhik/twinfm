@@ -22,6 +22,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"time"
 
 	"filippo.io/age"
 
@@ -352,7 +353,7 @@ func (v *Vault) Lock(ctx context.Context, work string) (Changes, error) {
 	sort.Strings(ch.Added)
 	sort.Strings(ch.Changed)
 	sort.Strings(ch.Removed)
-	if err := os.RemoveAll(work); err != nil {
+	if err := removeAll(work); err != nil {
 		return ch, err
 	}
 	if err := os.Remove(filepath.Join(v.Dir, openMark)); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -397,4 +398,17 @@ func (v *Vault) encrypt(src, dst string) error {
 		_ = os.Chtimes(dst, info.ModTime(), info.ModTime())
 	}
 	return nil
+}
+
+// removeAll removes the working folder; Windows may hold a folder a
+// moment after it was last shown or watched, so it is tried again.
+func removeAll(dir string) error {
+	var err error
+	for i := 0; i < 15; i++ {
+		if err = os.RemoveAll(dir); err == nil {
+			return nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return err
 }

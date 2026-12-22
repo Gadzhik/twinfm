@@ -45,6 +45,7 @@ type secretsView struct {
 	list      *docList
 	summary   *widget.Label
 	advice    *widget.Label
+	outer     *fyne.Container
 }
 
 func (a *App) showSecrets() {
@@ -75,7 +76,8 @@ func (a *App) showSecrets() {
 	v.advice.Wrapping = fyne.TextWrapWord
 	v.advice.Hide()
 	v.body = container.NewStack()
-	f.SetContent(container.NewBorder(container.NewVBox(header, v.advice), v.summary, nil, nil, v.body))
+	v.outer = container.NewBorder(container.NewVBox(header, v.advice), v.summary, nil, nil, v.body)
+	f.SetContent(v.outer)
 	f.onKey = v.key
 	f.onRune = func(r rune) {
 		switch r {
@@ -232,6 +234,7 @@ func (v *secretsView) filter() {
 	} else {
 		v.advice.Hide()
 	}
+	v.outer.Refresh() // the wrapped advice takes its height: the list goes below it
 	if len(v.shown) == 0 {
 		msg := tr("No secrets found.")
 		if v.hidden > 0 {

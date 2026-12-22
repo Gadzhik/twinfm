@@ -153,6 +153,8 @@ func (r *report) dockerfile(s, dir string) {
 					} else {
 						r.add(maldoc.Warn, in.line, "", "a secret is given as a build argument: %s (ARG values stay in the image's history; use --mount=type=secret)", name)
 					}
+				} else if isSecretName(name) && placeholder(val) {
+					r.add(maldoc.Info, in.line, "", "a placeholder for a secret: %s=%s (replace it before running: left as it is, every copy has the same known secret)", name, strings.TrimSpace(val))
 				}
 			}
 		case "EXPOSE":

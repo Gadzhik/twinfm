@@ -152,6 +152,16 @@ func (a *App) leftOpen(ov *openVault) {
 }
 
 func (a *App) lockVault(ov *openVault) {
+	// panels in the working folder go to the vault first: a folder shown
+	// (and watched) cannot be removed on Windows
+	inWork := func(dir string) bool {
+		return dir == ov.work || strings.HasPrefix(dir, ov.work+string(filepath.Separator))
+	}
+	for _, p := range a.panels {
+		if dir, ok := p.currentDirLocal(); ok && inWork(dir) {
+			p.navigate(a.local, vfs.FromOS(filepath.Dir(ov.v.Dir)), nil, filepath.Base(ov.v.Dir))
+		}
+	}
 	a.runQuick(tr("Locking…"), func() (func(), error) {
 		ch, err := ov.v.Lock(context.Background(), ov.work)
 		if err != nil {
@@ -159,12 +169,6 @@ func (a *App) lockVault(ov *openVault) {
 		}
 		return func() {
 			delete(a.vaults, ov.work)
-			// panels in the working folder go to the vault
-			for _, p := range a.panels {
-				if dir, ok := p.currentDirLocal(); ok && (dir == ov.work || strings.HasPrefix(dir, ov.work+string(filepath.Separator))) {
-					p.navigate(a.local, vfs.FromOS(filepath.Dir(ov.v.Dir)), nil, filepath.Base(ov.v.Dir))
-				}
-			}
 			msg := fmt.Sprintf(tr("%s locked: %d added, %d changed, %d removed"), filepath.Base(ov.v.Dir), len(ch.Added), len(ch.Changed), len(ch.Removed))
 			if len(ch.Skipped) > 0 {
 				msg += fmt.Sprintf(tr("; not kept (links and the like): %s"), strings.Join(ch.Skipped, ", "))

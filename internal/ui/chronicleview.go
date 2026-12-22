@@ -212,6 +212,16 @@ func (a *App) showChronicle() {
 			v.lookNow()
 		}
 	}
+	f.onRune = func(r rune) {
+		switch r {
+		case 'f', 'F':
+			v.folders()
+		case 'o', 'O':
+			v.onOff()
+		case '/':
+			a.win.Canvas().Focus(v.text)
+		}
+	}
 	f.onClosed = func() { a.chronView = nil }
 	a.chronView = v
 	v.period.SetSelected(tr("Today"))
@@ -307,7 +317,7 @@ func (v *chronView) apply() {
 	if a.chron == nil {
 		v.evs = nil
 		v.list.Refresh()
-		v.status.SetText(tr("Not recording. Recording on / off starts it; Folders… chooses what is watched."))
+		v.status.SetText(tr("Not recording. Recording on / off (O) starts it; Folders… (F) chooses what is watched."))
 		return
 	}
 	var name string
@@ -345,7 +355,7 @@ func (v *chronView) apply() {
 	if !st.LastScan.IsZero() {
 		look = st.LastScan.Format("15:04")
 	}
-	v.status.SetText(fmt.Sprintf(tr("%d changes shown. Watching %s (%d files): changes are recorded %s by a look every %d minutes (the last at %s). Enter: show the file in the panel."),
+	v.status.SetText(fmt.Sprintf(tr("%d changes shown. Watching %s (%d files): changes are recorded %s by a look every %d minutes (the last at %s). Enter: show the file in the panel. F5: look now, F: folders, O: on / off, /: filter."),
 		len(evs), strings.Join(a.cfg.Chronicle.Roots, ", "), st.Files, live, int(a.chronInterval().Minutes()), look))
 	v.body.Refresh() // the list moves down when the text takes more lines
 }

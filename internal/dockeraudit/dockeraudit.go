@@ -124,12 +124,19 @@ func literal(v string) bool {
 	if strings.Trim(low, "*x.") == "" {
 		return false
 	}
-	for _, w := range []string{"changeme", "change_me", "xxx", "<", "your_", "example"} {
+	return !placeholder(v)
+}
+
+// placeholder: a value meant to be replaced ("changeme", "<your key>").
+// Left as it is, every copy runs with the same, known secret.
+func placeholder(v string) bool {
+	low := strings.ToLower(strings.Trim(strings.TrimSpace(v), `"'`))
+	for _, w := range []string{"changeme", "change_me", "change-me", "xxx", "<", "your_", "example"} {
 		if strings.Contains(low, w) {
-			return false
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // riskyPorts are services usually kept off networks.

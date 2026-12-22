@@ -92,6 +92,7 @@ func TestCompose(t *testing.T) {
 		"bad docker-compose.yml:33 agent has the host's /etc mounted in it, writable",
 		"warn docker-compose.yml:36 agent has a secret written in the file: TOKEN",
 		"info docker-compose.yml:37 agent is set to run as root",
+		"info docker-compose.yml:41 shop has a placeholder for a secret: SECRET_KEY=changeme",
 	)
 	for _, no := range []string{"8443", "API_KEY", "POSTGRES_USER", "./site", "example/agent", "AUTH_", "SESSION_TOKEN", "PASSWORD_RESET"} {
 		if strings.Contains(g, no) {

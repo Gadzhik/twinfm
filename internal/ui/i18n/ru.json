@@ -3525,14 +3525,14 @@
   "%s is not a folder of this computer.": "%s — не папка этого компьютера.",
   "Chronicle of changes: what was created, changed, deleted, moved, and when…": "Хроника изменений: что создано, изменено, удалено, перемещено и когда…",
   "Look every: 1 to 1440 minutes.": "Проверять каждые: от 1 до 1440 минут.",
-  "%d changes shown. Watching %s (%d files): changes are recorded %s by a look every %d minutes (the last at %s). Enter: show the file in the panel.": "Показано изменений: %d. Под наблюдением %s (файлов: %d): изменения записываются %s проверкой каждые %d минут (последняя в %s). Enter: показать файл в панели.",
+  "%d changes shown. Watching %s (%d files): changes are recorded %s by a look every %d minutes (the last at %s). Enter: show the file in the panel. F5: look now, F: folders, O: on / off, /: filter.": "Показано изменений: %d. Под наблюдением %s (файлов: %d): изменения записываются %s проверкой каждые %d минут (последняя в %s). Enter: показать файл в панели. F5 — проверить сейчас, F — папки, O — вкл / выкл, / — фильтр.",
   "created": "создан",
   "), but": "), а",
   "as they happen, and": "мгновенно, а также",
   "All changes": "Все изменения",
   "not on this system": "не на этой системе",
   "changed": "изменён",
-  "Not recording. Recording on / off starts it; Folders… chooses what is watched.": "Запись не идёт. «Запись вкл / выкл» запускает её; «Папки…» выбирают, за чем следить.",
+  "Not recording. Recording on / off (O) starts it; Folders… (F) chooses what is watched.": "Запись не идёт. «Запись вкл / выкл» (O) запускает её; «Папки…» (F) выбирают, за чем следить.",
   "Folders…": "Папки…",
   "moved": "перемещён",
   "Last hour": "Последний час",
@@ -3756,5 +3756,8 @@
   "LocalSend: the files from %s were declined (no answer).": "LocalSend: файлы от %s отклонены (не было ответа).",
   "Looked through %d addresses: LocalSend answered at %d.": "Опрошено адресов: %d; LocalSend ответил на %d.",
   "%s is busy with another transfer: try again when it ends.": "%s занято другой передачей: попробуйте, когда она закончится.",
-  "Received files go to": "Полученные файлы — в"
+  "Received files go to": "Полученные файлы — в",
+  "found in a file that is not text (%s)": "найдено в нетекстовом файле (%s)",
+  "%s has a placeholder for a secret: %s=%s (replace it before running: left as it is, every copy has the same known secret)": "у %s заготовка вместо секрета: %s=%s (замените её перед запуском: если оставить как есть, у всех копий будет один и тот же известный секрет)",
+  "a placeholder for a secret: %s=%s (replace it before running: left as it is, every copy has the same known secret)": "заготовка вместо секрета: %s=%s (замените её перед запуском: если оставить как есть, у всех копий будет один и тот же известный секрет)"
 }

@@ -16,6 +16,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/config"
 	"twinfm/internal/vfs"
@@ -557,5 +558,45 @@ func readingMode(t *testing.T, a *App, f *docFrame) {
 	})
 	if v.zoom.size != defaultTextSize {
 		t.Fatalf("Ctrl+0 gave %v", v.zoom.size)
+	}
+}
+
+// After Ctrl+S the title no longer says the text is changed.
+func TestEditorSavedMark(t *testing.T) {
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "notes.txt"), []byte("one\n"))
+	a := duApp(t, dir)
+	p := a.panels[0]
+	uiDoWait(func() { a.setActive(p) })
+	waitLoaded(t, p)
+	uiDoWait(func() { a.showEditor(a.local, vfs.FromOS(filepath.Join(dir, "notes.txt")), "one\n") })
+	var w *docFrame
+	waitFor(t, func() bool { uiDoWait(func() { w = p.doc }); return w != nil })
+	title := func() (s string) {
+		var walk func(o fyne.CanvasObject)
+		walk = func(o fyne.CanvasObject) {
+			switch x := o.(type) {
+			case *widget.Label:
+				if strings.HasPrefix(x.Text, "Edit — ") {
+					s = x.Text
+				}
+			case *fyne.Container:
+				for _, c := range x.Objects {
+					walk(c)
+				}
+			}
+		}
+		uiDoWait(func() { walk(w.body) })
+		return s
+	}
+	ed := w.focusObj.(*editEntry)
+	uiDoWait(func() { ed.SetText("one\ntwo\n") })
+	if !strings.HasSuffix(title(), " *") {
+		t.Fatal("not marked as changed:", title())
+	}
+	uiDoWait(func() { ed.shortcuts["Ctrl+S"]() })
+	waitFor(t, func() bool { b, _ := os.ReadFile(filepath.Join(dir, "notes.txt")); return string(b) == "one\ntwo\n" })
+	if tt := title(); strings.HasSuffix(tt, " *") || tt == "" {
+		t.Fatal("still marked as changed after saving:", tt)
 	}
 }

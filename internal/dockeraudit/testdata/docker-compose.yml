@@ -35,3 +35,7 @@ services:
       - API_KEY=${API_KEY}
       - TOKEN=abc
     user: root
+  shop:
+    image: shop:1.2
+    environment:
+      SECRET_KEY: changeme

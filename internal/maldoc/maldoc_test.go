@@ -3,6 +3,8 @@ package maldoc
 import (
 	"archive/zip"
 	"bytes"
+	"compress/zlib"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"os"
@@ -351,5 +353,32 @@ func TestTexts(t *testing.T) {
 				t.Errorf("%q not in Texts", f.Text)
 			}
 		}
+	}
+}
+
+// A .ppt keeps its VBA project zlib-packed in an ExOleObjStg record.
+func TestPPTMacros(t *testing.T) {
+	bin, _ := os.ReadFile("testdata/vbaProject.bin")
+	var z bytes.Buffer
+	zw := zlib.NewWriter(&z)
+	zw.Write(bin)
+	zw.Close()
+	rec := func(verInst, typ uint16, body []byte) []byte {
+		h := make([]byte, 8)
+		binary.LittleEndian.PutUint16(h, verInst)
+		binary.LittleEndian.PutUint16(h[2:], typ)
+		binary.LittleEndian.PutUint32(h[4:], uint32(len(body)))
+		return append(h, body...)
+	}
+	size := make([]byte, 4)
+	binary.LittleEndian.PutUint32(size, uint32(len(bin)))
+	stg := rec(1<<4, 0x1011, append(size, z.Bytes()...))                        // packed storage
+	doc := rec(0x000F, 0x03E8, append(rec(0, 0x0FF5, make([]byte, 4)), stg...)) // a container holding it
+	pad := func(b []byte) []byte { return append(b, make([]byte, 4096)...) }    // big streams only
+	ppt := buildCFB(t, map[string][]byte{"PowerPoint Document": pad(doc), "Current User": pad(nil)})
+	r := scanBytes(t, "deck.ppt", ppt)
+	expect(t, r, "PowerPoint presentation (.ppt)", Warn, "macros (VBA): 2 modules with code")
+	if len(r.Modules) != 2 {
+		t.Fatal(len(r.Modules))
 	}
 }

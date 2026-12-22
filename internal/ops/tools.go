@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"twinfm/internal/sevenz"
 	"twinfm/internal/vfs"
@@ -303,6 +304,8 @@ type SearchResult struct {
 	Path  string
 	Entry vfs.Entry
 	Line  string // first matching line for content searches
+	// Binary: the text was found in a file that is not text (no line to show)
+	Binary bool
 }
 
 // MatchGlob checks name against ';'-separated glob patterns (case-insensitive).
@@ -353,7 +356,11 @@ func Search(ctx context.Context, f vfs.FS, root string, q SearchQuery, out chan<
 					out <- SearchResult{Path: p, Entry: e}
 				} else if !e.IsDir {
 					if line, ok := grepFile(ctx, f, p, needle, q.IgnoreCase); ok {
-						out <- SearchResult{Path: p, Entry: e, Line: line}
+						bin := line == binaryLine
+						if bin {
+							line = ""
+						}
+						out <- SearchResult{Path: p, Entry: e, Line: line, Binary: bin}
 					}
 				}
 			}
@@ -386,14 +393,38 @@ func grepFile(ctx context.Context, f vfs.FS, p string, needle []byte, icase bool
 			hay = bytes.ToLower(line)
 		}
 		if bytes.Contains(hay, needle) {
+			if !looksText(line) {
+				return binaryLine, true
+			}
 			s := strings.TrimSpace(string(line))
 			if len(s) > 200 {
 				s = s[:200]
+				for !utf8.ValidString(s) { // not in the middle of a letter
+					s = s[:len(s)-1]
+				}
 			}
 			return s, true
 		}
 	}
 	return "", false
+}
+
+// binaryLine stands for a match in a file that is not text.
+const binaryLine = "\x00binary"
+
+// looksText: a line a person can read (no NUL, valid UTF-8, few control
+// characters).
+func looksText(b []byte) bool {
+	if bytes.IndexByte(b, 0) >= 0 || !utf8.Valid(b) {
+		return false
+	}
+	ctl := 0
+	for _, c := range b {
+		if c < 32 && c != '\t' && c != '\r' {
+			ctl++
+		}
+	}
+	return ctl*20 < len(b)+1
 }
 
 // CompareState marks entries after a directory comparison.

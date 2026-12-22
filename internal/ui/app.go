@@ -449,6 +449,9 @@ func (a *App) quit() {
 	a.chronStop()
 	a.verStop()
 	a.lsStop()
+	for _, p := range a.panels {
+		p.stopWatch()
+	}
 	a.lockAllVaults()
 	for _, c := range a.conns {
 		c.Close()

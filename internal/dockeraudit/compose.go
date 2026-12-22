@@ -164,6 +164,8 @@ func (r *report) service(name string, s *yaml.Node) {
 	check := func(k, v string, line int) {
 		if isSecretName(k) && literal(v) {
 			r.add(maldoc.Warn, line, "", "%s has a secret written in the file: %s (keep it in an .env file left out of git, or in Docker secrets)", name, k)
+		} else if isSecretName(k) && placeholder(v) {
+			r.add(maldoc.Info, line, "", "%s has a placeholder for a secret: %s=%s (replace it before running: left as it is, every copy has the same known secret)", name, k, strings.TrimSpace(v))
 		}
 	}
 	switch {

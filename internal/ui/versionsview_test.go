@@ -38,6 +38,10 @@ func TestVersions(t *testing.T) {
 	}
 	// a change and a deletion, kept at the next look
 	put(t, doc, []byte("one\nTWO\nthree\n"))
+	// the same size: its time tells the change (Windows' clock may give
+	// the same time to two writes close together)
+	later := time.Now().Add(2 * time.Second)
+	os.Chtimes(doc, later, later)
 	os.Remove(filepath.Join(dir, "gone.txt"))
 	uiDoWait(v.keepNow)
 	waitFor(t, func() bool { uiDoWait(v.reload); return len(v.vs) == 2 })

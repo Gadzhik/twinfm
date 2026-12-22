@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -58,8 +59,9 @@ func TestSystemSnapshots(t *testing.T) {
 	if fi, _ := os.Stat(doc); fi.ModTime().Unix() != t1.Unix() {
 		t.Fatal("time not kept")
 	}
+	// (on Windows it went to the Recycle Bin, which has no folder to look in)
 	trashed, _ := filepath.Glob(filepath.Join(os.Getenv("XDG_DATA_HOME"), "Trash", "files", "plan*"))
-	if len(trashed) != 1 {
+	if runtime.GOOS != "windows" && len(trashed) != 1 {
 		t.Fatal("the present file is not in the trash", trashed)
 	}
 	// as a copy

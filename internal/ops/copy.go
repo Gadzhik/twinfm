@@ -389,22 +389,44 @@ func (c *Copier) copyFile(ctx context.Context, src string, e vfs.Entry, dst stri
 		return err
 	}
 	defer in.Close()
-	out, err := c.Dst.Create(dst)
+	// A file replaced is written beside it first and takes its place only
+	// when whole: stopped or failed, the old one is still there.
+	target := dst
+	if _, err := c.Dst.Stat(dst); err == nil {
+		target = c.Dst.Join(vfs.SlashParent(dst), "."+vfs.Base(dst)+".twinfm-part")
+	}
+	out, err := c.Dst.Create(target)
+	if err != nil && target != dst {
+		target = dst // where no file beside it can be made: as before
+		out, err = c.Dst.Create(target)
+	}
 	if err != nil {
 		return err
 	}
 	buf := make([]byte, 1<<20)
 	_, err = io.CopyBuffer(out, ctxReader{ctx, in, c.Progress}, buf)
 	cerr := out.Close()
+	if err == nil {
+		err = cerr
+	}
 	if err != nil {
-		_ = c.Dst.Remove(dst) // don't leave partial files
+		_ = c.Dst.Remove(target) // don't leave partial files
 		if ctx.Err() != nil {
 			return errCancelled
 		}
 		return err
 	}
-	if cerr != nil {
-		return cerr
+	if target != dst {
+		if err := c.Dst.Rename(target, dst); err != nil {
+			// a remote rename may refuse an existing name: then make room
+			if rerr := c.Dst.Remove(dst); rerr != nil {
+				_ = c.Dst.Remove(target)
+				return err
+			}
+			if err := c.Dst.Rename(target, dst); err != nil {
+				return fmt.Errorf("%w (the copy is kept as %s)", err, target)
+			}
+		}
 	}
 	// preserve modification time and permissions on local destinations
 	if lp, ok := c.Dst.(vfs.LocalPather); ok && !e.ModTime.IsZero() {

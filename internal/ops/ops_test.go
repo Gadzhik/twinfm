@@ -275,3 +275,56 @@ func TestPauseResume(t *testing.T) {
 		t.Fatal("wait ignored cancel")
 	}
 }
+
+// A replace stopped half way keeps the old file; a whole one leaves no
+// part file behind.
+func TestOverwriteStoppedKeepsOld(t *testing.T) {
+	root, l := mkTree(t)
+	big := make([]byte, 48<<20)
+	for i := range big {
+		big[i] = byte(i)
+	}
+	os.WriteFile(filepath.FromSlash(root+"/src/big.bin"), big, 0o644)
+	dst := filepath.FromSlash(root + "/dst/big.bin")
+	os.WriteFile(dst, []byte("old"), 0o644)
+	ctx, cancel := context.WithCancel(context.Background())
+	c := &Copier{Src: l, Dst: l, OnConflict: func(string, vfs.Entry, vfs.Entry) Resolution { return Overwrite }}
+	go func() {
+		for c.Progress.DoneBytes.Load() < 1<<20 {
+			time.Sleep(time.Millisecond)
+		}
+		cancel()
+	}()
+	if err := c.Run(ctx, []Item{item(t, l, root+"/src/big.bin")}, root+"/dst", ""); err == nil {
+		t.Fatal("not stopped")
+	}
+	if b, _ := os.ReadFile(dst); string(b) != "old" {
+		t.Fatalf("the old file is lost: %d bytes", len(b))
+	}
+	c = &Copier{Src: l, Dst: l, OnConflict: func(string, vfs.Entry, vfs.Entry) Resolution { return Overwrite }}
+	if err := c.Run(context.Background(), []Item{item(t, l, root+"/src/big.bin")}, root+"/dst", ""); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(dst); len(b) != len(big) {
+		t.Fatal("not replaced", len(b))
+	}
+	es, _ := os.ReadDir(filepath.FromSlash(root + "/dst"))
+	if len(es) != 1 {
+		t.Fatal("left behind:", es)
+	}
+}
+
+// A match inside a binary file gives no line of junk.
+func TestSearchBinary(t *testing.T) {
+	root, l := mkTree(t)
+	os.WriteFile(filepath.FromSlash(root+"/src/sheet.xlsm"), []byte("PK\x03\x04\x00\x14\x00\x08\x00xl/macrosheets/sheet1.xml\xff\xfe\x00\x01"), 0o644)
+	out := make(chan SearchResult, 10)
+	go Search(context.Background(), l, root, SearchQuery{Pattern: "*", Contains: "macro", IgnoreCase: true}, out)
+	var got []SearchResult
+	for r := range out {
+		got = append(got, r)
+	}
+	if len(got) != 1 || !got[0].Binary || got[0].Line != "" {
+		t.Fatalf("%+v", got)
+	}
+}

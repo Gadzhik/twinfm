@@ -2,6 +2,7 @@ package chronicle
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -79,6 +80,17 @@ func TestScan(t *testing.T) {
 	os.Rename(filepath.Join(root, "rename me.pdf"), filepath.Join(root, "new", "renamed.pdf"))
 	put(t, filepath.Join(root, "fresh.txt"), "new")
 	put(t, filepath.Join(root, "node_modules", "other.js"), "noise")
+	var before []string // the state the moves are judged by
+	if rows, err := r.db.Query(`SELECT path, ino, size, dir FROM state ORDER BY path`); err == nil {
+		for rows.Next() {
+			var p string
+			var ino, size int64
+			var dir bool
+			rows.Scan(&p, &ino, &size, &dir)
+			before = append(before, fmt.Sprintf("%s ino=%d size=%d dir=%v", strings.TrimPrefix(p, root), ino, size, dir))
+		}
+		rows.Close()
+	}
 	if _, err := r.Scan(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +108,15 @@ func TestScan(t *testing.T) {
 			"deleted gone.txt", "deleted old", "deleted rename me.pdf", "deleted trash"}
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		// what the moves were judged by
+		for _, l := range before {
+			t.Log("before:", l)
+		}
+		for _, p := range []string{"new", "new/a.txt", "new/renamed.pdf", "fresh.txt"} {
+			if fi, err := os.Lstat(filepath.Join(root, p)); err == nil {
+				t.Logf("now %s ino=%d", p, inode(fi))
+			}
+		}
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	// a change found by a look has the file's own time; a deletion, the two looks

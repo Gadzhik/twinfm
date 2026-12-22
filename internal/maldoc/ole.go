@@ -2,7 +2,9 @@ package maldoc
 
 import (
 	"bytes"
+	"compress/zlib"
 	"encoding/binary"
+	"io"
 	"regexp"
 	"sort"
 	"strings"
@@ -90,8 +92,11 @@ func ole(r *Report, name string, data []byte, where string, depth int) string {
 		kind = "Windows installer (.msi)"
 	}
 	vbaIn(r, c, where)
-	if kind == "PowerPoint presentation (.ppt)" && c.storages["_VBA_PROJECT_CUR"] == false && bytes.Contains(data, []byte("_VBA_PROJECT")) {
-		r.add(Warn, where, "", "macros inside the presentation (not read here)")
+	if kind == "PowerPoint presentation (.ppt)" {
+		pd, _ := c.stream("PowerPoint Document")
+		if !pptObjects(r, pd, where) && c.storages["_VBA_PROJECT_CUR"] == false && bytes.Contains(data, []byte("_VBA_PROJECT")) {
+			r.add(Warn, where, "", "macros inside the presentation (not read here)")
+		}
 	}
 	paths := make([]string, 0, len(c.streams))
 	for p := range c.streams {
@@ -237,4 +242,45 @@ func biffString(b []byte) string {
 		n = len(b)
 	}
 	return decodeCP(b[:n], 1252)
+}
+
+// pptObjects reads the storages a .ppt keeps in its records (MS-PPT
+// ExOleObjStg, type 0x1011, zlib-packed when its instance is 1): the VBA
+// project of the presentation is one of them. It tells whether macros
+// were found.
+func pptObjects(r *Report, b []byte, where string) bool {
+	found := false
+	for off, n := 0, 0; off+8 <= len(b) && n < 100000; n++ {
+		verInst := binary.LittleEndian.Uint16(b[off:])
+		typ := binary.LittleEndian.Uint16(b[off+2:])
+		size := int(binary.LittleEndian.Uint32(b[off+4:]))
+		if verInst&0xF == 0xF { // a container: its records follow
+			off += 8
+			continue
+		}
+		end := off + 8 + size
+		if size < 0 || end > len(b) || end < off {
+			break
+		}
+		if typ == 0x1011 {
+			data := b[off+8 : end]
+			if verInst>>4 == 1 && len(data) > 4 { // packed: its size, then zlib
+				want := binary.LittleEndian.Uint32(data)
+				if zr, err := zlib.NewReader(bytes.NewReader(data[4:])); err == nil {
+					if want > 64<<20 {
+						want = 64 << 20
+					}
+					un, _ := io.ReadAll(io.LimitReader(zr, int64(want)))
+					data = un
+				}
+			}
+			if isCFB(data) {
+				if c, err := openCFB(data); err == nil && vbaIn(r, c, where) {
+					found = true
+				}
+			}
+		}
+		off = end
+	}
+	return found
 }

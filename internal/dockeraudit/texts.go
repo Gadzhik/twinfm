@@ -18,6 +18,8 @@ var Texts = []string{
 	"%s publishes %s (port %s) on every address of the host: other computers reach it, and Docker's rules pass by ufw; write 127.0.0.1:%s:%s if only this computer needs it",
 	"%s publishes port %s on every address of the host (Docker's rules pass by ufw); write 127.0.0.1:%s:%s if only this computer needs it",
 	"%s has a secret written in the file: %s (keep it in an .env file left out of git, or in Docker secrets)",
+	"%s has a placeholder for a secret: %s=%s (replace it before running: left as it is, every copy has the same known secret)",
+	"a placeholder for a secret: %s=%s (replace it before running: left as it is, every copy has the same known secret)",
 	"%s uses the image %s with no fixed version: it changes under you on the next pull",
 	"%s is set to run as root",
 	"the file cannot be read as YAML: %s",

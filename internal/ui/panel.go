@@ -257,6 +257,7 @@ func (p *Panel) switchTab(i int) {
 		p.load(t, "")
 	} else {
 		p.refreshView()
+		p.syncWatch()
 	}
 }
 
@@ -328,6 +329,9 @@ func (p *Panel) load(t *Tab, focusName string) {
 			}
 			p.loadGit(t)
 			p.rebuild(t, focusName)
+			if t == p.tab() {
+				p.syncWatch()
+			}
 		})
 	}()
 }

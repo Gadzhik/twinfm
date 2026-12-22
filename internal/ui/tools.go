@@ -143,6 +143,9 @@ func (a *App) showEditor(f vfs.FS, p string, text string) {
 			return
 		}
 		saved = ed.Text
+		if ed.OnChanged != nil {
+			ed.OnChanged(ed.Text) // no longer marked as changed
+		}
 		status.SetText(tr("Saved: ") + locDisplay(f, p))
 		a.refreshBoth()
 	}
@@ -590,7 +593,9 @@ func (a *App) showSearch() {
 			}
 			l1.SetText(name)
 			l1.TextStyle.Bold = true
-			if r.Line != "" {
+			if r.Binary {
+				l2.SetText("    " + fmt.Sprintf(tr("found in a file that is not text (%s)"), humanSize(r.Entry.Size)))
+			} else if r.Line != "" {
 				l2.SetText("    " + r.Line)
 				l2.Show()
 			} else {
