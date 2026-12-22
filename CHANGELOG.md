@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Run in a sandbox (Linux, bubblewrap): a file or command with no network, no home folder, no display, no other processes and a time limit, writing only in a fresh folder; the report lists its output and the files it left
 - Encode / decode: a JWT reader (claims, expiry, alg none, jku/jwk, 39 well-known HMAC secrets, signatures checked with the secret or a PEM public key) and a hash identifier with hashcat's current modes
 - Bill of materials: a project's pinned dependencies written as CycloneDX 1.6 and SPDX 2.3 JSON with package URLs, both validated against the official schemas; the vulnerable-dependencies report now puts the vulnerabilities in CISA's Known Exploited catalog first
 - Folder timeline: modified, read, changed and created times (statx on Linux, the file times on Windows) laid out as mactime does, with a time window, bars by day or hour, stamps that look set by hand, and CSV and Sleuthkit body file export; the stamps are checked against stat(1)

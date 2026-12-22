@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/harden"
@@ -56,6 +57,8 @@ func docText(app *App) string {
 			for _, c := range x.Objects {
 				walk(c)
 			}
+		case *container.Scroll:
+			walk(x.Content)
 		}
 	}
 	uiDoWait(func() {
