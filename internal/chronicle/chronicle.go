@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -210,8 +211,18 @@ func (r *Recorder) Ignore(paths ...string) {
 	}
 }
 
+// foldCase: names on Windows and macOS are the same in any case, so a
+// folder chosen as c:\users\… still leaves out C:\Users\…'s own files.
+var foldCase = runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+
 func ignored(ign []string, p string) bool {
+	if foldCase {
+		p = strings.ToLower(p)
+	}
 	for _, x := range ign {
+		if foldCase {
+			x = strings.ToLower(x)
+		}
 		if p == x || under(p, x) {
 			return true
 		}

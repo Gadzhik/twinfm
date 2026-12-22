@@ -15,6 +15,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -141,6 +142,15 @@ func (s *Store) Root(p string) string {
 		}
 	}
 	return ""
+}
+
+// samePath: names on Windows and macOS are the same in any case, so the
+// store under a folder chosen as c:\users\… is still known as its own.
+func samePath(a, b string) bool {
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
 }
 
 func under(p, dir string) bool {
@@ -299,7 +309,7 @@ func (s *Store) lookRoot(ctx context.Context, root string, exclude []string, pol
 			return nil
 		}
 		if d.IsDir() {
-			if p != root && (excluded(exclude, root, p, d.Name()) || p == s.dir) {
+			if p != root && (excluded(exclude, root, p, d.Name()) || samePath(p, s.dir)) {
 				return filepath.SkipDir
 			}
 			return nil
