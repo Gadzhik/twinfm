@@ -60,7 +60,9 @@ type App struct {
 	web          *webaccess.Server // phone access, while on
 	webMu        sync.Mutex
 	webShareList []peer.Share
-	webRefresh   func()                // of the open phone access window
+	webRefresh   func()        // of the open phone access window
+	chron        *chronService // the chronicle of changes, while recording
+	chronView    *chronView
 	vaults       map[string]*openVault // unlocked vaults by working folder
 	cloudRemotes []string              // rclone remotes, once Cloud storage was opened
 	archs        archiveSet            // open archives
@@ -137,6 +139,7 @@ func Run() {
 	go a.watchIntegrity()
 	go a.watchDecoys()
 	a.startPeersAtLaunch()
+	a.startChronicleAtLaunch()
 	a.fa.Run()
 }
 
@@ -434,6 +437,7 @@ func (a *App) quit() {
 	}
 	a.peerStop()
 	a.webStop()
+	a.chronStop()
 	a.lockAllVaults()
 	for _, c := range a.conns {
 		c.Close()

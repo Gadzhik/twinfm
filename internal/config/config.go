@@ -21,6 +21,14 @@ type Tunnel struct {
 	Target string `json:"target"`
 }
 
+// Chronicle is the journal of changes in some folders.
+type Chronicle struct {
+	On       bool     `json:"on,omitempty"`
+	Roots    []string `json:"roots,omitempty"`
+	Exclude  []string `json:"exclude,omitempty"`  // folder names (or paths under a root) left out; nil = the default
+	Interval int      `json:"interval,omitempty"` // minutes between looks; 0 = 5
+}
+
 // Peers are this computer's side of TwinFM to TwinFM: what it shares,
 // who may open it, and the computers it opens. Its key is in the keyring.
 type Peers struct {
@@ -98,7 +106,8 @@ type Config struct {
 	UserCommands []UserCommand     `json:"user_commands,omitempty"`
 	Connections  []vfs.ConnParams  `json:"connections"`
 	Tunnels      []Tunnel          `json:"tunnels,omitempty"`
-	Peers        Peers             `json:"peers"`           // other computers with TwinFM
+	Peers        Peers             `json:"peers"` // other computers with TwinFM
+	Chronicle    Chronicle         `json:"chronicle"`
 	Rules        []rules.Rule      `json:"rules,omitempty"` // folder rules
 	Left         PanelState        `json:"left"`
 	Right        PanelState        `json:"right"`
