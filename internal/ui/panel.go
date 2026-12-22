@@ -16,6 +16,7 @@ import (
 	"twinfm/internal/ops"
 	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
+	"twinfm/internal/vmdisk"
 )
 
 // archFrame remembers where an opened archive came from.
@@ -314,7 +315,7 @@ func (p *Panel) load(t *Tab, focusName string) {
 			t.err = err
 			t.flatRes = fr
 			if err != nil {
-				p.app.showError(fmt.Errorf(tr("%s: %w"), locDisplay(f, dir), err))
+				p.app.showError(fmt.Errorf(tr("%s: %w"), locDisplay(f, dir), diskErr(err)))
 				if t.all == nil {
 					t.all = []vfs.Entry{}
 				}
@@ -554,6 +555,21 @@ func (p *Panel) rowActivated(i int) {
 	if e.IsDir {
 		p.navigate(t.fs, full, t.stack, "")
 		return
+	}
+	if vmdisk.IsImage(e.Name) {
+		if _, local := t.fs.(vfs.LocalPather); local {
+			p.app.runQuick(tr("Opening the disk image…"), func() (func(), error) {
+				d, err := p.app.openDisk(t.fs, full)
+				if err != nil {
+					return nil, err
+				}
+				return func() {
+					stack := append(append([]archFrame(nil), t.stack...), archFrame{fs: t.fs, dir: t.path, name: e.Name})
+					p.navigate(d, "/", stack, "")
+				}, nil
+			})
+			return
+		}
 	}
 	if vfs.IsArchive(e.Name) {
 		p.app.runQuick(tr("Opening archive…"), func() (func(), error) {

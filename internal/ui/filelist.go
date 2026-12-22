@@ -16,6 +16,7 @@ import (
 	"twinfm/internal/ops"
 	"twinfm/internal/platform"
 	"twinfm/internal/vfs"
+	"twinfm/internal/vmdisk"
 )
 
 // Column widths (name takes the rest).
@@ -431,7 +432,7 @@ func iconFor(e vfs.Entry) fyne.Resource {
 	if e.IsDir {
 		return theme.FolderIcon()
 	}
-	if vfs.IsArchive(e.Name) {
+	if vfs.IsArchive(e.Name) || vmdisk.IsImage(e.Name) {
 		return theme.StorageIcon()
 	}
 	switch e.Ext() {

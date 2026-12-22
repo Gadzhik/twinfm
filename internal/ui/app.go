@@ -55,6 +55,7 @@ type App struct {
 	vaults       map[string]*openVault // unlocked vaults by working folder
 	cloudRemotes []string              // rclone remotes, once Cloud storage was opened
 	archs        archiveSet            // open archives
+	disks        diskSet               // open disk images
 	jobs         jobManager            // operations and their queue
 	drag         *dragState            // files being dragged between panels
 	plugins      *plugins.Manager      // JavaScript plugins
@@ -416,6 +417,7 @@ func (a *App) quit() {
 		c.Close()
 	}
 	vfs.StopRclone()
+	a.closeDisks()
 	a.fa.Quit()
 }
 
@@ -887,6 +889,10 @@ func (a *App) closeConn(f vfs.FS) {
 
 // releaseFS closes archive file systems that are no longer used by a closed tab.
 func (a *App) releaseFS(t *Tab) {
+	a.releaseDisk(t.fs)
+	for _, fr := range t.stack {
+		a.releaseDisk(fr.fs)
+	}
 	ar, ok := t.fs.(*vfs.Archive)
 	if !ok {
 		return
