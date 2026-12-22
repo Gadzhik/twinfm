@@ -18,10 +18,10 @@ import (
 type codecView struct {
 	a      *App
 	frame  *docFrame
-	in     *widget.Entry
-	key    *widget.Entry
+	in     *dlgEntry
+	key    *dlgEntry
 	op     *widget.Select
-	out    *widget.Entry
+	out    *dlgEntry
 	status *widget.Label
 }
 
@@ -37,16 +37,23 @@ func (a *App) showCodec() {
 	for i, o := range codec.Ops {
 		names[i] = tr(o.Name)
 	}
-	v.in = widget.NewMultiLineEntry()
+	// Escape in any field closes the view, as in the other views
+	field := func(multi bool) *dlgEntry {
+		e := newDlgEntry()
+		e.MultiLine = multi
+		e.onEsc = f.Close
+		return e
+	}
+	v.in = field(true)
 	v.in.SetPlaceHolder(tr("Text to encode or decode"))
 	v.in.Wrapping = fyne.TextWrapBreak
 	v.in.OnChanged = func(string) { v.run() }
-	v.key = widget.NewEntry()
+	v.key = field(false)
 	v.key.SetPlaceHolder(tr("key: for XOR text or 0x5a…, for Caesar the shift"))
 	v.key.OnChanged = func(string) { v.run() }
 	v.op = widget.NewSelect(names, func(string) { v.run() })
 	v.op.SetSelectedIndex(0)
-	v.out = widget.NewMultiLineEntry()
+	v.out = field(true)
 	v.out.Wrapping = fyne.TextWrapBreak
 	v.status = widget.NewLabel("")
 	v.status.Wrapping = fyne.TextWrapWord

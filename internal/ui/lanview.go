@@ -38,12 +38,13 @@ func (a *App) showLAN() {
 		hosts = len(lanOptions.Hosts)
 	}
 	var names []string
-	for _, pt := range lan.Ports {
-		names = append(names, fmt.Sprint(pt.N))
+	for _, pn := range lan.More() {
+		names = append(names, fmt.Sprint(pn))
 	}
-	msg := fmt.Sprintf(tr("TwinFM will look at the network %s (interface %s): it tries %d addresses on ports 80, 443, 22 and 445, then the devices that answer on these ports too:"), n.Prefix, n.Iface, hosts) +
+	first, each := lan.Attempts(hosts)
+	msg := fmt.Sprintf(tr("TwinFM will look at the network %s (interface %s): it tries %d addresses on ports 80, 443, 22 and 445, then each device found on these ports too:"), n.Prefix, n.Iface, hosts) +
 		"\n" + strings.Join(names, ", ") + "\n\n" +
-		fmt.Sprintf(tr("At most %d connections. It only connects and reads what a service says first: it sends nothing, tries no passwords. Look only at a network that is yours or that you are allowed to scan: on others, a scan may break the rules."), lan.Attempts(hosts, hosts))
+		fmt.Sprintf(tr("%d connections, then %d for each device found. It only connects and reads what a service says first: it sends nothing, tries no passwords. Look only at a network that is yours or that you are allowed to scan: on others, a scan may break the rules."), first, each)
 	confirm(a.win, tr("Look at my network"), msg, tr("Look"), func(yes bool) {
 		if !yes {
 			return

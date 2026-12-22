@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -55,4 +56,7 @@ func TestMaldocView(t *testing.T) {
 		app.panels[1].doc.onRune('m')
 	})
 	waitFor(t, func() bool { return strings.Contains(docText(app), `Shell("calc.exe")`) })
+	// Escape goes back to the list, not out of both
+	uiDoWait(func() { app.panels[1].doc.onKey(&fyne.KeyEvent{Name: fyne.KeyEscape}) })
+	waitFor(t, func() bool { return app.panels[1].doc != nil && strings.Contains(docText(app), "files read") })
 }

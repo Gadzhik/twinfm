@@ -174,3 +174,39 @@ func TestWriters(t *testing.T) {
 		t.Skipf("the writer was not seen (write counters may need the page cache flushed): %s", strings.Join(s, ","))
 	}
 }
+
+// A decoy placed while the watcher already runs is watched at once.
+func TestWatchNewDecoy(t *testing.T) {
+	st := NewStore(filepath.Join(t.TempDir(), "decoys.json"))
+	var mu sync.Mutex
+	var got []Result
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go Watch(ctx, st, time.Hour, func(rs []Result) { mu.Lock(); got = append(got, rs...); mu.Unlock() })
+	time.Sleep(200 * time.Millisecond)
+	d, err := Make(t.TempDir(), Names[".txt"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Add(d)
+	time.Sleep(200 * time.Millisecond)
+	os.Remove(d.Path)
+	start := time.Now()
+	for {
+		mu.Lock()
+		n := len(got)
+		mu.Unlock()
+		if n > 0 {
+			break
+		}
+		if time.Since(start) > 3*time.Second {
+			t.Fatal("no alarm for a decoy placed after the watcher started")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if got[0].State != Deleted {
+		t.Errorf("%+v", got)
+	}
+}

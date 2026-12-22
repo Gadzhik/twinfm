@@ -32,8 +32,8 @@ type timelineView struct {
 	evs    []timeline.Event
 	list   *docList
 	sel    int
-	start  *widget.Entry
-	end    *widget.Entry
+	start  *dlgEntry
+	end    *dlgEntry
 	kinds  [4]*widget.Check
 	odd    *widget.Check
 	chart  *fyne.Container
@@ -81,7 +81,8 @@ func (a *App) timelineDoc(p *Panel, r *timeline.Result) {
 	f := newDocFrame(a)
 	f.owner = v
 	v.frame = f
-	v.start, v.end = widget.NewEntry(), widget.NewEntry()
+	v.start, v.end = newDlgEntry(), newDlgEntry()
+	v.start.onEsc, v.end.onEsc = f.Close, f.Close // Escape closes the view from a field too
 	v.start.SetPlaceHolder(tr("from: 2026-12-21 14:00"))
 	v.end.SetPlaceHolder(tr("to: 2026-12-21 15:00"))
 	labels := [4]string{tr("modified (m)"), tr("read (a)"), tr("metadata changed (c)"), tr("created (b)")}

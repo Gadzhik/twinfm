@@ -28,8 +28,8 @@ type verifyView struct {
 	frame *docFrame
 	file  string // OS path
 	lines *fyne.Container
-	paste *widget.Entry
-	key   *widget.Entry
+	paste *dlgEntry
+	key   *dlgEntry
 }
 
 func (a *App) showVerify() {
@@ -54,10 +54,12 @@ func (a *App) showVerify() {
 		low(widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), func() { f.toggleMaximize() })),
 		low(widget.NewButtonWithIcon("", theme.CancelIcon(), f.Close)))
 	v.lines = container.NewVBox()
-	v.paste = widget.NewEntry()
+	v.paste = newDlgEntry()
+	v.paste.onEsc = f.Close // Escape closes the view from a field too
 	v.paste.SetPlaceHolder(tr("a SHA-256 (or SHA-512) from the publisher's page"))
 	v.paste.OnSubmitted = func(string) { v.run() }
-	v.key = widget.NewEntry()
+	v.key = newDlgEntry()
+	v.key.onEsc = f.Close
 	v.key.SetPlaceHolder(tr("the publisher's minisign public key (RWS…), for a .minisig beside the file"))
 	v.key.OnSubmitted = func(string) { v.run() }
 	note := widget.NewLabel(tr("A checksum beside the file only proves the download is whole: whoever could change the file could change the checksum next to it. A hash from the publisher's own page, or a signature by a key you got from them, proves it is theirs."))

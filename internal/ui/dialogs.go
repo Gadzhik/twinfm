@@ -206,9 +206,8 @@ func confirm(win fyne.Window, title, msg, okText string, cb func(bool)) *dialog.
 		okText = tr("Yes")
 	}
 	d = dialog.NewCustomConfirm(title, okText, tr("No"), content, cb, win)
-	if w := lbl.MinSize().Width; w > 420 || strings.Count(msg, "\n") > 0 {
-		d.Resize(fyne.NewSize(480, 0))
-	}
+	// a wrapping label asks for one word's width: size the dialog by the text
+	d.Resize(fyne.NewSize(min(messageWidth(msg), 520), 0))
 	showDialog(win, d)
 	win.Canvas().Focus(k)
 	return d

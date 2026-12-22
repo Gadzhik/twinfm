@@ -4,6 +4,8 @@ import (
 	"encoding/base64"
 	"strings"
 	"testing"
+
+	"fyne.io/fyne/v2"
 )
 
 func TestCodecView(t *testing.T) {
@@ -41,4 +43,7 @@ func TestCodecView(t *testing.T) {
 			t.Errorf("%q %q", v.out.Text, v.status.Text)
 		}
 	})
+	// Escape typed in the text closes the view
+	uiDoWait(func() { v.in.TypedKey(&fyne.KeyEvent{Name: fyne.KeyEscape}) })
+	waitFor(t, func() bool { return app.panels[1].doc == nil })
 }

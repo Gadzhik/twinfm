@@ -126,7 +126,7 @@ func (a *App) memoryDoc(host *Panel, pid int, name, dumpDir string) {
 				break
 			}
 			imp := widget.MediumImportance
-			if r.Exec() && r.Anonymous() {
+			if r.Exec() && r.Anonymous() && !r.Kernel() {
 				imp = widget.WarningImportance
 			}
 			path := r.Path

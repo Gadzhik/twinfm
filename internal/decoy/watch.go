@@ -78,6 +78,8 @@ func Watch(ctx context.Context, s *Store, poll time.Duration, alarm func([]Resul
 		case <-soon:
 			soon = nil
 			check()
+		case <-s.Changed():
+			check()
 		case <-w.Errors:
 		}
 	}

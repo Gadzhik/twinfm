@@ -234,12 +234,17 @@ func Entropy(b []byte) float64 {
 
 // Store keeps the list of decoys in a JSON file.
 type Store struct {
-	path string
-	mu   sync.Mutex
+	path    string
+	mu      sync.Mutex
+	changed chan struct{}
 }
 
 // NewStore keeps the list in path.
-func NewStore(path string) *Store { return &Store{path: path} }
+func NewStore(path string) *Store { return &Store{path: path, changed: make(chan struct{}, 1)} }
+
+// Changed tells when the list changed, for the watcher to look at the
+// new decoys at once.
+func (s *Store) Changed() <-chan struct{} { return s.changed }
 
 // All the decoys.
 func (s *Store) All() []Decoy {
@@ -259,6 +264,12 @@ func (s *Store) load() []Decoy {
 
 func (s *Store) save(ds []Decoy) error {
 	sort.Slice(ds, func(i, j int) bool { return ds[i].Path < ds[j].Path })
+	defer func() {
+		select {
+		case s.changed <- struct{}{}:
+		default:
+		}
+	}()
 	b, err := json.MarshalIndent(ds, "", "  ")
 	if err != nil {
 		return err

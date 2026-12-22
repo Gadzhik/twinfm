@@ -194,8 +194,20 @@ type Options struct {
 	Progress  func(done, all int)
 }
 
-// Attempts tells how many connections a scan makes at most.
-func Attempts(hosts, found int) int { return hosts*len(quick) + found*(len(Ports)-len(quick)) }
+// Attempts tells how many connections a scan makes: first and then for
+// each device found.
+func Attempts(hosts int) (first, each int) { return hosts * len(quick), len(Ports) - len(quick) }
+
+// More are the ports tried only on devices found.
+func More() []int {
+	var out []int
+	for _, p := range Ports {
+		if !contains(quick, p.N) {
+			out = append(out, p.N)
+		}
+	}
+	return out
+}
 
 type probe struct {
 	open   bool

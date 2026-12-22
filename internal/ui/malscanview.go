@@ -41,9 +41,9 @@ func (a *App) showMalscan() {
 		a.showError(errors.New(tr("Open a folder on this computer.")))
 		return
 	}
-	target := dir
+	target, isDir := dir, true
 	if e, has := t.current(); has && e.Name != ".." {
-		target = filepath.Join(dir, e.Name)
+		target, isDir = filepath.Join(dir, e.Name), e.IsDir
 	}
 	clam, yara := malscan.ClamAV(), malscan.YARA()
 	if clam == "" && yara == "" {
@@ -66,7 +66,11 @@ func (a *App) showMalscan() {
 	} else {
 		useYara.SetChecked(len(malscan.RuleFiles(a.yaraDir())) > 0)
 	}
-	note := widget.NewLabel(fmt.Sprintf(tr("Scans %s and the folders in it on this computer; nothing is sent. Files over %d MB are skipped. YARA rules: a .yar file, or a folder of them (put rules from sources you trust into %s)."), target, malscan.MaxFile, a.yaraDir()))
+	what := tr("Scans %s and the folders in it on this computer; nothing is sent. Files over %d MB are skipped. YARA rules: a .yar file, or a folder of them (put rules from sources you trust into %s).")
+	if !isDir {
+		what = tr("Scans the file %s on this computer; nothing is sent. Files over %d MB are skipped. YARA rules: a .yar file, or a folder of them (put rules from sources you trust into %s).")
+	}
+	note := widget.NewLabel(fmt.Sprintf(what, target, malscan.MaxFile, a.yaraDir()))
 	note.Wrapping = fyne.TextWrapWord
 	d := dialog.NewForm(tr("Scan for malware"), tr("Scan"), tr("Cancel"), []*widget.FormItem{
 		widget.NewFormItem("", useClam),

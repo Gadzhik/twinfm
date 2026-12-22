@@ -318,8 +318,11 @@ func (a *App) maldocDoc(p *Panel, target string, reps []*maldoc.Report, scanned 
 }
 
 // maldocMacros shows a file's macro sources, as text (never run).
+// Escape goes back to the list it was opened from.
 func (a *App) maldocMacros(p *Panel, r *maldoc.Report) {
 	f := newDocFrame(a)
+	host := p.other()
+	back := host.doc
 	var b strings.Builder
 	for _, m := range r.Modules {
 		fmt.Fprintf(&b, "' ===== %s =====\n%s\n\n", m.Name, strings.TrimRight(m.Code, "\n"))
@@ -336,10 +339,16 @@ func (a *App) maldocMacros(p *Panel, r *maldoc.Report) {
 	f.owner = lb
 	f.SetContent(container.NewBorder(header, nil, nil, nil, container.NewVScroll(lb)))
 	f.onKey = func(ev *fyne.KeyEvent) {
-		if ev.Name == fyne.KeyEscape {
-			f.Close()
+		if ev.Name != fyne.KeyEscape {
+			return
 		}
+		if back != nil && host.doc == f {
+			host.openDoc(back)
+			back.focus()
+			return
+		}
+		f.Close()
 	}
-	p.other().openDoc(f)
+	host.openDoc(f)
 	f.focus()
 }

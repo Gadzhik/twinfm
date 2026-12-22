@@ -38,6 +38,11 @@ func (r Region) Anonymous() bool {
 		strings.HasPrefix(r.Path, "/dev/zero") || strings.HasSuffix(r.Path, " (deleted)")
 }
 
+// Kernel: the kernel's own small regions, in every process.
+func (r Region) Kernel() bool {
+	return r.Path == "[vdso]" || r.Path == "[vsyscall]" || r.Path == "[uprobes]"
+}
+
 // ErrUnsupported: no memory map or dump on this system.
 var ErrUnsupported = errors.New("not supported on this system")
 
@@ -121,7 +126,7 @@ func Look(regs []Region) []maldoc.Finding {
 				add(maldoc.Bad, hexRange(r)+" "+r.Perms, "the heap can run code: programs do not need this, exploits do")
 			}
 			continue
-		case r.Path == "[vdso]" || r.Path == "[vsyscall]" || r.Path == "[uprobes]":
+		case r.Kernel():
 			continue
 		case strings.HasPrefix(r.Path, "/memfd:"):
 			add(maldoc.Warn, hexRange(r), "runs code from a file that exists only in memory (%s)", strings.TrimSuffix(r.Path, " (deleted)"))
