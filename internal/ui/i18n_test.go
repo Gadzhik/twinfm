@@ -21,6 +21,7 @@ import (
 	"twinfm/internal/memdump"
 	"twinfm/internal/prochunt"
 	"twinfm/internal/progcap"
+	"twinfm/internal/sandbox"
 	"twinfm/internal/sitecheck"
 	"twinfm/internal/timeline"
 
@@ -121,6 +122,9 @@ func TestTranslations(t *testing.T) {
 	}
 	for _, s := range decoyTexts {
 		want[s] = "decoys"
+	}
+	for _, s := range sandbox.Texts {
+		want[s] = "sandbox"
 	}
 	for _, p := range palettes {
 		want[p.name] = "themes"

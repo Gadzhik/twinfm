@@ -15,6 +15,9 @@ import (
 // ErrNoSandbox: there is no way to run one here.
 var ErrNoSandbox = errors.New("no sandbox here: it needs bubblewrap (bwrap) on Linux")
 
+// ErrNoStrace: a trace needs strace.
+var ErrNoStrace = errors.New("tracing needs strace in /usr (the strace package)")
+
 // Options say what to run and how.
 type Options struct {
 	Dir     string   // the program's folder, read-only at /sandbox/in
@@ -22,6 +25,7 @@ type Options struct {
 	Network bool     // let it use the network
 	Limit   time.Duration
 	Work    string // the folder it may write in, empty: made in the temp folder
+	Trace   bool   // trace what it does with strace (CanTrace)
 }
 
 // File is one file the program left in its work folder.
@@ -40,7 +44,12 @@ type Result struct {
 	Work     string
 	Files    []File
 	Args     []string // the bwrap command line
+	Trace    *Trace   // with Options.Trace
+	TraceCut bool     // the trace was longer than TraceMax: the rest is not told
 }
+
+// TraceMax is how much of strace's output is read.
+const TraceMax = 32 << 20
 
 // OutputMax is how much output is kept.
 const OutputMax = 1 << 20
@@ -48,10 +57,15 @@ const OutputMax = 1 << 20
 type capped struct {
 	b   []byte
 	cut bool
+	max int // 0: OutputMax
 }
 
 func (c *capped) Write(p []byte) (int, error) {
-	if room := OutputMax - len(c.b); room > 0 {
+	max := OutputMax
+	if c.max > 0 {
+		max = c.max
+	}
+	if room := max - len(c.b); room > 0 {
 		if len(p) > room {
 			c.b = append(c.b, p[:room]...)
 			c.cut = true

@@ -15,6 +15,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/maldoc"
 	"twinfm/internal/sandbox"
 	"twinfm/internal/vfs"
 )
@@ -69,12 +70,20 @@ func (a *App) showSandbox() {
 	secs := newDlgEntry()
 	secs.SetText("60")
 	netw := widget.NewCheck(tr("Let it use the network"), nil)
+	trace := widget.NewCheck(tr("Trace what it does (strace): programs, files, connections"), nil)
+	if sandbox.CanTrace() {
+		trace.SetChecked(true)
+	} else {
+		trace.Text = tr("Trace what it does: install strace first (pacman -S strace, apt install strace)")
+		trace.Disable()
+	}
 	note := widget.NewLabel(fmt.Sprintf(tr("It runs with no network, no home folder, no display, no other programs to see, and can write only in a new empty folder. It can read the files of %s and the system's programs. A sandbox lowers the risk, it does not remove it: the system's kernel is shared."), dir))
 	note.Wrapping = fyne.TextWrapWord
 	d := dialog.NewForm(tr("Run in a sandbox"), tr("Run"), tr("Cancel"), []*widget.FormItem{
 		widget.NewFormItem(tr("Command"), cmd),
 		widget.NewFormItem(tr("Seconds"), secs),
 		widget.NewFormItem("", netw),
+		widget.NewFormItem("", trace),
 		widget.NewFormItem("", note),
 	}, func(ok bool) {
 		if !ok {
@@ -90,7 +99,7 @@ func (a *App) showSandbox() {
 			a.showError(errors.New(tr("Seconds: a number from 1 to 3600.")))
 			return
 		}
-		o := sandbox.Options{Dir: dir, Command: words, Network: netw.Checked, Limit: time.Duration(n) * time.Second}
+		o := sandbox.Options{Dir: dir, Command: words, Network: netw.Checked, Limit: time.Duration(n) * time.Second, Trace: trace.Checked}
 		a.runQuick(fmt.Sprintf(tr("Running in the sandbox, at most %d seconds…"), n), func() (func(), error) {
 			r, err := sandbox.Run(context.Background(), o)
 			if err != nil {
@@ -99,7 +108,7 @@ func (a *App) showSandbox() {
 			return func() { a.sandboxDoc(p, strings.TrimSpace(cmd.Text), o, r) }, nil
 		})
 	}, a.win)
-	d.Resize(fyne.NewSize(620, 380))
+	d.Resize(fyne.NewSize(620, 420))
 	armForm(a.win, d, cmd, cmd, secs)
 }
 
@@ -119,6 +128,9 @@ func sandboxLines(cmd string, o sandbox.Options, r *sandbox.Result) []verifyLine
 		out = append(out, verifyLine{widget.SuccessImportance, fmt.Sprintf(tr("Finished with code 0 in %s."), took)})
 	default:
 		out = append(out, verifyLine{widget.WarningImportance, fmt.Sprintf(tr("Finished with code %d in %s."), r.Exit, took)})
+	}
+	if r.Trace != nil {
+		out = append(out, traceLines(o, r)...)
 	}
 	if len(r.Files) == 0 {
 		out = append(out, verifyLine{widget.MediumImportance, tr("It left no files.")})
@@ -184,4 +196,94 @@ func (a *App) sandboxDoc(p *Panel, cmd string, o sandbox.Options, r *sandbox.Res
 	}
 	p.other().openDoc(f)
 	f.focus()
+}
+
+// traceLines tell what the trace shows the program did.
+func traceLines(o sandbox.Options, r *sandbox.Result) []verifyLine {
+	t := r.Trace
+	var out []verifyLine
+	add := func(imp widget.Importance, s string) { out = append(out, verifyLine{imp, s}) }
+	list := func(head string, n int, items []string) {
+		var b strings.Builder
+		b.WriteString(fmt.Sprintf(head, n))
+		for i, s := range items {
+			if i == 200 {
+				b.WriteString("\n…")
+				break
+			}
+			b.WriteString("\n" + s)
+		}
+		add(widget.MediumImportance, b.String())
+	}
+	add(widget.MediumImportance, fmt.Sprintf(tr("What it did (strace). In the sandbox /sandbox/in is %s, /sandbox/work is %s. A program can notice it is traced and behave otherwise."), o.Dir, r.Work))
+	for _, f := range t.Findings {
+		imp := widget.WarningImportance
+		if f.Level == maldoc.Bad {
+			imp = widget.DangerImportance
+		}
+		args := make([]any, len(f.Args))
+		for i, x := range f.Args {
+			if s, ok := x.(string); ok {
+				x = tr(s)
+			}
+			args[i] = x
+		}
+		add(imp, fmt.Sprintf(tr(f.Text), args...))
+	}
+	if len(t.Execs) > 0 {
+		var items []string
+		for _, e := range t.Execs {
+			s := e.Path
+			if len(e.Args) > 1 {
+				s += "  " + strings.Join(e.Args[1:], " ")
+			}
+			if !e.OK {
+				s += "  " + tr("(failed)")
+			}
+			items = append(items, s)
+		}
+		list(tr("Programs it started (%d):"), len(items), items)
+	}
+	if t.Processes > 0 {
+		add(widget.MediumImportance, fmt.Sprintf(tr("Processes and threads it started: %d"), t.Processes))
+	}
+	if len(t.Read) > 0 {
+		list(fmt.Sprintf(tr("Files it read (%%d), besides %d of the system's:"), t.System), len(t.Read), t.Read)
+	} else if t.System > 0 {
+		add(widget.MediumImportance, fmt.Sprintf(tr("It read %d of the system's files (libraries, settings) and none of its own."), t.System))
+	}
+	if len(t.Written) > 0 {
+		list(tr("Files it wrote (%d):"), len(t.Written), t.Written)
+	}
+	if len(t.Deleted) > 0 {
+		list(tr("Files it deleted (%d):"), len(t.Deleted), t.Deleted)
+	}
+	if len(t.Renamed) > 0 {
+		var items []string
+		for _, p := range t.Renamed {
+			items = append(items, p[0]+"  →  "+p[1])
+		}
+		list(tr("Files it renamed (%d):"), len(items), items)
+	}
+	if len(t.Refused) > 0 {
+		list(tr("Changes the sandbox refused (%d):"), len(t.Refused), t.Refused)
+	}
+	if len(t.Connects) > 0 {
+		var items []string
+		for _, c := range t.Connects {
+			s := c.To + "  " + tr("connected")
+			if !c.OK {
+				s = c.To + "  " + fmt.Sprintf(tr("failed (%s)"), c.Err)
+			}
+			items = append(items, s)
+		}
+		list(tr("Connections it tried (%d):"), len(items), items)
+	}
+	if len(t.Execs) == 0 && len(t.Read) == 0 && len(t.Written) == 0 && len(t.Connects) == 0 && len(t.Deleted) == 0 {
+		add(widget.MediumImportance, tr("The trace shows no program started, no file of its own read or written and no connection."))
+	}
+	if r.TraceCut {
+		add(widget.WarningImportance, tr("The trace was longer than 32 MB: what came after is not told."))
+	}
+	return out
 }

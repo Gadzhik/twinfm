@@ -37,6 +37,13 @@ func TestSandboxView(t *testing.T) {
 			t.Errorf("no %q in\n%s", w, text)
 		}
 	}
+	if sandbox.CanTrace() {
+		for _, w := range []string{"What it did (strace)", "Programs it started", "Files it wrote (1):", "/sandbox/work/left.txt"} {
+			if !strings.Contains(text, w) {
+				t.Errorf("trace: no %q in\n%s", w, text)
+			}
+		}
+	}
 	if _, err := os.Stat(filepath.Join(dir, "left.txt")); err == nil {
 		t.Error("wrote into the program's folder")
 	}

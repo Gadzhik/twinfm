@@ -112,6 +112,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Sandbox trace** (2026-12-22, Linux only, needs strace): "Run in a sandbox" with "Trace what it does" on a made-up script that reads a file, writes and deletes one and runs curl: the report lists each; on Windows the box is greyed out with the install hint
 - [ ] **Themes** (2026-12-22, View → "Theme: neon, ocean…"): Up/Down shows each theme at once, Escape brings back the old one, Enter keeps it (after a restart too); Neon, Ocean, Forest, Sand, High contrast
 - [ ] **Branch tree** (2026-12-22, Git → "Branch tree"): in a repository with branches and merges the lines must join where git log --graph joins them; Enter / C shows a commit
 - [ ] **Look at my network: no port missed** (2026-12-22): devices found and this computer are tried on every port again, a silent port twice, with more time; on Windows a port open on this computer (e.g. 3389 or a database) must show under "this computer"

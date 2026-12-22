@@ -5,6 +5,7 @@ package sandbox
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,24 @@ func Available() bool {
 	_, err := lookPath("bwrap")
 	return err == nil
 }
+
+// stracePath is strace, when it is in a folder the sandbox has (/usr).
+func stracePath() string {
+	p, err := lookPath("strace")
+	if err != nil {
+		return ""
+	}
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		p = r
+	}
+	if !strings.HasPrefix(p, "/usr/") {
+		return ""
+	}
+	return p
+}
+
+// CanTrace says whether a run can be traced: strace is installed.
+func CanTrace() bool { return stracePath() != "" }
 
 // args builds the bwrap command line.
 func args(o Options, work string) []string {
@@ -65,7 +84,11 @@ func args(o Options, work string) []string {
 			cmd[i] = "/sandbox/in/" + filepath.ToSlash(rel)
 		}
 	}
-	return append(append(a, "--"), cmd...)
+	a = append(a, "--")
+	if o.Trace {
+		a = append(a, straceArgs(stracePath())...)
+	}
+	return append(a, cmd...)
 }
 
 // Run runs o.Command in a sandbox.
@@ -99,8 +122,34 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGKILL) }
 	c.WaitDelay = 2 * time.Second
+	var trace capped
+	var traceDone chan struct{}
+	if o.Trace {
+		if stracePath() == "" {
+			return nil, ErrNoStrace
+		}
+		pr, pw, err := os.Pipe()
+		if err != nil {
+			return nil, err
+		}
+		trace.max = TraceMax
+		c.ExtraFiles = []*os.File{pw} // fd 3
+		traceDone = make(chan struct{})
+		go func() {
+			io.Copy(&trace, pr)
+			pr.Close()
+			close(traceDone)
+		}()
+		defer pw.Close()
+	}
 	start := time.Now()
-	err = c.Run()
+	err = c.Start()
+	if err == nil {
+		if len(c.ExtraFiles) > 0 {
+			c.ExtraFiles[0].Close() // only the child keeps it: the reader ends with it
+		}
+		err = c.Wait()
+	}
 	r.Took = time.Since(start)
 	r.Output, r.Cut = out.b, out.cut
 	r.TimedOut = ctx.Err() == context.DeadlineExceeded
@@ -113,6 +162,13 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 		r.Exit = -1
 	default:
 		return nil, err
+	}
+	if traceDone != nil {
+		select {
+		case <-traceDone:
+		case <-time.After(5 * time.Second):
+		}
+		r.Trace, r.TraceCut = ParseTrace(trace.b, "/sandbox/work"), trace.cut
 	}
 	r.Files = listFiles(work)
 	return r, nil
