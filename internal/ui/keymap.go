@@ -87,6 +87,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"malscan", "Scan for malware (ClamAV, YARA)…", "Commands", nil, (*App).showMalscan},
 		{"sandbox", "Run in a sandbox: no network, no home folder…", "Commands", nil, (*App).showSandbox},
 		{"sbom", "Bill of materials (SBOM) of a project: CycloneDX and SPDX…", "Commands", nil, (*App).showSBOM},
 		{"timeline", "Timeline of a folder: when files were modified, read, changed, created…", "Files", nil, (*App).showTimeline},

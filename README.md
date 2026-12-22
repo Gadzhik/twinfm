@@ -43,6 +43,7 @@ The **[user guide](docs/guide.md)** ([по-русски](docs/guide.ru.md)) expl
 - **SSH config and tunnels**: the hosts of ~/.ssh/config (ProxyJump too) open with one click; SSH tunnels (Alt+Shift+U) like `ssh -L` / `-R`, from your config or added, switched on and off, with their traffic
 - **Encrypt files with age** (Alt+Shift+E): a password or public keys (age's own and SSH ones), on any file system the panels show; decrypt with the same key, or view an `.age` file decrypted in memory (F3)
 - **Folder timeline**: MACB times as mactime lays them out, a window, bursts, stamps set by hand; CSV and body file
+- **Scan for malware** with ClamAV and your YARA rules, when installed; found files go into quarantine
 - **Run in a sandbox** (Linux, bubblewrap): no network, no home folder, no display, a time limit, only a fresh folder to write in
 - **Suspicious processes**: deleted or in-memory programs, reverse shells, LD_PRELOAD, fake kernel threads, hidden processes; Windows look-alikes
 - **System hardening audit**: kernel settings, Secure Boot, encryption, firewall, SSH, updates (Linux and Windows), with the fixes to copy
