@@ -30,17 +30,39 @@ var (
 	colGitConflict  = color.NRGBA{R: 0xf1, G: 0x4c, B: 0x4c, A: 0xff}
 )
 
+// The same states on a light background: the colours above are too pale
+// there (yellow on white is hard to read).
+var (
+	colGitModifiedLight  = color.NRGBA{R: 0x8a, G: 0x63, B: 0x00, A: 0xff}
+	colGitStagedLight    = color.NRGBA{R: 0x09, G: 0x5f, B: 0xc9, A: 0xff}
+	colGitUntrackedLight = color.NRGBA{R: 0x1a, G: 0x7f, B: 0x37, A: 0xff}
+	colGitConflictLight  = color.NRGBA{R: 0xc0, G: 0x1f, B: 0x2b, A: 0xff}
+)
+
+// lightBackground tells whether the theme in use has a light background.
+func lightBackground() bool {
+	r, g, b, _ := theme.Color(theme.ColorNameBackground).RGBA()
+	return 0.2126*float64(r)+0.7152*float64(g)+0.0722*float64(b) > 0.5*0xffff
+}
+
 // gitColor returns the colour for a state; ok is false for clean files.
 func gitColor(s gitstat.State) (color.Color, bool) {
+	light := lightBackground()
+	pick := func(dark, onLight color.Color) color.Color {
+		if light {
+			return onLight
+		}
+		return dark
+	}
 	switch s {
 	case gitstat.Modified:
-		return colGitModified, true
+		return pick(colGitModified, colGitModifiedLight), true
 	case gitstat.Staged:
-		return colGitStaged, true
+		return pick(colGitStaged, colGitStagedLight), true
 	case gitstat.Untracked:
-		return colGitUntracked, true
+		return pick(colGitUntracked, colGitUntrackedLight), true
 	case gitstat.Conflict:
-		return colGitConflict, true
+		return pick(colGitConflict, colGitConflictLight), true
 	case gitstat.Ignored:
 		return theme.Color(theme.ColorNameDisabled), true
 	}

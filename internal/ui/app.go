@@ -84,7 +84,7 @@ type App struct {
 	dragLayer    *fyne.Container    // holds the drag "ghost" above everything
 	tip          fyne.CanvasObject  // the button tip shown, if any
 	clip         clipboard
-	cmdLine      *widget.Entry
+	cmdLine      *cmdEntry
 	term         *termPane
 	vsplit       *container.Split
 	center       *fyne.Container
@@ -234,7 +234,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 		a.split.Offset = 0.5
 	}
 
-	a.cmdLine = widget.NewEntry()
+	a.cmdLine = newCmdEntry(a)
 	a.cmdLine.SetPlaceHolder(trAI("Command line — runs in the current local directory (Enter); ? and a task in plain words: Claude writes the command"))
 	a.cmdLine.OnSubmitted = a.runCommandLine
 

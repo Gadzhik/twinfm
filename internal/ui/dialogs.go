@@ -158,6 +158,9 @@ type keyCatcher struct {
 	onEsc   func()
 	runes   map[rune]func()         // extra single-letter answers (lower case)
 	keys    map[fyne.KeyName]func() // other keys (the theme list's Up and Down)
+	// other, when set, gets every typed character runes does not take, and
+	// Y / N mean nothing: a dialog that must not be answered by typing
+	other func(r rune)
 }
 
 func newKeyCatcher() *keyCatcher {
@@ -179,6 +182,10 @@ func (k *keyCatcher) TypedRune(r rune) {
 			return
 		}
 	}
+	if k.other != nil {
+		k.other(r)
+		return
+	}
 	switch r {
 	case 'y', 'Y', 'д', 'Д':
 		if k.onEnter != nil {
@@ -196,7 +203,7 @@ func (k *keyCatcher) TypedKey(ev *fyne.KeyEvent) {
 		return
 	}
 	switch ev.Name {
-	case fyne.KeyReturn, fyne.KeyEnter, fyne.KeySpace:
+	case fyne.KeyReturn, fyne.KeyEnter:
 		if k.onEnter != nil {
 			k.onEnter()
 		}

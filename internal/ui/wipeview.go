@@ -144,7 +144,14 @@ func (a *App) wipeAsk(p *Panel, items []ops.Item, paths []string, n int, size in
 			run.OnTapped()
 		}
 	}, func() { cancel.OnTapped() })
-	k.runes = map[rune]func(){}
+	// Letters typed here were meant for another place (a palette that
+	// closed, a field): they untick the box, so a phrase with a space in
+	// it followed by Enter cannot delete anything.
+	k.other = func(r rune) {
+		if r != ' ' {
+			sure.SetChecked(false)
+		}
+	}
 	k.keys = map[fyne.KeyName]func(){fyne.KeySpace: func() { sure.SetChecked(!sure.Checked) }}
 	cancel.OnTapped = func() {
 		d.Hide()

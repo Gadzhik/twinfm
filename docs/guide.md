@@ -471,7 +471,7 @@ All tools open in a panel, filter as you type, and close with Esc. **Ctrl+I** as
 ## 12. Terminal, command line and tasks
 
 - **F9** shows the terminal below the panels, in the active panel's folder; **Ctrl+Shift+T** opens another tab. Choose the shell in the list: bash, zsh, fish or nu on Linux; PowerShell 7, Windows PowerShell, cmd, Git Bash or WSL on Windows. **Shift+F9** opens your system terminal.
-- **Ctrl+E** focuses the command line. Commands run in the active panel's folder (on the server, for an SFTP panel).
+- **Ctrl+E** focuses the command line; **Escape** goes back to the panel (what you typed stays), and the window's shortcuts (Ctrl+Shift+P, Ctrl+J…) work from it too. Commands run in the active panel's folder (on the server, for an SFTP panel).
 - **Project tasks** (Ctrl+Shift+R) lists what a project can run: make, npm / pnpm / yarn scripts, go, cargo, just, Taskfile and compose. Enter runs a task with the output in the other panel, Ctrl+Enter runs it in the terminal.
 
 ## 13. Settings, hotkeys and user commands

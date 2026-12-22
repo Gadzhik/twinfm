@@ -5,7 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
@@ -47,7 +49,29 @@ func TestWipeView(t *testing.T) {
 	if !disabled {
 		t.Fatal("the button works before the box is ticked")
 	}
-	uiDoWait(func() { sure.SetChecked(true) })
+	// words typed into this dialog by mistake, Enter after them: nothing
+	// happens, even with a space (which ticks the box) or a "y" in them
+	foc := func() (k *keyCatcher) {
+		uiDoWait(func() { k, _ = app.win.Canvas().Focused().(*keyCatcher) })
+		return
+	}()
+	if foc == nil {
+		t.Fatal("the dialog has no key focus")
+	}
+	uiDoWait(func() {
+		for _, r := range "copy yesterday files" {
+			if r == ' ' {
+				foc.TypedKey(&fyne.KeyEvent{Name: fyne.KeySpace})
+			}
+			foc.TypedRune(r)
+		}
+		foc.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+	})
+	time.Sleep(300 * time.Millisecond)
+	if _, err := os.Stat(filepath.Join(dir, "secret.txt")); err != nil || sure.Checked {
+		t.Fatal("typing answered the dialog:", err, sure.Checked)
+	}
+	uiDoWait(func() { foc.TypedKey(&fyne.KeyEvent{Name: fyne.KeySpace}) }) // Space ticks the box on purpose
 	uiDoWait(func() { disabled = run.Disabled() })
 	if disabled {
 		t.Fatal("still disabled")
