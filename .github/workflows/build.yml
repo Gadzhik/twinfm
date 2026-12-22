@@ -38,6 +38,14 @@ jobs:
         with:
           name: twinfm-linux-amd64
           path: bin/twinfm
+      - name: Relay (no GUI, for a server)
+        run: |
+          CGO_ENABLED=0 GOARCH=amd64 go build -ldflags "-s -w" -o bin/twinfm-relay-linux-amd64 ./cmd/twinfm-relay
+          CGO_ENABLED=0 GOARCH=arm64 go build -ldflags "-s -w" -o bin/twinfm-relay-linux-arm64 ./cmd/twinfm-relay
+      - uses: actions/upload-artifact@v7
+        with:
+          name: twinfm-relay
+          path: bin/twinfm-relay-*
 
   # Built natively with MSYS2 UCRT64: Ubuntu's MinGW is too old for the
   # MuPDF library go-fitz ships (undefined __intrinsic_setjmpex).
@@ -91,7 +99,8 @@ jobs:
           cp artifacts/twinfm-windows-amd64/twinfm.exe bin/twinfm.exe
           make dist VERSION="$GITHUB_REF_NAME"
           cp bin/twinfm.exe "dist/twinfm-$GITHUB_REF_NAME-windows-amd64.exe"
-          cd dist && sha256sum *.tar.gz *.zip *.exe > SHA256SUMS
+          for a in amd64 arm64; do cp artifacts/twinfm-relay/twinfm-relay-linux-$a "dist/twinfm-relay-$GITHUB_REF_NAME-linux-$a"; done
+          cd dist && sha256sum *.tar.gz *.zip *.exe twinfm-relay-* > SHA256SUMS
       - name: Release notes
         run: |
           # the CHANGELOG section of this version, up to the next "## "
@@ -103,6 +112,7 @@ jobs:
           - **Linux**: `twinfm-…-linux-amd64.tar.gz`. Unpack and run `./install.sh` (installs to `~/.local`, adds a menu entry), or just run `./twinfm`.
           - **Windows**: `twinfm-…-windows-amd64.exe` (portable, nothing to install) or the `.zip`.
           - Optional: `ffmpeg` for video frames and media info, `ffplay` for audio.
+          - **Relay** for two TwinFM that cannot reach each other: `twinfm-relay-…-linux-amd64` / `-arm64`, for a server (see the guide).
           NOTES
       - name: Publish release
         env:
@@ -110,7 +120,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --title "TwinFM $GITHUB_REF_NAME" --notes-file notes.md \
-            dist/*.tar.gz dist/*.zip dist/*.exe dist/SHA256SUMS
+            dist/*.tar.gz dist/*.zip dist/*.exe dist/twinfm-relay-* dist/SHA256SUMS
       # The Scoop bucket of this repo (bucket/twinfm.json) points at the new
       # release. Not fatal: the release is out either way.
       - name: Update the Scoop manifest

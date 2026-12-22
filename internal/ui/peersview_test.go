@@ -3,8 +3,10 @@ package ui
 import (
 	"context"
 	"net"
+	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -137,4 +139,82 @@ func TestPeers(t *testing.T) {
 	if a.peerRunning() != "" || a.cfg.Peers.On {
 		t.Fatal("still sharing")
 	}
+}
+
+// Through a relay: the password is kept in the keyring, pairing needs no
+// address, and the computer opens through the relay.
+func TestPeersRelay(t *testing.T) {
+	keyring.MockInit()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &peer.Relay{Secret: "relay pw"}
+	go r.Serve(l)
+	defer r.Close()
+
+	share := t.TempDir()
+	put(t, filepath.Join(share, "far.txt"), []byte("far away"))
+	a := duApp(t, share)
+	defer uiDoWait(func() { a.peerStop() })
+	a.cfg.Peers.Port = freePort(t)
+	uiDoWait(func() { a.setActive(a.panels[0]); a.runAction("peers") })
+	waitFor(t, func() bool { return a.peerView != nil })
+	v := a.peerView
+
+	// R: the relay and its password
+	uiDoWait(func() { v.frame.onRune('r') })
+	es := overlayEntries(a)
+	if len(es) != 2 {
+		t.Fatalf("%d entries", len(es))
+	}
+	uiDoWait(func() { es[0].SetText(l.Addr().String()); es[1].SetText("relay pw") })
+	tapButton(t, a, "Save")
+	waitFor(t, func() bool { return a.cfg.Peers.Relay != "" })
+	if relayPassword() != "relay pw" {
+		t.Fatal("the password is not in the keyring")
+	}
+	if b, _ := os.ReadFile(a.cfg.Path()); strings.Contains(string(b), "relay pw") {
+		t.Fatal("the password is in the settings file")
+	}
+
+	uiDoWait(func() { v.frame.onRune('s') })
+	tapButton(t, a, "Share")
+	waitFor(t, func() bool { return len(a.cfg.Peers.Shares) == 1 })
+	uiDoWait(func() { v.frame.onRune('l') })
+	var code string
+	re := regexp.MustCompile(`[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}`)
+	waitFor(t, func() bool { code = re.FindString(overlayText(a)); return code != "" })
+	if !strings.Contains(overlayText(a), "Through the relay") {
+		t.Error("the code window does not mention the relay")
+	}
+	waitFor(t, func() bool { return strings.Contains(a.relayState(), "connected,") })
+
+	// no address: through the relay
+	uiDoWait(func() { v.pair("", code, "far PC") })
+	waitFor(t, func() bool { return len(a.cfg.Peers.Known) == 1 })
+	tapButton(t, a, "Close")
+	if k := a.cfg.Peers.Known[0]; k.Addr != "" || k.Name != "far PC" {
+		t.Fatalf("%+v", k)
+	}
+	p := a.panels[0]
+	waitFor(t, func() bool { return p.tab().fs.Scheme() == "twinfm" })
+	waitLoaded(t, p)
+	cursorOn(t, p, filepath.Base(share))
+
+	// a wrong relay password is told plainly
+	keyring.Set(keyringService, keyringRelay, "wrong")
+	k := a.cfg.Peers.Known[0]
+	if _, err := a.dialPeer(a.peerID, k); err == nil || !strings.Contains(err.Error(), "refused the password") {
+		t.Fatal(err)
+	}
+	keyring.Set(keyringService, keyringRelay, "relay pw")
+
+	// a known address that does not answer falls back to the relay
+	k.Addr = "127.0.0.1:" + strconv.Itoa(freePort(t))
+	f, err := a.dialPeer(a.peerID, k)
+	if err != nil {
+		t.Fatal("no way through the relay:", err)
+	}
+	f.Close()
 }

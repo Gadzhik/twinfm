@@ -142,7 +142,38 @@ How it is kept safe:
 - The other computer sees only the folders you share, never their paths on your disk, and nothing outside them (links out are refused). A read-only folder cannot be changed. A file being copied is kept as a hidden part file and put in place only when all of it came.
 - Del on a computer let in shuts it out from its next request. Sharing off (O) closes the port.
 
-The computers must reach each other: the same network, or a VPN between them (Tailscale, ZeroTier, the one of your work). Port 47390 must be open on the sharing one (Windows asks once). A relay for computers that cannot reach each other comes next.
+Directly, the computers must reach each other: the same network, or a VPN between them (Tailscale, ZeroTier, the one of your work). Port 47390 must be open on the sharing one (Windows asks once).
+
+#### Through a relay
+
+When they cannot reach each other (each behind its own router, a strict network at work), both connect out to a **relay**: `twinfm-relay`, a small program for your own server (any Linux VPS; the release has it for amd64 and arm64). It passes the bytes on and sees only the encryption between the two TwinFM: no file, no name, no code. It cannot pretend to be one of them either: the keys are checked at the ends, and a sharing computer proves its key to the relay.
+
+On the server:
+
+```sh
+sudo install -m 755 twinfm-relay-*-linux-amd64 /usr/local/bin/twinfm-relay
+openssl rand -base64 24 | sudo tee /etc/twinfm-relay.secret >/dev/null
+sudo chmod 600 /etc/twinfm-relay.secret
+sudo tee /etc/systemd/system/twinfm-relay.service >/dev/null <<'UNIT'
+[Unit]
+Description=TwinFM relay
+After=network-online.target
+[Service]
+ExecStart=/usr/local/bin/twinfm-relay -listen :47391 -secret-file %d/secret
+DynamicUser=yes
+LoadCredential=secret:/etc/twinfm-relay.secret
+Restart=always
+[Install]
+WantedBy=multi-user.target
+UNIT
+sudo systemctl enable --now twinfm-relay
+```
+
+(systemd reads the password file as root and hands the relay a copy (`%d/secret`); the relay itself runs as a user without rights.) Open TCP port 47391 in the server's firewall.
+
+In TwinFM on **both** computers: Other computers → **R** (*Relay…*): the server's address and the password from `/etc/twinfm-relay.secret` (kept in the system keyring). Then pair as above, leaving the address empty. A computer with an address is tried there first and through the relay if that fails.
+
+The relay's traffic is plain TCP to your server, seen as such by any network administrator: it is not hidden or disguised.
 
 **At work, ask your IT first**: copying work files to a home computer may break your company's rules even when it works.
 

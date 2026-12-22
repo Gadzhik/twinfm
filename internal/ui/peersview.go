@@ -28,7 +28,10 @@ import (
 // TwinFM to TwinFM: this computer shares folders with the computers it
 // paired with, and opens the folders of others in a panel.
 
-const keyringPeer = "peer-key"
+const (
+	keyringPeer  = "peer-key"
+	keyringRelay = "relay-password"
+)
 
 // pairingTime is how long a pairing code works.
 const pairingTime = 10 * time.Minute
@@ -39,6 +42,7 @@ type peerHost struct {
 	mu       sync.Mutex
 	srv      *peer.Server
 	addr     string // listening on
+	relay    *peer.RelayListener
 	shares   []peer.Share
 	allowed  map[string]string
 	onPaired func(key, name string)
@@ -165,18 +169,57 @@ func (a *App) peerStart() error {
 		})
 	}
 	srv.OnEvent = func(e peer.Event) { uiDo(func() { a.peerEvent(e) }) }
+	var rl *peer.RelayListener
+	if a.cfg.Peers.Relay != "" {
+		rl = peer.ListenRelay(a.relayAddr(), relayPassword(), id)
+		go srv.Serve(rl)
+	}
 	h.mu.Lock()
-	h.srv, h.addr = srv, l.Addr().String()
+	h.srv, h.addr, h.relay = srv, l.Addr().String(), rl
 	h.mu.Unlock()
 	go srv.Serve(l)
 	return nil
+}
+
+func (a *App) relayAddr() string {
+	r := strings.TrimSpace(a.cfg.Peers.Relay)
+	if r == "" {
+		return ""
+	}
+	if _, _, err := net.SplitHostPort(r); err == nil {
+		return r
+	}
+	return net.JoinHostPort(strings.Trim(r, "[]"), fmt.Sprint(peer.DefaultRelayPort))
+}
+
+func relayPassword() string {
+	s, _ := keyring.Get(keyringService, keyringRelay)
+	return s
+}
+
+// relayState says how this computer stands at the relay ("" no relay).
+func (a *App) relayState() string {
+	if a.cfg.Peers.Relay == "" {
+		return ""
+	}
+	h := a.peerHost()
+	h.mu.Lock()
+	rl := h.relay
+	h.mu.Unlock()
+	switch {
+	case rl == nil:
+		return fmt.Sprintf(tr("Relay %s: used when sharing is on."), a.relayAddr())
+	case rl.State() == nil:
+		return fmt.Sprintf(tr("Relay %s: connected, the computers let in can come through it."), a.relayAddr())
+	}
+	return fmt.Sprintf(tr("Relay %s: not connected (%v); trying again."), a.relayAddr(), rl.State())
 }
 
 func (a *App) peerStop() {
 	h := a.peerHost()
 	h.mu.Lock()
 	srv := h.srv
-	h.srv, h.addr = nil, ""
+	h.srv, h.addr, h.relay = nil, "", nil // the server closes the relay listener too
 	h.mu.Unlock()
 	if srv != nil {
 		srv.Close()
@@ -289,10 +332,11 @@ func (a *App) showPeers() {
 		low(widget.NewButtonWithIcon(tr("Share a folder…"), theme.FolderNewIcon(), v.share)),
 		low(widget.NewButtonWithIcon(tr("Let a computer in…"), theme.LoginIcon(), v.letIn)),
 		low(widget.NewButtonWithIcon(tr("Sharing on / off"), theme.MediaPlayIcon(), v.onOff)),
-		low(widget.NewButtonWithIcon(tr("Remove"), theme.DeleteIcon(), v.remove)))
+		low(widget.NewButtonWithIcon(tr("Remove"), theme.DeleteIcon(), v.remove)),
+		low(widget.NewButtonWithIcon(tr("Relay…"), theme.UploadIcon(), v.relay)))
 	v.head = widget.NewLabel("")
 	v.head.Wrapping = fyne.TextWrapWord
-	v.status = widget.NewLabel(tr("Enter: open the computer, or read-only on / off for a folder. A: add a computer, S: share a folder, L: let a computer in, O: sharing on / off, F2: a computer's address, Del: remove."))
+	v.status = widget.NewLabel(tr("Enter: open the computer, or read-only on / off for a folder. A: add a computer, S: share a folder, L: let a computer in, O: sharing on / off, R: relay, F2: a computer's address, Del: remove."))
 	v.status.Wrapping = fyne.TextWrapWord
 	v.list = newDocList(f,
 		func() int { return len(v.rows) },
@@ -327,11 +371,28 @@ func (a *App) showPeers() {
 			v.letIn()
 		case 'o', 'O':
 			v.onOff()
+		case 'r', 'R':
+			v.relay()
 		case ' ':
 			v.enter()
 		}
 	}
-	f.onClosed = func() { a.peerView = nil }
+	tick, done := time.NewTicker(2*time.Second), make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+				uiDo(func() {
+					if a.peerView == v {
+						v.reload()
+					}
+				})
+			}
+		}
+	}()
+	f.onClosed = func() { tick.Stop(); close(done); a.peerView = nil }
 	a.peerView = v
 	v.reload()
 	p.other().openDoc(f)
@@ -365,6 +426,9 @@ func (v *peersView) reload() {
 	} else {
 		me += " " + tr("Sharing is off: the computers let in cannot open your folders now.")
 	}
+	if rs := a.relayState(); rs != "" {
+		me += "\n" + rs
+	}
 	if len(v.rows) == 0 {
 		me += "\n\n" + tr("To open another computer's folders: start TwinFM there, share a folder and let this computer in (it shows a code), then add that computer here. Both computers must reach each other: the same network, or a VPN between them.")
 	}
@@ -381,7 +445,11 @@ func (v *peersView) setItem(t *tunnelItem, r peerRow) {
 		k := a.cfg.Peers.Known[r.i]
 		t.icon.SetResource(theme.ComputerIcon())
 		t.what.SetText(k.Name)
-		state := k.Addr + "   " + tr("key") + " " + peer.Short(k.Key)
+		where := k.Addr
+		if where == "" {
+			where = tr("through the relay")
+		}
+		state := where + "   " + tr("key") + " " + peer.Short(k.Key)
 		if f, ok := a.conns["twinfm://"+k.Key]; ok && f != nil {
 			state = tr("open") + "   " + state
 		}
@@ -463,11 +531,9 @@ func (a *App) openPeer(k config.PeerKey) {
 		if old, ok := a.conns["twinfm://"+k.Key]; ok {
 			return func() { p.navigate(old, "/", nil, ""); p.focus() }, nil
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		f, err := peer.Open(ctx, id, nil, peer.WithPort(k.Addr), k.Key, k.Name)
+		f, err := a.dialPeer(id, k)
 		if err != nil {
-			return nil, peerErr(k, err)
+			return nil, err
 		}
 		return func() {
 			a.conns[f.ID()] = f
@@ -478,6 +544,54 @@ func (a *App) openPeer(k config.PeerKey) {
 			}
 		}, nil
 	})
+}
+
+// dialPeer connects to a computer: at its address first, then through
+// the relay (the key is checked at the end either way).
+func (a *App) dialPeer(id *peer.Identity, k config.PeerKey) (*peer.FS, error) {
+	var direct error
+	if k.Addr != "" {
+		wait := 20 * time.Second
+		if a.cfg.Peers.Relay != "" {
+			wait = 5 * time.Second // the relay is there if the address fails
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), wait)
+		f, err := peer.Open(ctx, id, nil, peer.WithPort(k.Addr), k.Key, k.Name)
+		cancel()
+		if err == nil {
+			return f, nil
+		}
+		direct = peerErr(k, err)
+		if a.cfg.Peers.Relay == "" || errors.Is(err, peer.ErrWrongKey) || errors.Is(err, os.ErrPermission) {
+			return nil, direct
+		}
+	}
+	if a.cfg.Peers.Relay == "" {
+		return nil, fmt.Errorf(tr("%s has no address and no relay is set (R)."), k.Name)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	f, err := peer.Open(ctx, id, peer.RelayDialer(a.relayAddr(), relayPassword(), k.Key), "", k.Key, k.Name)
+	if err != nil {
+		err = relayErr(k, err)
+		if direct != nil {
+			return nil, fmt.Errorf("%v\n\n%s %v", direct, tr("Through the relay:"), err)
+		}
+		return nil, err
+	}
+	return f, nil
+}
+
+func relayErr(k config.PeerKey, err error) error {
+	switch {
+	case errors.Is(err, peer.ErrNotAtRelay):
+		return fmt.Errorf(tr("%s is not at the relay now: is TwinFM running there, with sharing on and the same relay set?"), k.Name)
+	case strings.Contains(err.Error(), "relay refused the password"):
+		return errors.New(tr("The relay refused the password: set the same one as on the relay (R)."))
+	case errors.Is(err, os.ErrPermission), errors.Is(err, peer.ErrWrongKey):
+		return peerErr(k, err)
+	}
+	return err
 }
 
 // peerErr says what to do when a computer is not reached.
@@ -515,7 +629,11 @@ func (v *peersView) add() {
 	addr.SetPlaceHolder("192.168.1.20")
 	code.SetPlaceHolder("XXXX-XXXX-XXXX-XXXX")
 	name.SetPlaceHolder(tr("as that computer calls itself"))
-	note := widget.NewLabel(tr("On the other computer: Network → Other computers → Let a computer in…. It shows its address and a code; the code works once, for 10 minutes."))
+	hint := tr("On the other computer: Network → Other computers → Let a computer in…. It shows its address and a code; the code works once, for 10 minutes.")
+	if a.cfg.Peers.Relay != "" {
+		hint += " " + tr("Leave the address empty to pair through the relay (both computers must use it).")
+	}
+	note := widget.NewLabel(hint)
 	note.Wrapping = fyne.TextWrapWord
 	d := dialog.NewForm(tr("Add a computer"), tr("Pair"), tr("Cancel"), []*widget.FormItem{
 		widget.NewFormItem(tr("Address"), addr),
@@ -523,7 +641,7 @@ func (v *peersView) add() {
 		widget.NewFormItem(tr("Name here"), name),
 		widget.NewFormItem("", note),
 	}, func(ok bool) {
-		if !ok || strings.TrimSpace(addr.Text) == "" {
+		if !ok || (strings.TrimSpace(addr.Text) == "" && a.cfg.Peers.Relay == "") {
 			return
 		}
 		v.pair(strings.TrimSpace(addr.Text), code.Text, strings.TrimSpace(name.Text))
@@ -539,14 +657,25 @@ func (v *peersView) pair(addr, code, name string) {
 		a.showError(err)
 		return
 	}
-	full := peer.WithPort(addr)
+	full, dial := "", peer.Dialer(nil)
+	if addr != "" {
+		full = peer.WithPort(addr)
+	} else {
+		dial = peer.RelayDialer(a.relayAddr(), relayPassword(), peer.PairRendezvous(code))
+	}
 	a.runQuick(tr("Pairing…"), func() (func(), error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		got, err := peer.Pair(ctx, id, nil, full, code, a.peerName())
+		got, err := peer.Pair(ctx, id, dial, full, code, a.peerName())
 		if err != nil {
 			if errors.Is(err, peer.ErrWrongCode) {
 				return nil, fmt.Errorf(tr("Not paired: %w. Five wrong codes end that pairing: then start a new one there."), err)
+			}
+			if full == "" {
+				if errors.Is(err, peer.ErrNotAtRelay) {
+					return nil, errors.New(tr("No computer waits at the relay with that code: check the code, and that the other computer shows it with the same relay set."))
+				}
+				return nil, relayErr(config.PeerKey{Name: tr("The other computer")}, err)
 			}
 			return nil, peerErr(config.PeerKey{Name: addr, Addr: full}, err)
 		}
@@ -582,8 +711,11 @@ func (v *peersView) readdress() {
 	e.SetText(k.Addr)
 	d := dialog.NewForm(fmt.Sprintf(tr("Address of %s"), k.Name), tr("Save"), tr("Cancel"),
 		[]*widget.FormItem{widget.NewFormItem(tr("Address"), e)}, func(ok bool) {
-			if ok && strings.TrimSpace(e.Text) != "" {
-				k.Addr = peer.WithPort(e.Text)
+			if ok {
+				k.Addr = ""
+				if strings.TrimSpace(e.Text) != "" {
+					k.Addr = peer.WithPort(e.Text)
+				}
 				_ = a.cfg.Save()
 				v.reload()
 			}
@@ -699,6 +831,12 @@ func (v *peersView) letIn() {
 	srv := h.srv
 	h.mu.Unlock()
 	code := srv.StartPairing(pairingTime)
+	h.mu.Lock()
+	rl := h.relay
+	h.mu.Unlock()
+	if rl != nil {
+		rl.SetPairing(code)
+	}
 	_, port, _ := net.SplitHostPort(a.peerRunning())
 	var at []string
 	for _, ip := range localAddrs() {
@@ -712,6 +850,9 @@ func (v *peersView) letIn() {
 	big.SizeName = theme.SizeNameHeadingText
 	text := widget.NewLabel(fmt.Sprintf(tr("On the other computer: Network → Other computers → Add a computer, and type\n\naddress: %s\ncode: as above\n\nThe code works once, for 10 minutes, and five wrong codes end it. The computer let in can open the folders you share (as you set each: read only or not), until you remove it here.\n\nThis computer's key: %s"), strings.Join(at, "  or  "), peer.Short(id.ID())))
 	text.Wrapping = fyne.TextWrapWord
+	if rl != nil {
+		text.SetText(text.Text + "\n\n" + fmt.Sprintf(tr("Through the relay %s: leave the address empty there (that computer must use the same relay)."), a.relayAddr()))
+	}
 	if len(a.cfg.Peers.Shares) == 0 {
 		text.SetText(text.Text + "\n\n" + tr("No folder is shared yet: share one (S) for the other computer to see something."))
 	}
@@ -727,6 +868,9 @@ func (v *peersView) letIn() {
 	h.mu.Unlock()
 	d.SetOnClosed(func() {
 		srv.StopPairing()
+		if rl != nil {
+			rl.SetPairing("")
+		}
 		h.mu.Lock()
 		h.onPaired = nil
 		h.mu.Unlock()
@@ -773,4 +917,49 @@ func (v *peersView) remove() {
 		}
 		v.frame.focus()
 	})
+}
+
+// relay sets the relay both computers connect out to, and its password
+// (kept in the keyring).
+func (v *peersView) relay() {
+	a := v.a
+	addr, pw := newDlgEntry(), newDlgPassword()
+	addr.SetText(a.cfg.Peers.Relay)
+	addr.SetPlaceHolder(fmt.Sprintf("relay.example.org:%d", peer.DefaultRelayPort))
+	if relayPassword() != "" {
+		pw.SetPlaceHolder(tr("kept; type to change"))
+	}
+	note := widget.NewLabel(tr("For computers that cannot reach each other: both connect out to a relay, your own server running twinfm-relay (see the guide). It passes encrypted bytes and sees no file or name. Set the same relay and password on both. An empty address turns the relay off."))
+	note.Wrapping = fyne.TextWrapWord
+	d := dialog.NewForm(tr("Relay"), tr("Save"), tr("Cancel"), []*widget.FormItem{
+		widget.NewFormItem(tr("Address"), addr),
+		widget.NewFormItem(tr("Password"), pw),
+		widget.NewFormItem("", note),
+	}, func(ok bool) {
+		if !ok {
+			v.frame.focus()
+			return
+		}
+		if pw.Text != "" {
+			if err := keyring.Set(keyringService, keyringRelay, pw.Text); err != nil {
+				a.showError(fmt.Errorf(tr("the system keyring is needed to keep the relay's password: %w"), err))
+				return
+			}
+		}
+		a.cfg.Peers.Relay = strings.TrimSpace(addr.Text)
+		if a.cfg.Peers.Relay == "" {
+			_ = keyring.Delete(keyringService, keyringRelay)
+		}
+		_ = a.cfg.Save()
+		if a.peerRunning() != "" { // again, with the relay as set now
+			a.peerStop()
+			if err := a.peerStart(); err != nil {
+				v.status.SetText(err.Error())
+			}
+		}
+		v.reload()
+		v.frame.focus()
+	}, a.win)
+	d.Resize(fyne.NewSize(560, 0))
+	armForm(a.win, d, addr, addr, pw)
 }
