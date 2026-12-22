@@ -3275,5 +3275,19 @@
   "Flat view: the files of %d folders (Alt+B leaves it)": "Плоский вид: файлы из папок — %d (Alt+B — выйти)",
   "only the first %d files": "показаны только первые %d файлов",
   "Flat view: all files of the subfolders in one list (again: the folder of the file)": "Плоский вид: все файлы подпапок одним списком (ещё раз — папка файла)",
-  "%d folder(s) could not be read": "не удалось прочитать папок: %d"
+  "%d folder(s) could not be read": "не удалось прочитать папок: %d",
+  "Save the panels as a session": "Сохранить панели как сеанс",
+  "Enter: open   S: save the panels as a session   Delete: remove   Escape: close": "Enter: открыть   S: сохранить панели как сеанс   Delete: удалить   Escape: закрыть",
+  "Replace": "Заменить",
+  "No sessions yet. S (or Save) keeps the tabs of both panels under a name; Enter on one opens them again.": "Сеансов пока нет. S (или «Сохранить») запоминает вкладки обеих панелей под именем; Enter на сеансе открывает их снова.",
+  "Session \"%s\" opened": "Сеанс «%s» открыт",
+  "Sessions": "Сеансы",
+  "Session \"%s\" saved": "Сеанс «%s» сохранён",
+  "Sessions: the tabs of both panels kept under a name…": "Сеансы: вкладки обеих панелей под именем…",
+  "%d of its folder(s) are no longer there and were left out": "его папок больше нет, они пропущены: %d",
+  " (+%d tabs)": " (+ вкладок: %d)",
+  "Save…": "Сохранить…",
+  "Replace the session \"%s\" with the panels as they are now?": "Заменить сеанс «%s» текущим состоянием панелей?",
+  "Remove the session \"%s\"? Only the list of its tabs is removed: no folder or file.": "Удалить сеанс «%s»? Удаляется только список его вкладок, а не папки или файлы.",
+  "a name, e.g. project X": "имя, например «проект X»"
 }

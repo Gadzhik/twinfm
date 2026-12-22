@@ -171,6 +171,7 @@ func defaultActions() []Action {
 		{"back", "History back", "Tabs", []string{"Alt+Left"}, func(a *App) { a.activePanel().back() }},
 		{"forward", "History forward", "Tabs", []string{"Alt+Right"}, func(a *App) { a.activePanel().forward() }},
 		{"new_tab", "New tab", "Tabs", []string{"Ctrl+T"}, (*App).newTab},
+		{"sessions", "Sessions: the tabs of both panels kept under a name…", "Tabs", []string{"Alt+S"}, (*App).showSessions},
 		{"close_tab", "Close tab", "Tabs", []string{"Ctrl+W"}, func(a *App) { p := a.activePanel(); p.closeTab(p.active) }},
 		{"next_tab", "Next tab", "Tabs", []string{"Ctrl+Tab"}, func(a *App) { a.activePanel().nextTab(1) }},
 		{"prev_tab", "Previous tab", "Tabs", []string{"Ctrl+Shift+Tab"}, func(a *App) { a.activePanel().nextTab(-1) }},

@@ -51,9 +51,20 @@ type PanelState struct {
 	SortDesc bool       `json:"sort_desc"`
 }
 
+// Session is a named set of the tabs of both panels (Alt+S); Focus is
+// the panel that was active.
+type Session struct {
+	Name  string     `json:"name"`
+	Left  PanelState `json:"left"`
+	Right PanelState `json:"right"`
+	Focus int        `json:"focus"`
+	Saved time.Time  `json:"saved"`
+}
+
 // Config is the full settings file.
 type Config struct {
 	Bookmarks    []Bookmark        `json:"bookmarks"`
+	Sessions     []Session         `json:"sessions,omitempty"`
 	Hotkeys      map[string]string `json:"hotkeys,omitempty"` // action id -> "Ctrl+T, F5" (overrides)
 	UserCommands []UserCommand     `json:"user_commands,omitempty"`
 	Connections  []vfs.ConnParams  `json:"connections"`
@@ -172,6 +183,9 @@ func (c *Config) PluginDir() string {
 func Load() *Config { return LoadFrom(filepath.Join(Dir(), "config.json")) }
 
 // LoadFrom reads the config from a specific file.
+// Path is the settings file.
+func (c *Config) Path() string { return c.path }
+
 func LoadFrom(path string) *Config {
 	c := &Config{UseTrash: true, ConfirmDelete: true, WindowW: 1280, WindowH: 800, Split: 0.5}
 	c.path = path

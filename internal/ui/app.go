@@ -307,12 +307,15 @@ func (t keyAction) ToolbarObject() fyne.CanvasObject {
 	return b
 }
 
-func (a *App) restoreTabs(p *Panel, st config.PanelState) {
+// restoreTabs opens a panel's saved tabs; it gives how many folders are
+// no longer there.
+func (a *App) restoreTabs(p *Panel, st config.PanelState) (missing int) {
 	for _, ts := range st.Tabs {
 		if ts.Path == "" {
 			continue
 		}
 		if _, err := a.local.Stat(ts.Path); err != nil {
+			missing++
 			continue
 		}
 		t := p.newTabAt(a.local, ts.Path, nil)
@@ -328,31 +331,13 @@ func (a *App) restoreTabs(p *Panel, st config.PanelState) {
 		idx = 0
 	}
 	p.switchTab(idx)
+	return missing
 }
 
 func (a *App) saveState() {
 	_ = a.dirs.Save()
 	for i, p := range a.panels {
-		ps := config.PanelState{Active: p.active}
-		for _, t := range p.tabs {
-			// remote/archive tabs restore as their local origin, if any
-			path := t.path
-			if t.fs.Scheme() != "local" {
-				path = ""
-				for _, fr := range t.stack {
-					if fr.fs.Scheme() == "local" {
-						path = fr.dir
-						break
-					}
-				}
-			}
-			if path != "" {
-				ps.Tabs = append(ps.Tabs, config.TabState{Path: path})
-			}
-		}
-		if t := p.tab(); t != nil {
-			ps.SortMode, ps.SortDesc = int(t.sortMode), t.sortDesc
-		}
+		ps := a.panelState(p)
 		if i == 0 {
 			a.cfg.Left = ps
 		} else {
@@ -366,6 +351,35 @@ func (a *App) saveState() {
 		a.cfg.TermSplit = a.vsplit.Offset
 	}
 	_ = a.cfg.Save()
+}
+
+// panelState is what is kept of a panel's tabs: local folders; a tab on
+// a server or in an archive as the local folder it was opened from.
+func (a *App) panelState(p *Panel) config.PanelState {
+	ps := config.PanelState{}
+	for i, t := range p.tabs {
+		// remote/archive tabs restore as their local origin, if any
+		path := t.path
+		if t.fs.Scheme() != "local" {
+			path = ""
+			for _, fr := range t.stack {
+				if fr.fs.Scheme() == "local" {
+					path = fr.dir
+					break
+				}
+			}
+		}
+		if path != "" {
+			if i == p.active {
+				ps.Active = len(ps.Tabs) // counted among the tabs kept
+			}
+			ps.Tabs = append(ps.Tabs, config.TabState{Path: path})
+		}
+	}
+	if t := p.tab(); t != nil {
+		ps.SortMode, ps.SortDesc = int(t.sortMode), t.sortDesc
+	}
+	return ps
 }
 
 func (a *App) quit() {

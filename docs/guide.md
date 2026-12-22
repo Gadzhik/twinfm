@@ -34,10 +34,13 @@ Contents: 1. The window · 2. Moving around · 3. Selecting files · 4. File ope
 | Ctrl+U | swap the panels |
 | Ctrl+T / Ctrl+W | new tab / close tab; Ctrl+Tab switches tabs |
 | Ctrl+↑ | open the folder under the cursor in a new tab |
+| Alt+S | sessions: the tabs of both panels kept under a name |
 | Ctrl+H | show hidden files |
 | Ctrl+G | thumbnails or list |
 | Ctrl+F3…Ctrl+F6 | sort by name, extension, date, size |
 | Ctrl+R | refresh |
+
+**Sessions** (Alt+S) keep the tabs of both panels under a name — "project X", "photos" — and open them again in one go: each panel's tabs, which tab was active, the sorting and the panel that had the cursor. In the list, Enter opens a session, S saves the panels as they are now (a name already there is replaced after asking), Delete removes one (only the list of its tabs, never a folder). Tabs on servers and in archives are kept as the local folder they were opened from, as when TwinFM quits; a folder that is no longer there is left out, and the status line says how many. Sessions are kept in the settings file.
 
 **Ctrl+P** remembers the folders you open and ranks them by how often and how recently you used them. Type parts of the path: `proj aur` finds `~/Projects/aurora`.
 
