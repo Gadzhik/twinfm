@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Synchronize: a folder and one inside it are refused. A mirror from C:\data\sub to C:\data took "sub" for a folder the right side had in excess and deleted it, the source itself
+- Copy and move on Windows and macOS: a folder written in another case (c:\data for C:\Data) is the same folder. A folder copied into itself that way was copied over and over until the path grew too long; a file copied or moved onto itself got an "Access is denied" from Windows. A move that only changes the case of a name (a.txt to A.TXT) now renames it; drag and drop and Convert pictures compare folders the same way
+- Windows: a junction (mklink /J, as npm and many tools make) is a link to its folder: Enter goes in, and deleting it removes the link, not the files it leads to. Before, it showed as an odd file of 0 B that could not be opened
 - Viewer (F3): HEIC and AVIF photos are shown as pictures, with I for their EXIF and ←/→ stepping through them, when libheif, ImageMagick or ffmpeg is installed (as converting them already did); before, F3 showed their bytes in hex
 - Scan for malware on Windows: ClamAV unzipped without its database yet says how to get one (freshclam.conf from the example, then freshclam.exe) instead of "cl_load: No such file or directory"; with neither scanner found, the hint names the Windows programs instead of sudo
 - Scan for malware on Windows: two YARA rule files with a rule of the same name no longer fail together ("duplicated identifier"); each file gets its own namespace there too, as on Linux (checked with yara64 4.6.0)

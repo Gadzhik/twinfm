@@ -70,7 +70,7 @@ Commands work on the selection, or on the file under the cursor when nothing is 
 | Alt+Enter | properties and permissions |
 | Ctrl+K | checksums (MD5, SHA) |
 | Ctrl+Shift+F3 | compare two files side by side |
-| Ctrl+F2 | compare the two folders; **Ctrl+Shift+S** synchronizes them |
+| Ctrl+F2 | compare the two folders; **Ctrl+Shift+S** synchronizes them (not a folder and one inside it: a mirror would delete the inner one) |
 | Ctrl+Shift+U | disk usage: what takes the space |
 | Ctrl+Shift+D | find duplicate files by content |
 | Alt+Shift+P | convert pictures: size, format, rotation (HEIC and AVIF too, with libheif, ImageMagick or ffmpeg installed: Go has no decoder for them) |

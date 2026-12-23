@@ -41,9 +41,17 @@ func entryFromInfo(name string, fi fs.FileInfo) Entry {
 		Mode:    fi.Mode(),
 		ModTime: fi.ModTime(),
 		IsDir:   fi.IsDir(),
-		IsLink:  fi.Mode()&fs.ModeSymlink != 0,
+		IsLink:  isLink(fi.Mode()),
 		Attrs:   fileAttrs(fi),
 	}
+}
+
+// isLink: a symbolic link, or on Windows another reparse point Go reports
+// as irregular, a junction (mklink /J) above all. Taken as a link, it is
+// followed to show where it leads but never walked into when a folder is
+// deleted, copied or measured.
+func isLink(m fs.FileMode) bool {
+	return m&fs.ModeSymlink != 0 || (runtime.GOOS == "windows" && m&fs.ModeIrregular != 0)
 }
 
 func (l *Local) List(dir string) ([]Entry, error) {
