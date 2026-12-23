@@ -2,6 +2,7 @@ package smart
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -52,6 +53,38 @@ func TestParseHealthy(t *testing.T) {
 	}
 	if _, err := Parse([]byte(`{"a": 1}`)); !errors.Is(err, ErrNotSmartctl) {
 		t.Errorf("%v", err)
+	}
+}
+
+// A SATA disk that calls itself healthy but has sectors it cannot read.
+func TestParseATA(t *testing.T) {
+	data, err := os.ReadFile("testdata/ata-pending.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range r.Problems() {
+		got = append(got, fmt.Sprintf("%v %s", p.Serious, p.Text))
+	}
+	want := []string{
+		"true 8 sectors could not be read and wait to be replaced: copy what matters off it",
+		"true 8 sectors could not be read in the drive's own scan",
+		"false 24 bad sectors were replaced by spares: keep a backup and watch whether the number grows",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("%q", got)
+	}
+	// the same disk with no bad sectors
+	s := string(data)
+	for _, a := range []string{`"value": 24, "string": "24"`, `"value": 8, "string": "8"`, `"value": 8, "string": "8"`} {
+		s = strings.Replace(s, a, `"value": 0, "string": "0"`, 1)
+	}
+	if r, _ := Parse([]byte(s)); len(r.Problems()) != 0 || r.ATA[ATAReallocated] != 0 || len(r.ATA) != 4 {
+		t.Errorf("%+v %v", r.Problems(), r.ATA)
 	}
 }
 

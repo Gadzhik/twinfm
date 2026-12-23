@@ -39,7 +39,22 @@ type Report struct {
 	UnsafeShutdowns int64
 	Written         int64 // bytes
 	Read            int64
+
+	// ATA (SATA disks and SSDs): the raw counts of the attributes that
+	// tell a disk going bad, by id (5, 187, 197, 198); missing when the
+	// drive does not keep one
+	ATA map[int]int64
 }
+
+// The ATA attributes read: bad sectors moved to spares, errors the drive
+// could not correct, sectors waiting to be moved after a failed read,
+// sectors the offline scan could not read.
+const (
+	ATAReallocated   = 5
+	ATAUncorrectable = 187
+	ATAPending       = 197
+	ATAOffline       = 198
+)
 
 // Problem is something to act on or to know.
 type Problem struct {
@@ -91,6 +106,14 @@ type raw struct {
 		UnitsRead       int64 `json:"data_units_read"`
 	} `json:"nvme_smart_health_information_log"`
 	Version []int `json:"json_format_version"`
+	ATA     *struct {
+		Table []struct {
+			ID  int `json:"id"`
+			Raw struct {
+				Value int64 `json:"value"`
+			} `json:"raw"`
+		} `json:"table"`
+	} `json:"ata_smart_attributes"`
 }
 
 // ErrNotSmartctl is JSON that smartctl did not write.
@@ -120,6 +143,15 @@ func Parse(data []byte) (*Report, error) {
 		r.MediaErrors, r.ErrorLog, r.UnsafeShutdowns = n.MediaErrors, n.ErrorLog, n.Unsafe
 		// a data unit is 1000 blocks of 512 bytes (NVMe)
 		r.Written, r.Read = n.UnitsWritten*512000, n.UnitsRead*512000
+	}
+	if x.ATA != nil {
+		r.ATA = map[int]int64{}
+		for _, a := range x.ATA.Table {
+			switch a.ID {
+			case ATAReallocated, ATAUncorrectable, ATAPending, ATAOffline:
+				r.ATA[a.ID] = a.Raw.Value
+			}
+		}
 	}
 	return r, nil
 }
@@ -163,6 +195,20 @@ func (r *Report) Problems() []Problem {
 		if r.MediaErrors > 0 {
 			add(true, "%d media errors: data could not be read or written correctly", r.MediaErrors)
 		}
+	}
+	// an ATA disk counts its bad sectors long before it calls itself
+	// failing, which it may never do
+	if n := r.ATA[ATAPending]; n > 0 {
+		add(true, "%d sectors could not be read and wait to be replaced: copy what matters off it", n)
+	}
+	if n := r.ATA[ATAOffline]; n > 0 {
+		add(true, "%d sectors could not be read in the drive's own scan", n)
+	}
+	if n := r.ATA[ATAReallocated]; n > 0 {
+		add(false, "%d bad sectors were replaced by spares: keep a backup and watch whether the number grows", n)
+	}
+	if n := r.ATA[ATAUncorrectable]; n > 0 {
+		add(false, "%d read errors the drive could not correct", n)
 	}
 	if r.TempLimit > 0 && r.Temp >= r.TempLimit {
 		add(false, "%d °C, at or above its limit of %d °C", r.Temp, r.TempLimit)

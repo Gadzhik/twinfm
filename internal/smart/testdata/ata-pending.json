@@ -1,0 +1,26 @@
+{
+  "json_format_version": [1, 0],
+  "smartctl": {"version": [7, 5], "argv": ["smartctl", "--json", "-a", "/dev/sda"], "exit_status": 0},
+  "device": {"name": "/dev/sda", "info_name": "/dev/sda [SAT]", "type": "sat", "protocol": "ATA"},
+  "model_name": "Example HDD 2TB",
+  "serial_number": "EX0000000001",
+  "firmware_version": "EX01",
+  "user_capacity": {"blocks": 3907029168, "bytes": 2000398934016},
+  "smart_support": {"available": true, "enabled": true},
+  "smart_status": {"passed": true},
+  "ata_smart_attributes": {
+    "revision": 16,
+    "table": [
+      {"id": 1, "name": "Raw_Read_Error_Rate", "value": 200, "worst": 200, "thresh": 51, "when_failed": "", "raw": {"value": 112, "string": "112"}},
+      {"id": 5, "name": "Reallocated_Sector_Ct", "value": 199, "worst": 199, "thresh": 140, "when_failed": "", "raw": {"value": 24, "string": "24"}},
+      {"id": 9, "name": "Power_On_Hours", "value": 52, "worst": 52, "thresh": 0, "when_failed": "", "raw": {"value": 35210, "string": "35210"}},
+      {"id": 187, "name": "Reported_Uncorrect", "value": 100, "worst": 100, "thresh": 0, "when_failed": "", "raw": {"value": 0, "string": "0"}},
+      {"id": 194, "name": "Temperature_Celsius", "value": 112, "worst": 98, "thresh": 0, "when_failed": "", "raw": {"value": 38, "string": "38"}},
+      {"id": 197, "name": "Current_Pending_Sector", "value": 200, "worst": 200, "thresh": 0, "when_failed": "", "raw": {"value": 8, "string": "8"}},
+      {"id": 198, "name": "Offline_Uncorrectable", "value": 200, "worst": 200, "thresh": 0, "when_failed": "", "raw": {"value": 8, "string": "8"}}
+    ]
+  },
+  "power_on_time": {"hours": 35210},
+  "power_cycle_count": 1442,
+  "temperature": {"current": 38}
+}

@@ -54,6 +54,14 @@ func smartProblem(p smart.Problem) string {
 		f = tr("spare space %d%%, at its threshold of %d%%")
 	case "%d media errors: data could not be read or written correctly":
 		f = tr("%d media errors: data could not be read or written correctly")
+	case "%d sectors could not be read and wait to be replaced: copy what matters off it":
+		f = tr("%d sectors could not be read and wait to be replaced: copy what matters off it")
+	case "%d sectors could not be read in the drive's own scan":
+		f = tr("%d sectors could not be read in the drive's own scan")
+	case "%d bad sectors were replaced by spares: keep a backup and watch whether the number grows":
+		f = tr("%d bad sectors were replaced by spares: keep a backup and watch whether the number grows")
+	case "%d read errors the drive could not correct":
+		f = tr("%d read errors the drive could not correct")
 	case "%d °C, at or above its limit of %d °C":
 		f = tr("%d °C, at or above its limit of %d °C")
 	default:
@@ -91,6 +99,9 @@ func smartLines(r *smart.Report) []verifyLine {
 	var facts []string
 	if r.NVMe {
 		facts = append(facts, fmt.Sprintf(tr("life used %d%%"), r.PercentUsed), fmt.Sprintf(tr("spare %d%% (warns at %d%%)"), r.Spare, r.SpareThreshold))
+	}
+	if n, ok := r.ATA[smart.ATAReallocated]; ok {
+		facts = append(facts, fmt.Sprintf(tr("%d sectors replaced"), n))
 	}
 	if r.Temp > 0 {
 		facts = append(facts, fmt.Sprintf("%d °C", r.Temp))
