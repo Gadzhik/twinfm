@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image/color"
 	"time"
@@ -158,6 +159,10 @@ func (a *App) showSync() {
 			uiDo(func() {
 				if ctx.Err() != nil {
 					return // the window was closed meanwhile
+				}
+				if errors.Is(err, ops.ErrSyncNested) {
+					status.SetText(tr("One folder is inside the other: a mirror would delete the inner one, its own source. Synchronize folders that sit side by side."))
+					return
 				}
 				if err != nil {
 					status.SetText(tr("Error: ") + err.Error())

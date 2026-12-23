@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
+	"fmt"
 	"io"
 	"sort"
 	"strings"
@@ -74,8 +76,27 @@ type SyncOptions struct {
 	TimeSlack time.Duration // default 2s (FAT/FTP precision)
 }
 
+// ErrSyncNested: one folder of a sync is inside the other. The outer one
+// holds the inner as a folder the other side lacks, so a mirror would
+// delete the inner one, its own source, and a copy would copy a folder
+// into itself.
+var ErrSyncNested = errors.New("one folder is inside the other: synchronize folders side by side")
+
+func syncNested(lf vfs.FS, lroot string, rf vfs.FS, rroot string) error {
+	if lf.ID() != rf.ID() {
+		return nil
+	}
+	if vfs.Below(lf, lroot, rroot) || vfs.Below(lf, rroot, lroot) {
+		return fmt.Errorf("%w (%s, %s)", ErrSyncNested, lroot, rroot)
+	}
+	return nil
+}
+
 // SyncCompare compares two directory trees.
 func SyncCompare(ctx context.Context, lf vfs.FS, lroot string, rf vfs.FS, rroot string, o SyncOptions, pr *Progress) ([]SyncItem, error) {
+	if err := syncNested(lf, lroot, rf, rroot); err != nil {
+		return nil, err
+	}
 	if o.TimeSlack == 0 {
 		o.TimeSlack = 2 * time.Second
 	}

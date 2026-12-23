@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -327,5 +328,25 @@ func TestSearchBinary(t *testing.T) {
 	}
 	if len(got) != 1 || !got[0].Binary || got[0].Line != "" {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// a sync of a folder and one inside it is refused: a mirror deleted the
+// inner folder, its own source, as a folder the other side lacked
+func TestSyncNested(t *testing.T) {
+	root, l := mkTree(t)
+	for _, p := range [][2]string{{root + "/src/sub", root + "/src"}, {root + "/src", root + "/src/sub"}} {
+		if _, err := SyncCompare(context.Background(), l, p[0], l, p[1], SyncOptions{Mode: SyncMirror, Subdirs: true}, nil); !errors.Is(err, ErrSyncNested) {
+			t.Errorf("%v: %v", p, err)
+		}
+	}
+	if _, err := os.Stat(filepath.FromSlash(root + "/src/sub/b.go")); err != nil {
+		t.Fatal(err)
+	}
+	// side by side, and the same folder (all equal), still compare
+	for _, p := range [][2]string{{root + "/src", root + "/dst"}, {root + "/src", root + "/src"}, {root + "/src", root + "/src2"}} {
+		if _, err := SyncCompare(context.Background(), l, p[0], l, p[1], SyncOptions{Mode: SyncMirror, Subdirs: true}, nil); err != nil {
+			t.Errorf("%v: %v", p, err)
+		}
 	}
 }

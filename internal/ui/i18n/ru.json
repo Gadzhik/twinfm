@@ -409,6 +409,7 @@
  "Enter: what the commit changed in the file   C: the commit   Esc: close": "Enter: что коммит изменил в файле   C: коммит   Esc: закрыть",
  "Error": "Ошибка",
  "Error: ": "Ошибка: ",
+  "One folder is inside the other: a mirror would delete the inner one, its own source. Synchronize folders that sit side by side.": "Одна папка лежит внутри другой: зеркало удалило бы внутреннюю, то есть собственный источник. Синхронизируйте папки, которые лежат рядом.",
  "Errors only": "Только ошибки",
  "Esc / B: background   P: pause   Ctrl+J: all operations": "Esc / B: в фон   P: пауза   Ctrl+J: все операции",
  "Esc: stop": "Esc: остановить",
