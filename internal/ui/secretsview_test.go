@@ -42,7 +42,7 @@ func TestSecretsView(t *testing.T) {
 		if f.Path != "conf/app.env" || f.Line != 2 || f.Rule != "GitHub token" || strings.Contains(f.Shown, token) {
 			t.Errorf("%+v", f)
 		}
-		if !strings.Contains(v.summary.Text, "1 found (1 by their own format)") || !strings.Contains(v.summary.Text, "1 in tests and examples hidden") {
+		if !strings.Contains(v.summary.Text, "Found: 1 (1 by their own format)") || !strings.Contains(v.summary.Text, "1 in tests and examples hidden") {
 			t.Errorf("summary %q", v.summary.Text)
 		}
 		r := newSecretRow()
@@ -83,7 +83,7 @@ func TestSecretsViewNone(t *testing.T) {
 		return ok
 	})
 	uiDoWait(func() {
-		if len(v.shown) != 0 || !strings.Contains(v.summary.Text, "0 found") {
+		if len(v.shown) != 0 || !strings.Contains(v.summary.Text, "Found: 0") {
 			t.Errorf("%q", v.summary.Text)
 		}
 		v.key(&fyne.KeyEvent{Name: fyne.KeyEscape})

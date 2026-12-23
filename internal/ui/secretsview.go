@@ -268,7 +268,7 @@ func (v *secretsView) updateSummary() {
 			sure++
 		}
 	}
-	s := fmt.Sprintf(tr("%d found (%d by their own format), %d files read"), len(v.shown), sure, v.files)
+	s := fmt.Sprintf(tr("Found: %d (%d by their own format), files read: %d"), len(v.shown), sure, v.files)
 	if v.hidden > 0 {
 		s += fmt.Sprintf(tr(", %d in tests and examples hidden"), v.hidden)
 	}

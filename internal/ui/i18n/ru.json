@@ -1713,7 +1713,7 @@
   ", no git history here": ", истории git здесь нет",
   "   ·   Enter: show in the panel   F4: edit   Esc: close": "   ·   Enter: показать в панели   F4: правка   Esc: закрыть",
   "Reading files… %d read": "Читаю файлы… прочитано %d",
-  "%d found (%d by their own format), %d files read": "Найдено: %d (по собственному формату: %d), прочитано файлов: %d",
+  "Found: %d (%d by their own format), files read: %d": "Найдено: %d (по собственному формату: %d), прочитано файлов: %d",
   "Stopped.": "Остановлено.",
   "the history was not read: ": "история не прочитана: ",
   " (test or example)": " (тест или пример)",

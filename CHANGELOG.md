@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Secrets view: its summary reads "Found: 1 (1 by their own format), files read: 1" instead of "1 found …, 1 files read", as the other scans' summaries do
 - Panels: an empty folder shown, renamed or removed by another program (Explorer, a terminal), sends the panel to the nearest folder left. It stayed on the folder that was no longer there: on Windows a rename sends no event, and the removal of the folder itself was taken for a change in the folder above. The folders shown are also looked for every 2 seconds
 - OSINT, Visit the site: a connection the site drops once is tried again. One reset (expired.badssl.com on Windows) left the Website section empty, as if the site could not be reached
 - Vault, Windows and macOS: a file renamed only in case in the unlocked vault (Report.txt to report.txt) was lost on locking. Its new encrypted copy was written onto the old one, which was then removed as deleted. It is kept now
