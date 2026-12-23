@@ -24,7 +24,9 @@ func TestVaultCommand(t *testing.T) {
 	uiDoWait(func() { es[0].SetText("Safe"); es[1].SetText(pw); es[2].SetText(pw) })
 	tapButton(t, app, "Make")
 	safe := filepath.Join(dir, "Safe")
-	waitFor(t, func() bool { return vault.IsVault(safe) })
+	// made, and Make over: the marker file comes a moment before its last
+	// step, which moves the panel
+	waitFor(t, func() bool { return vault.IsVault(safe) && app.quickDlg == nil })
 	cursorWhenListed(t, app.panels[0], "Safe")
 	uiDoWait(func() { app.runAction("vault") })
 	waitFor(t, func() bool { es = overlayEntries(app); return len(es) == 1 })
