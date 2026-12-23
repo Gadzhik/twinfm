@@ -186,6 +186,9 @@ type Copier struct {
 	Progress   *Progress
 	sticky     Resolution
 	hasSticky  bool
+	// skipped counts what was left where it was (skipped on a conflict),
+	// so a move does not remove the folder that still holds it
+	skipped int
 	// Log, when set, hears each change made, for undo: in that order
 	Log func(Done)
 }
@@ -362,6 +365,7 @@ func (c *Copier) copyOne(ctx context.Context, src string, e vfs.Entry, dst strin
 	}
 	switch r {
 	case Skip:
+		c.skipped++
 		if !e.IsDir {
 			c.Progress.DoneBytes.Add(e.Size)
 			c.Progress.DoneFiles.Add(1)
@@ -370,8 +374,17 @@ func (c *Copier) copyOne(ctx context.Context, src string, e vfs.Entry, dst strin
 	case RenameNew:
 		dst = c.Dst.Join(c.Dst.Parent(dst), UniqueName(c.Dst, c.Dst.Parent(dst), vfs.Base(dst)))
 	}
-	_, statErr := c.Dst.Stat(dst)
+	old, statErr := c.Dst.Stat(dst)
 	existed := statErr == nil
+	// a file and a folder never take each other's place: written over, the
+	// folder and all in it would be gone (an archive or a WebDAV server
+	// removes a whole folder at once)
+	if existed && old.IsDir && !old.IsLink && !(e.IsDir && !e.IsLink) {
+		return fmt.Errorf("%s is a folder: a file of the same name cannot replace it", dst)
+	}
+	if existed && !(old.IsDir && !old.IsLink) && e.IsDir && !e.IsLink {
+		return fmt.Errorf("%s is a file: a folder of the same name cannot replace it", dst)
+	}
 	if e.IsDir && !e.IsLink {
 		if err := vfs.MkdirAll(c.Dst, dst); err != nil {
 			return err
@@ -383,6 +396,7 @@ func (c *Copier) copyOne(ctx context.Context, src string, e vfs.Entry, dst strin
 		if err != nil {
 			return err
 		}
+		skipped := c.skipped
 		for _, ch := range children {
 			if err := safeName(ch.Name); err != nil {
 				return err
@@ -391,7 +405,9 @@ func (c *Copier) copyOne(ctx context.Context, src string, e vfs.Entry, dst strin
 				return err
 			}
 		}
-		if c.Move {
+		// a folder still holding a skipped file stays: an archive or a
+		// WebDAV server would remove it with that file
+		if c.Move && c.skipped == skipped {
 			if err := c.Src.Remove(src); err != nil {
 				return err
 			}
