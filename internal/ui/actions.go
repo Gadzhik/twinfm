@@ -644,7 +644,12 @@ func (a *App) localCopy(f vfs.FS, p string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dst := filepath.Join(dir, vfs.Base(p))
+	// the name as one plain name: a server or a disk image may hold "..\x"
+	name := strings.NewReplacer(`\`, "_", "/", "_", ":", "_").Replace(vfs.Base(p))
+	if name == "" || name == "." || name == ".." {
+		name = "file"
+	}
+	dst := filepath.Join(dir, name)
 	r, err := f.Open(p)
 	if err != nil {
 		return "", err

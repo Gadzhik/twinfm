@@ -172,8 +172,16 @@ func (a *Archive) index() error {
 	return err
 }
 
+// archPath cleans a name in an archive into a path below its top. A
+// backslash separates folders too, as Windows tools write it and as
+// Windows reads it: "..\..\x" must not climb out of the folder it is
+// extracted into.
+func archPath(p string) string {
+	return strings.Trim(path.Clean("/"+strings.ReplaceAll(p, `\`, "/")), "/")
+}
+
 func (a *Archive) node(p string, create bool) *archNode {
-	p = strings.Trim(path.Clean("/"+p), "/")
+	p = archPath(p)
 	n := a.root
 	if p == "" {
 		return n
@@ -193,7 +201,7 @@ func (a *Archive) node(p string, create bool) *archNode {
 }
 
 func (a *Archive) add(name string, e Entry) *archNode {
-	name = strings.Trim(path.Clean("/"+name), "/")
+	name = archPath(name)
 	if name == "" {
 		return a.root
 	}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security, Windows: a zip whose names climb out with backslashes ("..\..\evil.txt", as a Windows tool may write them) wrote that file outside the folder it was extracted into (two levels up in the test: the Startup folder was within reach). A backslash in an archive's names now separates folders, as 7-Zip reads it, and ".." is dropped. The copier also refuses a name that is a path (a file named "..\x" on a Linux server or disk image, where a backslash is a plain character), and opening such a file for a program keeps it inside its temporary folder
 - Synchronize: a folder and one inside it are refused. A mirror from C:\data\sub to C:\data took "sub" for a folder the right side had in excess and deleted it, the source itself
 - Copy and move on Windows and macOS: a folder written in another case (c:\data for C:\Data) is the same folder. A folder copied into itself that way was copied over and over until the path grew too long; a file copied or moved onto itself got an "Access is denied" from Windows. A move that only changes the case of a name (a.txt to A.TXT) now renames it; drag and drop and Convert pictures compare folders the same way
 - Windows: a junction (mklink /J, as npm and many tools make) is a link to its folder: Enter goes in, and deleting it removes the link, not the files it leads to. Before, it showed as an odd file of 0 B that could not be opened

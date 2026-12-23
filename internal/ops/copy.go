@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -272,6 +273,9 @@ func (c *Copier) Run(ctx context.Context, items []Item, dstDir, newName string) 
 		if newName != "" && len(items) == 1 {
 			name = newName
 		}
+		if err := safeName(name); err != nil {
+			return err
+		}
 		dst := c.Dst.Join(dstDir, name)
 		if c.Src.ID() == c.Dst.ID() && vfs.SamePath(c.Dst, dst, it.Path) {
 			return fmt.Errorf("%s is already in %s: the source and target folders are the same.\n"+
@@ -291,6 +295,18 @@ func (c *Copier) Run(ctx context.Context, items []Item, dstDir, newName string) 
 }
 
 var errCancelled = errors.New("cancelled")
+
+// safeName refuses a name that would put a file elsewhere than in the
+// folder it is copied into: "..", or one with a separator ("..\x" from a
+// zip or from a Linux server, where a backslash is a plain character;
+// "C:" on Windows).
+func safeName(n string) error {
+	if n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\`) || (runtime.GOOS == "windows" && strings.Contains(n, ":")) {
+		return fmt.Errorf("%q cannot be a file's name here: it points to another folder. The copy stopped there", n)
+	}
+	return nil
+}
+
 var errSkipped = errors.New("skipped")
 
 func (c *Copier) resolve(dst string, src vfs.Entry) (Resolution, error) {
@@ -368,6 +384,9 @@ func (c *Copier) copyOne(ctx context.Context, src string, e vfs.Entry, dst strin
 			return err
 		}
 		for _, ch := range children {
+			if err := safeName(ch.Name); err != nil {
+				return err
+			}
 			if err := c.copyOne(ctx, c.Src.Join(src, ch.Name), ch, c.Dst.Join(dst, ch.Name)); err != nil {
 				return err
 			}
