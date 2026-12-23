@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"io/fs"
 	"path"
 	"regexp"
 	"strings"
@@ -214,6 +215,11 @@ func PackWith(ctx context.Context, src vfs.FS, items []Item, dst vfs.FS, archive
 	if opts.Password != "" && !is7z && !isZip {
 		return errors.New("only zip and 7z archives can have a password")
 	}
+	// never over a file that is there (an older archive, or one of the
+	// files packed): Create would empty it, and a failure remove it
+	if _, err := dst.Stat(archivePath); err == nil {
+		return fmt.Errorf("%s already exists: %w", archivePath, fs.ErrExist)
+	}
 	p.Start()
 	tb, tf := Measure(ctx, src, items)
 	p.TotalBytes.Store(tb)
@@ -267,6 +273,9 @@ func PackWith(ctx context.Context, src vfs.FS, items []Item, dst vfs.FS, archive
 			err = vfs.Walk(src, it.Path, func(fp string, e vfs.Entry) error {
 				if ctx.Err() != nil {
 					return ctx.Err()
+				}
+				if src.ID() == dst.ID() && vfs.SamePath(src, fp, archivePath) {
+					return nil // the archive being written, inside a folder packed
 				}
 				rel := it.Entry.Name + strings.TrimPrefix(fp, it.Path)
 				return addFile(fp, rel, e)

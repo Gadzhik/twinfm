@@ -585,6 +585,10 @@ func (a *App) pack() {
 				return
 			}
 			arch := dt.fs.Join(dt.path, strings.TrimSpace(nameEntry.Text)+format.Selected)
+			if _, err := dt.fs.Stat(arch); err == nil {
+				a.showError(fmt.Errorf(tr("%s already exists"), vfs.Base(arch)))
+				return
+			}
 			srcFS := p.tab().fs
 			opts := ops.PackOptions{Password: pw.Text}
 			a.runJob(tr("Packing"), func(ctx context.Context, pr *ops.Progress) error {
