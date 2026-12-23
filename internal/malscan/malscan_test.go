@@ -41,6 +41,9 @@ func TestClam(t *testing.T) {
 	if _, _, _, err := Clam(context.Background(), bin, dir, t.TempDir()); !errors.Is(err, ErrNoDatabase) {
 		t.Errorf("an empty database: %v", err)
 	}
+	if _, _, _, err := Clam(context.Background(), bin, dir, filepath.Join(t.TempDir(), "none")); !errors.Is(err, ErrNoDatabase) {
+		t.Errorf("no database folder: %v", err)
+	}
 	if runtime.GOOS != "windows" && os.Getuid() != 0 {
 		os.Chmod(bad, 0)
 		defer os.Chmod(bad, 0o644)

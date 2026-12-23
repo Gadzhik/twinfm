@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Scan for malware on Windows: ClamAV unzipped without its database yet says how to get one (freshclam.conf from the example, then freshclam.exe) instead of "cl_load: No such file or directory"; with neither scanner found, the hint names the Windows programs instead of sudo
+- Scan for malware on Windows: two YARA rule files with a rule of the same name no longer fail together ("duplicated identifier"); each file gets its own namespace there too, as on Linux (checked with yara64 4.6.0)
+- Disks of virtual machines: a partition whose file system cannot be read says so in words (damaged, the image cut short, or something not read here) instead of only the reader's own error ("Fixup error with MFT 4294967295")
 - Disk health (SMART): a SATA disk or SSD shows its bad sectors (replaced by spares, waiting to be replaced, unreadable in its own scan, uncorrected read errors). Before, only NVMe health was read, and a SATA disk with unreadable sectors that still answered "PASSED" was shown as healthy
 - Disks of virtual machines: NTFS in a partition (any real Windows disk: it starts 1 MiB in) showed "Fixup error with MFT 4294967295" instead of its files; only a bare NTFS volume opened
 - A folder that cannot be opened (access denied, gone) shows an empty list instead of the last folder's files under its own name, where Enter, F5 or F8 took a name from one folder and the path of the other; a folder that only fails to refresh still shows what it had

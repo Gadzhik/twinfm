@@ -120,7 +120,9 @@ func Clam(ctx context.Context, bin, target, db string) ([]Finding, []string, int
 		}
 	}
 	err = c.Wait()
-	if strings.Contains(errb.String(), "No supported database files found") {
+	// an empty database folder, or none at all (ClamAV for Windows
+	// unzipped: its database folder comes with the first freshclam)
+	if e := errb.String(); strings.Contains(e, "No supported database files found") || strings.Contains(e, "cl_load: No such file or directory") {
 		return nil, nil, 0, ErrNoDatabase
 	}
 	if more > 0 {
@@ -201,12 +203,11 @@ func Yara(ctx context.Context, bin, target string, rules []string) ([]Finding, [
 		return nil, problems, nil
 	}
 	args := []string{"-r", "-w", "-m", "-e", fmt.Sprintf("--skip-larger=%d", MaxFile<<20)}
+	// a namespace for each file, so the same rule name in two files does
+	// not fail them both; yara takes "r0:C:\…" as namespace and path (a
+	// colon followed by a slash or backslash is no namespace's)
 	for i, r := range good {
-		if runtime.GOOS == "windows" {
-			args = append(args, r) // "C:\…" would read as a namespace
-		} else {
-			args = append(args, "r"+strconv.Itoa(i)+":"+r)
-		}
+		args = append(args, "r"+strconv.Itoa(i)+":"+r)
 	}
 	args = append(args, target)
 	c := exec.CommandContext(ctx, bin, args...)

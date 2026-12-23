@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -47,6 +48,10 @@ func (a *App) showMalscan() {
 	}
 	clam, yara := malscan.ClamAV(), malscan.YARA()
 	if clam == "" && yara == "" {
+		if runtime.GOOS == "windows" {
+			a.showError(errors.New(tr("Neither ClamAV nor YARA was found: install ClamAV for Windows (clamav.net) into Program Files, or put the folder of clamscan.exe or of yara64.exe (YARA's releases on GitHub) on the PATH.")))
+			return
+		}
 		a.showError(errors.New(tr("Neither ClamAV nor YARA is installed: install clamav (then run sudo freshclam once) or yara.")))
 		return
 	}
@@ -101,7 +106,11 @@ func (a *App) showMalscan() {
 				found, problems, n, err := malscan.Clam(ctx, clam, target, malscanDB)
 				switch {
 				case errors.Is(err, malscan.ErrNoDatabase):
-					r.Problems = append(r.Problems, tr("ClamAV has no virus database yet: run sudo freshclam (or start the clamav-freshclam service) once."))
+					if runtime.GOOS == "windows" {
+						r.Problems = append(r.Problems, tr("ClamAV has no virus database yet: in ClamAV's folder copy conf_examples\\freshclam.conf.sample to freshclam.conf, delete its line \"Example\", and run freshclam.exe once."))
+					} else {
+						r.Problems = append(r.Problems, tr("ClamAV has no virus database yet: run sudo freshclam (or start the clamav-freshclam service) once."))
+					}
 				case err != nil:
 					r.Problems = append(r.Problems, "ClamAV: "+err.Error())
 				default:
