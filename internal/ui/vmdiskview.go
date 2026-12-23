@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 	"sync"
 
 	"twinfm/internal/vfs"
@@ -61,6 +62,11 @@ func (a *App) openDisk(f vfs.FS, full string) (*vmdisk.Disk, error) {
 
 // diskErr says in the user's language why a partition shows no files.
 func diskErr(err error) error {
+	// go-ntfs and the others speak of MFT fixups and superblocks
+	var dmg *vmdisk.DamagedError
+	if errors.As(err, &dmg) {
+		return fmt.Errorf(tr("The %s file system on this partition cannot be read: it is damaged, the image is cut short, or it uses something not read here. (%v)"), strings.ToUpper(dmg.FS), dmg.Err)
+	}
 	var u *vmdisk.UnsupportedError
 	if !errors.As(err, &u) {
 		return err

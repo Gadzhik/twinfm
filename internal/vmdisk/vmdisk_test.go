@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -225,6 +226,25 @@ func TestNTFS(t *testing.T) {
 	}
 	for _, img := range []string{img, parted} {
 		t.Run(filepath.Base(img), func(t *testing.T) { checkNTFS(t, img) })
+	}
+
+	// the MFT wiped: a damaged volume, said as such
+	mft := int64(binary.LittleEndian.Uint64(vol[0x30:])) * int64(binary.LittleEndian.Uint16(vol[0x0b:])) * int64(vol[0x0d])
+	bad := slices.Clone(vol)
+	clear(bad[mft : mft+64<<10])
+	damaged := filepath.Join(t.TempDir(), "damaged.dd")
+	if err := os.WriteFile(damaged, bad, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Open("local", damaged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	_, err = d.List("/1 ntfs")
+	var de *DamagedError
+	if !errors.As(err, &de) || de.FS != "ntfs" {
+		t.Errorf("%T %v", err, err)
 	}
 }
 

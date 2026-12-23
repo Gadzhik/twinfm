@@ -140,6 +140,16 @@ func (e *UnsupportedError) Error() string {
 
 func (e *UnsupportedError) Unwrap() error { return ErrUnsupported }
 
+// DamagedError: a partition of a known kind whose file system could not be
+// read (damaged, cut short, or using what the reader does not know).
+type DamagedError struct {
+	FS  string
+	Err error
+}
+
+func (e *DamagedError) Error() string { return e.FS + ": " + e.Err.Error() }
+func (e *DamagedError) Unwrap() error { return e.Err }
+
 func (d *Disk) vol(i int) (volFS, error) {
 	if v, ok := d.opened[i]; ok {
 		return v, nil
@@ -170,7 +180,7 @@ func (d *Disk) vol(i int) (volFS, error) {
 	}
 	if err != nil {
 		if !errors.Is(err, ErrUnsupported) {
-			err = fmt.Errorf("%s: %w", v.FS, err)
+			err = &DamagedError{FS: v.FS, Err: err}
 		}
 		d.errs[i] = err
 		return nil, err

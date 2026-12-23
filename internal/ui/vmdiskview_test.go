@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -66,6 +68,9 @@ func TestDiskErr(t *testing.T) {
 		t.Error(e)
 	}
 	if e := diskErr(&vmdisk.UnsupportedError{FS: "luks"}); !strings.Contains(e.Error(), "encrypted (luks)") {
+		t.Error(e)
+	}
+	if e := diskErr(fmt.Errorf("/1 ntfs: %w", &vmdisk.DamagedError{FS: "ntfs", Err: errors.New("Fixup error with MFT 4294967295")})); !strings.HasPrefix(e.Error(), "The NTFS file system on this partition cannot be read: it is damaged") {
 		t.Error(e)
 	}
 }
