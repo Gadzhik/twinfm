@@ -50,7 +50,14 @@ func TestHEIFPicture(t *testing.T) {
 		if _, err := Convert(bytes.NewReader(b), Options{Format: "jpg"}); err != ErrNoHEIFDecoder {
 			t.Fatalf("no decoder: %v", err)
 		}
+		if _, _, err := DecodeShown(b); err != ErrNoHEIFDecoder {
+			t.Fatalf("no decoder, shown: %v", err)
+		}
 		t.Skip("no HEIC decoder installed here")
+	}
+	// the viewer's way: the whole picture, 160×120
+	if img, format, err := DecodeShown(b); err != nil || format != "heif" || img.Bounds().Dx() != 160 || img.Bounds().Dy() != 120 {
+		t.Fatalf("shown: %v %s", err, format)
 	}
 	for _, ext := range []string{"heic", "avif"} {
 		b, _ := os.ReadFile("testdata/leipzig." + ext)

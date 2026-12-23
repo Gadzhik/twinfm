@@ -186,6 +186,21 @@ func Orientation(data []byte) int {
 	return 1
 }
 
+// DecodeShown is DecodeOriented for one picture to show: a HEIC, HEIF or
+// AVIF goes through the program HEIFDecoder names (it turns the picture
+// itself). Not for many files at once: each one starts that program.
+func DecodeShown(data []byte) (image.Image, string, error) {
+	img, format, err := DecodeOriented(data)
+	if err == nil || !IsHEIF(data) {
+		return img, format, err
+	}
+	img, err = decodeHEIF(data)
+	if err != nil {
+		return nil, "", err
+	}
+	return img, "heif", nil
+}
+
 // DecodeOriented decodes a picture and turns it the right way up.
 func DecodeOriented(data []byte) (image.Image, string, error) {
 	img, format, err := image.Decode(bytes.NewReader(data))

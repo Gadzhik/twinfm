@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Viewer (F3): HEIC and AVIF photos are shown as pictures, with I for their EXIF and ←/→ stepping through them, when libheif, ImageMagick or ffmpeg is installed (as converting them already did); before, F3 showed their bytes in hex
 - Scan for malware on Windows: ClamAV unzipped without its database yet says how to get one (freshclam.conf from the example, then freshclam.exe) instead of "cl_load: No such file or directory"; with neither scanner found, the hint names the Windows programs instead of sudo
 - Scan for malware on Windows: two YARA rule files with a rule of the same name no longer fail together ("duplicated identifier"); each file gets its own namespace there too, as on Linux (checked with yara64 4.6.0)
 - Disks of virtual machines: a partition whose file system cannot be read says so in words (damaged, the image cut short, or something not read here) instead of only the reader's own error ("Fixup error with MFT 4294967295")

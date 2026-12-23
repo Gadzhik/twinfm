@@ -276,7 +276,7 @@ func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 		v.setMode("media")
 		return
 	}
-	if im, _, err := pics.DecodeOriented(data); err == nil {
+	if im, _, err := pics.DecodeShown(data); err == nil {
 		v.showImage(im)
 		return
 	}
@@ -775,6 +775,16 @@ func (v *viewer) applyZoom() {
 	v.updateTitle()
 }
 
+// isViewedPicture: the pictures the viewer steps through, HEIC and AVIF
+// too (shown through a program, see pics.DecodeShown).
+func isViewedPicture(n string) bool {
+	switch (vfs.Entry{Name: n}).Ext() {
+	case "heic", "heif", "avif":
+		return true
+	}
+	return isImageName(n)
+}
+
 // listImages finds the pictures in the same folder for next/previous.
 func (v *viewer) listImages() {
 	f, dir, name := v.fs, v.fs.Parent(v.path), v.entry.Name
@@ -787,7 +797,7 @@ func (v *viewer) listImages() {
 		}
 		var imgs []vfs.Entry
 		for _, e := range es {
-			if !e.IsDir && isImageName(e.Name) {
+			if !e.IsDir && isViewedPicture(e.Name) {
 				imgs = append(imgs, e)
 			}
 		}
@@ -825,7 +835,7 @@ func (v *viewer) gotoImage(i int) {
 		data, trunc, err := readHead(f, p, e)
 		var im image.Image
 		if err == nil {
-			im, _, err = pics.DecodeOriented(data)
+			im, _, err = pics.DecodeShown(data)
 		}
 		uiDo(func() {
 			if v.imgIdx != i {

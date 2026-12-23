@@ -97,7 +97,7 @@ Commands work on the selection, or on the file under the cursor when nothing is 
 
 ## 5. Viewing and editing
 
-- **F3** views a file. Text with syntax colours and search (Ctrl+F); hex (H); Markdown rendered (its pictures from the internet or a network share, `//server/…`, wait for a click on their address: loading one tells its server who reads the document and when, and Windows sends a share your password hash by itself); images (Z zoom, F full screen, I EXIF data with the place the photo was taken, ←/→ next picture); PDF; video and audio with tags.
+- **F3** views a file. Text with syntax colours and search (Ctrl+F); hex (H); Markdown rendered (its pictures from the internet or a network share, `//server/…`, wait for a click on their address: loading one tells its server who reads the document and when, and Windows sends a share your password hash by itself); images (Z zoom, F full screen, I EXIF data with the place the photo was taken, ←/→ next picture; HEIC and AVIF too, with libheif, ImageMagick or ffmpeg installed); PDF; video and audio with tags.
 - **JSON, YAML and TOML** show as a tree: ←/→ close and open, E / C expand or collapse everything, Ctrl+C copies the path of a value, T shows the text.
 - **SQLite databases** open as tables. Enter opens a table, Ctrl+Enter runs the SQL you type, Ctrl+I turns a question in plain words into SQL. TwinFM never writes to the database; when another program has it open, it reads a copy.
 - **Ctrl+Q** turns on **quick view**: the other panel shows the file under the cursor as you move.
