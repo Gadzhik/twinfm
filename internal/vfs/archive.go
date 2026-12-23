@@ -58,6 +58,10 @@ type archNode struct {
 	szFile   *sevenzip.File
 	rarFile  *rardecode.File
 	tarName  string // original name inside the archive ("" for added entries)
+	// tarSeq is the number (from 1) of the tar entry holding the file's
+	// data: a name met twice is its last copy (tar -r appends newer ones),
+	// a hard link the entry of the file it links to
+	tarSeq   int
 	staged   string // local file with new contents (written, not yet saved)
 	explicit bool   // directory has its own entry (not only implied by paths)
 }
@@ -232,6 +236,10 @@ func (a *Archive) checkZipPassword() error {
 	return nil
 }
 
+// zipDirName tells a folder's entry: "a/", or a\ as old Windows tools
+// write it.
+func zipDirName(n string) bool { return strings.HasSuffix(n, "/") || strings.HasSuffix(n, `\`) }
+
 func (a *Archive) indexZip() (err error) {
 	zr, err := zip.OpenReader(a.local)
 	if err != nil {
@@ -247,7 +255,7 @@ func (a *Archive) indexZip() (err error) {
 		if zipcrypt.Encrypted(f) {
 			a.encrypted = true
 		}
-		isDir := strings.HasSuffix(f.Name, "/")
+		isDir := zipDirName(f.Name)
 		e := Entry{Size: int64(f.UncompressedSize64), Mode: f.Mode(), ModTime: f.Modified, IsDir: isDir}
 		if isDir {
 			e.Mode |= fs.ModeDir
@@ -474,7 +482,7 @@ func (a *Archive) indexTar() error {
 		return err
 	}
 	defer c.Close()
-	for {
+	for seq := 1; ; seq++ {
 		h, err := tr.Next()
 		if err == io.EOF {
 			return nil
@@ -485,8 +493,17 @@ func (a *Archive) indexTar() error {
 		fi := h.FileInfo()
 		e := Entry{Size: h.Size, Mode: fi.Mode(), ModTime: h.ModTime, IsDir: h.Typeflag == tar.TypeDir,
 			IsLink: h.Typeflag == tar.TypeSymlink}
+		data := seq
+		if h.Typeflag == tar.TypeLink { // its data is that of the file before it
+			t := a.node(h.Linkname, false)
+			if t == nil || t.entry.IsDir || t.tarSeq == 0 {
+				continue // links to nothing in the archive
+			}
+			e.Size, e.Mode, data = t.entry.Size, t.entry.Mode, t.tarSeq
+		}
 		n := a.add(h.Name, e)
 		n.tarName = h.Name
+		n.tarSeq = data
 		n.explicit = e.IsDir
 	}
 }
@@ -631,8 +648,8 @@ func (a *Archive) openOriginal(n *archNode) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	for {
-		h, err := tr.Next()
+	for seq := 1; ; seq++ {
+		_, err := tr.Next()
 		if err != nil {
 			c.Close()
 			if err == io.EOF {
@@ -640,7 +657,7 @@ func (a *Archive) openOriginal(n *archNode) (io.ReadCloser, error) {
 			}
 			return nil, err
 		}
-		if h.Name == n.tarName {
+		if seq == n.tarSeq {
 			return multiCloser{tr, c}, nil
 		}
 	}

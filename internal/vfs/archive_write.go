@@ -392,7 +392,7 @@ func (a *Archive) writeZip(out io.Writer, nodes []walked) error {
 			}
 			continue
 		}
-		if np, ok := byDir[f.Name]; ok && strings.HasSuffix(f.Name, "/") {
+		if np, ok := byDir[f.Name]; ok && zipDirName(f.Name) {
 			h := f.FileHeader
 			h.Name = np + "/"
 			if _, err := zw.CreateHeader(&h); err != nil {
@@ -435,6 +435,50 @@ func (a *Archive) writeZip(out io.Writer, nodes []walked) error {
 	return zw.Close()
 }
 
+// writeTarCopies writes the entry h, its data read from r, under each
+// name in ws: a file and the hard links to it become files of their own
+// (the file linked to may be gone or renamed).
+func writeTarCopies(tw *tar.Writer, h *tar.Header, r io.Reader, ws []walked) error {
+	hasData := h.Typeflag == tar.TypeReg || h.Typeflag == tar.TypeRegA
+	if hasData && len(ws) > 1 {
+		tmp, err := os.CreateTemp("", ".twinfm-tar-*")
+		if err != nil {
+			return err
+		}
+		defer func() { tmp.Close(); os.Remove(tmp.Name()) }()
+		if _, err := io.Copy(tmp, r); err != nil {
+			return err
+		}
+		for _, w := range ws {
+			if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+				return err
+			}
+			hh := *h
+			hh.Name = w.path
+			if err := tw.WriteHeader(&hh); err != nil {
+				return err
+			}
+			if _, err := io.Copy(tw, tmp); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, w := range ws {
+		hh := *h
+		hh.Name = w.path
+		if err := tw.WriteHeader(&hh); err != nil {
+			return err
+		}
+		if hasData {
+			if _, err := io.Copy(tw, r); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func copyStaged(file string, open func() (io.Writer, error)) error {
 	f, err := os.Open(file)
 	if err != nil {
@@ -466,10 +510,11 @@ func (a *Archive) writeTar(out io.Writer, nodes []walked) error {
 		dst = comp
 	}
 	tw := tar.NewWriter(dst)
-	byName := map[string]walked{}
+	// the old entries by number: a file's last copy, a hard link's file
+	bySeq := map[int][]walked{}
 	for _, w := range nodes {
-		if w.n.tarName != "" && w.n.staged == "" {
-			byName[w.n.tarName] = w
+		if w.n.tarSeq > 0 && w.n.staged == "" && !w.n.entry.IsDir {
+			bySeq[w.n.tarSeq] = append(bySeq[w.n.tarSeq], w)
 		}
 	}
 	// directories first, then the old entries in their order, then new files
@@ -489,7 +534,7 @@ func (a *Archive) writeTar(out io.Writer, nodes []walked) error {
 	if err != nil {
 		return err
 	}
-	for {
+	for seq := 1; ; seq++ {
 		h, err := tr.Next()
 		if err == io.EOF {
 			break
@@ -498,21 +543,13 @@ func (a *Archive) writeTar(out io.Writer, nodes []walked) error {
 			c.Close()
 			return err
 		}
-		w, ok := byName[h.Name]
-		if !ok || h.Typeflag == tar.TypeDir {
+		ws := bySeq[seq]
+		if len(ws) == 0 || h.Typeflag == tar.TypeDir {
 			continue
 		}
-		delete(byName, h.Name) // duplicates: the first one wins
-		h.Name = w.path
-		if err := tw.WriteHeader(h); err != nil {
+		if err := writeTarCopies(tw, h, tr, ws); err != nil {
 			c.Close()
 			return err
-		}
-		if h.Typeflag == tar.TypeReg || h.Typeflag == tar.TypeRegA {
-			if _, err := io.Copy(tw, tr); err != nil {
-				c.Close()
-				return err
-			}
 		}
 	}
 	c.Close()
