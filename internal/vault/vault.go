@@ -290,6 +290,10 @@ func (v *Vault) Lock(ctx context.Context, work string) (Changes, error) {
 	}
 	seen := map[string]bool{}
 	keepDirs := map[string]bool{}
+	// written: the .age files written, by their name in lower case: where
+	// names ignore case (Windows, macOS) a file renamed only in case is
+	// written onto its old .age, which is then not deleted
+	written := map[string][]string{}
 	err = filepath.WalkDir(work, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -330,13 +334,18 @@ func (v *Vault) Lock(ctx context.Context, work string) (Changes, error) {
 		} else {
 			ch.Added = append(ch.Added, rel)
 		}
-		return v.encrypt(p, filepath.Join(v.Dir, rel+ext))
+		dst := filepath.Join(v.Dir, rel+ext)
+		written[strings.ToLower(dst)] = append(written[strings.ToLower(dst)], dst)
+		return v.encrypt(p, dst)
 	})
 	if err != nil {
 		return ch, err
 	}
 	for rel, src := range files {
 		if !seen[rel] {
+			if sameAsWritten(src, written[strings.ToLower(src)]) {
+				continue // renamed in case only: its file is the new one
+			}
 			if err := os.Remove(src); err != nil {
 				return ch, err
 			}
@@ -360,6 +369,21 @@ func (v *Vault) Lock(ctx context.Context, work string) (Changes, error) {
 		return ch, err
 	}
 	return ch, nil
+}
+
+// sameAsWritten tells whether p is one of the files written (the same
+// file under a name in another case).
+func sameAsWritten(p string, written []string) bool {
+	a, err := os.Stat(p)
+	if err != nil {
+		return false
+	}
+	for _, w := range written {
+		if b, err := os.Stat(w); err == nil && os.SameFile(a, b) {
+			return true
+		}
+	}
+	return false
 }
 
 // encrypt writes src encrypted to dst through a temporary file, so that
