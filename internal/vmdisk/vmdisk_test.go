@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/sha1"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -204,9 +205,30 @@ func TestNTFS(t *testing.T) {
 		t.Skip("go-ntfs's sources are not here")
 	}
 	img := filepath.Join(strings.TrimSpace(string(out)), "parser", "test_data", "test.ntfs.dd")
-	if _, err := os.Stat(img); err != nil {
+	vol, err := os.ReadFile(img)
+	if err != nil {
 		t.Skip(err)
 	}
+	// the bare volume, and the same volume as the one partition of a disk,
+	// 1 MiB in as on any real one (go-ntfs read such a volume's files from
+	// the disk's start)
+	vol = append(vol, make([]byte, -len(vol)&511)...)
+	disk := make([]byte, 1<<20, 1<<20+len(vol)+1<<20)
+	disk[446+4] = 0x07
+	binary.LittleEndian.PutUint32(disk[446+8:], 2048)
+	binary.LittleEndian.PutUint32(disk[446+12:], uint32(len(vol)/512))
+	disk[510], disk[511] = 0x55, 0xaa
+	disk = append(append(disk, vol...), make([]byte, 1<<20)...)
+	parted := filepath.Join(t.TempDir(), "disk.img")
+	if err := os.WriteFile(parted, disk, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, img := range []string{img, parted} {
+		t.Run(filepath.Base(img), func(t *testing.T) { checkNTFS(t, img) })
+	}
+}
+
+func checkNTFS(t *testing.T, img string) {
 	d, err := Open("local", img)
 	if err != nil {
 		t.Fatal(err)

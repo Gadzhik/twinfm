@@ -164,7 +164,7 @@ func (d *Disk) vol(i int) (volFS, error) {
 			fs = &diskfsVol{fs: f}
 		}
 	case "ntfs":
-		fs, err = openNTFS(d.img, v.Start)
+		fs, err = openNTFS(io.NewSectionReader(d.img, v.Start, v.Size))
 	default:
 		err = &UnsupportedError{FS: v.FS}
 	}
@@ -375,7 +375,9 @@ type ntfsVol struct {
 	root *parser.MFT_ENTRY
 }
 
-func openNTFS(r io.ReaderAt, start int64) (v *ntfsVol, err error) {
+// openNTFS reads the volume r holds from its first byte: go-ntfs takes an
+// offset for the boot sector only and reads the rest from the image's start.
+func openNTFS(r io.ReaderAt) (v *ntfsVol, err error) {
 	defer func() { // the parser panics on some damaged volumes
 		if p := recover(); p != nil {
 			v, err = nil, fmt.Errorf("damaged: %v", p)
@@ -385,7 +387,7 @@ func openNTFS(r io.ReaderAt, start int64) (v *ntfsVol, err error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx, err := parser.GetNTFSContext(pr, start)
+	ctx, err := parser.GetNTFSContext(pr, 0)
 	if err != nil {
 		return nil, err
 	}
