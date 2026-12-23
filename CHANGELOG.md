@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- OSINT, Visit the site: a connection the site drops once is tried again. One reset (expired.badssl.com on Windows) left the Website section empty, as if the site could not be reached
 - Vault, Windows and macOS: a file renamed only in case in the unlocked vault (Report.txt to report.txt) was lost on locking. Its new encrypted copy was written onto the old one, which was then removed as deleted. It is kept now
 - Synchronize, Windows and macOS: a folder or file written in another case on the two sides (Photos and photos) is the same one. A mirror copied onto it and then deleted it as one the right side had in excess, the whole folder with it; a two-way sync wrote one version over the other without a word
 - Pack: an archive of a name that is there already is refused ("D.zip already exists") instead of written over. An older D.zip in the target folder was replaced without a word, and removed if packing failed or was cancelled; an archive named like one of the files packed emptied that file before it was read. A folder packed into an archive inside it no longer packs the archive being written

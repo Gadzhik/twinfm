@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -213,6 +215,13 @@ var (
 // securityHeaders are the headers a site sends to protect its visitors.
 var securityHeaders = []string{"Strict-Transport-Security", "Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy"}
 
+// connDropped tells a connection reset or closed by the other side.
+func connDropped(err error) bool {
+	const wsaConnReset = syscall.Errno(10054) // Windows' own number for it
+	return errors.Is(err, syscall.ECONNRESET) || errors.Is(err, wsaConnReset) ||
+		errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+}
+
 // websiteSection visits the site as a browser does: where it redirects,
 // what answers, its title and software, the protective headers, the
 // certificate, robots.txt and security.txt. Unlike the other lookups it
@@ -227,6 +236,16 @@ func websiteSection(ctx context.Context, d string) Section {
 		}
 		req.Header.Set("User-Agent", UserAgent)
 		resp, err := siteClient.Do(req)
+		if err != nil && connDropped(err) && ctx.Err() == nil {
+			// a connection dropped once (a busy server, a flaky network):
+			// tried again before the report says the site cannot be reached
+			time.Sleep(time.Second)
+			if req, err = http.NewRequestWithContext(ctx, "GET", u, nil); err != nil {
+				return nil, nil, err
+			}
+			req.Header.Set("User-Agent", UserAgent)
+			resp, err = siteClient.Do(req)
+		}
 		if err != nil {
 			return nil, nil, err
 		}
