@@ -110,12 +110,22 @@ func pivotValue(k Kind, raw, text string, start, end int) (string, bool) {
 		if end < len(text) && (text[end] == '.' && end+1 < len(text) && isDigit(text[end+1])) {
 			return "", false
 		}
+		// a version written out: version="5.1.0.0" in a program's manifest
+		before := strings.ToLower(text[max(0, start-9):start])
+		for _, v := range []string{`version="`, `version='`, "version=", "version "} {
+			if strings.HasSuffix(before, v) {
+				return "", false
+			}
+		}
 		return a.String(), true
 	case KindDomain:
 		// part of a name with an underscore ("_dmarc.x.com" is fine, the
 		// "x.com" after "_spf." too), a path ("/etc/x.conf") or a user
 		// name ("@name.dev")
 		if start > 0 && strings.ContainsRune("/@\\", rune(text[start-1])) {
+			return "", false
+		}
+		if namespace(raw) {
 			return "", false
 		}
 		h := strings.ToLower(raw)
@@ -131,6 +141,23 @@ func pivotValue(k Kind, raw, text string, start, end int) (string, bool) {
 		return "", false
 	}
 	return v, true
+}
+
+// namespace tells a program's dotted name from a host: three parts or more,
+// two of them capitalised words, as Microsoft.Windows.Net.ping in a
+// manifest or System.Net.Http in .NET. Host names are written in lower case.
+func namespace(raw string) bool {
+	parts := strings.Split(raw, ".")
+	if len(parts) < 3 {
+		return false
+	}
+	caps := 0
+	for _, p := range parts {
+		if len(p) > 1 && p[0] >= 'A' && p[0] <= 'Z' && strings.ToUpper(p) != p {
+			caps++
+		}
+	}
+	return caps >= 2
 }
 
 func isDigit(b byte) bool { return b >= '0' && b <= '9' }

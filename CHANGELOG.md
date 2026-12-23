@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Indicators: a version (version="5.1.0.0" in a program's manifest) is no longer listed as an IPv4 address, nor a program's dotted name (Microsoft.Windows.Net.ping, System.Net.Http) as a domain; on a Windows .exe those were all it found
 - Encrypt (age): switching between "Password" and "Public keys" greys the labels of the fields turned off and lights up the others; before, "Public keys" stayed grey and "Password" bright
 - Quick filter: with the cursor on "..", typed letters move it to the first file they match. Before, it stayed on "..", and F3, Enter or a command from the palette acted on the folder above
 - Suspicious processes: a process ended with K leaves the list (it stayed there as if it still ran); one that has already ended says so instead of "process does not exist"

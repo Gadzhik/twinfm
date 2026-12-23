@@ -2,6 +2,7 @@ package osint
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -73,5 +74,26 @@ func TestExtractIOCs(t *testing.T) {
 	}
 	if t.Failed() {
 		t.Log(strings.Join(all, "\n"))
+	}
+}
+
+// A program's manifest: its version is no address, its name no host.
+func TestIOCsManifest(t *testing.T) {
+	manifest := strings.Join([]string{
+		`  <assemblyIdentity version="5.1.0.0"`,
+		`     processorArchitecture="amd64"`,
+		`     name="Microsoft.Windows.Net.ping"`,
+		`     type="win32"/>`,
+		`FileVersion 10.0.200.1 and Version 6.2.192.0`,
+		`but the server is still at 203.0.113.7 and update.example.ping, cdn.Example.com`,
+	}, "\n")
+	var got []string
+	for _, i := range ExtractIOCs(manifest) {
+		got = append(got, i.Type+" "+i.Value)
+	}
+	want := []string{"Domain cdn.example.com", "Domain update.example.ping", "IPv4 203.0.113.7"}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("%q", got)
 	}
 }
