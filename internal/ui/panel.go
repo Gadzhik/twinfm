@@ -39,6 +39,7 @@ type Tab struct {
 	path     string
 	stack    []archFrame
 	all      []vfs.Entry
+	allAt    location // where all was listed
 	items    []vfs.Entry
 	cursor   int
 	sel      map[string]bool
@@ -319,11 +320,15 @@ func (p *Panel) load(t *Tab, focusName string) {
 			t.flatRes = fr
 			if err != nil {
 				p.app.showError(fmt.Errorf(tr("%s: %w"), locDisplay(f, dir), diskErr(err)))
-				if t.all == nil {
+				// a folder that failed to refresh keeps what it showed; one
+				// that failed to open shows nothing, not the last folder's
+				// files under its own name, where Enter, F5 or F8 would
+				// take a name from one folder and the path of the other
+				if t.all == nil || t.allAt.fs != f || t.allAt.path != dir {
 					t.all = []vfs.Entry{}
 				}
 			} else {
-				t.all = entries
+				t.all, t.allAt = entries, location{fs: f, path: dir}
 				if _, local := f.(*vfs.Local); local && t.visited != dir {
 					t.visited = dir // reloads of the same folder do not count
 					p.app.dirs.Visit(dir)

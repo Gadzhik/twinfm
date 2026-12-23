@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -89,5 +90,29 @@ func TestQuickFilterLeavesParent(t *testing.T) {
 	})
 	if name != "ruleset.json" {
 		t.Errorf("cursor on %q", name)
+	}
+}
+
+// a folder that cannot be opened does not show the last folder's files
+// under its own name
+func TestFailedFolderShowsNothing(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "alpha.txt"), nil, 0o644)
+	a := duApp(t, dir)
+	l := a.panels[0]
+	uiDoWait(func() { l.navigate(l.tab().fs, filepath.Join(dir, "missing"), nil, "") })
+	waitFor(t, func() bool {
+		var done bool
+		uiDoWait(func() { done = !l.tab().loading })
+		return done
+	})
+	var names []string
+	uiDoWait(func() {
+		for _, e := range l.tab().items {
+			names = append(names, e.Name)
+		}
+	})
+	if strings.Join(names, ",") != ".." {
+		t.Errorf("%q", names)
 	}
 }

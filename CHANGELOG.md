@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disks of virtual machines: NTFS in a partition (any real Windows disk: it starts 1 MiB in) showed "Fixup error with MFT 4294967295" instead of its files; only a bare NTFS volume opened
+- A folder that cannot be opened (access denied, gone) shows an empty list instead of the last folder's files under its own name, where Enter, F5 or F8 took a name from one folder and the path of the other; a folder that only fails to refresh still shows what it had
 - Indicators: a version (version="5.1.0.0" in a program's manifest) is no longer listed as an IPv4 address, nor a program's dotted name (Microsoft.Windows.Net.ping, System.Net.Http) as a domain; on a Windows .exe those were all it found
 - Encrypt (age): switching between "Password" and "Public keys" greys the labels of the fields turned off and lights up the others; before, "Public keys" stayed grey and "Password" bright
 - Quick filter: with the cursor on "..", typed letters move it to the first file they match. Before, it stayed on "..", and F3, Enter or a command from the palette acted on the folder above
