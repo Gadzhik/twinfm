@@ -120,9 +120,14 @@ func TestOSINTLookup(t *testing.T) {
 		v.input.SetText("192.0.2.7")
 		v.lookup()
 	})
-	waitFor(t, func() bool { return strings.Contains(v.text, "TEST-NET") })
+	// the services answer one by one: the failing one may come last
+	waitFor(t, func() bool {
+		var done bool
+		uiDoWait(func() { done = strings.Contains(v.text, "TEST-NET") && strings.Contains(v.text, "no answer: ") })
+		return done
+	})
 	uiDoWait(func() {
-		if !strings.Contains(v.text, "no answer: ") || v.kind != osint.KindIP {
+		if v.kind != osint.KindIP {
 			t.Errorf("%s\n%s", v.kind, v.text)
 		}
 		v.input.SetText("two words")
