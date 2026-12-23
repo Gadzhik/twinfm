@@ -117,6 +117,7 @@ func (a *App) ageEncrypt(f vfs.FS, files []ops.Item) {
 	})
 	note := widget.NewLabel("")
 	note.Wrapping = fyne.TextWrapWord
+	var d *dialog.FormDialog
 	how := widget.NewRadioGroup([]string{tr("Password"), tr("Public keys")}, nil)
 	how.Horizontal = true
 	how.OnChanged = func(s string) {
@@ -133,13 +134,15 @@ func (a *App) ageEncrypt(f vfs.FS, files []ops.Item) {
 			mine.Enable()
 			note.SetText(tr("Each key's owner opens the files with their private key; you need none to encrypt. An SSH key is the line of its .pub file."))
 		}
+		if d != nil {
+			d.Refresh() // the form greys the labels of disabled fields only when refreshed
+		}
 	}
 	how.SetSelected(tr("Password"))
 	name := files[0].Entry.Name + agecrypt.Ext
 	if len(files) > 1 {
 		name = fmt.Sprintf(tr("%d files, each to name.age"), len(files))
 	}
-	var d *dialog.FormDialog
 	d = dialog.NewForm(tr("Encrypt (age): ")+name, tr("Encrypt"), tr("Cancel"),
 		[]*widget.FormItem{widget.NewFormItem(tr("With"), how), widget.NewFormItem(tr("Password"), pw), widget.NewFormItem(tr("Repeat"), pw2),
 			widget.NewFormItem(tr("Public keys"), keys), widget.NewFormItem("", mine), widget.NewFormItem("", note)},

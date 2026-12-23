@@ -9,7 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"golang.org/x/crypto/ssh"
 )
@@ -155,7 +157,16 @@ func TestAgeSSHKey(t *testing.T) {
 	cursorOn(t, a.panels[0], "plan.md")
 	uiDoWait(func() { a.setActive(a.panels[0]); a.runAction("age") })
 	waitFor(t, func() bool { return overlayRadio(a) != nil })
+	if c := formLabelColor(t, a, "Public keys"); c != theme.ColorNameDisabled { // drawn as it opens
+		t.Errorf("the keys' label is %q at first, not grey", c)
+	}
 	uiDoWait(func() { overlayRadio(a).SetSelected("Public keys") })
+	if c := formLabelColor(t, a, "Public keys"); c != theme.ColorNameForeground {
+		t.Errorf("the keys' label is %q, not lit", c)
+	}
+	if c := formLabelColor(t, a, "Password"); c != theme.ColorNameDisabled {
+		t.Errorf("the password's label is %q, not grey", c)
+	}
 	tapButton(t, a, "Add my SSH key")
 	es := overlayEntries(a)
 	if !strings.HasPrefix(es[2].Text, "ssh-ed25519 ") {
@@ -182,4 +193,22 @@ func TestAgeSSHKey(t *testing.T) {
 		b, err := os.ReadFile(filepath.Join(dir, "plan.md"))
 		return err == nil && string(b) == "# plan\n"
 	})
+}
+
+// formLabelColor is the colour of a label in the form of the dialog shown.
+func formLabelColor(t *testing.T, a *App, label string) fyne.ThemeColorName {
+	t.Helper()
+	c := fyne.ThemeColorName("not found")
+	uiDoWait(func() {
+		for _, o := range a.win.Canvas().Overlays().List() {
+			for _, x := range test.LaidOutObjects(o) {
+				if r, ok := x.(*widget.RichText); ok && len(r.Segments) > 0 {
+					if s, ok := r.Segments[len(r.Segments)-1].(*widget.TextSegment); ok && s.Text == label {
+						c = s.Style.ColorName
+					}
+				}
+			}
+		}
+	})
+	return c
 }

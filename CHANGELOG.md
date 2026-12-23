@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Encrypt (age): switching between "Password" and "Public keys" greys the labels of the fields turned off and lights up the others; before, "Public keys" stayed grey and "Password" bright
 - Quick filter: with the cursor on "..", typed letters move it to the first file they match. Before, it stayed on "..", and F3, Enter or a command from the palette acted on the folder above
 - Suspicious processes: a process ended with K leaves the list (it stayed there as if it still ran); one that has already ended says so instead of "process does not exist"
 - Dependencies with known vulnerabilities updated (found by TwinFM's own "Vulnerable dependencies"): brotli 1.2.7, used to open .7z archives (GO-2026-6888, in CISA's list of exploited vulnerabilities: crafted data took too much memory), OpenTelemetry 1.47, golang.org/x/net 0.64. go-smb2 has no fixed version yet
