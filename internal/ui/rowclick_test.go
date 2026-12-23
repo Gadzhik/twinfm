@@ -70,3 +70,24 @@ func TestRowClickThenKey(t *testing.T) {
 		t.Fatal("cursor", c)
 	}
 }
+
+// Letters typed with the cursor on "..": it goes to the first file they match.
+func TestQuickFilterLeavesParent(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "alpha.txt"), nil, 0o644)
+	os.WriteFile(filepath.Join(dir, "ruleset.json"), nil, 0o644)
+	a := duApp(t, dir)
+	l := a.panels[0]
+	var name string
+	uiDoWait(func() {
+		l.setCursor(0)
+		for _, r := range "rule" {
+			l.typedRune(r)
+		}
+		e, _ := l.tab().current()
+		name = e.Name
+	})
+	if name != "ruleset.json" {
+		t.Errorf("cursor on %q", name)
+	}
+}

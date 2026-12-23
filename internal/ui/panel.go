@@ -752,6 +752,11 @@ func (p *Panel) typedRune(r rune) {
 	}
 	t.filter += string(r)
 	p.rebuild(t, "")
+	// letters are typed to find a file: the cursor leaves ".." for the first
+	// match, or F3, Enter or a command would act on the folder above
+	if t.cursor == 0 && len(t.items) > 1 && t.items[0].Name == ".." {
+		p.setCursor(1)
+	}
 }
 
 func (p *Panel) rowContextMenu(i int, pos fyne.Position) {

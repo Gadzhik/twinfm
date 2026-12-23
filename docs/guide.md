@@ -50,7 +50,7 @@ Contents: 1. The window · 2. Moving around · 3. Selecting files · 4. File ope
 - **Insert** selects the file and moves down; **Space** selects too, and for a folder calculates its size.
 - **Shift+arrows**, **Ctrl+click** and **Shift+click** select ranges.
 - **+** selects by mask (`*.jpg`), **-** deselects, **\*** inverts. **Ctrl+A** selects all, **Ctrl+Shift+A** clears.
-- **Typing letters** filters the list as you type; **Esc** clears the filter.
+- **Typing letters** filters the list as you type, and a cursor on ".." moves to the first match; **Esc** clears the filter.
 
 Commands work on the selection, or on the file under the cursor when nothing is selected.
 
