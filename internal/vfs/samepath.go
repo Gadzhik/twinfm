@@ -12,6 +12,9 @@ func foldsCase(f FS) bool {
 	return local && (runtime.GOOS == "windows" || runtime.GOOS == "darwin")
 }
 
+// FoldsCase tells whether f's names are the same in any case.
+func FoldsCase(f FS) bool { return foldsCase(f) }
+
 // SamePath tells whether a and b name the same place in f: on Windows and
 // macOS C:/Data/a.txt and c:/data/A.TXT are one file.
 func SamePath(f FS, a, b string) bool {

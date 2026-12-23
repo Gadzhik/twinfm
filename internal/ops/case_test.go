@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"twinfm/internal/vfs"
 )
 
 // On Windows and macOS a folder written in another case is the same one:
@@ -55,5 +57,44 @@ func TestCaseIsSamePlace(t *testing.T) {
 	m = &Copier{Src: l, Dst: l, Move: true}
 	if err := m.Run(ctx, []Item{item(t, l, root+"/src")}, other+"/SRC/SUB", ""); err == nil || !strings.Contains(err.Error(), "into itself") {
 		t.Errorf("move into itself: %v", err)
+	}
+}
+
+// A mirror onto a folder written in another case (Photos and photos) is
+// that folder: copied onto it, never removed afterwards as one the right
+// side has in excess.
+func TestSyncCase(t *testing.T) {
+	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
+		t.Skip("names differ by case here")
+	}
+	l := vfs.NewLocal()
+	left, right := t.TempDir(), t.TempDir()
+	os.MkdirAll(filepath.Join(left, "Photos"), 0o755)
+	os.WriteFile(filepath.Join(left, "Photos", "a.jpg"), []byte("new"), 0o644)
+	os.WriteFile(filepath.Join(left, "Report.txt"), []byte("left"), 0o644)
+	os.MkdirAll(filepath.Join(right, "photos"), 0o755)
+	os.WriteFile(filepath.Join(right, "photos", "a.jpg"), []byte("old"), 0o644)
+	os.WriteFile(filepath.Join(right, "report.txt"), []byte("right"), 0o644)
+	old := time.Now().Add(-time.Hour)
+	os.Chtimes(filepath.Join(right, "photos", "a.jpg"), old, old)
+	os.Chtimes(filepath.Join(right, "report.txt"), old, old)
+	ctx := context.Background()
+	items, err := SyncCompare(ctx, l, vfs.FromOS(left), l, vfs.FromOS(right), SyncOptions{Mode: SyncMirror, Subdirs: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range items {
+		if it.Action == ActDeleteRight {
+			t.Errorf("%s would be deleted on the right", it.Rel)
+		}
+	}
+	if err := SyncRun(ctx, l, vfs.FromOS(left), l, vfs.FromOS(right), items, nil); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(right, "photos", "a.jpg")); string(b) != "new" {
+		t.Errorf("right photos/a.jpg holds %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(right, "report.txt")); string(b) != "left" {
+		t.Errorf("right report.txt holds %q", b)
 	}
 }

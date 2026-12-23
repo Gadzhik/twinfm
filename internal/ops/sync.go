@@ -122,6 +122,15 @@ func SyncCompare(ctx context.Context, lf vfs.FS, lroot string, rf vfs.FS, rroot 
 			return m
 		}
 		lm, rm := list(lf, lroot), list(rf, rroot)
+		// Photos on one side and photos on the other are one folder where
+		// names ignore case: else a mirror copies onto it and then removes
+		// it as one in excess, and a two-way sync writes one file over the
+		// other. The name kept is one that also reaches the other side.
+		if vfs.FoldsCase(rf) {
+			pairCase(lm, rm)
+		} else if vfs.FoldsCase(lf) {
+			pairCase(rm, lm)
+		}
 		names := map[string]bool{}
 		for n := range lm {
 			names[n] = true
@@ -192,6 +201,27 @@ func SyncCompare(ctx context.Context, lf vfs.FS, lroot string, rf vfs.FS, rroot 
 	}
 	err := walk("")
 	return out, err
+}
+
+// pairCase files the entries of other that only differ in case from one
+// of keep's (and match none exactly) under keep's name.
+func pairCase(keep, other map[string]vfs.Entry) {
+	var odd []string
+	for n := range other {
+		if _, ok := keep[n]; !ok {
+			odd = append(odd, n)
+		}
+	}
+	sort.Strings(odd)
+	for _, o := range odd {
+		for n := range keep {
+			if _, taken := other[n]; !taken && strings.EqualFold(n, o) {
+				other[n] = other[o]
+				delete(other, o)
+				break
+			}
+		}
+	}
 }
 
 func compareFiles(ctx context.Context, lf vfs.FS, lp string, l vfs.Entry, rf vfs.FS, rp string, r vfs.Entry, o SyncOptions) SyncState {
