@@ -235,6 +235,19 @@ func (c *Copier) Run(ctx context.Context, items []Item, dstDir, newName string) 
 			if dst == it.Path {
 				continue
 			}
+			// the same file in other case (c:/data for C:/Data): a rename
+			// changes only the case; never a copy over itself
+			if vfs.SamePath(c.Dst, dst, it.Path) {
+				if err := c.Src.Rename(it.Path, dst); err != nil {
+					return err
+				}
+				c.log(Done{Op: DoneRename, From: it.Path, To: dst})
+				c.Progress.DoneFiles.Add(1)
+				continue
+			}
+			if vfs.Below(c.Dst, dst, it.Path) {
+				return fmt.Errorf("cannot move the folder %s into itself", it.Path)
+			}
 			if _, err := c.Dst.Stat(dst); err == nil {
 				rest = append(rest, it)
 				continue
@@ -260,11 +273,11 @@ func (c *Copier) Run(ctx context.Context, items []Item, dstDir, newName string) 
 			name = newName
 		}
 		dst := c.Dst.Join(dstDir, name)
-		if c.Src.ID() == c.Dst.ID() && dst == it.Path {
+		if c.Src.ID() == c.Dst.ID() && vfs.SamePath(c.Dst, dst, it.Path) {
 			return fmt.Errorf("%s is already in %s: the source and target folders are the same.\n"+
 				"Open another folder in the other panel, or type a new name to make a copy", name, dstDir)
 		}
-		if c.Src.ID() == c.Dst.ID() && strings.HasPrefix(dst, it.Path+"/") {
+		if c.Src.ID() == c.Dst.ID() && vfs.Below(c.Dst, dst, it.Path) {
 			return fmt.Errorf("cannot copy the folder %s into itself", it.Path)
 		}
 		if err := c.copyOne(ctx, it.Path, it.Entry, dst); err != nil {

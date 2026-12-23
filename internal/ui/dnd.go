@@ -133,11 +133,11 @@ func (a *App) targetAt(pos fyne.Position, d *dragState) *dropTarget {
 		}
 		if d != nil && t.fs.ID() == d.fs.ID() {
 			// nothing to do in the same folder; a folder cannot go into itself
-			if tg.row < 0 && tg.dir == d.from.tab().path {
+			if tg.row < 0 && vfs.SamePath(t.fs, tg.dir, d.from.tab().path) {
 				return nil
 			}
 			for _, it := range d.items {
-				if tg.dir == it.Path || strings.HasPrefix(tg.dir, it.Path+"/") {
+				if vfs.SamePath(t.fs, tg.dir, it.Path) || vfs.Below(t.fs, tg.dir, it.Path) {
 					return nil
 				}
 			}

@@ -89,7 +89,7 @@ func (a *App) convertPictures() {
 	rotate.SetSelectedIndex(0)
 	orient := widget.NewCheck(tr("Turn as the camera recorded it (EXIF orientation)"), nil)
 	orient.SetChecked(true)
-	sameDir := dst.fs.ID() == t.fs.ID() && dst.path == t.path
+	sameDir := dst.fs.ID() == t.fs.ID() && vfs.SamePath(t.fs, dst.path, t.path)
 	where := fmt.Sprintf(tr("Into %s; files that are there already are skipped. The originals stay as they are. EXIF data (camera, GPS) is not copied."), dst.Display())
 	if sameDir {
 		where = tr("Into this folder, with “_converted” added to the names; files that are there already are skipped. EXIF data (camera, GPS) is not copied.")
