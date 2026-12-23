@@ -19,6 +19,11 @@ import (
 // watchPause is the least time between two readings caused by changes.
 var watchPause = time.Second
 
+// watchCheck is how often the folders shown are looked for: renamed, a
+// folder sends no event on Windows, and removed, an empty one sends its
+// own name only.
+var watchCheck = 2 * time.Second
+
 type panelWatcher struct {
 	mu      sync.Mutex
 	w       *fsnotify.Watcher
@@ -46,8 +51,22 @@ func (pw *panelWatcher) start() bool {
 }
 
 func (pw *panelWatcher) loop(w *fsnotify.Watcher) {
+	tick := time.NewTicker(watchCheck)
+	defer tick.Stop()
 	for {
 		select {
+		case <-tick.C:
+			pw.mu.Lock()
+			dirs := make([]string, 0, len(pw.byDir))
+			for d := range pw.byDir {
+				dirs = append(dirs, d)
+			}
+			pw.mu.Unlock()
+			for _, d := range dirs {
+				if _, err := os.Stat(d); err != nil {
+					pw.changed(d) // gone: the panel goes to the nearest one left
+				}
+			}
 		case _, ok := <-w.Errors:
 			if !ok {
 				return
@@ -57,6 +76,7 @@ func (pw *panelWatcher) loop(w *fsnotify.Watcher) {
 				return
 			}
 			pw.changed(dirOfEvent(ev.Name))
+			pw.changed(ev.Name) // the folder shown itself (removed, moved)
 		}
 	}
 }

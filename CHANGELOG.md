@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Panels: an empty folder shown, renamed or removed by another program (Explorer, a terminal), sends the panel to the nearest folder left. It stayed on the folder that was no longer there: on Windows a rename sends no event, and the removal of the folder itself was taken for a change in the folder above. The folders shown are also looked for every 2 seconds
 - OSINT, Visit the site: a connection the site drops once is tried again. One reset (expired.badssl.com on Windows) left the Website section empty, as if the site could not be reached
 - Vault, Windows and macOS: a file renamed only in case in the unlocked vault (Report.txt to report.txt) was lost on locking. Its new encrypted copy was written onto the old one, which was then removed as deleted. It is kept now
 - Synchronize, Windows and macOS: a folder or file written in another case on the two sides (Photos and photos) is the same one. A mirror copied onto it and then deleted it as one the right side had in excess, the whole folder with it; a two-way sync wrote one version over the other without a word
