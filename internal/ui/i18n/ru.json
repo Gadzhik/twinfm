@@ -4068,5 +4068,20 @@
  "Low disk space warnings are on": "Предупреждения о нехватке места включены",
  "Warn when a drive is almost full: on / off": "Предупреждать, когда диск почти заполнен: вкл / выкл",
  "Making a PDF of Markdown needs Edge, Chrome or Chromium, or LibreOffice: none was found": "Для PDF из Markdown нужен Edge, Chrome или Chromium либо LibreOffice: ничего из этого не найдено",
- "%s cannot run here with its sandbox (the system does not allow it), and LibreOffice is not installed to make the PDF instead": "%s не может работать здесь со своей песочницей (система этого не разрешает), а LibreOffice, чтобы сделать PDF вместо него, не установлен"
+ "%s cannot run here with its sandbox (the system does not allow it), and LibreOffice is not installed to make the PDF instead": "%s не может работать здесь со своей песочницей (система этого не разрешает), а LibreOffice, чтобы сделать PDF вместо него, не установлен",
+ "Bringing the index up to date…": "Обновляю индекс…",
+ "Forget the index": "Удалить индекс",
+ "Making the word index of the folder: once, then only what changes is read again…": "Строю индекс слов папки: один раз, потом перечитывается только изменённое…",
+ "Only the first are listed: add a word to narrow it.": "Показаны только первые: добавьте слово, чтобы сузить поиск.",
+ "Reading the files' text: %d of %d (once; then only what changes)": "Читаю текст файлов: %d из %d (один раз; потом только изменённое)",
+ "Ready: %s with text in the index (%s). Enter searches.": "Готово: в индексе %s с текстом (%s). Enter — искать.",
+ "Search the words in files": "Поиск слов в файлах",
+ "Search the words in files (a word index: PDF, office files, text, code)": "Поиск слов в файлах (индекс слов: PDF, офисные файлы, текст, код)",
+ "%s found (%s). ↑ ↓ mark one, Enter or a click shows it in the panel.": "Найдено: %s (%s). ↑ ↓ — выбрать, Enter или щелчок — показать в панели.",
+ "Still reading the files: the search runs when it is done.": "Ещё читаю файлы: поиск запустится, когда закончу.",
+ "The folder has more than %d such files: the rest are not in the index.": "В папке больше %d таких файлов: остальные не попали в индекс.",
+ "The word index of %s is deleted": "Индекс слов папки %s удалён",
+ "The word index works in folders on this computer's drives.": "Индекс слов работает с папками на дисках этого компьютера.",
+ "Words in files — %s": "Слова в файлах — %s",
+ "Words the files must have, \"an exact phrase\", -a word they must not (Enter searches)": "Слова, которые должны быть в файлах, \"точная фраза\", -слово, которого быть не должно (Enter — искать)"
 }

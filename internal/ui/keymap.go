@@ -55,6 +55,7 @@ func defaultActions() []Action {
 		{"properties", "Properties / permissions", "Files", []string{"Alt+Return", "Alt+Enter"}, (*App).properties},
 		{"tags", "Tags: colours and words for the selected files…", "Files", []string{"Alt+T"}, (*App).showTags},
 		{"recent_files", "Recent files: those opened, viewed or edited here", "Bookmarks", []string{"Ctrl+Alt+R"}, (*App).showRecent},
+		{"search_words", "Search the words in files (a word index: PDF, office files, text, code)", "Commands", []string{"Ctrl+Alt+W"}, (*App).searchWords},
 		{"smart_folders", "Smart folders: saved searches shown as a folder…", "Files", []string{"Ctrl+Alt+F"}, (*App).showSmartFolders},
 		{"smart_new", "New smart folder…", "Files", nil, (*App).newSmartFolder},
 		{"photo_sort", "Sort photos and videos into folders by date…", "Files", nil, (*App).showPhotoSort},

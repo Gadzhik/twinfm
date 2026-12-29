@@ -109,6 +109,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Search the words in files** (Ctrl+Alt+W, 2026-12-29): in Documents with .docx, .xlsx, .pptx and PDFs: the index is made, a word from inside a Word file and a "phrase" from a PDF are found with the place shown; change a file in Word and open the search again: only it is read; open it in a subfolder written with other letter case (`c:\users\…\documents\work`): the same index, that folder only
 - [ ] **Low disk space** (2026-12-29): a USB stick filled to under 2 GB free, opened in a panel: in about 15 s a Windows notification and the panel line name `E:\…` with the free and total size; not again in 10 min; the palette command turns it off
 - [ ] **Font preview** (F3, 2026-12-29): F3 on `C:\Windows\Fonts\arial.ttf`, `segoeui.ttf`, a `.ttc` (cambria.ttc) and a font without Cyrillic: name, glyph count, alphabets; ←/→ do not jump to pictures, P / X tag nothing
 - [ ] **Watermark** (Files menu, 2026-12-29): `© Тест 2026` across a phone photo shot upright and on a PDF of several pages, then small in the corner: the copies open in Photos and Edge, Cyrillic shown, the photo upright; the originals unchanged

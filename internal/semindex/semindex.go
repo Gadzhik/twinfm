@@ -11,6 +11,7 @@ import (
 	"encoding/gob"
 	"encoding/hex"
 	"fmt"
+	"html"
 	"io"
 	"math"
 	"os"
@@ -110,8 +111,8 @@ func (ix *Index) Save() error {
 	return os.Rename(tmp, ix.path)
 }
 
-// skipDir tells folders not worth indexing.
-func skipDir(name string) bool {
+// SkipDir tells folders not worth indexing.
+func SkipDir(name string) bool {
 	if strings.HasPrefix(name, ".") {
 		return true
 	}
@@ -158,7 +159,7 @@ func (ix *Index) Update(ctx context.Context, embed Embedder, textOf TextOf, docP
 			return ctx.Err()
 		}
 		if d.IsDir() {
-			if p != ix.Root && (skipDir(d.Name()) || skipPath[p]) {
+			if p != ix.Root && (SkipDir(d.Name()) || skipPath[p]) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -168,7 +169,7 @@ func (ix *Index) Update(ctx context.Context, embed Embedder, textOf TextOf, docP
 		// the whole limit, and a contract after them was never indexed
 		rel, _ := filepath.Rel(ix.Root, p)
 		rel = filepath.ToSlash(rel)
-		if readable(d.Name(), textOf) {
+		if Readable(d.Name(), textOf) {
 			if len(withText) >= MaxFiles {
 				ix.capped = true
 				return filepath.SkipAll
@@ -246,7 +247,7 @@ func (ix *Index) Update(ctx context.Context, embed Embedder, textOf TextOf, docP
 		if ctx.Err() != nil {
 			break
 		}
-		texts := Chunks(j.rel, fileText(filepath.Join(ix.Root, filepath.FromSlash(j.rel)), textOf))
+		texts := Chunks(j.rel, FileText(filepath.Join(ix.Root, filepath.FromSlash(j.rel)), textOf))
 		batch = append(batch, pending{j.rel, j.info, texts})
 		inBatch += len(texts)
 		n++
@@ -330,15 +331,26 @@ var textExts = map[string]bool{
 
 var tagRe = regexp.MustCompile(`<[^>]+>`)
 
-// readable tells whether fileText reads a file of this name.
-func readable(name string, textOf TextOf) bool {
+// Readable tells whether FileText reads a file of this name.
+func Readable(name string, textOf TextOf) bool {
 	ext := strings.ToLower(filepath.Ext(name))
-	return textExts[ext] || ext == ".docx" || ext == ".odt" || ext == ".pdf" && textOf != nil
+	return textExts[ext] || officeParts[ext] != nil || ext == ".pdf" && textOf != nil
 }
 
-// fileText reads the text of a file: plain text, docx/odt, or what textOf
+// officeParts: the members of an office file (a zip) its text is in;
+// a name ending in "*" stands for all of them in order (slides).
+var officeParts = map[string][]string{
+	".docx": {"word/document.xml"},
+	".xlsx": {"xl/sharedStrings.xml"},
+	".pptx": {"ppt/slides/slide*"},
+	".odt":  {"content.xml"},
+	".ods":  {"content.xml"},
+	".odp":  {"content.xml"},
+}
+
+// FileText reads the text of a file: plain text, office files, or what textOf
 // gets (PDF); "" for anything else.
-func fileText(path string, textOf TextOf) string {
+func FileText(path string, textOf TextOf) string {
 	ext := strings.ToLower(filepath.Ext(path))
 	switch {
 	case textExts[ext]:
@@ -352,33 +364,52 @@ func fileText(path string, textOf TextOf) string {
 			return ""
 		}
 		return strings.ToValidUTF8(string(b), "")
-	case ext == ".docx" || ext == ".odt":
-		member := "word/document.xml"
-		if ext == ".odt" {
-			member = "content.xml"
-		}
+	case officeParts[ext] != nil:
 		zr, err := zip.OpenReader(path)
 		if err != nil {
 			return ""
 		}
 		defer zr.Close()
-		for _, f := range zr.File {
-			if f.Name != member {
-				continue
+		var files []*zip.File
+		for _, want := range officeParts[ext] {
+			for _, f := range zr.File {
+				if f.Name == want || strings.HasSuffix(want, "*") && strings.HasPrefix(f.Name, strings.TrimSuffix(want, "*")) && strings.HasSuffix(f.Name, ".xml") {
+					files = append(files, f)
+				}
 			}
+		}
+		sort.SliceStable(files, func(i, j int) bool { return slideNum(files[i].Name) < slideNum(files[j].Name) })
+		var sb strings.Builder
+		for _, f := range files {
 			r, err := f.Open()
 			if err != nil {
-				return ""
+				continue
 			}
 			b, _ := io.ReadAll(io.LimitReader(r, 8*MaxRead))
 			r.Close()
-			s := strings.NewReplacer("</w:p>", "\n", "</text:p>", "\n").Replace(string(b))
-			return strings.Join(strings.Fields(tagRe.ReplaceAllString(s, " ")), " ")
+			s := strings.NewReplacer("</w:p>", "\n", "</text:p>", "\n", "</a:p>", "\n", "</si>", "\n", "</table:table-cell>", " ").Replace(string(b))
+			sb.WriteString(html.UnescapeString(strings.Join(strings.Fields(tagRe.ReplaceAllString(s, " ")), " ")))
+			sb.WriteByte('\n')
+			if sb.Len() > 2*MaxRead {
+				break
+			}
 		}
+		return sb.String()
 	case ext == ".pdf" && textOf != nil:
 		return textOf(path)
 	}
 	return ""
+}
+
+// slideNum orders ppt/slides/slide10.xml after slide9.xml.
+func slideNum(name string) int {
+	n := 0
+	for _, r := range strings.TrimSuffix(filepath.Base(name), ".xml") {
+		if r >= '0' && r <= '9' {
+			n = n*10 + int(r-'0')
+		}
+	}
+	return n
 }
 
 func snippet(t string) string {

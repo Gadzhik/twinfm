@@ -220,6 +220,9 @@ type Config struct {
 	WatermarkText string `json:"watermark_text,omitempty"`
 	// LowSpaceOff: no warning when a drive is almost full
 	LowSpaceOff bool `json:"low_space_off,omitempty"`
+	// TextIndexes: the folders with a word index (Ctrl+Alt+W); a search
+	// below one of them uses it
+	TextIndexes []string `json:"text_indexes,omitempty"`
 
 	mu   sync.Mutex
 	path string

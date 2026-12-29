@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Search the words in files (Ctrl+Alt+W): a word index of a folder (text, code, Word, Excel, PowerPoint, OpenDocument, PDF), all the words, "phrases", -excluded, with the place in the text; kept up to date by reading only what changed
+- Search by meaning also reads Excel, PowerPoint and OpenDocument spreadsheets and slides
 - Low disk space warning: a drive with the home folder or a panel's folder (on Windows any drive) under 2 GB, or under 5 % and 10 GB, is said once as a notification; can be turned off
 - Font preview: F3 on a .ttf / .otf / .ttc shows its name, glyph count, alphabets and a sentence at 12–72 pt
 - Watermark (Files menu): a line of text on JPEG / PNG pictures and PDFs, across on the slant or in the corner, with the opacity chosen; a copy next to each
