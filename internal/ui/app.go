@@ -144,6 +144,7 @@ func Run() {
 	go a.watchFlows()
 	go a.watchIntegrity()
 	go a.watchDecoys()
+	go a.watchSpace()
 	a.startPeersAtLaunch()
 	a.startChronicleAtLaunch()
 	a.startVersionsAtLaunch()

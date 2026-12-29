@@ -218,6 +218,8 @@ type Config struct {
 	RecentOff bool         `json:"recent_off,omitempty"`
 	// WatermarkText: the text last put on pictures and PDFs
 	WatermarkText string `json:"watermark_text,omitempty"`
+	// LowSpaceOff: no warning when a drive is almost full
+	LowSpaceOff bool `json:"low_space_off,omitempty"`
 
 	mu   sync.Mutex
 	path string

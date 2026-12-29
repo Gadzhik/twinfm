@@ -4063,5 +4063,9 @@
  "%d glyphs": "глифов: %d",
  "the first of %d fonts in the file": "первый из %d шрифтов в файле",
  "no Cyrillic": "без кириллицы",
- "not a font TwinFM can read (TrueType or OpenType)": "это не шрифт, который TwinFM умеет читать (TrueType или OpenType)"
+ "not a font TwinFM can read (TrueType or OpenType)": "это не шрифт, который TwinFM умеет читать (TrueType или OpenType)",
+ "Little space left on the drive with %s: %s free of %s. Disk usage (Ctrl+Shift+U) shows what takes it; Clean up finds what can go.": "Мало места на диске с %s: свободно %s из %s. «Место на диске» (Ctrl+Shift+U) покажет, что его занимает; «Уборка» найдёт, что можно удалить.",
+ "Low disk space warnings are off": "Предупреждения о нехватке места выключены",
+ "Low disk space warnings are on": "Предупреждения о нехватке места включены",
+ "Warn when a drive is almost full: on / off": "Предупреждать, когда диск почти заполнен: вкл / выкл"
 }
