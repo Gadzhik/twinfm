@@ -684,7 +684,7 @@ func (a *App) handleKey(p *Panel, k fyne.KeyName, mods fyne.KeyModifier) {
 			return
 		}
 		if e, ok := t.current(); ok && (e.IsDir || vfs.IsArchive(e.Name)) {
-			p.rowActivated(t.cursor)
+			p.rowInside(t.cursor)
 		}
 	case fyne.KeyReturn, fyne.KeyEnter:
 		p.rowActivated(t.cursor)

@@ -139,6 +139,12 @@ func (a *App) ageEncrypt(f vfs.FS, files []ops.Item) {
 		}
 	}
 	how.SetSelected(tr("Password"))
+	keysBack(a.win, how, func() fyne.Focusable {
+		if how.Selected == tr("Password") {
+			return pw
+		}
+		return keys
+	})
 	name := files[0].Entry.Name + agecrypt.Ext
 	if len(files) > 1 {
 		name = fmt.Sprintf(tr("%d files, each to name.age"), len(files))

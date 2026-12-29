@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"twinfm/internal/geo"
 )
 
 func TestReadAndPlan(t *testing.T) {
@@ -55,5 +57,17 @@ func TestPlaces(t *testing.T) {
 	}
 	if m[4].Dir != filepath.FromSlash("2025/2025-08") {
 		t.Errorf("no GPS: %q", m[4].Dir)
+	}
+}
+
+// A photo at the Eiffel Tower is in Paris, though the nearest place in
+// the list is the district Paris 16 Passy.
+func TestTownOfDistrict(t *testing.T) {
+	n, ok := geo.Nearest(48.8584, 2.2945)
+	if !ok {
+		t.Fatal("no list")
+	}
+	if got := townOf(n); got != "Paris" {
+		t.Errorf("townOf = %q, want Paris", got)
 	}
 }

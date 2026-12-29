@@ -18,6 +18,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"twinfm/internal/platform"
 )
 
 // Finding is one thing found.
@@ -82,6 +84,7 @@ func Clam(ctx context.Context, bin, target, db string) ([]Finding, []string, int
 	}
 	args = append(args, "--", target)
 	c := exec.CommandContext(ctx, bin, args...)
+	platform.HideWindow(c)
 	var errb bytes.Buffer
 	c.Stderr = &errb
 	out, err := c.StdoutPipe()
@@ -190,6 +193,7 @@ func Yara(ctx context.Context, bin, target string, rules []string) ([]Finding, [
 		if runtime.GOOS == "windows" {
 			c = exec.CommandContext(ctx, bin, "-w", r, rules[0]) // any small file
 		}
+		platform.HideWindow(c)
 		if out, err := c.CombinedOutput(); err != nil {
 			if ctx.Err() != nil {
 				return nil, nil, ctx.Err()
@@ -211,6 +215,7 @@ func Yara(ctx context.Context, bin, target string, rules []string) ([]Finding, [
 	}
 	args = append(args, target)
 	c := exec.CommandContext(ctx, bin, args...)
+	platform.HideWindow(c)
 	var out, errb bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errb
 	if err := c.Run(); err != nil {

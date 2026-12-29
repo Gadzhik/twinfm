@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"twinfm/internal/platform"
 )
 
 // Report is one disk.
@@ -227,7 +229,9 @@ func Bin() string {
 
 // Scan lists the disks (no administrator needed).
 func Scan(ctx context.Context, bin string) ([]Device, error) {
-	out, err := exec.CommandContext(ctx, bin, "--scan", "--json").Output()
+	c := exec.CommandContext(ctx, bin, "--scan", "--json")
+	platform.HideWindow(c)
+	out, err := c.Output()
 	if err != nil && len(out) == 0 {
 		return nil, err
 	}
@@ -263,7 +267,9 @@ func Read(ctx context.Context, bin, dev string, admin bool) (*Report, error) {
 		}
 		name, args = pk, append([]string{bin}, args...)
 	}
-	out, err := exec.CommandContext(ctx, name, args...).Output()
+	c := exec.CommandContext(ctx, name, args...)
+	platform.HideWindow(c)
+	out, err := c.Output()
 	if len(out) == 0 {
 		if err == nil {
 			err = errors.New("smartctl said nothing")

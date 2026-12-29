@@ -89,3 +89,13 @@ func diff(a, b image.Image) int {
 	}
 	return n
 }
+
+// "film.ru.srt" makes a track of language "rus": Matroska's track
+// language is a three-letter code, and ffmpeg writes "ru" as it is.
+func TestTrackLang(t *testing.T) {
+	for in, want := range map[string]string{"ru": "rus", "en": "eng", "de": "deu", "rus": "rus", "": "", "zz": ""} {
+		if got := trackLang(in); got != want {
+			t.Errorf("trackLang(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

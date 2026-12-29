@@ -44,3 +44,28 @@ func TestNearest(t *testing.T) {
 		t.Errorf("Moscow to St Petersburg: %.0f km", d)
 	}
 }
+
+// A district is named after its city; a town next to a city, or one in
+// another region, keeps its name.
+func TestMain(t *testing.T) {
+	for _, c := range []struct {
+		lat, lon float64
+		want     string
+	}{
+		{48.8584, 2.2945, "Paris"},                // the Eiffel Tower: Paris 16 Passy is nearest
+		{48.8414, 2.2950, "Paris"},                // Paris 15 Vaugirard
+		{52.5163, 13.3041, "Berlin"},              // Charlottenburg
+		{48.8352, 2.2410, "Boulogne-Billancourt"}, // next to Paris, a town of its own
+		{55.8970, 37.4297, "Khimki"},              // Moscow Oblast, not Moscow
+		{40.7282, -74.0776, "Jersey City"},        // New Jersey, not New York
+		{55.7539, 37.6208, "Moscow"},              // Red Square
+	} {
+		n, ok := Nearest(c.lat, c.lon)
+		if !ok {
+			t.Fatal("no list")
+		}
+		if got := Main(n.Town).Name; got != c.want {
+			t.Errorf("%v,%v: %s (nearest %s)", c.lat, c.lon, got, n.Town.Name)
+		}
+	}
+}

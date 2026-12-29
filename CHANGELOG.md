@@ -24,6 +24,17 @@
 - Picture viewer: P / X mark the picture shown to keep (green) or reject (red), Ctrl+Alt+1…7 any colour on it, Del to the trash and on to the next, S a slideshow. Ctrl+Alt+1…7 in the viewer used to tag the panel's cursor file, not the picture shown
 - Packages: an AppImage with each release, and a PKGBUILD for the AUR (twinfm-git) in packaging/aur
 
+- Documents that are zip files inside (.docx, .xlsx, .odt, .epub) open in their program on Enter, as in Explorer; → or "Look inside" in the right-click menu opens them like a folder. Enter used to open them as an archive
+- Dialogs: Escape closes a dialog after a check box, a list to choose from or a radio button in it was clicked. Fyne's widgets kept the keys once clicked, so Escape did nothing (sorting photos by date and many others)
+- Sort photos by date, Add the town: a photo taken in a district of a big city is named after the city ("2025-07 Paris", not "2025-07 Paris 16 Passy"); a town next to it, or in another region (Khimki, Jersey City), keeps its own name
+- Panels: a click below the last row makes that panel the active one. It did nothing, and the keys stayed with the other panel
+- Radio buttons in the watermark, PDF tools, SSH hosts and age dialogs: after a choice Enter does the dialog again; the radio button kept the keys and Enter did nothing
+- PDF tools: choosing a tool puts the keys in its field (pages, angle, password); "smaller" keeps no copy that is not smaller and says so
+- Subtitles: the .srt / .vtt choice works from the keyboard (↑ ↓); tracks added to an .mkv get the three-letter language (rus, eng) players show, not "ru"
+- Split a file: parts not smaller than the file say so ("not bigger than one part: choose smaller parts") instead of writing one part
+- Music tags: the result reads "1 file tagged" instead of "1 tagged files"
+- Tags: on Windows and macOS the help no longer speaks of Dolphin
+- Windows: the virus scan, the disk health (SMART) and the LAN neighbours list no longer flash a console window
 - Secrets view: its summary reads "Found: 1 (1 by their own format), files read: 1" instead of "1 found …, 1 files read", as the other scans' summaries do
 - Panels: an empty folder shown, renamed or removed by another program (Explorer, a terminal), sends the panel to the nearest folder left. It stayed on the folder that was no longer there: on Windows a rename sends no event, and the removal of the folder itself was taken for a change in the folder above. The folders shown are also looked for every 2 seconds
 - OSINT, Visit the site: a connection the site drops once is tried again. One reset (expired.badssl.com on Windows) left the Website section empty, as if the site could not be reached

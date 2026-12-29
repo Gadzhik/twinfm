@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -120,7 +121,12 @@ func TestDeclineAndPinning(t *testing.T) {
 		t.Fatal(err)
 	}
 	// another device at that address: its certificate is not the one announced
-	d.Fingerprint = "00" + d.Fingerprint[2:]
+	// (always another one: "00…" was the same one when it began so, 1 in 256)
+	other := "00"
+	if strings.HasPrefix(d.Fingerprint, other) {
+		other = "ff"
+	}
+	d.Fingerprint = other + d.Fingerprint[2:]
 	if err := send.Send(context.Background(), d, items(t, f), "", nil); !errors.Is(err, ErrWrongKey) {
 		t.Fatal(err)
 	}

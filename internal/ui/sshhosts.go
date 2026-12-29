@@ -485,6 +485,7 @@ func (v *tunnelsView) add() {
 	}, v.a.win)
 	d.Resize(fyne.NewSize(640, 0))
 	host.onEnter, host.onEsc = d.Submit, d.Dismiss
+	keysBack(v.a.win, kind, func() fyne.Focusable { return bind })
 	armForm(v.a.win, d, host, bind, target)
 }
 

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"fyne.io/fyne/v2"
+
 	"twinfm/internal/videotools"
 )
 
@@ -51,6 +53,20 @@ func TestSubtitleTools(t *testing.T) {
 	}
 }
 
+// Down picks "Make WebVTT" and Enter then makes it: the keys are not left
+// on the turned-off field or on a radio button that ignores Enter.
+func TestSubtitleToolsVTTByKeys(t *testing.T) {
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "film.srt"), []byte("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n"))
+	a := duApp(t, dir)
+	cursorOn(t, a.panels[0], "film.srt")
+	uiDoWait(func() { a.runAction("video_tools") })
+	waitFor(t, func() bool { return strings.Contains(overlayText(a), "in UTF-8") })
+	key(a, fyne.KeyDown)
+	key(a, fyne.KeyReturn)
+	waitFor(t, func() bool { _, err := os.Stat(filepath.Join(dir, "film.vtt")); return err == nil })
+}
+
 // Alt+V on a video with a .srt next to it: adding it makes an .mkv with
 // the track, and taking it out again gives the text back.
 func TestVideoSubtitles(t *testing.T) {
@@ -88,6 +104,7 @@ func TestVideoSubtitles(t *testing.T) {
 		return name == filepath.Base(mkv)
 	})
 	uiDoWait(func() { a.runVideo(p, op("subs_out"), []string{mkv}, 0, 0) })
-	out := filepath.Join(dir, "clip (subtitles).en.srt")
+	// the track got the three-letter language players show ("eng", not "en")
+	out := filepath.Join(dir, "clip (subtitles).eng.srt")
 	waitFor(t, func() bool { b, _ := os.ReadFile(out); return strings.Contains(string(b), "Hello") })
 }

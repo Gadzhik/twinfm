@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -53,4 +54,28 @@ func TestSplitJoinView(t *testing.T) {
 		})
 		return ok
 	})
+}
+
+// A file not bigger than one part: the dialog says so at once, not
+// "1 parts", and a smaller size gives the count again.
+func TestSplitOnePart(t *testing.T) {
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "small.bin"), bytes.Repeat([]byte("x"), 3000))
+	a := duApp(t, dir)
+	cursorOn(t, a.panels[0], "small.bin")
+	uiDoWait(func() { a.setActive(a.panels[0]); a.showSplit() })
+	var txt string
+	uiDoWait(func() { txt = overlayText(a) })
+	if !strings.Contains(txt, "small.bin (2.9 KB) is not bigger than one part") || strings.Contains(txt, "1 parts") {
+		t.Fatalf("700M for 3000 bytes:\n%s", txt)
+	}
+	uiDoWait(func() {
+		for _, e := range overlayEntries(a) {
+			e.SetText("1K")
+		}
+		txt = overlayText(a)
+	})
+	if !strings.Contains(txt, "→ 3 parts of") {
+		t.Fatalf("1K for 3000 bytes:\n%s", txt)
+	}
 }

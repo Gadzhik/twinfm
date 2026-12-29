@@ -158,7 +158,7 @@ Commands work on the selection, or on the file under the cursor when nothing is 
 
 ## 7. Archives
 
-- **Enter** on an archive opens it like a folder: zip (and jar, docx, epub), tar, tar.gz, tar.bz2, tar.xz, 7z and rar.
+- **Enter** on an archive opens it like a folder: zip (and jar, apk), tar, tar.gz, tar.bz2, tar.xz, 7z and rar. Documents that are zip files inside (docx, xlsx, odt, epub) open in their program on Enter; **→** (or "Look inside" in the right-click menu) opens them like a folder.
 - You can **write into** zip and tar archives: copy files in, delete, rename, edit files inside.
 - **Alt+F5** packs the selection into zip, 7z or tar.gz. zip and 7z can have a password (AES-256); 7-Zip and other programs open them.
 - **Alt+F9** extracts to the other panel (also in the Files menu).

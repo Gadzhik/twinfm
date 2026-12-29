@@ -112,6 +112,32 @@ func band(lat, dlat float64) []rec {
 	return places[lo:hi]
 }
 
+// Main is the city p is a part of: the biggest place of the same region
+// and country whose reach takes p in, else p itself. The list has city
+// districts too ("Paris 16 Passy", 159,000 people), and nothing marks
+// them as such; a city's reach grows with the square root of its people
+// (Paris's 2.1 million reach 7 km from its centre, Moscow's 13 million
+// 18 km), so a district of Paris is Paris, while Boulogne-Billancourt
+// (8 km), Khimki (another region) and Jersey City (another state) stay
+// themselves.
+func Main(p Place) Place {
+	once.Do(load)
+	best := p
+	for _, q := range band(p.Lat, 0.5) {
+		if int(q.people) <= best.People || q.people < 100000 {
+			continue
+		}
+		if words[q.country] != p.Country || words[q.region] != p.Region {
+			continue
+		}
+		reach := math.Sqrt(float64(q.people)) / 200
+		if Distance(p.Lat, p.Lon, float64(q.lat), float64(q.lon)) <= reach {
+			best = q.place()
+		}
+	}
+	return best
+}
+
 // Distance is the distance between two positions in kilometres.
 func Distance(lat1, lon1, lat2, lon2 float64) float64 {
 	const r = 6371.0

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -180,10 +181,24 @@ func (a *App) showPDFTools() {
 		d.Hide()
 		a.runPDF(p, o, in, ps, degrees, password)
 	}
+	// the keys go where the choice needs them: into its pages or password
+	// field (Up / Down there still choose), else to the list
+	focusFor := func(i int) {
+		switch choices[i].needs {
+		case "pages", "deg":
+			a.win.Canvas().Focus(pages)
+		case "pw":
+			a.win.Canvas().Focus(pw)
+		default:
+			if k != nil {
+				a.win.Canvas().Focus(k)
+			}
+		}
+	}
 	list.OnSelected = func(i widget.ListItemID) {
 		show(i)
-		if k != nil && (choices[i].needs == "") {
-			a.win.Canvas().Focus(k)
+		if k != nil {
+			focusFor(i)
 		}
 	}
 	note := widget.NewLabel(tr("Up / Down choose, Enter does it. Nothing is installed or sent anywhere; the originals stay as they are."))
@@ -200,6 +215,7 @@ func (a *App) showPDFTools() {
 		fyne.KeyDown: func() { move(1) },
 		fyne.KeyUp:   func() { move(-1) },
 	}
+	keysBack(a.win, deg, func() fyne.Focusable { return pages })
 	for _, e := range []*dlgEntry{pages, pw} {
 		e.onEnter = run
 		e.onEsc = func() { d.Hide(); a.focusActive() }
@@ -213,7 +229,7 @@ func (a *App) showPDFTools() {
 	d.Resize(fyne.NewSize(620, 560))
 	showDialog(a.win, d)
 	list.Select(0)
-	a.win.Canvas().Focus(k)
+	focusFor(0)
 }
 
 func pdfs0(pdfs, pics []string, o pdfOp) string {
@@ -266,6 +282,11 @@ func (a *App) runPDF(p *Panel, o pdfOp, in []string, pages string, deg int, pass
 			case "smaller":
 				var b, c int64
 				r, b, c, err = pdftools.Smaller(ctx, f, out(tr("smaller")))
+				if err == nil && c >= b { // no copy named "smaller" that is not
+					_ = os.Remove(r)
+					before, after = before+b, after+b
+					continue
+				}
 				before, after = before+b, after+c
 			case "lock":
 				r, err = pdftools.Lock(ctx, f, password, out(tr("locked")))
@@ -289,6 +310,10 @@ func (a *App) runPDF(p *Panel, o pdfOp, in []string, pages string, deg int, pass
 		}
 		return nil
 	}, func(err error) {
+		if err == nil && len(results) == 0 && note != "" { // nothing could be made smaller
+			p.holdNote(note)
+			return
+		}
 		if err != nil || len(results) == 0 {
 			return
 		}

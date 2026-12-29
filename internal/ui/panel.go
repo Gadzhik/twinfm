@@ -590,8 +590,30 @@ func (p *Panel) goUp() {
 
 func (p *Panel) reload() { p.load(p.tab(), "") }
 
+// zipDocs are documents that are zip files: Enter opens them in their
+// program, → (rowInside) looks inside like an archive.
+var zipDocs = []string{".docx", ".xlsx", ".odt", ".epub"}
+
+func isZipDoc(name string) bool {
+	n := strings.ToLower(name)
+	for _, x := range zipDocs {
+		if strings.HasSuffix(n, x) {
+			return true
+		}
+	}
+	return false
+}
+
+// rowInside is → on the entry at index i: into a folder or an archive,
+// a .docx too, which Enter opens in its program.
+func (p *Panel) rowInside(i int) {
+	p.activate(i, true)
+}
+
 // activate opens the entry at index i.
-func (p *Panel) rowActivated(i int) {
+func (p *Panel) rowActivated(i int) { p.activate(i, false) }
+
+func (p *Panel) activate(i int, inside bool) {
 	t := p.tab()
 	if i < 0 || i >= len(t.items) {
 		return
@@ -622,7 +644,7 @@ func (p *Panel) rowActivated(i int) {
 			return
 		}
 	}
-	if vfs.IsArchive(e.Name) {
+	if vfs.IsArchive(e.Name) && (inside || !isZipDoc(e.Name)) {
 		p.app.runQuick(tr("Opening archive…"), func() (func(), error) {
 			a, err := p.app.openArchive(t.fs, full)
 			if err != nil {

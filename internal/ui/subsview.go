@@ -50,11 +50,25 @@ func (a *App) showSubTools(files []string) {
 	ops := widget.NewRadioGroup([]string{tr("Shift the time"), what}, nil)
 	ops.Required = true
 	ops.SetSelected(tr("Shift the time"))
+	var k *keyCatcher
 	ops.OnChanged = func(s string) {
+		// Enter does it either way: with the field off, the keys go to
+		// the dialog, not to a radio button that does not take Enter
 		if s == what {
 			shift.Disable()
+			if k != nil {
+				a.win.Canvas().Focus(k)
+			}
 		} else {
 			shift.Enable()
+			a.win.Canvas().Focus(shift)
+		}
+	}
+	other := func() { // Up / Down switch between the two
+		if ops.Selected == what {
+			ops.SetSelected(tr("Shift the time"))
+		} else {
+			ops.SetSelected(what)
 		}
 	}
 	name := filepath.Base(files[0])
@@ -85,7 +99,11 @@ func (a *App) showSubTools(files []string) {
 	}
 	shift.onEnter = run
 	shift.onEsc = func() { d.Hide(); a.focusActive() }
-	d = dialog.NewCustomConfirm(tr("Subtitles"), tr("Do it"), tr("Cancel"), container.NewVBox(ops, shift, note), func(ok bool) {
+	shift.keys = map[fyne.KeyName]func(){fyne.KeyDown: other, fyne.KeyUp: other}
+	var content fyne.CanvasObject
+	content, k = withKeys(container.NewVBox(ops, shift, note), run, func() { d.Hide(); a.focusActive() })
+	k.keys = map[fyne.KeyName]func(){fyne.KeyDown: other, fyne.KeyUp: other}
+	d = dialog.NewCustomConfirm(tr("Subtitles"), tr("Do it"), tr("Cancel"), content, func(ok bool) {
 		if ok {
 			run()
 		} else {

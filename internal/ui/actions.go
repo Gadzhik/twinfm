@@ -676,6 +676,9 @@ func (a *App) localCopy(f vfs.FS, p string) (string, error) {
 	return dst, err
 }
 
+// openDefault opens a file in its program (tests put a stand-in here).
+var openDefault = platform.OpenDefault
+
 func (a *App) openExternal(f vfs.FS, p string) {
 	a.noteRecent(f, p, "open")
 	a.runQuick(tr("Opening…"), func() (func(), error) {
@@ -683,7 +686,7 @@ func (a *App) openExternal(f vfs.FS, p string) {
 		if err != nil {
 			return nil, err
 		}
-		return nil, platform.OpenDefault(lp)
+		return nil, openDefault(lp)
 	})
 }
 
@@ -806,6 +809,9 @@ func (a *App) showContextMenu(p *Panel, pos fyne.Position) {
 		item(tr("Pack… (Alt+F5)"), a.pack),
 	}
 	if vfs.IsArchive(e.Name) && !e.IsDir {
+		if isZipDoc(e.Name) {
+			items = append(items, item(tr("Look inside (→)"), func() { p.rowInside(t.cursor) }))
+		}
 		items = append(items, item(tr("Extract to other panel (Alt+F9)"), a.extract))
 	}
 	if e.IsDir && e.Name != ".." {

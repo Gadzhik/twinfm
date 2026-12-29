@@ -132,12 +132,14 @@ func Plan(infos []Info, layout string, places bool) []Move {
 }
 
 // townOf names a position for a folder: the big city when it is within
-// 30 km (a district of Paris is Paris), else the nearest town or village.
+// 30 km, else the nearest town or village; and the city a district is
+// part of (a district of Paris is Paris).
 func townOf(n geo.Near) string {
+	p := n.Town
 	if n.City != nil && n.CityKm <= 30 {
-		return n.City.Name
+		p = *n.City
 	}
-	return n.Town.Name
+	return geo.Main(p).Name
 }
 
 func safe(s string) string {

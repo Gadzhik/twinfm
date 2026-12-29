@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/text/language"
+
 	"twinfm/internal/subtitles"
 )
 
@@ -135,6 +137,20 @@ func SubLang(subFile string) string {
 	return ""
 }
 
+// trackLang is the three-letter code (ISO 639-2) Matroska's track
+// language takes: ffmpeg writes "ru" as it is, and players then show the
+// track's language as unknown. A code it does not know is left out.
+func trackLang(l string) string {
+	if len(l) != 2 {
+		return l
+	}
+	b, err := language.ParseBase(l)
+	if err != nil {
+		return ""
+	}
+	return b.ISO3()
+}
+
 // AddSub puts the subtitle files into a copy of the video as tracks
 // (Matroska, nothing re-encoded); players let you choose them or turn
 // them off.
@@ -152,7 +168,7 @@ func AddSub(ctx context.Context, in string, subFiles []string, v Video, tell fun
 			return "", err
 		}
 		args = append(args, "-i", p)
-		if l := SubLang(f); l != "" {
+		if l := trackLang(SubLang(f)); l != "" {
 			meta = append(meta, fmt.Sprintf("-metadata:s:s:%d", len(v.Subs)+i), "language="+l)
 		}
 	}

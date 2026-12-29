@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"twinfm/internal/platform"
 )
 
 // Neighbors is the system's table of addresses and their MACs.
@@ -22,7 +24,9 @@ func Neighbors() map[netip.Addr]string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "arp", "-a").Output()
+	c := exec.CommandContext(ctx, "arp", "-a")
+	platform.HideWindow(c) // a console window would flash from the GUI
+	out, err := c.Output()
 	if err != nil {
 		return map[netip.Addr]string{}
 	}

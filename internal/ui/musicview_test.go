@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"twinfm/internal/musictags"
@@ -73,4 +74,18 @@ func TestMusicTags(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "notes.mp3")); err != nil {
 		t.Error(err)
 	}
+	// one file: "1 file tagged", not "1 files"
+	waitLoaded(t, p)
+	uiDoWait(func() { p.tab().sel = map[string]bool{"notes.mp3": true} })
+	uiDoWait(func() { _, files, _ = a.musicFiles() })
+	plans, err = planMusic(files, musictags.Tags{musictags.Genre: "Rock"}, namesKeep, defaultMusicPattern)
+	if err != nil || len(plans) != 1 {
+		t.Fatal(plans, err)
+	}
+	uiDoWait(func() { a.runMusic(p, files, plans) })
+	waitFor(t, func() bool {
+		s := ""
+		uiDoWait(func() { s = p.status.Text })
+		return strings.Contains(s, "Music tags: 1 file tagged, 0 renamed")
+	})
 }

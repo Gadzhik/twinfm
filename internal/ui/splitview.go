@@ -74,6 +74,10 @@ func (a *App) showSplit() {
 			return
 		}
 		parts := (e.Size + n - 1) / n
+		if parts < 2 { // Split refuses it: say so before, not "1 parts"
+			info.SetText(fmt.Sprintf(tr("%s (%s) is not bigger than one part: choose smaller parts."), e.Name, humanSize(e.Size)))
+			return
+		}
 		info.SetText(fmt.Sprintf(tr("%s → %d parts of %s, and a .crc to check them when joined.\nInto: %s"),
 			humanSize(e.Size), parts, humanSize(n), dst))
 	}

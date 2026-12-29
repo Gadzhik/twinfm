@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image/color"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -392,7 +393,11 @@ func (a *App) showTags() {
 	if n > 1 {
 		what = plural(n, "file")
 	}
-	note := widget.NewLabel(tr("Tags stay on the files when they are renamed, moved or copied, and Dolphin shows them too. In a panel, # in the quick filter shows the tagged files (#red, #work); with the flat view (Alt+B), all of them below the folder. Ctrl+Alt+1…7 put a colour on or off."))
+	help := tr("Tags stay on the files when they are renamed, moved or copied, and Dolphin shows them too. In a panel, # in the quick filter shows the tagged files (#red, #work); with the flat view (Alt+B), all of them below the folder. Ctrl+Alt+1…7 put a colour on or off.")
+	if runtime.GOOS != "linux" { // Dolphin is KDE's file manager: nothing to see it with here
+		help = tr("Tags stay on the files when they are renamed, moved or copied. In a panel, # in the quick filter shows the tagged files (#red, #work); with the flat view (Alt+B), all of them below the folder. Ctrl+Alt+1…7 put a colour on or off.")
+	}
+	note := widget.NewLabel(help)
 	note.Wrapping = fyne.TextWrapWord
 	body := container.NewVBox(widget.NewLabel(tr("Colours")), colourRow, widget.NewLabel(tr("Words")), wordBox, entry, note)
 	content, _ := withKeys(body, save, func() { d.Hide(); a.focusActive() })

@@ -240,6 +240,8 @@ type FileList struct {
 	panel   *Panel
 	list    *widget.List
 	grid    *widget.GridWrap
+	listObj fyne.CanvasObject // the list and grid as placed: they take the taps below the rows
+	gridObj fyne.CanvasObject
 	listBox *fyne.Container
 	header  *fyne.Container
 	hdrBtns []*widget.Button
@@ -253,27 +255,24 @@ type FileList struct {
 
 func newFileList(p *Panel) *FileList {
 	fl := &FileList{panel: p, dropIndex: -1}
-	fl.list = widget.NewList(
-		func() int {
-			if t := p.tab(); t != nil {
-				return len(t.items)
-			}
-			return 0
-		},
-		func() fyne.CanvasObject { r := newFileRow(fl); fl.rows = append(fl.rows, r); return r },
-		func(id widget.ListItemID, o fyne.CanvasObject) { fl.updateRow(id, o.(*fileRow)) },
-	)
+	lst := &panelList{fl: fl}
+	lst.Length = func() int {
+		if t := p.tab(); t != nil {
+			return len(t.items)
+		}
+		return 0
+	}
+	lst.CreateItem = func() fyne.CanvasObject { r := newFileRow(fl); fl.rows = append(fl.rows, r); return r }
+	lst.UpdateItem = func(id widget.ListItemID, o fyne.CanvasObject) { fl.updateRow(id, o.(*fileRow)) }
+	lst.ExtendBaseWidget(lst)
+	fl.list, fl.listObj = &lst.List, lst
 	fl.list.HideSeparators = true
-	fl.grid = widget.NewGridWrap(
-		func() int {
-			if t := p.tab(); t != nil {
-				return len(t.items)
-			}
-			return 0
-		},
-		func() fyne.CanvasObject { t := newThumbTile(fl); fl.tiles = append(fl.tiles, t); return t },
-		func(id widget.GridWrapItemID, o fyne.CanvasObject) { fl.updateTile(id, o.(*thumbTile)) },
-	)
+	grd := &panelGrid{fl: fl}
+	grd.Length = lst.Length
+	grd.CreateItem = func() fyne.CanvasObject { t := newThumbTile(fl); fl.tiles = append(fl.tiles, t); return t }
+	grd.UpdateItem = func(id widget.GridWrapItemID, o fyne.CanvasObject) { fl.updateTile(id, o.(*thumbTile)) }
+	grd.ExtendBaseWidget(grd)
+	fl.grid, fl.gridObj = &grd.GridWrap, grd
 	fl.grid.Hide()
 
 	mk := func(label string, mode vfs.SortMode) *widget.Button {
@@ -290,7 +289,7 @@ func newFileList(p *Panel) *FileList {
 	icon.SetMinSize(fyne.NewSize(16, 16))
 	fl.header = container.New(&rowLayout{cols: []float32{colExt, colSize, colDate, colPerm}},
 		bg, icon, fl.hdrBtns[0], fl.hdrBtns[1], fl.hdrBtns[2], fl.hdrBtns[3], permLbl)
-	fl.listBox = container.NewBorder(fl.header, nil, nil, nil, fl.list)
+	fl.listBox = container.NewBorder(fl.header, nil, nil, nil, fl.listObj)
 	fl.border = canvas.NewRectangle(color.Transparent)
 	fl.border.StrokeWidth = 2
 	fl.ExtendBaseWidget(fl)
@@ -299,7 +298,7 @@ func newFileList(p *Panel) *FileList {
 
 func (fl *FileList) CreateRenderer() fyne.WidgetRenderer {
 	fl.applyMode()
-	return widget.NewSimpleRenderer(container.NewStack(fl.listBox, fl.grid, fl.border))
+	return widget.NewSimpleRenderer(container.NewStack(fl.listBox, fl.gridObj, fl.border))
 }
 
 func (fl *FileList) updateHeader() {
@@ -523,6 +522,24 @@ func (fl *FileList) TypedShortcut(s fyne.Shortcut) { fl.panel.app.handleShortcut
 
 // Tapped on empty area focuses the list.
 func (fl *FileList) Tapped(*fyne.PointEvent) { fl.panel.focus() }
+
+// panelList and panelGrid are the list and the thumbnails with a tap of their
+// own: a click below the last row lands on them, not on the FileList (Fyne
+// gives it to the deepest focusable widget), and it must make the panel
+// active, as on a row, or the keys go nowhere.
+type panelList struct {
+	widget.List
+	fl *FileList
+}
+
+func (l *panelList) Tapped(*fyne.PointEvent) { l.fl.panel.focus() }
+
+type panelGrid struct {
+	widget.GridWrap
+	fl *FileList
+}
+
+func (g *panelGrid) Tapped(*fyne.PointEvent) { g.fl.panel.focus() }
 
 func (fl *FileList) refreshAll() {
 	fl.updateHeader()

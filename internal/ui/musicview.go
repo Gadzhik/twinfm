@@ -347,7 +347,7 @@ func (a *App) runMusic(p *Panel, files []musicFile, plans []musicPlan) {
 		}
 		return nil
 	}, func(err error) {
-		msg := fmt.Sprintf(tr("Music tags: %d files tagged, %d renamed"), done, renamed)
+		msg := fmt.Sprintf(tr("Music tags: %s tagged, %d renamed"), plural(done, "file"), renamed)
 		p.load(p.tab(), focus)
 		p.holdNote(msg)
 	})

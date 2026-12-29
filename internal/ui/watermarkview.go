@@ -66,6 +66,7 @@ func (a *App) showWatermark() {
 	}
 	text.onEnter = run
 	text.onEsc = func() { d.Hide(); a.focusActive() }
+	keysBack(a.win, place, func() fyne.Focusable { return text })
 	d = dialog.NewCustomConfirm(tr("Watermark"), tr("Put it on"), tr("Cancel"), container.NewVBox(form, info), func(ok bool) {
 		if ok {
 			run()

@@ -2,6 +2,8 @@ package ui
 
 import (
 	"errors"
+	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -234,6 +236,21 @@ func withKeys(content fyne.CanvasObject, onEnter, onEsc func()) (fyne.CanvasObje
 	return container.NewStack(k, content), k
 }
 
+// keysBack: a radio button clicked keeps the keys, and it does not take
+// Enter, so after a choice they go back to the field whose Enter does the
+// dialog (to(), nil for none). Set it after rg.OnChanged.
+func keysBack(win fyne.Window, rg *widget.RadioGroup, to func() fyne.Focusable) {
+	prev := rg.OnChanged
+	rg.OnChanged = func(s string) {
+		if prev != nil {
+			prev(s)
+		}
+		if f := to(); f != nil && win.Canvas().Focused() != f {
+			win.Canvas().Focus(f)
+		}
+	}
+}
+
 // confirm shows a Yes/No dialog that answers to Enter / Escape / Y / N.
 func confirm(win fyne.Window, title, msg, okText string, cb func(bool)) *dialog.ConfirmDialog {
 	lbl := widget.NewLabel(msg)
@@ -315,6 +332,77 @@ func showDialog(win fyne.Window, d dialog.Dialog) {
 	}
 	if top := ov.Top(); top != nil {
 		escDialogs[top] = d.Dismiss
+		keysFree(win.Canvas(), top)
+	}
+}
+
+// keysFree: Fyne's check boxes, lists to choose from and radio buttons
+// keep the focus once clicked and take every key, Escape too, so a dialog
+// whose check box was clicked no longer closed on Escape. Below o, after a
+// change each lets the focus go (unless the change moved it on, as
+// keysBack does): Escape then reaches the window, which closes the top
+// dialog (dismissTop).
+func keysFree(c fyne.Canvas, o fyne.CanvasObject) {
+	free := func(mine func(fyne.Focusable) bool) {
+		if f := c.Focused(); f != nil && mine(f) {
+			c.Unfocus()
+		}
+	}
+	switch w := o.(type) {
+	case *widget.Check:
+		prev := w.OnChanged
+		w.OnChanged = func(b bool) {
+			if prev != nil {
+				prev(b)
+			}
+			free(func(f fyne.Focusable) bool { return f == w })
+		}
+	case *widget.Select:
+		prev := w.OnChanged
+		w.OnChanged = func(s string) {
+			if prev != nil {
+				prev(s)
+			}
+			free(func(f fyne.Focusable) bool { return f == w })
+		}
+	case *widget.RadioGroup:
+		prev := w.OnChanged
+		w.OnChanged = func(s string) {
+			if prev != nil {
+				prev(s)
+			}
+			// its buttons are Fyne's own, not exported
+			free(func(f fyne.Focusable) bool { return fmt.Sprintf("%T", f) == "*widget.radioItem" })
+		}
+	case *widget.PopUp:
+		keysFree(c, w.Content)
+	case *fyne.Container:
+		for _, x := range w.Objects {
+			keysFree(c, x)
+		}
+	case *container.Scroll:
+		keysFree(c, w.Content)
+	case *container.Split:
+		keysFree(c, w.Leading)
+		keysFree(c, w.Trailing)
+	case *container.AppTabs:
+		for _, t := range w.Items {
+			keysFree(c, t.Content)
+		}
+	case *widget.Form:
+		for _, it := range w.Items {
+			keysFree(c, it.Widget)
+		}
+	default:
+		// Fyne's own wrappers (the overlay a dialog is shown in is in an
+		// internal package) keep what they wrap in a Content field
+		if v := reflect.ValueOf(o); v.Kind() == reflect.Pointer && v.Elem().Kind() == reflect.Struct {
+			if f := v.Elem().FieldByName("Content"); f.IsValid() && f.CanInterface() {
+				if x, ok := f.Interface().(fyne.CanvasObject); ok && x != nil {
+					keysFree(c, x)
+				}
+			}
+		}
 	}
 }
 
