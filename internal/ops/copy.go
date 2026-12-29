@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"twinfm/internal/tags"
 	"twinfm/internal/vfs"
 )
 
@@ -392,6 +393,7 @@ func (c *Copier) copyOne(ctx context.Context, src string, e vfs.Entry, dst strin
 		if !existed {
 			c.log(Done{Op: DoneDir, To: dst})
 		}
+		c.keepTags(src, dst)
 		children, err := c.Src.List(src)
 		if err != nil {
 			return err
@@ -476,6 +478,7 @@ func (c *Copier) copyFile(ctx context.Context, src string, e vfs.Entry, dst stri
 			}
 		}
 	}
+	c.keepTags(src, dst) // before the time: on Windows the tags' stream changes it
 	// preserve modification time and permissions on local destinations
 	if lp, ok := c.Dst.(vfs.LocalPather); ok && !e.ModTime.IsZero() {
 		_ = os.Chtimes(lp.LocalPath(dst), e.ModTime, e.ModTime)
@@ -500,4 +503,14 @@ func (c *Copier) runNoMeasure(ctx context.Context, items []Item, dstDir string) 
 		}
 	}
 	return nil
+}
+
+// keepTags gives a copy on this computer the tags (words, colours) of the
+// original on this computer.
+func (c *Copier) keepTags(src, dst string) {
+	sp, ok1 := c.Src.(vfs.LocalPather)
+	dp, ok2 := c.Dst.(vfs.LocalPather)
+	if ok1 && ok2 {
+		tags.Copy(sp.LocalPath(src), dp.LocalPath(dst))
+	}
 }

@@ -79,6 +79,23 @@ func (l *rowLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 	if nameW < 40 {
 		nameW = 40
 	}
+	// a row's tags at the right end of its name column, when there is room
+	if l.row != nil && len(objs) > 3+len(l.cols) {
+		m := objs[3+len(l.cols)]
+		if l.row.hasMarks {
+			ms := m.MinSize()
+			if nameW-ms.Width-pad >= 60 {
+				m.Show()
+				m.Resize(ms)
+				m.Move(fyne.NewPos(x+nameW-ms.Width-pad, (size.Height-ms.Height)/2))
+				nameW -= ms.Width + pad
+			} else {
+				m.Hide()
+			}
+		} else {
+			m.Hide()
+		}
+	}
 	place := func(o fyne.CanvasObject, w float32, right bool) {
 		if w == 0 {
 			o.Hide()
@@ -96,6 +113,9 @@ func (l *rowLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 	}
 	place(objs[2], nameW, false)
 	for i, w := range cols {
+		if 3+i >= len(objs) {
+			break
+		}
 		place(objs[3+i], w, i == 1)
 	}
 	if l.row != nil {
@@ -132,7 +152,10 @@ type fileRow struct {
 	bg       *canvas.Rectangle
 	icon     *widget.Icon
 	texts    []*canvas.Text
+	marks    *tagMarks
+	box      *fyne.Container
 	fullName string
+	hasMarks bool
 	nameW    float32
 	downDone bool // MouseDown already moved the cursor: Tapped has nothing to do
 }
@@ -152,6 +175,7 @@ func newFileRow(fl *FileList) *fileRow {
 		t.TextSize = theme.TextSize()
 		r.texts = append(r.texts, t)
 	}
+	r.marks = newTagMarks()
 	r.ExtendBaseWidget(r)
 	return r
 }
@@ -161,7 +185,9 @@ func (r *fileRow) CreateRenderer() fyne.WidgetRenderer {
 	for _, t := range r.texts {
 		objs = append(objs, t)
 	}
-	return widget.NewSimpleRenderer(container.New(&rowLayout{cols: []float32{colExt, colSize, colDate, colPerm}, row: r}, objs...))
+	objs = append(objs, r.marks.box)
+	r.box = container.New(&rowLayout{cols: []float32{colExt, colSize, colDate, colPerm}, row: r}, objs...)
+	return widget.NewSimpleRenderer(r.box)
 }
 
 // A click moves the cursor as the button goes down. Fyne gives Tapped only
@@ -399,6 +425,11 @@ func (fl *FileList) updateRow(id int, r *fileRow) {
 		}
 	}
 	r.fullName = vals[0]
+	had := r.hasMarks
+	r.hasMarks = !isUp && r.marks.set(t.tags[e.Name])
+	if (had || r.hasMarks) && r.box != nil {
+		r.box.Refresh() // lays the row out again: the name gives the tags room
+	}
 	r.fitName()
 	r.Refresh()
 }

@@ -55,6 +55,7 @@ type Tab struct {
 	loading  bool
 	visited  string                   // last folder counted in the Ctrl+P history
 	git      map[string]gitstat.State // git state of the entries (nil outside a work tree)
+	tags     map[string][]string      // tags of the entries (folders on this computer)
 	gitSt    *gitstat.Status
 	gitGen   int
 	err      error
@@ -311,6 +312,10 @@ func (p *Panel) load(t *Tab, focusName string) {
 		} else {
 			entries, err = f.List(dir)
 		}
+		var tg map[string][]string
+		if lp, ok := f.(vfs.LocalPather); ok && err == nil {
+			tg = readTags(ctx, lp.LocalPath(dir), entries)
+		}
 		uiDo(func() {
 			if gen != t.loadGen {
 				return
@@ -329,6 +334,7 @@ func (p *Panel) load(t *Tab, focusName string) {
 				}
 			} else {
 				t.all, t.allAt = entries, location{fs: f, path: dir}
+				t.tags = tg
 				if _, local := f.(*vfs.Local); local && t.visited != dir {
 					t.visited = dir // reloads of the same folder do not count
 					p.app.dirs.Visit(dir)
@@ -363,7 +369,11 @@ func (p *Panel) rebuild(t *Tab, focusName string) {
 		if !p.app.cfg.ShowHidden && (vfs.Entry{Name: name, Attrs: e.Attrs}).Hidden() {
 			continue
 		}
-		if filter != "" && !ops.MatchGlob(filter, name) {
+		if q, ok := strings.CutPrefix(filter, "#"); ok {
+			if !tagMatch(t.tags[e.Name], q) {
+				continue
+			}
+		} else if filter != "" && !ops.MatchGlob(filter, name) {
 			continue
 		}
 		items = append(items, e)
