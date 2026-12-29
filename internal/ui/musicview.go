@@ -286,8 +286,9 @@ func (a *App) showMusicTags() {
 		e.onEnter = run
 		e.onEsc = func() { d.Hide(); a.focusActive() }
 	}
-	names := container.NewBorder(nil, nil, mode, nil, pattern)
-	top := container.NewVBox(form, widget.NewSeparator(), names, help, errLbl)
+	form.Append(tr("File names"), mode)
+	form.Append(tr("Pattern"), pattern)
+	top := container.NewVBox(form, help, errLbl)
 	content := container.NewBorder(top, nil, nil, nil, preview)
 	title := tr("Music tags")
 	if len(files) > 1 {

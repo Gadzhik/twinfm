@@ -3940,5 +3940,7 @@
  "the track must be a number: %q": "номер дорожки должен быть числом: %q",
  "the year must be a number: %q": "год должен быть числом: %q",
  "the pattern has no field: use [artist], [title], [album], [albumartist], [year], [track] or [genre]": "в шаблоне нет ни одного поля: используйте [artist], [title], [album], [albumartist], [year], [track] или [genre]",
- "[%s] is not a field: use [artist], [title], [album], [albumartist], [year], [track] or [genre]": "[%s] — не поле: используйте [artist], [title], [album], [albumartist], [year], [track] или [genre]"
+ "[%s] is not a field: use [artist], [title], [album], [albumartist], [year], [track] or [genre]": "[%s] — не поле: используйте [artist], [title], [album], [albumartist], [year], [track] или [genre]",
+ "File names": "Имена файлов",
+ "Pattern": "Шаблон"
 }
