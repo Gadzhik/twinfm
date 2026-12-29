@@ -157,5 +157,5 @@ func firewallNote(ports ...int) string {
 	if name == "" {
 		return ""
 	}
-	return "\n\n" + fmt.Sprintf(tr("The firewall (%s) is on and keeps other devices out of this port. To let them in once and for all (it asks for your password):"), name) + "\n" + c
+	return "\n\n" + fmt.Sprintf(tr("The firewall (%s) is on: unless it allows this port, it keeps other devices out. To let them in once and for all (it asks for your password):"), name) + "\n" + c
 }
