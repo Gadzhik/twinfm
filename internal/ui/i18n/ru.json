@@ -71,7 +71,6 @@
  "%s   %d lines": "%s   строк: %d",
  "%s   %d pages   %s": "%s   страниц: %d   %s",
  "%s   %d values   %s   ←/→: close / open   E / C: expand / collapse all   Ctrl+C: copy the path   T: text   Esc: close": "%s   значений: %d   %s   ←/→: свернуть / развернуть   E / C: развернуть / свернуть всё   Ctrl+C: скопировать путь   T: текст   Esc: закрыть",
- "%s   %s   ←/→ Space Backspace: previous/next   Z: zoom (%s)   F: full screen   I: EXIF   Esc: close": "%s   %s   ←/→ Пробел Backspace: предыдущая/следующая   Z: масштаб (%s)   F: полный экран   I: EXIF   Esc: закрыть",
  "%s   finished %s": "%s   завершено %s",
  "%s   preview by the %q plugin   T: text   H: hex   F4: edit   Esc: close": "%s   просмотр плагином %q   T: текст   H: hex   F4: правка   Esc: закрыть",
  "%s   −%d +%d lines": "%s   строк −%d +%d",
@@ -3942,5 +3941,7 @@
  "the pattern has no field: use [artist], [title], [album], [albumartist], [year], [track] or [genre]": "в шаблоне нет ни одного поля: используйте [artist], [title], [album], [albumartist], [year], [track] или [genre]",
  "[%s] is not a field: use [artist], [title], [album], [albumartist], [year], [track] or [genre]": "[%s] — не поле: используйте [artist], [title], [album], [albumartist], [year], [track] или [genre]",
  "File names": "Имена файлов",
- "Pattern": "Шаблон"
+ "Pattern": "Шаблон",
+ "   ▶ slideshow, %d s": "   ▶ показ, %d с",
+ "%s   %s   ←/→ Space: previous/next   Z: zoom (%s)   F: full screen   I: EXIF   P: keep (green)   X: reject (red)   Del: to the trash   S: slideshow (+/−: pace)   Esc: close": "%s   %s   ←/→ пробел: назад/вперёд   Z: масштаб (%s)   F: на весь экран   I: EXIF   P: оставить (зелёная)   X: в брак (красная)   Del: в корзину   S: показ (+/−: быстрее/медленнее)   Esc: закрыть"
 }

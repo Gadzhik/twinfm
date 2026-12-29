@@ -324,6 +324,12 @@ func (a *App) deleteSel(permanent bool) {
 // deleteItems moves items to the trash (local files, when enabled) or
 // deletes them, asking first when ask is set; after runs when the job ends.
 func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after func()) {
+	a.deleteItemsThen(f, items, permanent, ask, after, a.focusActive)
+}
+
+// deleteItemsThen is deleteItems with what to do when the question is
+// answered no.
+func (a *App) deleteItemsThen(f vfs.FS, items []ops.Item, permanent, ask bool, after, cancelled func()) {
 	if f.ReadOnly() {
 		a.showError(vfs.ErrReadOnly)
 		return
@@ -401,7 +407,7 @@ func (a *App) deleteItems(f vfs.FS, items []ops.Item, permanent, ask bool, after
 		if ok {
 			run()
 		} else {
-			a.focusActive()
+			cancelled()
 		}
 	})
 }

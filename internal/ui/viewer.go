@@ -40,6 +40,9 @@ type viewer struct {
 	truncated bool
 	mode      string // text, hex, md, image, tree
 
+	showStop chan struct{} // the slideshow runs while set
+	pace     int           // index in showPaces
+
 	title   *widget.Label
 	status  *widget.Label
 	modeSel *widget.RadioGroup
@@ -209,7 +212,10 @@ func (a *App) showViewerFull(f vfs.FS, p string, e vfs.Entry, data []byte, trunc
 	v.w.shortcuts["Ctrl+F"] = v.showFind
 	v.w.shortcuts["Ctrl+C"] = v.copyText
 	v.cv.onTap = v.w.Unfocus
+	v.pace = 2
+	v.cullKeys()
 	v.w.onClosed = func() {
+		v.stopShow()
 		if v.med != nil {
 			v.med.close()
 		}
@@ -406,12 +412,12 @@ func (v *viewer) updateTitle() {
 		if len(v.images) > 1 {
 			title += fmt.Sprintf(tr("   %d / %d"), v.imgIdx+1, len(v.images))
 		}
-		v.title.SetText(title)
+		v.title.SetText(title + v.tagsText() + v.showText())
 		zoom := tr("fit to window")
 		if !v.fit {
 			zoom = "100%"
 		}
-		v.status.SetText(fmt.Sprintf(tr("%s   %s   ←/→ Space Backspace: previous/next   Z: zoom (%s)   F: full screen   I: EXIF   Esc: close"),
+		v.status.SetText(fmt.Sprintf(tr("%s   %s   ←/→ Space: previous/next   Z: zoom (%s)   F: full screen   I: EXIF   P: keep (green)   X: reject (red)   Del: to the trash   S: slideshow (+/−: pace)   Esc: close"),
 			humanSize(v.entry.Size), v.entry.ModTime.Format("2006-01-02 15:04"), zoom))
 		return
 	}
@@ -534,6 +540,9 @@ func (v *viewer) typedKey(ev *fyne.KeyEvent) {
 			v.w.Close()
 		case fyne.KeyF4:
 			v.edit()
+		case fyne.KeyDelete:
+			v.stopShow()
+			v.deleteImage()
 		}
 		return
 	}
@@ -629,6 +638,16 @@ func (v *viewer) typedRune(r rune) {
 			v.w.SetFullScreen(!v.w.FullScreen())
 		case 'i', 'I', 'ш', 'Ш':
 			v.showExif()
+		case 'p', 'P', 'з', 'З':
+			v.toggleImageTag("green")
+		case 'x', 'X', 'ч', 'Ч':
+			v.toggleImageTag("red")
+		case 's', 'S', 'ы', 'Ы':
+			v.toggleShow()
+		case '+', '=':
+			v.changePace(-1) // faster
+		case '-', '_':
+			v.changePace(1)
 		}
 		return
 	}
