@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Video tools (Alt+V, with ffmpeg): cut a piece without re-encoding, the sound alone, a GIF, smaller for a messenger, join without re-encoding, a sheet of frames; each a new file next to the video
 - Sort photos and videos into folders by date (Files menu): 2025/2025-07 and the like, from the camera's date, the name or the file time (said for each), with the town from the GPS when asked; moved with undo, or copied
 - Smart folders (Ctrl+Alt+F): saved searches that open in a panel as a folder, e.g. `#red type:photo`, `type:pdf changed<30d`, `size>1G`; worked out again on each opening and Ctrl+R, and kept with the tab over a restart
 - Colour tags and word tags (Alt+T; Ctrl+Alt+1…7 for a colour): kept on the file itself (user.xdg.tags, as Dolphin reads them; on Windows in an NTFS stream), shown as dots in the panel, kept by copy and move, and found with `#word` in the panel filter

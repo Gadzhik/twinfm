@@ -57,6 +57,7 @@ func defaultActions() []Action {
 		{"smart_folders", "Smart folders: saved searches shown as a folder…", "Files", []string{"Ctrl+Alt+F"}, (*App).showSmartFolders},
 		{"smart_new", "New smart folder…", "Files", nil, (*App).newSmartFolder},
 		{"photo_sort", "Sort photos and videos into folders by date…", "Files", nil, (*App).showPhotoSort},
+		{"video_tools", "Video: cut a piece, the sound alone, GIF, smaller, join, a sheet of frames…", "Files", []string{"Alt+V"}, (*App).showVideoTools},
 		{"music_tags", "Music tags: title, artist, album…; rename by tags or tags from names", "Files", []string{"Alt+M"}, (*App).showMusicTags},
 		{"split", "Split a file into parts (name.001, .002…, checked with a .crc)…", "Files", nil, (*App).showSplit},
 		{"join", "Join parts (name.001, .002…) back into one file", "Files", nil, (*App).showJoin},
