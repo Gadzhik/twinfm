@@ -54,6 +54,7 @@ func defaultActions() []Action {
 		{"checksums", "Checksums MD5/SHA", "Files", []string{"Ctrl+K"}, (*App).checksums},
 		{"properties", "Properties / permissions", "Files", []string{"Alt+Return", "Alt+Enter"}, (*App).properties},
 		{"tags", "Tags: colours and words for the selected files…", "Files", []string{"Alt+T"}, (*App).showTags},
+		{"music_tags", "Music tags: title, artist, album…; rename by tags or tags from names", "Files", []string{"Alt+M"}, (*App).showMusicTags},
 		{"split", "Split a file into parts (name.001, .002…, checked with a .crc)…", "Files", nil, (*App).showSplit},
 		{"join", "Join parts (name.001, .002…) back into one file", "Files", nil, (*App).showJoin},
 		{"pdf", "PDF: join, split, take out or turn pages, make smaller, password…", "Files", []string{"Alt+P"}, (*App).showPDFTools},

@@ -109,6 +109,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Music tags** (Alt+M, 2026-12-29): on an MP3 and a FLAC set the title and artist in Cyrillic, check them in Windows Explorer → Properties → Details; on several files read tags from names `01 Queen - One.mp3` and rename by `[album] - [title]`. With ffmpeg on PATH an M4A and an Opus; without it the message says ffmpeg is needed and no file changes. No console window flashes when ffmpeg runs
 - [ ] **Split / join a file** (Files menu, 2026-12-29): split a 50 MB file into 10M parts into the other panel, then join from `name.003`: same bytes (`certutil -hashfile`), cursor on the result; damage a byte in one part: the join says "damaged" and leaves no file. Try joining the parts with 7-Zip or `copy /b name.001+name.002+… name`
 - [ ] **Clean up** (Commands menu, 2026-12-29): in a folder with Thumbs.db, desktop.ini, an empty folder and a node_modules next to package.json: Thumbs.db and the empty folder are marked, desktop.ini is not listed (Windows needs it), node_modules is not marked; Del sends them to the Recycle Bin. Broken links: a symlink made with `mklink` to a deleted file
 - [ ] **PDF tools** (Alt+P, 2026-12-29): join two PDFs, split one, take out 2-3, turn page 1, make a scanned PDF smaller (the message), lock with a password and open it in Edge (it asks for it), take it off again; pictures into one PDF; a file with Cyrillic in its name and on another drive (D:)

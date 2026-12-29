@@ -137,8 +137,9 @@ type Config struct {
 	Left         PanelState        `json:"left"`
 	Right        PanelState        `json:"right"`
 	ShowHidden   bool              `json:"show_hidden"`
-	TagWords     []string          `json:"tag_words,omitempty"` // word tags offered in Tags… (colours are always there)
-	HideGit      bool              `json:"hide_git,omitempty"`  // no git colours / branch in local folders
+	TagWords     []string          `json:"tag_words,omitempty"`     // word tags offered in Tags… (colours are always there)
+	MusicPattern string            `json:"music_pattern,omitempty"` // names ⇄ tags, e.g. "[track] [artist] - [title]"
+	HideGit      bool              `json:"hide_git,omitempty"`      // no git colours / branch in local folders
 	RclonePath   string            `json:"rclone_path,omitempty"`
 	ResticPath   string            `json:"restic_path,omitempty"`  // "" = restic on PATH
 	ResticRepos  []string          `json:"restic_repos,omitempty"` // opened repositories, newest first (never their passwords)
