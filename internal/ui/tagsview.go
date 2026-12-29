@@ -113,7 +113,7 @@ func (l marksLayoutT) Layout(_ []fyne.CanvasObject, size fyne.Size) {
 }
 
 func newTagMarks() *tagMarks {
-	m := &tagMarks{text: canvas.NewText("", theme.Color(theme.ColorNameDisabled))}
+	m := &tagMarks{text: canvas.NewText("", theme.Color(theme.ColorNamePlaceHolder))}
 	m.text.TextSize = theme.TextSize() - 2
 	objs := []fyne.CanvasObject{}
 	for range tags.Colours {
@@ -151,7 +151,7 @@ func (m *tagMarks) set(list []string) bool {
 		s = string(r[:23]) + "…"
 	}
 	m.text.Text = s
-	m.text.Color = theme.Color(theme.ColorNameDisabled)
+	m.text.Color = theme.Color(theme.ColorNamePlaceHolder)
 	m.text.TextSize = theme.TextSize() - 2
 	if len(list) == 0 {
 		m.box.Hide()
