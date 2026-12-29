@@ -36,6 +36,23 @@ var videoOps = []videoOp{
 	{"smaller", "Smaller for a messenger (H.264, 720p)", false},
 	{"join", "Join the videos into one (no re-encoding)", false},
 	{"sheet", "A sheet of frames (4 × 4 in one picture)", false},
+	{"subs_out", "Subtitles: take them out of the video (.srt)", false},
+	{"subs_burn", "Subtitles: burn them into the picture (re-encodes it)", false},
+	{"subs_add", "Subtitles: add the .srt files next to it as tracks (.mkv, nothing re-encoded)", false},
+}
+
+// subFor chooses the subtitle file to burn in: the one in the interface's
+// language ("film.ru.srt") when there are several.
+func subFor(files []string) string {
+	for _, f := range files {
+		if videotools.SubLang(f) == curLang {
+			return f
+		}
+	}
+	if len(files) > 0 {
+		return files[0]
+	}
+	return ""
 }
 
 func (a *App) videoFiles() (*Panel, []string, error) {
@@ -61,6 +78,12 @@ func (a *App) videoFiles() (*Panel, []string, error) {
 }
 
 func (a *App) showVideoTools() {
+	if subs := a.subFiles(); len(subs) > 0 {
+		if _, _, err := a.videoFiles(); err != nil { // subtitle files and no video
+			a.showSubTools(subs)
+			return
+		}
+	}
 	p, files, err := a.videoFiles()
 	if err != nil {
 		a.showError(err)
@@ -97,6 +120,23 @@ func (a *App) showVideoTools() {
 			info.SetText(fmt.Sprintf(tr("Each of the %d videos selected; the results go next to them."), len(files)))
 		default:
 			info.SetText(fmt.Sprintf(tr("%s; the result goes next to it, the video itself is not changed."), filepath.Base(files[0])))
+		}
+		if len(files) == 1 && (o.id == "subs_burn" || o.id == "subs_add") {
+			subs := videotools.SubFiles(files[0])
+			var names []string
+			for _, s := range subs {
+				names = append(names, filepath.Base(s))
+			}
+			switch {
+			case o.id == "subs_add" && len(subs) == 0:
+				info.SetText(tr("There is no subtitle file named like the video next to it (film.srt, film.en.srt, film.ass)."))
+			case o.id == "subs_add":
+				info.SetText(fmt.Sprintf(tr("Adds %s; the result is a new .mkv next to the video."), strings.Join(names, ", ")))
+			case len(subs) > 0:
+				info.SetText(fmt.Sprintf(tr("Burns in %s; the result is a new video next to it. Re-encoding takes about as long as the video plays, or less."), filepath.Base(subFor(subs))))
+			default:
+				info.SetText(tr("No subtitle file next to it: burns in the video's own first subtitle track, if it has one. Re-encoding takes about as long as the video plays, or less."))
+			}
 		}
 	}
 	list := widget.NewList(func() int { return len(choices) },
@@ -202,6 +242,48 @@ func (a *App) runVideo(p *Panel, o videoOp, files []string, from, to time.Durati
 				r, err = videotools.Smaller(ctx, f, vs[i], 720, tell)
 			case "sheet":
 				r, err = videotools.Sheet(ctx, f, vs[i], 4, 4, tell)
+			case "subs_out":
+				if len(vs[i].Subs) == 0 {
+					err = errors.New(tr("the video has no subtitle tracks"))
+				}
+				for _, s := range vs[i].Subs {
+					if !s.Text() {
+						continue
+					}
+					var one string
+					if one, err = videotools.TakeSub(ctx, f, s, nil); err != nil {
+						break
+					}
+					results = append(results, one)
+				}
+				if err == nil && len(vs[i].Subs) > 0 && len(results) == 0 {
+					_, err = videotools.TakeSub(ctx, f, vs[i].Subs[0], nil) // says they are pictures
+				}
+				tell(1)
+				if err == nil {
+					continue
+				}
+			case "subs_burn":
+				if s := subFor(videotools.SubFiles(f)); s != "" {
+					r, err = videotools.Burn(ctx, f, s, videotools.Sub{}, vs[i], tell)
+				} else if len(vs[i].Subs) > 0 {
+					s := vs[i].Subs[0]
+					for _, t := range vs[i].Subs {
+						if t.Text() {
+							s = t
+							break
+						}
+					}
+					r, err = videotools.Burn(ctx, f, "", s, vs[i], tell)
+				} else {
+					err = errors.New(tr("no subtitles: neither a .srt named like the video next to it nor a track in it"))
+				}
+			case "subs_add":
+				if subs := videotools.SubFiles(f); len(subs) > 0 {
+					r, err = videotools.AddSub(ctx, f, subs, vs[i], tell)
+				} else {
+					err = errors.New(tr("there is no subtitle file named like the video next to it (film.srt, film.en.srt)"))
+				}
 			}
 			if err != nil {
 				return fmt.Errorf("%s: %w", filepath.Base(f), err)

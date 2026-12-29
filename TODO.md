@@ -109,6 +109,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Subtitles** (Alt+V, 2026-12-29): on an .mkv with subtitle tracks: take them out (names, Cyrillic); burn in from a `film.ru.srt` in Windows-1251 next to it, in a folder with spaces and an apostrophe in its name (the subtitles filter runs in a temp folder; check the drive letter does not break it); add as tracks and see them in a player; on a .srt: shift +2.5 and -1.2, convert to .vtt
 - [ ] **Compare two pictures** (Ctrl+Shift+F3 on two pictures, 2026-12-29): a photo and the same saved as JPEG with a mark drawn on it; the three views (1 2 3), the slider with ← →; the numbers under them; two pictures of different sizes; a .heic
 - [ ] **Hex editor** (Alt+H, 2026-12-29): open a copy of an .exe; Tab, type `4d 5a` and letters; Ctrl+Z / Ctrl+Y; Ctrl+G `0x3c`, `-16`; Ctrl+F `PE` and F3; Ctrl+S, then check the bytes with another tool and that the size is the same; a file open in another program (locked) on save gives a clear error; a file over 4 GB scrolls
 - [ ] **Find pictures by what they show** (Ctrl+Alt+I, 2026-12-29): with LM Studio and a vision model on Windows (a graphics card if there is one): Pictures with a few photos, a .heic from an iPhone; the status counts and estimates; search `кот`, `море`; close the window halfway and open again: it goes on, not from the start; with Claude chosen in AI settings it refuses and sends nothing

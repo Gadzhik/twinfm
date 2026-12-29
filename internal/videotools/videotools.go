@@ -40,7 +40,28 @@ type Video struct {
 	Width, Height int
 	VideoCodec    string
 	AudioCodec    string // "" when there is no sound
+	Subs          []Sub  // subtitle tracks
 }
+
+// Sub is a subtitle track of a video.
+type Sub struct {
+	N     int // among the video's subtitle tracks, from 0 (ffmpeg's 0:s:N)
+	Codec string
+	Lang  string
+	Title string
+}
+
+// Text says whether the track is text (it can be written as .srt);
+// otherwise it is pictures (Blu-ray, DVD).
+func (s Sub) Text() bool {
+	switch s.Codec {
+	case "hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub":
+		return false
+	}
+	return true
+}
+
+func (s Sub) ass() bool { return s.Codec == "ass" || s.Codec == "ssa" }
 
 // Probe reads a video's length, size and codecs.
 func Probe(ctx context.Context, path string) (Video, error) {
@@ -65,6 +86,10 @@ func Probe(ctx context.Context, path string) (Video, error) {
 			Pic    struct {
 				Attached int `json:"attached_pic"`
 			} `json:"disposition"`
+			Tags struct {
+				Language string `json:"language"`
+				Title    string `json:"title"`
+			} `json:"tags"`
 		} `json:"streams"`
 	}
 	if err := json.Unmarshal(out, &r); err != nil {
@@ -80,6 +105,8 @@ func Probe(ctx context.Context, path string) (Video, error) {
 			v.VideoCodec, v.Width, v.Height = s.Codec, s.Width, s.Height
 		case s.Type == "audio" && v.AudioCodec == "":
 			v.AudioCodec = s.Codec
+		case s.Type == "subtitle":
+			v.Subs = append(v.Subs, Sub{N: len(v.Subs), Codec: s.Codec, Lang: s.Tags.Language, Title: s.Tags.Title})
 		}
 	}
 	if v.VideoCodec == "" {
@@ -141,6 +168,12 @@ func Free(want string) string {
 // the share done from its progress over total; a failed or stopped run
 // leaves no file.
 func run(ctx context.Context, out string, total time.Duration, tell func(float64), args ...string) (string, error) {
+	return runIn(ctx, "", out, total, tell, args...)
+}
+
+// runIn is run in the folder dir (for filters that name a file, which is
+// then a plain name with nothing to escape).
+func runIn(ctx context.Context, dir, out string, total time.Duration, tell func(float64), args ...string) (string, error) {
 	if !Have() {
 		return "", errors.New(Tr(ErrNoFFmpeg.Error()))
 	}
@@ -148,6 +181,7 @@ func run(ctx context.Context, out string, total time.Duration, tell func(float64
 	full := append([]string{"-nostdin", "-hide_banner", "-v", "error", "-progress", "pipe:1", "-nostats"}, args...)
 	full = append(full, "-n", out) // -n: never over a file, even one made meanwhile
 	c := exec.CommandContext(ctx, "ffmpeg", full...)
+	c.Dir = dir
 	platform.HideWindow(c)
 	var stderr strings.Builder
 	c.Stderr = &stderr
