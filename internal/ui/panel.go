@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/color"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -119,6 +120,7 @@ type Panel struct {
 	list      *FileList
 	addr      *addrEntry
 	status    *widget.Label
+	held      viewNote // a result kept in the status line through reloads (holdNote)
 	free      *widget.Label
 	statusRow *fyne.Container // status + free: laid out again when the texts change
 	root      fyne.CanvasObject
@@ -342,6 +344,7 @@ func (p *Panel) load(t *Tab, focusName string) {
 			}
 			p.loadGit(t)
 			p.rebuild(t, focusName)
+
 			if t == p.tab() {
 				p.syncWatch()
 			}
@@ -462,6 +465,9 @@ func (p *Panel) updateStatus() {
 	}
 	if t.flat {
 		s = flatStatus(t.flatRes) + "  —  " + s
+	}
+	if p.held.text != "" && time.Since(p.held.at) < 20*time.Second {
+		s = p.held.text + "  —  " + s
 	}
 	p.status.SetText(gitStatusText(t.gitSt) + s)
 	p.free.SetText("")
@@ -790,4 +796,11 @@ func (p *Panel) currentDirLocal() (string, bool) {
 		return lp.LocalPath(t.path), true
 	}
 	return "", false
+}
+
+// holdNote shows a result in the status line for a while, above the
+// folder's counts: the reloads that follow a new file keep it.
+func (p *Panel) holdNote(s string) {
+	p.held = viewNote{text: s, at: time.Now()}
+	p.updateStatus()
 }
