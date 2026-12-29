@@ -79,6 +79,7 @@ func (l *rowLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 	if nameW < 40 {
 		nameW = 40
 	}
+	nameCol := nameW // the columns after the name keep their place
 	// a row's tags at the right end of its name column, when there is room
 	if l.row != nil && len(objs) > 3+len(l.cols) {
 		m := objs[3+len(l.cols)]
@@ -112,6 +113,7 @@ func (l *rowLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 		x += w
 	}
 	place(objs[2], nameW, false)
+	x += nameCol - nameW
 	for i, w := range cols {
 		if 3+i >= len(objs) {
 			break

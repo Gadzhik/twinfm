@@ -92,3 +92,27 @@ func TestTags(t *testing.T) {
 		t.Error("red off:", g)
 	}
 }
+
+// The tags take room from the name, not from the columns after it: the
+// extension column stays where it is in every row.
+func TestTagsKeepColumns(t *testing.T) {
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "a.txt"), []byte("a"))
+	put(t, filepath.Join(dir, "b.txt"), []byte("b"))
+	if err := tags.Set(filepath.Join(dir, "a.txt"), []string{"red", "blue", "work"}); errors.Is(err, tags.ErrUnsupported) {
+		t.Skip("no tags on this drive")
+	}
+	a := duApp(t, dir)
+	p := a.panels[0]
+	ext := map[string]float32{}
+	uiDoWait(func() {
+		for _, r := range p.list.rows {
+			if r.index > 0 && r.index < len(p.tab().items) {
+				ext[p.tab().items[r.index].Name] = r.texts[1].Position().X
+			}
+		}
+	})
+	if len(ext) != 2 || ext["a.txt"] != ext["b.txt"] {
+		t.Errorf("extension column: %v", ext)
+	}
+}
