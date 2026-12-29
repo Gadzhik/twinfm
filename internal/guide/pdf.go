@@ -56,13 +56,26 @@ func FindBrowser() string {
 
 // HTML renders a guide's Markdown as a page ready to print.
 func HTML(title, md, lang string) (string, error) {
-	gm := goldmark.New(
+	return render(title, md, lang, true)
+}
+
+// SafeHTML renders anyone's Markdown as a page: HTML written in it is left
+// out, so a file from elsewhere cannot run a script when it is opened or
+// printed.
+func SafeHTML(title, md, lang string) (string, error) {
+	return render(title, md, lang, false)
+}
+
+func render(title, md, lang string, unsafe bool) (string, error) {
+	opts := []goldmark.Option{
 		goldmark.WithExtensions(extension.GFM, extension.Footnote, extension.DefinitionList),
 		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
-		goldmark.WithRendererOptions(gmhtml.WithUnsafe()), // the guide's own anchors (<a id>) and the sources' HTML
-	)
+	}
+	if unsafe {
+		opts = append(opts, goldmark.WithRendererOptions(gmhtml.WithUnsafe())) // the guide's own anchors (<a id>) and the sources' HTML
+	}
 	var body bytes.Buffer
-	if err := gm.Convert([]byte(md), &body); err != nil {
+	if err := goldmark.New(opts...).Convert([]byte(md), &body); err != nil {
 		return "", err
 	}
 	return `<!DOCTYPE html>
@@ -89,13 +102,21 @@ img { max-width: 100%; } a { color: #1a4fb5; text-decoration: none; }
 // out with a headless browser. The browser runs with its own empty profile,
 // so it does not touch a browser the user has open.
 func PrintPDF(ctx context.Context, browser, dir, title, md, lang, out string) error {
-	if browser == "" {
-		return errors.New("no Edge, Chrome or Chromium found to print PDF")
-	}
 	page, err := HTML(title, md, lang)
 	if err != nil {
 		return err
 	}
+	return PrintPage(ctx, browser, dir, page, lang, len(md), out)
+}
+
+// PrintPage prints a page made by HTML or SafeHTML, whose pictures are
+// relative to dir, to out (written over); size is the text's length, for
+// the time it may take.
+func PrintPage(ctx context.Context, browser, dir, page, lang string, size int, out string) error {
+	if browser == "" {
+		return errors.New("no Edge, Chrome or Chromium found to print PDF")
+	}
+	var err error
 	// a snap browser reads and writes only the user's own folders: the
 	// page, its pictures, the profile and the PDF go through one of them
 	work, pageDir, outAbs := "", dir, out
@@ -138,7 +159,7 @@ func PrintPDF(ctx context.Context, browser, dir, title, md, lang, out string) er
 	}
 	// a book of thousands of pages takes the browser a while: three
 	// minutes and two more per megabyte of text
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute+time.Duration(len(md)>>20)*2*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute+time.Duration(size>>20)*2*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, browser,
 		"--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",

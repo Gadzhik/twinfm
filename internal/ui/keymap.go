@@ -58,6 +58,8 @@ func defaultActions() []Action {
 		{"smart_new", "New smart folder…", "Files", nil, (*App).newSmartFolder},
 		{"photo_sort", "Sort photos and videos into folders by date…", "Files", nil, (*App).showPhotoSort},
 		{"video_tools", "Video: cut a piece, the sound alone, GIF, smaller, join, a sheet of frames…", "Files", []string{"Alt+V"}, (*App).showVideoTools},
+		{"to_pdf", "To PDF: Word, Excel, PowerPoint, OpenDocument (LibreOffice), Markdown", "Files", nil, (*App).docsToPDF},
+		{"md_html", "Markdown to a web page (.html)", "Files", nil, (*App).markdownToHTML},
 		{"music_tags", "Music tags: title, artist, album…; rename by tags or tags from names", "Files", []string{"Alt+M"}, (*App).showMusicTags},
 		{"split", "Split a file into parts (name.001, .002…, checked with a .crc)…", "Files", nil, (*App).showSplit},
 		{"join", "Join parts (name.001, .002…) back into one file", "Files", nil, (*App).showJoin},

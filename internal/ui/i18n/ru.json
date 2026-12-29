@@ -4016,5 +4016,16 @@
  "%s is not like %s (codec, size or sound differ): joining without re-encoding needs videos alike, as from one camera": "%s не такое, как %s (отличаются кодек, размер или звук): склейка без перекодирования требует одинаковых видео, как с одной камеры",
  "and %d more": "и ещё %d",
  "the video's length is not known": "длина видео неизвестна",
- "frames": "кадры"
+ "frames": "кадры",
+ "Markdown to a web page": "Markdown в веб-страницу",
+ "Markdown to a web page (.html)": "Markdown в веб-страницу (.html)",
+ "This works on files on this computer's drives: copy the file here first.": "Это работает с файлами на дисках этого компьютера: сначала скопируйте файл сюда.",
+ "To PDF": "В PDF",
+ "To PDF: Word, Excel, PowerPoint, OpenDocument (LibreOffice), Markdown": "В PDF: Word, Excel, PowerPoint, OpenDocument (LibreOffice), Markdown",
+ "Put the cursor on a document (Word, Excel, PowerPoint, OpenDocument, RTF, CSV) or a Markdown file first.": "Сначала поставьте курсор на документ (Word, Excel, PowerPoint, OpenDocument, RTF, CSV) или файл Markdown.",
+ "Put the cursor on a Markdown file (.md) first.": "Сначала поставьте курсор на файл Markdown (.md).",
+ "%s is not a document TwinFM can make a PDF of": "Из %s TwinFM не умеет делать PDF",
+ "LibreOffice is not installed: install it (pacman -S libreoffice-fresh, apt install libreoffice, winget install TheDocumentFoundation.LibreOffice) and try again": "LibreOffice не установлен: установите его (pacman -S libreoffice-fresh, apt install libreoffice, winget install TheDocumentFoundation.LibreOffice) и попробуйте снова",
+ "LibreOffice made no PDF of %s: %s": "LibreOffice не сделал PDF из %s: %s",
+ "Making a PDF of Markdown needs Edge, Chrome or Chromium: none was found": "Для PDF из Markdown нужен Edge, Chrome или Chromium: ни один не найден"
 }

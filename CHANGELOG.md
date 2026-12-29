@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- To PDF (Files menu): Word, Excel, PowerPoint, OpenDocument, RTF, CSV through LibreOffice, Markdown through the browser; Markdown to a web page
 - Video tools (Alt+V, with ffmpeg): cut a piece without re-encoding, the sound alone, a GIF, smaller for a messenger, join without re-encoding, a sheet of frames; each a new file next to the video
 - Sort photos and videos into folders by date (Files menu): 2025/2025-07 and the like, from the camera's date, the name or the file time (said for each), with the town from the GPS when asked; moved with undo, or copied
 - Smart folders (Ctrl+Alt+F): saved searches that open in a panel as a folder, e.g. `#red type:photo`, `type:pdf changed<30d`, `size>1G`; worked out again on each opening and Ctrl+R, and kept with the tab over a restart
