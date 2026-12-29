@@ -79,12 +79,12 @@ var caches = []struct{ name, beside, tool string }{
 	{".mypy_cache", "", "mypy"},
 	{".ruff_cache", "", "Ruff"},
 	{".tox", "tox.ini", "tox"},
-	{"node_modules", "package.json", "npm (npm install brings it back)"},
+	{"node_modules", "package.json", "npm"},
 	{".next", "package.json", "Next.js"},
 	{".parcel-cache", "package.json", "Parcel"},
-	{"target", "Cargo.toml", "Cargo (cargo build brings it back)"},
+	{"target", "Cargo.toml", "Cargo"},
 	{".gradle", "", "Gradle"},
-	{"__MACOSX", "", "macOS (left by unzipping a Mac archive)"},
+	{"__MACOSX", "", "macOS archive"},
 }
 
 func cacheOf(name string, siblings map[string]bool) (string, bool) {
