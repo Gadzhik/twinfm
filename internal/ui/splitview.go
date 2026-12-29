@@ -145,7 +145,7 @@ func (a *App) showJoin() {
 		}
 	}
 	msg := fmt.Sprintf(tr("Join %d parts (%s … %s, %s) into \"%s\" in %s?"),
-		len(parts), filepath.Base(parts[0]), filepath.Base(parts[len(parts)-1]), humanSize(total), filepath.Base(check.Name), dst)
+		len(parts), filepath.Base(parts[0]), filepath.Base(parts[len(parts)-1]), humanSize(total), filepath.Base(splitjoin.Free(filepath.Join(dst, splitjoin.JoinedName(check)))), dst)
 	if check.Has {
 		msg += "\n\n" + tr("The .crc is there: the size and CRC-32 are checked, and a whole that does not match is not kept.")
 	} else {

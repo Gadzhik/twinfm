@@ -216,11 +216,7 @@ func Join(ctx context.Context, anyPart, dir string, tell Progress) (string, erro
 	if err != nil {
 		return "", err
 	}
-	name := filepath.Base(check.Name) // never a path from the .crc
-	if name == "." || name == string(filepath.Separator) || name == "" {
-		name = "joined"
-	}
-	out := free(filepath.Join(dir, name))
+	out := Free(filepath.Join(dir, JoinedName(check)))
 	f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return "", err
@@ -264,7 +260,18 @@ func Join(ctx context.Context, anyPart, dir string, tell Progress) (string, erro
 	return out, nil
 }
 
-func free(want string) string {
+// JoinedName is the name a join writes (before a taken name gets " (2)"):
+// the .crc's, never a path from it.
+func JoinedName(c Check) string {
+	name := filepath.Base(c.Name)
+	if name == "." || name == string(filepath.Separator) || name == "" {
+		name = "joined"
+	}
+	return name
+}
+
+// Free is want, or "name (2).ext"… when want is taken.
+func Free(want string) string {
 	if _, err := os.Lstat(want); errors.Is(err, os.ErrNotExist) {
 		return want
 	}
