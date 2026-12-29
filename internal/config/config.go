@@ -103,6 +103,17 @@ type TabState struct {
 	Smart string `json:"smart,omitempty"` // the smart folder shown, by name
 }
 
+// RecentFile is a file opened from TwinFM: its local path, when, and how
+// (open, view, edit).
+type RecentFile struct {
+	Path string    `json:"path"`
+	At   time.Time `json:"at"`
+	How  string    `json:"how"`
+}
+
+// RecentMax is how many recent files are kept.
+const RecentMax = 50
+
 // SmartFolder is a saved search: the files below Root that meet Query
 // (see the smart folders in the guide), shown in a panel as one list.
 type SmartFolder struct {
@@ -200,6 +211,11 @@ type Config struct {
 	// server switchable without an update)
 	AddressService string    `json:"address_service,omitempty"`
 	UpdateChecked  time.Time `json:"update_checked,omitempty"`
+
+	// Recent: the files last opened, viewed or edited from TwinFM, the
+	// newest first (at most RecentMax); RecentOff keeps no list.
+	Recent    []RecentFile `json:"recent,omitempty"`
+	RecentOff bool         `json:"recent_off,omitempty"`
 
 	mu   sync.Mutex
 	path string

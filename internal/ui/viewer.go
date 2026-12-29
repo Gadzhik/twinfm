@@ -81,6 +81,7 @@ type viewer struct {
 }
 
 func (a *App) openViewer(f vfs.FS, p string, e vfs.Entry) {
+	a.noteRecent(f, p, "view")
 	a.runQuick(tr("Loading…"), func() (func(), error) {
 		data, trunc, err := readHead(f, p, e)
 		if err != nil {

@@ -109,6 +109,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Recent files** (Ctrl+Alt+R, 2026-12-29): open a .docx with Enter, view a .txt with F3, edit one with F4 (also on another drive, D:): all three listed with paths as `D:\…`; Enter goes there; rename one in Explorer: "(no longer there)"; Keep no list, restart: still off
 - [ ] **To PDF / Markdown to a web page** (Files menu, 2026-12-29): with LibreOffice from winget a .docx, an .xlsx and a .pptx into PDF while LibreOffice is open with another document (that window is not touched, no console flashes); without LibreOffice the message says how to install it; a README.md to PDF through Edge and to .html, pictures shown
 - [ ] **Video tools** (Alt+V, 2026-12-29): with ffmpeg from winget on PATH: cut 0:10–0:20 of a phone video, the sound alone, a GIF, smaller, join two clips from one camera, a sheet of frames; each plays in the Windows player; a video in a folder with a space and an apostrophe in its name joins too; no console window flashes; without ffmpeg the message says how to install it
 - [ ] **Sort photos by date** (Files menu, 2026-12-29): phone photos with EXIF and `IMG_2025…` names into `2025\2025-07`; with "Add the town" on photos with GPS; into the other panel on another drive (D: → C:): moved, originals gone only after the copy; Ctrl+Z brings them back and removes the new folders

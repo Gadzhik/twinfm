@@ -677,6 +677,7 @@ func (a *App) localCopy(f vfs.FS, p string) (string, error) {
 }
 
 func (a *App) openExternal(f vfs.FS, p string) {
+	a.noteRecent(f, p, "open")
 	a.runQuick(tr("Opening…"), func() (func(), error) {
 		lp, err := a.localCopy(f, p)
 		if err != nil {
@@ -720,6 +721,7 @@ func (a *App) edit() {
 
 // editPath opens a file in the configured editor (external for local files).
 func (a *App) editPath(f vfs.FS, p string) {
+	a.noteRecent(f, p, "edit")
 	if lp, local := f.(vfs.LocalPather); local && a.cfg.Editor != "" {
 		a.openExternalEditor(lp.LocalPath(p))
 		return
@@ -731,6 +733,7 @@ func (a *App) editPath(f vfs.FS, p string) {
 func (a *App) editBuiltin() {
 	t := a.activePanel().tab()
 	if e, ok := t.current(); ok && !e.IsDir {
+		a.noteRecent(t.fs, t.fs.Join(t.path, e.Name), "edit")
 		a.openEditor(t.fs, t.fs.Join(t.path, e.Name))
 	}
 }

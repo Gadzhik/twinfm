@@ -4027,5 +4027,19 @@
  "%s is not a document TwinFM can make a PDF of": "Из %s TwinFM не умеет делать PDF",
  "LibreOffice is not installed: install it (pacman -S libreoffice-fresh, apt install libreoffice, winget install TheDocumentFoundation.LibreOffice) and try again": "LibreOffice не установлен: установите его (pacman -S libreoffice-fresh, apt install libreoffice, winget install TheDocumentFoundation.LibreOffice) и попробуйте снова",
  "LibreOffice made no PDF of %s: %s": "LibreOffice не сделал PDF из %s: %s",
- "Making a PDF of Markdown needs Edge, Chrome or Chromium: none was found": "Для PDF из Markdown нужен Edge, Chrome или Chromium: ни один не найден"
+ "Making a PDF of Markdown needs Edge, Chrome or Chromium: none was found": "Для PDF из Markdown нужен Edge, Chrome или Chromium: ни один не найден",
+ "%d min ago": "%d мин назад",
+ "Empty the list": "Очистить список",
+ "Enter: go to the file   Del: take off the list (the file stays)   Esc: close": "Enter: перейти к файлу   Del: убрать из списка (файл остаётся)   Esc: закрыть",
+ "just now": "только что",
+ "Keep no list": "Не вести список",
+ "No files yet: those you open (Enter), view (F3) or edit (F4) here are listed.": "Файлов пока нет: здесь появляются те, что вы открываете (Enter), просматриваете (F3) или правите (F4).",
+ "(no longer there)": "(больше нет)",
+ "Recent files": "Недавние файлы",
+ "Recent files: those opened, viewed or edited here": "Недавние файлы: открытые, просмотренные или изменённые здесь",
+ "%s is no longer there, nor its folder": "%s больше нет, как и его папки",
+ "The list of recent files is turned off. Turn it on?": "Список недавних файлов выключен. Включить?",
+ "opened": "открыт",
+ "viewed": "просмотрен",
+ "edited": "изменён"
 }
