@@ -4123,5 +4123,21 @@
  "%s is not a regular file": "%s — не обычный файл",
  "not hex bytes: use pairs of 0-9 a-f, as de ad be ef": "это не hex-байты: пишите пары из 0-9 a-f, например de ad be ef",
  "nothing to look for": "нечего искать",
- "not an offset: write 1024, 0x400 or -16 (from the end)": "это не смещение: пишите 1024, 0x400 или -16 (от конца)"
+ "not an offset: write 1024, 0x400 or -16 (from the end)": "это не смещение: пишите 1024, 0x400 или -16 (от конца)",
+ "(Compared at %d×%d: the pictures are very large.)": "(Сравнено в размере %d×%d: картинки очень большие.)",
+ "Comparing the pictures…": "Сравниваю картинки…",
+ "Difference": "Разница",
+ "%d pixels (%.2f%%) changed visibly, in %s; the largest at x %d–%d, y %d–%d. %d differ at all, most a little (compression).": "Заметно изменилось пикселей: %d (%.2f%%), это %s; самая большая — x %d–%d, y %d–%d. Отличаются вообще: %d, в основном слегка (сжатие).",
+ "Every pixel is the same; the files differ only in how they are kept (format, compression, metadata).": "Все пиксели одинаковы; файлы отличаются только способом хранения (формат, сжатие, метаданные).",
+ "Left": "Слева",
+ "No changed area: %d pixels (%.2f%%) differ, by at most %d of 255, or only in specks, as compression does.": "Изменённых областей нет: отличаются пикселей: %d (%.2f%%), не больше чем на %d из 255 или только крапинками, как от сжатия.",
+ "Pictures: %s and %s": "Картинки: %s и %s",
+ "plural:area": "область|области|областей",
+ "Red: changed areas; faint yellow: changed a little or in specks (compression); grey: the same": "Красное — изменённые области; бледно-жёлтое — слегка или крапинками (сжатие); серое — без изменений",
+ "Right": "Справа",
+ "Side by side": "Рядом",
+ "Slider": "Шторка",
+ "← %s   |   %s →   (← → or the slider moves the line; 1 2 3 switch the view)": "← %s   |   %s →   (← → или ползунок двигают линию; 1 2 3 — вид)",
+ "The sizes differ: the right one was scaled to the left one's size to compare.": "Размеры разные: для сравнения правая приведена к размеру левой.",
+ "The two files are the same, byte for byte.": "Файлы совпадают байт в байт."
 }

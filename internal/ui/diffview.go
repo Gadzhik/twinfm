@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/diff"
+	"twinfm/internal/pics"
 	"twinfm/internal/vfs"
 )
 
@@ -127,6 +128,10 @@ func (a *App) compareFiles() {
 		if p.side == 1 { // keep left on the left
 			srcs[0], srcs[1] = srcs[1], srcs[0]
 		}
+	}
+	if pics.IsPicture(srcs[0].p) && pics.IsPicture(srcs[1].p) {
+		a.comparePictures(srcs[0].fs, srcs[0].p, srcs[1].fs, srcs[1].p)
+		return
 	}
 	a.runQuick(tr("Reading…"), func() (func(), error) {
 		var out [2]diffSource

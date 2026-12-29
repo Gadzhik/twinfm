@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare two pictures (Ctrl+Shift+F3 on two pictures): a slider between them, side by side, and the pixel difference with changed areas in red apart from compression noise; how many pixels changed and where the largest change is
 - Hex editor (Alt+H): bytes of a file of any size in hex and as text, overwrite in either column, undo/redo, go to an offset, find bytes or text; Ctrl+S writes only the changed bytes and refuses if the file changed on disk
 - Find pictures by what they show (Ctrl+Alt+I): a local vision model (LM Studio, Ollama) describes each picture once in English and the interface language, kept and resumed; words then find them. Pictures never go to Claude
 - Search the words in files (Ctrl+Alt+W): a word index of a folder (text, code, Word, Excel, PowerPoint, OpenDocument, PDF), all the words, "phrases", -excluded, with the place in the text; kept up to date by reading only what changed
