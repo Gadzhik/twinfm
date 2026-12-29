@@ -242,7 +242,8 @@ func (a *App) webDialog() {
 	if s.CertHash() != "" {
 		enc = fmt.Sprintf(tr("HTTPS: the browser warns once that it does not know the certificate. Its SHA-256 begins %s."), s.CertHash())
 	}
-	note := widget.NewLabel(fmt.Sprintf(tr("Point the phone's camera at the code (the same Wi-Fi or network). Each new browser is asked about here. Shared: %s.\n%s\nAccess stays on when this window closes; it stops with Stop, after an hour unused, or when TwinFM quits."), strings.Join(names, ", "), enc))
+	note := widget.NewLabel(fmt.Sprintf(tr("Point the phone's camera at the code (the same Wi-Fi or network). Each new browser is asked about here. Shared: %s.\n%s\nAccess stays on when this window closes; it stops with Stop, after an hour unused, or when TwinFM quits."), strings.Join(names, ", "), enc) + firewallNote(webPort))
+	note.Selectable = true
 	note.Wrapping = fyne.TextWrapWord
 	https := widget.NewCheck(tr("HTTPS (a new link)"), nil)
 	https.SetChecked(a.cfg.Peers.WebHTTPS)

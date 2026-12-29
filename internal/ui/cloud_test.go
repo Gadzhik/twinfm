@@ -30,6 +30,7 @@ func TestMain(m *testing.M) {
 	// address makes the firewall ask, again for each build
 	lsBind, peerBind, webBind = "127.0.0.1", "127.0.0.1", "127.0.0.1"
 	lsMulticast = false
+	firewallPorts = func(...int) (string, string) { return "", "" } // the same text on every machine
 	share.ListenAddr = "127.0.0.1:0"
 	osint.GravatarBase, osint.OpenPGPBase = "http://127.0.0.1:9", "http://127.0.0.1:9" // never the real sites: a closed port, "not checked"
 	// started by TestCloud as "rclone rcd …"

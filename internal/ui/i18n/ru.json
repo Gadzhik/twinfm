@@ -3811,5 +3811,6 @@
  "red": "красный",
  "blue": "синий",
  "teal": "морская волна",
- "white": "белый"
+ "white": "белый",
+ "The firewall (%s) is on and keeps other devices out of this port. To let them in once and for all (it asks for your password):": "Включён файрвол (%s), он не пускает другие устройства на этот порт. Чтобы пустить их раз и навсегда (спросит ваш пароль):"
 }

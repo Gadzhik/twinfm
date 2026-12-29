@@ -437,7 +437,7 @@ func (v *peersView) reload() {
 		me += "\n" + rs
 	}
 	if len(v.rows) == 0 {
-		me += "\n\n" + tr("To open another computer's folders: start TwinFM there, share a folder and let this computer in (it shows a code), then add that computer here. Both computers must reach each other: the same network, or a VPN between them.")
+		me += "\n\n" + tr("To open another computer's folders: start TwinFM there, share a folder and let this computer in (it shows a code), then add that computer here. Both computers must reach each other: the same network, or a VPN between them.") + firewallNote(a.peerPort())
 	}
 	v.head.SetText(me)
 	v.sel = min(v.sel, len(v.rows)-1)

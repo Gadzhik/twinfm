@@ -41,10 +41,14 @@ type Server struct {
 // ListenAddr is every interface (a phone fetches the files); the tests
 // use the loopback, so Windows does not ask to let them through its
 // firewall.
-var ListenAddr = ":0"
+var ListenAddr = ":47391"
+
+// Port is the one a firewall can be opened for once; when another
+// program holds it, a free one is taken.
+const Port = 47391
 
 // Start serves files (OS paths of regular files) on every interface, on
-// a random port, for at most life.
+// Port (or a free one when it is taken), for at most life.
 func Start(files []string, life time.Duration) (*Server, error) {
 	if len(files) == 0 {
 		return nil, errors.New("no files")
@@ -63,6 +67,9 @@ func Start(files []string, life time.Duration) (*Server, error) {
 		return nil, err
 	}
 	ln, err := net.Listen("tcp", ListenAddr)
+	if err != nil && ListenAddr == fmt.Sprintf(":%d", Port) {
+		ln, err = net.Listen("tcp", ":0")
+	}
 	if err != nil {
 		return nil, err
 	}

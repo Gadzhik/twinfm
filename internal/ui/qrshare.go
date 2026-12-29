@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -11,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/platform"
 	"twinfm/internal/share"
 )
 
@@ -87,7 +89,10 @@ func (a *App) showShare(s *share.Server, ips []string, n int) {
 	}
 	addr := widget.NewSelect(ips, show)
 	addr.SetSelected(ips[0])
-	note := widget.NewLabel(fmt.Sprintf(tr("Point the phone's camera at the code; the phone must be on the same Wi-Fi or network. Nothing goes through the internet. Sending stops when this window closes, or in %d minutes. If the phone cannot open it, try another address, or allow TwinFM in the firewall."), int(shareLife.Minutes())))
+	msg := fmt.Sprintf(tr("Point the phone's camera at the code; the phone must be on the same Wi-Fi or network. Nothing goes through the internet. Sending stops when this window closes, or in %d minutes. If the phone cannot open it, try another address, or allow TwinFM in the firewall."), int(shareLife.Minutes()))
+	msg += firewallNote(s.Port())
+	note := widget.NewLabel(msg)
+	note.Selectable = true // the command can be copied
 	note.Wrapping = fyne.TextWrapWord
 	top := fyne.CanvasObject(link)
 	if len(ips) > 1 {
@@ -121,4 +126,36 @@ func (a *App) showShare(s *share.Server, ips []string, n int) {
 	if shareDialog != nil {
 		shareDialog(s)
 	}
+}
+
+// firewallPorts is platform.FirewallOpen; tests replace it.
+var firewallPorts = platform.FirewallOpen
+
+var (
+	fwMu   sync.Mutex
+	fwSeen = map[string]struct {
+		name, cmd string
+		at        time.Time
+	}{}
+)
+
+// firewallNote says, when a firewall (ufw, firewalld) is on, that it keeps
+// phones and other computers out and the command that lets them in.
+func firewallNote(ports ...int) string {
+	key := fmt.Sprint(ports)
+	fwMu.Lock()
+	r, ok := fwSeen[key]
+	fwMu.Unlock()
+	if !ok || time.Since(r.at) > 30*time.Second { // systemctl not on every refresh
+		r.name, r.cmd = firewallPorts(ports...)
+		r.at = time.Now()
+		fwMu.Lock()
+		fwSeen[key] = r
+		fwMu.Unlock()
+	}
+	name, c := r.name, r.cmd
+	if name == "" {
+		return ""
+	}
+	return "\n\n" + fmt.Sprintf(tr("The firewall (%s) is on and keeps other devices out of this port. To let them in once and for all (it asks for your password):"), name) + "\n" + c
 }
