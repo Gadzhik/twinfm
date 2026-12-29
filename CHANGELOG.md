@@ -6,7 +6,7 @@
 - Font preview: F3 on a .ttf / .otf / .ttc shows its name, glyph count, alphabets and a sentence at 12–72 pt
 - Watermark (Files menu): a line of text on JPEG / PNG pictures and PDFs, across on the slant or in the corner, with the opacity chosen; a copy next to each
 - Recent files (Ctrl+Alt+R): the last 50 files opened, viewed or edited here; Enter goes to the file; the list can be emptied or turned off
-- To PDF (Files menu): Word, Excel, PowerPoint, OpenDocument, RTF, CSV through LibreOffice, Markdown through the browser; Markdown to a web page
+- To PDF (Files menu): Word, Excel, PowerPoint, OpenDocument, RTF, CSV, HTML through LibreOffice, Markdown through the browser (or LibreOffice when the browser cannot run); Markdown to a web page
 - Video tools (Alt+V, with ffmpeg): cut a piece without re-encoding, the sound alone, a GIF, smaller for a messenger, join without re-encoding, a sheet of frames; each a new file next to the video
 - Sort photos and videos into folders by date (Files menu): 2025/2025-07 and the like, from the camera's date, the name or the file time (said for each), with the town from the GPS when asked; moved with undo, or copied
 - Smart folders (Ctrl+Alt+F): saved searches that open in a panel as a folder, e.g. `#red type:photo`, `type:pdf changed<30d`, `size>1G`; worked out again on each opening and Ctrl+R, and kept with the tab over a restart

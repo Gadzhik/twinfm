@@ -30,6 +30,7 @@ var Office = map[string]bool{
 	".xls": true, ".xlsx": true, ".ods": true, ".csv": true, ".fods": true,
 	".ppt": true, ".pptx": true, ".odp": true, ".fodp": true,
 	".odg": true, ".vsd": true, ".vsdx": true,
+	".html": true, ".htm": true,
 }
 
 // Markdown says whether a name is Markdown.
@@ -98,9 +99,16 @@ func ToPDF(ctx context.Context, in string) (string, error) {
 	if !Office[strings.ToLower(filepath.Ext(in))] {
 		return "", fmt.Errorf(Tr("%s is not a document TwinFM can make a PDF of"), filepath.Base(in))
 	}
+	return officePDF(ctx, in, outName(in, ".pdf"))
+}
+
+var errNoOffice = errors.New("LibreOffice is not installed: install it (pacman -S libreoffice-fresh, apt install libreoffice, winget install TheDocumentFoundation.LibreOffice) and try again")
+
+// officePDF makes a PDF of in with LibreOffice and puts it at dst.
+func officePDF(ctx context.Context, in, dst string) (string, error) {
 	soffice := FindOffice()
 	if soffice == "" {
-		return "", errors.New(Tr("LibreOffice is not installed: install it (pacman -S libreoffice-fresh, apt install libreoffice, winget install TheDocumentFoundation.LibreOffice) and try again"))
+		return "", errors.New(Tr(errNoOffice.Error()))
 	}
 	work, err := os.MkdirTemp("", "twinfm-pdf-")
 	if err != nil {
@@ -127,7 +135,6 @@ func ToPDF(ctx context.Context, in string) (string, error) {
 		}
 		return "", fmt.Errorf(Tr("LibreOffice made no PDF of %s: %s"), filepath.Base(in), msg)
 	}
-	dst := outName(in, ".pdf")
 	if err := moveIn(made, dst); err != nil {
 		return "", err
 	}
@@ -169,14 +176,16 @@ func page(in string) (string, error) {
 	return guide.SafeHTML(title, string(b), "")
 }
 
+// markdownPDF prints the page with the browser; with none, or one the
+// system keeps from its sandbox (Ubuntu 23.10+), with LibreOffice.
 func markdownPDF(ctx context.Context, in string) (string, error) {
-	browser := guide.FindBrowser()
-	if browser == "" {
-		return "", errors.New(Tr("Making a PDF of Markdown needs Edge, Chrome or Chromium: none was found"))
-	}
 	pg, err := page(in)
 	if err != nil {
 		return "", err
+	}
+	browser := guide.FindBrowser()
+	if browser == "" {
+		return markdownOffice(ctx, in, pg, errors.New(Tr("Making a PDF of Markdown needs Edge, Chrome or Chromium, or LibreOffice: none was found")))
 	}
 	work, err := os.MkdirTemp("", "twinfm-md-")
 	if err != nil {
@@ -185,6 +194,10 @@ func markdownPDF(ctx context.Context, in string) (string, error) {
 	defer os.RemoveAll(work)
 	tmp := filepath.Join(work, "out.pdf")
 	if err := guide.PrintPage(ctx, browser, filepath.Dir(in), pg, "", len(pg), tmp); err != nil {
+		if strings.Contains(err.Error(), "No usable sandbox") {
+			// Ubuntu 23.10+ keeps a browser not from a snap from making its sandbox
+			return markdownOffice(ctx, in, pg, fmt.Errorf(Tr("%s cannot run here with its sandbox (the system does not allow it), and LibreOffice is not installed to make the PDF instead"), filepath.Base(browser)))
+		}
 		return "", err
 	}
 	dst := outName(in, ".pdf")
@@ -192,6 +205,21 @@ func markdownPDF(ctx context.Context, in string) (string, error) {
 		return "", err
 	}
 	return dst, nil
+}
+
+// markdownOffice makes the PDF of a Markdown page with LibreOffice: the
+// page is written next to the .md for a moment (its pictures are relative
+// to it) and taken away after. noOffice is the error when there is none.
+func markdownOffice(ctx context.Context, in, pg string, noOffice error) (string, error) {
+	if FindOffice() == "" {
+		return "", noOffice
+	}
+	tmp := filepath.Join(filepath.Dir(in), fmt.Sprintf(".twinfm-md-%d.html", time.Now().UnixNano()))
+	if err := os.WriteFile(tmp, []byte(pg), 0o644); err != nil {
+		return "", err
+	}
+	defer os.Remove(tmp)
+	return officePDF(ctx, tmp, outName(in, ".pdf"))
 }
 
 // moveIn puts a finished file at dst, which must not be there (a file

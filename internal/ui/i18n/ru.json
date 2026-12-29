@@ -4027,7 +4027,6 @@
  "%s is not a document TwinFM can make a PDF of": "Из %s TwinFM не умеет делать PDF",
  "LibreOffice is not installed: install it (pacman -S libreoffice-fresh, apt install libreoffice, winget install TheDocumentFoundation.LibreOffice) and try again": "LibreOffice не установлен: установите его (pacman -S libreoffice-fresh, apt install libreoffice, winget install TheDocumentFoundation.LibreOffice) и попробуйте снова",
  "LibreOffice made no PDF of %s: %s": "LibreOffice не сделал PDF из %s: %s",
- "Making a PDF of Markdown needs Edge, Chrome or Chromium: none was found": "Для PDF из Markdown нужен Edge, Chrome или Chromium: ни один не найден",
  "%d min ago": "%d мин назад",
  "Empty the list": "Очистить список",
  "Enter: go to the file   Del: take off the list (the file stays)   Esc: close": "Enter: перейти к файлу   Del: убрать из списка (файл остаётся)   Esc: закрыть",
@@ -4067,5 +4066,7 @@
  "Little space left on the drive with %s: %s free of %s. Disk usage (Ctrl+Shift+U) shows what takes it; Clean up finds what can go.": "Мало места на диске с %s: свободно %s из %s. «Место на диске» (Ctrl+Shift+U) покажет, что его занимает; «Уборка» найдёт, что можно удалить.",
  "Low disk space warnings are off": "Предупреждения о нехватке места выключены",
  "Low disk space warnings are on": "Предупреждения о нехватке места включены",
- "Warn when a drive is almost full: on / off": "Предупреждать, когда диск почти заполнен: вкл / выкл"
+ "Warn when a drive is almost full: on / off": "Предупреждать, когда диск почти заполнен: вкл / выкл",
+ "Making a PDF of Markdown needs Edge, Chrome or Chromium, or LibreOffice: none was found": "Для PDF из Markdown нужен Edge, Chrome или Chromium либо LibreOffice: ничего из этого не найдено",
+ "%s cannot run here with its sandbox (the system does not allow it), and LibreOffice is not installed to make the PDF instead": "%s не может работать здесь со своей песочницей (система этого не разрешает), а LibreOffice, чтобы сделать PDF вместо него, не установлен"
 }

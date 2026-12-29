@@ -53,7 +53,10 @@ func TestOfficePDF(t *testing.T) {
 }
 
 func TestMarkdownPDF(t *testing.T) {
-	if guide.FindBrowser() == "" || testing.Short() {
+	if os.Getenv("TWINFM_TEST_PDF") == "" {
+		t.Skip("set TWINFM_TEST_PDF=1 to print with the browser") // as the guide's test: a CI runner's browser may have no sandbox
+	}
+	if guide.FindBrowser() == "" {
 		t.Skip("no browser")
 	}
 	dir := t.TempDir()
@@ -68,5 +71,32 @@ func TestMarkdownPDF(t *testing.T) {
 	}
 	if m, _ := filepath.Glob(filepath.Join(dir, ".print*")); len(m) != 0 {
 		t.Fatal("left behind:", m)
+	}
+}
+
+// With no browser that can print, Markdown goes through LibreOffice; the
+// page written next to it for a moment is gone after.
+func TestMarkdownOffice(t *testing.T) {
+	if FindOffice() == "" || testing.Short() {
+		t.Skip("no LibreOffice")
+	}
+	dir := t.TempDir()
+	md := filepath.Join(dir, "plan.md")
+	os.WriteFile(md, []byte("# План\n\n- первый пункт\n"), 0o644)
+	pg, _ := page(md)
+	out, err := markdownOffice(context.Background(), md, pg, nil)
+	if err != nil || filepath.Base(out) != "plan.pdf" {
+		t.Fatal(out, err)
+	}
+	if b, _ := os.ReadFile(out); !strings.HasPrefix(string(b), "%PDF") {
+		t.Fatal("not a PDF")
+	}
+	if m, _ := filepath.Glob(filepath.Join(dir, ".twinfm-md-*")); len(m) != 0 {
+		t.Fatal("left behind:", m)
+	}
+	h := filepath.Join(dir, "page.html")
+	os.WriteFile(h, []byte("<h1>Hi</h1>"), 0o644)
+	if out, err := ToPDF(context.Background(), h); err != nil || filepath.Base(out) != "page.pdf" {
+		t.Fatal("html:", out, err)
 	}
 }
