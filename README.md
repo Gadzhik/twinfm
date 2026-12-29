@@ -124,6 +124,17 @@ F1 shows every keyboard shortcut.
 | ![Devices on Windows](docs/screenshots/devices-windows.png) | ![Virtual machines and WSL](docs/screenshots/virtual-machines.png) |
 | **Devices**: disks and their drives, safely remove | **Virtual machines**: WSL, Hyper-V, VirtualBox, libvirt |
 
+On Linux:
+
+| | |
+|---|---|
+| ![Linux services](docs/screenshots/services-linux.png) | ![Processes on Linux](docs/screenshots/processes-linux.png) |
+| **Services**: systemd units, system and user, filtered as you type | **Processes**: CPU, memory, ports, command lines |
+| ![Devices on Linux](docs/screenshots/devices-linux.png) | ![Virtual machines on Linux](docs/screenshots/virtual-machines-linux.png) |
+| **Devices**: disks, LUKS, Btrfs, mount and eject | **Virtual machines**: libvirt, VirtualBox, Incus, Multipass, Vagrant |
+| ![Local model settings on Linux](docs/screenshots/local-ai-settings-linux.png) | ![A local model's answer on Linux](docs/screenshots/local-ai-answer-linux.png) |
+| **Local models**: LM Studio or Ollama on Linux | **Ctrl+I** on a systemd service, answered by Qwen3.5 9B in LM Studio from its status and journal |
+
 ![Disk usage treemap](docs/screenshots/disk-usage.png)
 
 **Disk usage** (Ctrl+Shift+U): every file and folder is a tile sized by the space it takes. Enter opens a folder, Backspace goes back, G shows the item in the file panel.
