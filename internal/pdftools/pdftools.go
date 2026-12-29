@@ -5,6 +5,7 @@
 package pdftools
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -200,4 +201,12 @@ func errOr(err error) error {
 		return err
 	}
 	return errors.New("none given")
+}
+
+// Stamp puts a picture (PNG bytes) on every page, as pdfcpu's description
+// desc places it ("pos:c, rot:30, scale:0.8 rel, opacity:0.3").
+func Stamp(ctx context.Context, file string, png []byte, desc, out string) (string, error) {
+	return write(out, func(tmp string) error {
+		return api.AddImageWatermarksForReaderFile(ctx, file, tmp, nil, true, bytes.NewReader(png), desc, conf())
+	})
 }

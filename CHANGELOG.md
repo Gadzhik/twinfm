@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Watermark (Files menu): a line of text on JPEG / PNG pictures and PDFs, across on the slant or in the corner, with the opacity chosen; a copy next to each
 - Recent files (Ctrl+Alt+R): the last 50 files opened, viewed or edited here; Enter goes to the file; the list can be emptied or turned off
 - To PDF (Files menu): Word, Excel, PowerPoint, OpenDocument, RTF, CSV through LibreOffice, Markdown through the browser; Markdown to a web page
 - Video tools (Alt+V, with ffmpeg): cut a piece without re-encoding, the sound alone, a GIF, smaller for a messenger, join without re-encoding, a sheet of frames; each a new file next to the video

@@ -4041,5 +4041,19 @@
  "The list of recent files is turned off. Turn it on?": "Список недавних файлов выключен. Включить?",
  "opened": "открыт",
  "viewed": "просмотрен",
- "edited": "изменён"
+ "edited": "изменён",
+ "Across the middle, on the slant": "Через середину, наискосок",
+ "e.g. © Anna Petrova 2026 or Draft": "например © Анна Петрова 2026 или Черновик",
+ "Opacity": "Непрозрачность",
+ "Put it on": "Нанести",
+ "%s; each gets a copy next to it, \"name (%s)\". A picture's copy has no EXIF (camera, place, time).": "%s; для каждого рядом появится копия «имя (%s)». У копии картинки нет EXIF (камеры, места, времени).",
+ "Small, bottom right corner": "Мелко, в правом нижнем углу",
+ "watermark": "водяной знак",
+ "Watermark": "Водяной знак",
+ "Watermark: text on pictures (JPEG, PNG) and PDFs…": "Водяной знак: текст на картинках (JPEG, PNG) и PDF…",
+ "Where": "Где",
+ "Write the text of the watermark.": "Напишите текст водяного знака.",
+ "Put the cursor on a JPEG or PNG picture or a PDF, or select some.": "Поставьте курсор на картинку JPEG или PNG или на PDF, или выделите несколько.",
+ "no text for the watermark": "нет текста для водяного знака",
+ "%s: only JPEG and PNG pictures get a watermark": "%s: водяной знак ставится только на картинки JPEG и PNG"
 }

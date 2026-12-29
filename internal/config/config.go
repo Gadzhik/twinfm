@@ -216,6 +216,8 @@ type Config struct {
 	// newest first (at most RecentMax); RecentOff keeps no list.
 	Recent    []RecentFile `json:"recent,omitempty"`
 	RecentOff bool         `json:"recent_off,omitempty"`
+	// WatermarkText: the text last put on pictures and PDFs
+	WatermarkText string `json:"watermark_text,omitempty"`
 
 	mu   sync.Mutex
 	path string

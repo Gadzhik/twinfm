@@ -61,6 +61,7 @@ func defaultActions() []Action {
 		{"video_tools", "Video: cut a piece, the sound alone, GIF, smaller, join, a sheet of frames…", "Files", []string{"Alt+V"}, (*App).showVideoTools},
 		{"to_pdf", "To PDF: Word, Excel, PowerPoint, OpenDocument (LibreOffice), Markdown", "Files", nil, (*App).docsToPDF},
 		{"md_html", "Markdown to a web page (.html)", "Files", nil, (*App).markdownToHTML},
+		{"watermark", "Watermark: text on pictures (JPEG, PNG) and PDFs…", "Files", nil, (*App).showWatermark},
 		{"music_tags", "Music tags: title, artist, album…; rename by tags or tags from names", "Files", []string{"Alt+M"}, (*App).showMusicTags},
 		{"split", "Split a file into parts (name.001, .002…, checked with a .crc)…", "Files", nil, (*App).showSplit},
 		{"join", "Join parts (name.001, .002…) back into one file", "Files", nil, (*App).showJoin},
