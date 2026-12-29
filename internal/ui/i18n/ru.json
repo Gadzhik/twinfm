@@ -3869,5 +3869,18 @@
  "Make it smaller (repeated pictures and fonts kept once)": "Сжать (повторяющиеся картинки и шрифты хранятся один раз)",
  "Lock with a password (AES-256)": "Поставить пароль (AES-256)",
  "Take the password off": "Снять пароль",
- "Pictures into one PDF, a page each": "Картинки в один PDF, по странице на каждую"
+ "Pictures into one PDF, a page each": "Картинки в один PDF, по странице на каждую",
+ "Clean up — ": "Уборка — ",
+ "Clean up: empty folders, links to nothing, junk files, caches, big old files…": "Уборка: пустые папки, битые ссылки, мусорные файлы, кэши, большие старые файлы…",
+ "%d found, %d marked (%s)": "Найдено %d, отмечено %d (%s)",
+ "Looking…  %d folders, %d files": "Ищу…  папок: %d, файлов: %d",
+ "Mark what to delete first: Space": "Сначала отметьте, что удалить: пробел",
+ "Nothing to clean up here.": "Убирать здесь нечего.",
+ "%s cannot be cleaned up: it is read-only": "%s нельзя убрать: доступно только для чтения",
+ "   ·   Space: mark (on a heading: all of it)   Del: delete marked (to the trash)   G: show in the panel   Esc: close": "   ·   Пробел: отметить (на заголовке — всю группу)   Del: удалить отмеченное (в корзину)   G: показать в панели   Esc: закрыть",
+ "Empty folders": "Пустые папки",
+ "Links to nothing": "Битые ссылки",
+ "Junk other systems leave (.DS_Store, Thumbs.db, ._ copies, backups~)": "Мусор от других систем (.DS_Store, Thumbs.db, копии ._, резервные~)",
+ "Caches tools build again (look before deleting)": "Кэши, которые программы создадут снова (посмотрите перед удалением)",
+ "Big files not changed for a year": "Большие файлы, не менявшиеся больше года"
 }

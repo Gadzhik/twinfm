@@ -109,6 +109,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Clean up** (Commands menu, 2026-12-29): in a folder with Thumbs.db, desktop.ini, an empty folder and a node_modules next to package.json: Thumbs.db and the empty folder are marked, desktop.ini is not listed (Windows needs it), node_modules is not marked; Del sends them to the Recycle Bin. Broken links: a symlink made with `mklink` to a deleted file
 - [ ] **PDF tools** (Alt+P, 2026-12-29): join two PDFs, split one, take out 2-3, turn page 1, make a scanned PDF smaller (the message), lock with a password and open it in Edge (it asks for it), take it off again; pictures into one PDF; a file with Cyrillic in its name and on another drive (D:)
 - [ ] **Tags** (Alt+T, Ctrl+Alt+1…7, 2026-12-29): on NTFS a colour and a word on a file and a folder show as dots and words in the panel, stay after F6 and F5 to another NTFS folder, and the file's date does not change (the tags are the stream `file:user.xdg.tags`, see it with `dir /r`); on a FAT32 / exFAT stick the message says the drive keeps none; "#" and "#red" in the quick filter, with Alt+B too
 - [ ] **Send to a phone on a fixed port** (2026-12-29): Alt+Shift+Q now listens on 47391 (a free port if it is taken); Windows Firewall should ask once and then remember it. The firewall hint (ufw / firewalld command) is Linux only: on Windows the windows say nothing new

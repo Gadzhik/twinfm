@@ -100,6 +100,7 @@ func defaultActions() []Action {
 		{"commands", "Run a command…", "Commands", []string{"Ctrl+Shift+P"}, (*App).showCommands},
 		{"disk_usage", "Disk usage…", "Commands", []string{"Ctrl+Shift+U"}, (*App).showDiskUsage},
 		{"duplicates", "Find duplicates…", "Commands", []string{"Ctrl+Shift+D"}, (*App).showDuplicates},
+		{"cleanup", "Clean up: empty folders, links to nothing, junk files, caches, big old files…", "Commands", nil, (*App).showCleanup},
 		{"mailcheck", "Check an e-mail: real sender, servers, signatures, links, attachments…", "Commands", nil, (*App).showMailCheck},
 		{"lan", "Look at my network: devices, makers, open services…", "Commands", nil, (*App).showLAN},
 		{"sitecheck", "Check my site: certificate, TLS, headers, open files…", "Commands", nil, (*App).showSiteCheck},
