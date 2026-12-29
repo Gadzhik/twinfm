@@ -84,7 +84,9 @@ func (a *App) toggleFlat() {
 	if t == nil {
 		return
 	}
-	if !t.flat {
+	if t.smart != nil {
+		t.smart = nil // Alt+B leaves a smart folder too
+	} else if !t.flat {
 		t.flat = true
 		t.filter = ""
 		t.sel = map[string]bool{}

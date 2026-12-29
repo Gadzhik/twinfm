@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"twinfm/internal/config"
 	"twinfm/internal/gitstat"
 	"twinfm/internal/ops"
 	"twinfm/internal/platform"
@@ -64,6 +65,8 @@ type Tab struct {
 	// tells how the last walk went
 	flat       bool
 	flatRes    flatResult
+	smart      *config.SmartFolder // a smart folder shown (flat, filtered)
+	smartErr   error
 	loadCancel context.CancelFunc
 }
 
@@ -93,6 +96,9 @@ func locDisplay(f vfs.FS, p string) string {
 }
 
 func (t *Tab) title() string {
+	if t.smart != nil {
+		return "⚲ " + t.smart.Name
+	}
 	name := vfs.Base(t.path)
 	if name == "" || t.path == "/" || strings.HasSuffix(t.path, ":/") {
 		name = t.path
@@ -303,6 +309,13 @@ func (p *Panel) load(t *Tab, focusName string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.loadCancel = cancel
 	flat, hidden := t.flat, p.app.cfg.ShowHidden
+	var query *smartQuery
+	var qErr error
+	if t.smart != nil {
+		flat = true
+		q, err := parseSmartQuery(t.smart.Query)
+		query, qErr = &q, err
+	}
 	p.updateStatus()
 	go func() {
 		var entries []vfs.Entry
@@ -315,7 +328,14 @@ func (p *Panel) load(t *Tab, focusName string) {
 			entries, err = f.List(dir)
 		}
 		var tg map[string][]string
-		if lp, ok := f.(vfs.LocalPather); ok && err == nil {
+		lp, local := f.(vfs.LocalPather)
+		if query != nil && err == nil {
+			if qErr != nil {
+				entries = nil
+			} else {
+				entries, tg = smartFolderFilter(ctx, *query, lp, local, dir, entries)
+			}
+		} else if local && err == nil {
 			tg = readTags(ctx, lp.LocalPath(dir), entries)
 		}
 		uiDo(func() {
@@ -325,6 +345,7 @@ func (p *Panel) load(t *Tab, focusName string) {
 			t.loading = false
 			t.err = err
 			t.flatRes = fr
+			t.smartErr = qErr
 			if err != nil {
 				p.app.showError(fmt.Errorf(tr("%s: %w"), locDisplay(f, dir), diskErr(err)))
 				// a folder that failed to refresh keeps what it showed; one
@@ -463,7 +484,9 @@ func (p *Panel) updateStatus() {
 	if t.filter != "" {
 		s = fmt.Sprintf(tr("Filter: %q  —  %s"), t.filter, s)
 	}
-	if t.flat {
+	if t.smart != nil {
+		s = smartFolderStatus(t) + "  —  " + s
+	} else if t.flat {
 		s = flatStatus(t.flatRes) + "  —  " + s
 	}
 	if p.held.text != "" && time.Since(p.held.at) < 20*time.Second {
@@ -520,6 +543,7 @@ func (p *Panel) setLocation(t *Tab, f vfs.FS, dir string, stack []archFrame, foc
 	}
 	t.fs, t.path, t.stack = f, dir, stack
 	t.flat = false
+	t.smart = nil
 	t.filter = ""
 	t.sel = map[string]bool{}
 	t.sizes = map[string]int64{}

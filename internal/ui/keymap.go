@@ -54,6 +54,8 @@ func defaultActions() []Action {
 		{"checksums", "Checksums MD5/SHA", "Files", []string{"Ctrl+K"}, (*App).checksums},
 		{"properties", "Properties / permissions", "Files", []string{"Alt+Return", "Alt+Enter"}, (*App).properties},
 		{"tags", "Tags: colours and words for the selected files…", "Files", []string{"Alt+T"}, (*App).showTags},
+		{"smart_folders", "Smart folders: saved searches shown as a folder…", "Files", []string{"Ctrl+Alt+F"}, (*App).showSmartFolders},
+		{"smart_new", "New smart folder…", "Files", nil, (*App).newSmartFolder},
 		{"music_tags", "Music tags: title, artist, album…; rename by tags or tags from names", "Files", []string{"Alt+M"}, (*App).showMusicTags},
 		{"split", "Split a file into parts (name.001, .002…, checked with a .crc)…", "Files", nil, (*App).showSplit},
 		{"join", "Join parts (name.001, .002…) back into one file", "Files", nil, (*App).showJoin},

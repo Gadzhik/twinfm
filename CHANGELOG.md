@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Smart folders (Ctrl+Alt+F): saved searches that open in a panel as a folder, e.g. `#red type:photo`, `type:pdf changed<30d`, `size>1G`; worked out again on each opening and Ctrl+R, and kept with the tab over a restart
 - Colour tags and word tags (Alt+T; Ctrl+Alt+1…7 for a colour): kept on the file itself (user.xdg.tags, as Dolphin reads them; on Windows in an NTFS stream), shown as dots in the panel, kept by copy and move, and found with `#word` in the panel filter
 - PDF tools (Alt+P): join, split, take out, remove or turn pages, make smaller, put or take off a password (AES-256), pictures into a PDF; nothing to install
 - Clean up (Commands menu): empty folders, links to nothing, junk other systems leave, caches tools build again, big files not changed for a year; the safe kinds marked at once, all to the trash after the question

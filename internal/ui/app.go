@@ -353,6 +353,10 @@ func (a *App) restoreTabs(p *Panel, st config.PanelState) (missing int) {
 		}
 		t := p.newTabAt(a.local, ts.Path, nil)
 		t.sortMode, t.sortDesc = vfs.SortMode(st.SortMode), st.SortDesc
+		if sf := a.smartFolder(ts.Smart); sf != nil && sf.Root == ts.Path {
+			t.smart, t.flat = sf, true
+			t.item.Text = t.title()
+		}
 		p.docTabs.Append(t.item)
 	}
 	if len(p.tabs) == 0 {
@@ -406,7 +410,11 @@ func (a *App) panelState(p *Panel) config.PanelState {
 			if i == p.active {
 				ps.Active = len(ps.Tabs) // counted among the tabs kept
 			}
-			ps.Tabs = append(ps.Tabs, config.TabState{Path: path})
+			ts := config.TabState{Path: path}
+			if t.smart != nil {
+				ts.Smart = t.smart.Name
+			}
+			ps.Tabs = append(ps.Tabs, ts)
 		}
 	}
 	if t := p.tab(); t != nil {

@@ -99,7 +99,16 @@ type UserCommand struct {
 
 // TabState is persisted for restoring tabs on start (local tabs only).
 type TabState struct {
-	Path string `json:"path"`
+	Path  string `json:"path"`
+	Smart string `json:"smart,omitempty"` // the smart folder shown, by name
+}
+
+// SmartFolder is a saved search: the files below Root that meet Query
+// (see the smart folders in the guide), shown in a panel as one list.
+type SmartFolder struct {
+	Name  string `json:"name"`
+	Root  string `json:"root"`
+	Query string `json:"query"`
 }
 
 // PanelState is persisted per panel.
@@ -139,7 +148,8 @@ type Config struct {
 	ShowHidden   bool              `json:"show_hidden"`
 	TagWords     []string          `json:"tag_words,omitempty"`     // word tags offered in Tags… (colours are always there)
 	MusicPattern string            `json:"music_pattern,omitempty"` // names ⇄ tags, e.g. "[track] [artist] - [title]"
-	HideGit      bool              `json:"hide_git,omitempty"`      // no git colours / branch in local folders
+	SmartFolders []SmartFolder     `json:"smart_folders,omitempty"`
+	HideGit      bool              `json:"hide_git,omitempty"` // no git colours / branch in local folders
 	RclonePath   string            `json:"rclone_path,omitempty"`
 	ResticPath   string            `json:"restic_path,omitempty"`  // "" = restic on PATH
 	ResticRepos  []string          `json:"restic_repos,omitempty"` // opened repositories, newest first (never their passwords)
