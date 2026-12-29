@@ -1,0 +1,61 @@
+# Maintainer: Gadzhik <28716956+Gadzhik@users.noreply.github.com>
+pkgname=twinfm-git
+pkgver=0.2.2.r185.g9b59ee7
+pkgrel=1
+pkgdesc='Dual-pane file manager: archives, SFTP/FTP/cloud, search, tags, PDF and music tools, local AI'
+arch=('x86_64' 'aarch64')
+url='https://github.com/Gadzhik/twinfm'
+license=('AGPL-3.0-only')
+depends=('glibc' 'libglvnd' 'libx11' 'libxrandr' 'libxxf86vm' 'libxi' 'libxcursor' 'libxinerama' 'wayland' 'libxkbcommon')
+makedepends=('go' 'git')
+optdepends=(
+  'ffmpeg: video frames, media info, tags of Ogg/Opus/M4A'
+  'tesseract: text in pictures (OCR)'
+  'libheif: HEIC and AVIF photos'
+  'restic: backups'
+  'rclone: cloud drives'
+)
+provides=('twinfm')
+conflicts=('twinfm' 'twinfm-bin')
+options=('!lto')
+source=("$pkgname::git+https://github.com/Gadzhik/twinfm.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  git describe --long --tags --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+}
+
+prepare() {
+  cd "$pkgname"
+  export GOPATH="$srcdir/gopath"
+  go mod download -x
+}
+
+build() {
+  cd "$pkgname"
+  export GOPATH="$srcdir/gopath"
+  export CGO_ENABLED=1
+  export CGO_CPPFLAGS="$CPPFLAGS"
+  export CGO_CFLAGS="$CFLAGS"
+  export CGO_CXXFLAGS="$CXXFLAGS"
+  export CGO_LDFLAGS="$LDFLAGS"
+  export GOFLAGS='-buildmode=pie -trimpath -mod=readonly -modcacherw'
+  go build -ldflags "-linkmode=external -X twinfm/internal/ui.Version=v$pkgver" -o twinfm ./cmd/twinfm
+}
+
+check() {
+  cd "$pkgname"
+  export GOPATH="$srcdir/gopath"
+  go test -count=1 ./internal/splitjoin ./internal/cleanup ./internal/pdftools ./internal/tags
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 twinfm "$pkgdir/usr/bin/twinfm"
+  install -Dm644 packaging/linux/twinfm.desktop "$pkgdir/usr/share/applications/twinfm.desktop"
+  install -Dm644 internal/assets/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/twinfm.png"
+  install -Dm644 internal/assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/twinfm.svg"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/twinfm/README.md"
+  install -Dm644 docs/guide.md "$pkgdir/usr/share/doc/twinfm/guide.md"
+}

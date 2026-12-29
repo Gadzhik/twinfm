@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.twinfm.app</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>TwinFM</name>
+  <summary>Dual-pane file manager</summary>
+  <description>
+    <p>Two panels side by side with tabs, archives as folders, SFTP, FTP and cloud drives, search, colour tags, PDF and music tools, and help from a local or Claude AI model.</p>
+  </description>
+  <launchable type="desktop-id">twinfm.desktop</launchable>
+  <url type="homepage">https://github.com/Gadzhik/twinfm</url>
+  <provides>
+    <binary>twinfm</binary>
+  </provides>
+</component>

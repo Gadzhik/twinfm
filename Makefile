@@ -6,7 +6,7 @@ VERNUMS  := $(shell echo "$(VERSION)" | sed -E 's/^v?([0-9]+)\.([0-9]+)(\.([0-9]
 WINDRES  ?= x86_64-w64-mingw32-windres
 SYSO     := cmd/twinfm/rsrc_windows_amd64.syso
 
-.PHONY: all linux windows winres windows-docker dist test run clean
+.PHONY: all linux windows winres windows-docker dist appimage test run clean
 
 all: linux
 
@@ -38,6 +38,24 @@ dist:
 	mkdir -p dist/$(APP)-$(VERSION)-windows-amd64
 	cp bin/$(APP).exe LICENSE README.md dist/$(APP)-$(VERSION)-windows-amd64/
 	cd dist && zip -qr $(APP)-$(VERSION)-windows-amd64.zip $(APP)-$(VERSION)-windows-amd64
+
+# One-file Linux build: dist/TwinFM-<version>-x86_64.AppImage. Needs
+# appimagetool on PATH (or APPIMAGETOOL=/path/to/it), from
+# github.com/AppImage/appimagetool/releases. OpenGL and X11/Wayland come
+# from the system, like every desktop program.
+APPIMAGETOOL ?= appimagetool
+APPDIR       := dist/AppDir
+appimage:
+	test -x bin/$(APP)
+	rm -rf $(APPDIR) && mkdir -p $(APPDIR)/usr/bin $(APPDIR)/usr/share/applications $(APPDIR)/usr/share/icons/hicolor/512x512/apps $(APPDIR)/usr/share/metainfo
+	install -m 755 bin/$(APP) $(APPDIR)/usr/bin/$(APP)
+	install -m 644 packaging/linux/twinfm.desktop $(APPDIR)/usr/share/applications/twinfm.desktop
+	install -m 644 packaging/linux/twinfm.desktop $(APPDIR)/twinfm.desktop
+	install -m 644 internal/assets/icon.png $(APPDIR)/usr/share/icons/hicolor/512x512/apps/twinfm.png
+	install -m 644 internal/assets/icon.png $(APPDIR)/twinfm.png
+	install -m 644 packaging/appimage/io.twinfm.app.appdata.xml $(APPDIR)/usr/share/metainfo/io.twinfm.app.appdata.xml
+	install -m 755 packaging/appimage/AppRun $(APPDIR)/AppRun
+	ARCH=x86_64 VERSION=$(VERSION) $(APPIMAGETOOL) --no-appstream $(APPDIR) dist/TwinFM-$(VERSION)-x86_64.AppImage
 
 test:
 	go vet ./... && go test ./...

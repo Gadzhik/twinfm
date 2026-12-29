@@ -185,7 +185,9 @@ twinfm.previewer({
 
 Get the latest version from [Releases](../../releases/latest):
 
+- **Linux** (x86-64): `TwinFM-…-x86_64.AppImage` is one file: make it executable (`chmod +x`) and run it; OpenGL and X11 or Wayland come from the system, as for any desktop program.
 - **Linux** (x86-64): `twinfm-…-linux-amd64.tar.gz`. Unpack it and run `./install.sh` to install TwinFM for your user (`~/.local/bin` and an application menu entry; `./install.sh --system` installs for everyone, `--uninstall` removes it). Or simply run `./twinfm`.
+- **Arch Linux**: `packaging/aur/twinfm-git/PKGBUILD` builds a package from the latest source: `makepkg -si` in that folder (needs `go` and `git`).
 - **Windows** (x86-64): `twinfm-…-windows-amd64.exe` is portable: download and run, nothing to install. The `.zip` has the same program with the license. The exe is not signed yet, so Windows may warn about an unknown publisher on the first start.
 - **Windows with [Scoop](https://scoop.sh)**: `scoop bucket add twinfm https://github.com/Gadzhik/twinfm`, then `scoop install twinfm` (adds `twinfm` to PATH and a Start menu entry; `scoop update twinfm` updates it).
 
@@ -206,6 +208,7 @@ Every push to `main` is built too: the binaries are in the run's artifacts on th
 make linux        # bin/twinfm
 make windows      # bin/twinfm.exe, cross-compiled with MinGW (mingw-w64-gcc / gcc-mingw-w64)
 make dist         # release archives in dist/ (after both builds)
+make appimage     # dist/TwinFM-<version>-x86_64.AppImage from bin/twinfm (needs appimagetool)
 make test
 ```
 

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Colour tags and word tags (Alt+T; Ctrl+Alt+1…7 for a colour): kept on the file itself (user.xdg.tags, as Dolphin reads them; on Windows in an NTFS stream), shown as dots in the panel, kept by copy and move, and found with `#word` in the panel filter
+- PDF tools (Alt+P): join, split, take out, remove or turn pages, make smaller, put or take off a password (AES-256), pictures into a PDF; nothing to install
+- Clean up (Commands menu): empty folders, links to nothing, junk other systems leave, caches tools build again, big files not changed for a year; the safe kinds marked at once, all to the trash after the question
+- Split a file into parts and join them again (Files menu): name.001, .002… and a .crc, as Total Commander writes them, so it, 7-Zip or `cat` join them too; the join checks the size and CRC-32
+- Music tags (Alt+M): title, artist, album, year, track, genre of MP3, FLAC, Ogg, Opus, M4A…; rename files by their tags or read the tags out of their names
+- Picture viewer: P / X mark the picture shown to keep (green) or reject (red), Ctrl+Alt+1…7 any colour on it, Del to the trash and on to the next, S a slideshow. Ctrl+Alt+1…7 in the viewer used to tag the panel's cursor file, not the picture shown
+- Packages: an AppImage with each release, and a PKGBUILD for the AUR (twinfm-git) in packaging/aur
+
 - Secrets view: its summary reads "Found: 1 (1 by their own format), files read: 1" instead of "1 found …, 1 files read", as the other scans' summaries do
 - Panels: an empty folder shown, renamed or removed by another program (Explorer, a terminal), sends the panel to the nearest folder left. It stayed on the folder that was no longer there: on Windows a rename sends no event, and the removal of the folder itself was taken for a change in the folder above. The folders shown are also looked for every 2 seconds
 - OSINT, Visit the site: a connection the site drops once is tried again. One reset (expired.badssl.com on Windows) left the Website section empty, as if the site could not be reached

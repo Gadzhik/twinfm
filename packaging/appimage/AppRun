@@ -1,0 +1,4 @@
+#!/bin/sh
+# Starts TwinFM from inside the AppImage; the arguments go along.
+here=$(dirname "$(readlink -f "$0")")
+exec "$here/usr/bin/twinfm" "$@"
