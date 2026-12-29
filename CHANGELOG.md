@@ -35,6 +35,8 @@
 - Music tags: the result reads "1 file tagged" instead of "1 tagged files"
 - Tags: on Windows and macOS the help no longer speaks of Dolphin
 - Windows: the virus scan, the disk health (SMART) and the LAN neighbours list no longer flash a console window
+- Search the words in files, Windows: opened in a folder below the indexed one written in other letters' case (DOCS\WORK for docs\work) it found nothing there
+- Follow a log, Windows: a file removed while it is followed says "the file is gone" once. Caught while being deleted it was taken for a new file in its place, then an error to open it was shown
 - Secrets view: its summary reads "Found: 1 (1 by their own format), files read: 1" instead of "1 found …, 1 files read", as the other scans' summaries do
 - Panels: an empty folder shown, renamed or removed by another program (Explorer, a terminal), sends the panel to the nearest folder left. It stayed on the folder that was no longer there: on Windows a rename sends no event, and the removal of the folder itself was taken for a change in the folder above. The folders shown are also looked for every 2 seconds
 - OSINT, Visit the site: a connection the site drops once is tried again. One reset (expired.badssl.com on Windows) left the Website section empty, as if the site could not be reached

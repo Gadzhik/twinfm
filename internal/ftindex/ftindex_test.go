@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -58,6 +59,9 @@ func TestIndex(t *testing.T) {
 	}
 	if got := s("отчет", "code"); len(got) != 0 {
 		t.Fatal("below a folder:", got)
+	}
+	if got := s("отчет", "NOTES"); (runtime.GOOS == "windows") != (len(got) == 1) {
+		t.Fatal("a folder opened in other letters' case (Windows: the same one):", got)
 	}
 	q := Parse(`"билеты куплены" сочи`)
 	if len(q.Phrases) != 1 || len(q.Words) != 1 {

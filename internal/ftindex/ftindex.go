@@ -14,6 +14,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -397,6 +398,15 @@ func (ix *Index) filesWith(w string) (some, whole map[int]bool) {
 	return some, whole
 }
 
+// below says whether rel is in the folder sub; on Windows the letters'
+// case does not count, as there a folder opened as DOCS\WORK is docs\work.
+func below(rel, sub string) bool {
+	if runtime.GOOS == "windows" {
+		return len(rel) > len(sub) && rel[len(sub)] == '/' && strings.EqualFold(rel[:len(sub)], sub)
+	}
+	return strings.HasPrefix(rel, sub+"/")
+}
+
 // Search finds the files that have every word, below sub (a folder below
 // Root, "" for all), the most whole words first, then the newest. The
 // phrases are not checked here (see Verify): every file with their words
@@ -438,7 +448,7 @@ func (ix *Index) Search(q Query, sub string, limit int) []Hit {
 	var hits []Hit
 	for f := range cand {
 		r := ix.Files[f]
-		if sub != "" && !strings.HasPrefix(r.Rel, sub+"/") {
+		if sub != "" && !below(r.Rel, sub) {
 			continue
 		}
 		hits = append(hits, Hit{Rel: r.Rel, Path: filepath.Join(ix.Root, filepath.FromSlash(r.Rel)), Mod: r.Mod, Size: r.Size, Exact: exact[f]})

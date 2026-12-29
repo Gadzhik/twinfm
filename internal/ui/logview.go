@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"regexp"
@@ -538,6 +539,7 @@ func (v *logSrc) poll(first bool) ([]logLine, error) {
 		v.off, v.partial = -1, ""
 		return nil, errLogGone
 	}
+	wasGone := v.off == -1
 	var out []logLine
 	replaced := false
 	if _, local := v.fs.(*vfs.Local); local {
@@ -570,6 +572,15 @@ func (v *logSrc) poll(first bool) ([]logLine, error) {
 	}
 	start := v.off
 	r, err := v.fs.Open(v.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		// removed between the Stat and here: on Windows a file being
+		// deleted still answers Stat (and, its id unread, looked replaced)
+		v.off, v.partial, v.id = -1, "", nil
+		if wasGone {
+			return nil, nil // already said
+		}
+		return nil, errLogGone
+	}
 	if err != nil {
 		return out, err
 	}

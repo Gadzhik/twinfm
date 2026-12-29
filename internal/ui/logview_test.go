@@ -1,11 +1,16 @@
 package ui
 
 import (
+	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"twinfm/internal/vfs"
 )
 
 func TestLogLevel(t *testing.T) {
@@ -155,5 +160,26 @@ func TestNewLogLine(t *testing.T) {
 	}
 	if newLogLine("\x1b[31mERROR\x1b[0m boom").level != logError {
 		t.Error("coloured error not seen")
+	}
+}
+
+// vanishingFS answers Stat for a file that Open no longer finds: on
+// Windows a file being deleted does that.
+type vanishingFS struct{ vfs.FS }
+
+func (vanishingFS) Stat(string) (vfs.Entry, error) { return vfs.Entry{Name: "app.log", Size: 10}, nil }
+func (vanishingFS) Open(p string) (io.ReadCloser, error) {
+	return nil, &fs.PathError{Op: "open", Path: p, Err: fs.ErrNotExist}
+}
+
+// A log file removed while it was read says "gone" once, not an open error.
+func TestLogGoneBetweenStatAndOpen(t *testing.T) {
+	s := &logSrc{fs: vanishingFS{}, path: "app.log", off: 5}
+	got, err := s.poll(false)
+	if !errors.Is(err, errLogGone) || len(got) != 0 {
+		t.Fatalf("got %v, %v; want the file gone", got, err)
+	}
+	if got, err := s.poll(false); err != nil || len(got) != 0 {
+		t.Fatalf("said again: %v, %v", got, err)
 	}
 }
