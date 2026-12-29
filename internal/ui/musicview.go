@@ -299,7 +299,7 @@ func (a *App) showMusicTags() {
 			run()
 		}
 	}, a.win)
-	d.Resize(fyne.NewSize(760, 640))
+	d.Resize(fyne.NewSize(780, 760))
 	showDialog(a.win, d)
 	a.win.Canvas().Focus(fields[0].entry)
 }
