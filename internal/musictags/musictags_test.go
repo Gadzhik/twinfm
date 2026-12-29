@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -50,7 +51,7 @@ func TestWriteRead(t *testing.T) {
 			if got[Title] != "Другая" || got[Genre] != "" || got[Artist] != "Группа" || got[Track] != "7" {
 				t.Errorf("after the change: %v", got)
 			}
-			if st, _ := os.Stat(p); st.Mode().Perm() != 0o640 {
+			if st, _ := os.Stat(p); runtime.GOOS != "windows" && st.Mode().Perm() != 0o640 { // Windows keeps no such bits
 				t.Errorf("mode %v", st.Mode())
 			}
 			if es, _ := os.ReadDir(filepath.Dir(p)); len(es) != 1 {
