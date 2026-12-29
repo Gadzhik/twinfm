@@ -164,7 +164,7 @@ func (v *viewer) cullKeys() {
 	for i, c := range tags.Colours {
 		c := c
 		v.w.shortcuts[fmt.Sprintf("Ctrl+Alt+%d", i+1)] = func() {
-			if v.mode == "image" {
+			if v.mode == "image" && v.fontInfo == "" {
 				v.toggleImageTag(c)
 			}
 		}

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"twinfm/internal/agecrypt"
+	"twinfm/internal/fontview"
 	"twinfm/internal/media"
 	"twinfm/internal/pics"
 	"twinfm/internal/plugins"
@@ -27,6 +28,7 @@ import (
 // viewer is the F3 window: text with syntax colours, hex, rendered
 // Markdown and images (with next/previous in the same folder).
 type viewer struct {
+	fontInfo  string // a font's sample is shown: what it is (no stepping, tags or delete)
 	a         *App
 	w         *docFrame
 	zoom      *zoomable
@@ -283,6 +285,13 @@ func (v *viewer) load(p string, e vfs.Entry, data []byte, truncated bool) {
 		v.setMode("media")
 		return
 	}
+	if fontview.Is(e.Name) && !truncated {
+		if im, info, err := fontview.Render(data, 1200); err == nil {
+			v.fontInfo = fontStatus(info)
+			v.showImage(im)
+			return
+		}
+	}
 	if im, _, err := pics.DecodeShown(data); err == nil {
 		v.showImage(im)
 		return
@@ -407,6 +416,11 @@ func (v *viewer) makeTree() {
 
 func (v *viewer) updateTitle() {
 	title := locDisplay(v.fs, v.path)
+	if v.mode == "image" && v.fontInfo != "" {
+		v.title.SetText(title)
+		v.status.SetText(v.fontInfo + tr("   Z: zoom   F: full screen   Esc: close"))
+		return
+	}
 	if v.mode == "image" {
 		b := v.img.Image.Bounds()
 		title = fmt.Sprintf(tr("%s   %d×%d"), vfs.Base(v.path), b.Dx(), b.Dy())
@@ -521,6 +535,19 @@ func (v *viewer) updateFind() {
 
 func (v *viewer) typedKey(ev *fyne.KeyEvent) {
 	shift := currentModifiers()&fyne.KeyModifierShift != 0
+	if v.mode == "image" && v.fontInfo != "" {
+		switch ev.Name {
+		case fyne.KeyEscape:
+			if v.w.FullScreen() {
+				v.w.SetFullScreen(false)
+				return
+			}
+			v.w.Close()
+		case fyne.KeyF3, fyne.KeyF10:
+			v.w.Close()
+		}
+		return
+	}
 	if v.mode == "image" {
 		switch ev.Name {
 		case fyne.KeyRight, fyne.KeySpace, fyne.KeyPageDown, fyne.KeyDown:
@@ -630,6 +657,16 @@ func (v *viewer) typedKey(ev *fyne.KeyEvent) {
 }
 
 func (v *viewer) typedRune(r rune) {
+	if v.mode == "image" && v.fontInfo != "" {
+		switch r {
+		case 'z', 'Z', 'я', 'Я', '1':
+			v.fit = !v.fit
+			v.applyZoom()
+		case 'f', 'F', 'а', 'А':
+			v.w.SetFullScreen(!v.w.FullScreen())
+		}
+		return
+	}
 	if v.mode == "image" {
 		switch r {
 		case 'z', 'Z', 'я', 'Я', '1':
@@ -765,7 +802,7 @@ func (v *viewer) showImage(im image.Image) {
 		v.img.Image = im
 	}
 	v.applyZoom()
-	if v.images == nil {
+	if v.images == nil && v.fontInfo == "" {
 		v.listImages()
 	}
 	v.updateTitle()

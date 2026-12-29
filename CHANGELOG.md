@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Font preview: F3 on a .ttf / .otf / .ttc shows its name, glyph count, alphabets and a sentence at 12–72 pt
 - Watermark (Files menu): a line of text on JPEG / PNG pictures and PDFs, across on the slant or in the corner, with the opacity chosen; a copy next to each
 - Recent files (Ctrl+Alt+R): the last 50 files opened, viewed or edited here; Enter goes to the file; the list can be emptied or turned off
 - To PDF (Files menu): Word, Excel, PowerPoint, OpenDocument, RTF, CSV through LibreOffice, Markdown through the browser; Markdown to a web page

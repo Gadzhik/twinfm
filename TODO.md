@@ -109,6 +109,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Font preview** (F3, 2026-12-29): F3 on `C:\Windows\Fonts\arial.ttf`, `segoeui.ttf`, a `.ttc` (cambria.ttc) and a font without Cyrillic: name, glyph count, alphabets; ←/→ do not jump to pictures, P / X tag nothing
 - [ ] **Watermark** (Files menu, 2026-12-29): `© Тест 2026` across a phone photo shot upright and on a PDF of several pages, then small in the corner: the copies open in Photos and Edge, Cyrillic shown, the photo upright; the originals unchanged
 - [ ] **Recent files** (Ctrl+Alt+R, 2026-12-29): open a .docx with Enter, view a .txt with F3, edit one with F4 (also on another drive, D:): all three listed with paths as `D:\…`; Enter goes there; rename one in Explorer: "(no longer there)"; Keep no list, restart: still off
 - [ ] **To PDF / Markdown to a web page** (Files menu, 2026-12-29): with LibreOffice from winget a .docx, an .xlsx and a .pptx into PDF while LibreOffice is open with another document (that window is not touched, no console flashes); without LibreOffice the message says how to install it; a README.md to PDF through Edge and to .html, pictures shown

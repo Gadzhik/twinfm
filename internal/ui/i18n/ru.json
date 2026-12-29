@@ -4055,5 +4055,13 @@
  "Write the text of the watermark.": "Напишите текст водяного знака.",
  "Put the cursor on a JPEG or PNG picture or a PDF, or select some.": "Поставьте курсор на картинку JPEG или PNG или на PDF, или выделите несколько.",
  "no text for the watermark": "нет текста для водяного знака",
- "%s: only JPEG and PNG pictures get a watermark": "%s: водяной знак ставится только на картинки JPEG и PNG"
+ "%s: only JPEG and PNG pictures get a watermark": "%s: водяной знак ставится только на картинки JPEG и PNG",
+ "Cyrillic": "кириллица",
+ "Font: %s %s · %d glyphs": "Шрифт: %s %s · глифов: %d",
+ "Greek": "греческий",
+ "   Z: zoom   F: full screen   Esc: close": "   Z: масштаб   F: полный экран   Esc: закрыть",
+ "%d glyphs": "глифов: %d",
+ "the first of %d fonts in the file": "первый из %d шрифтов в файле",
+ "no Cyrillic": "без кириллицы",
+ "not a font TwinFM can read (TrueType or OpenType)": "это не шрифт, который TwinFM умеет читать (TrueType или OpenType)"
 }
