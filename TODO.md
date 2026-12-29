@@ -109,6 +109,7 @@ The Windows work made these better on Windows; on Linux they were already there,
 ## Windows (for the Windows laptop)
 
 ### Done since the last check (please check on Windows too)
+- [ ] **Hex editor** (Alt+H, 2026-12-29): open a copy of an .exe; Tab, type `4d 5a` and letters; Ctrl+Z / Ctrl+Y; Ctrl+G `0x3c`, `-16`; Ctrl+F `PE` and F3; Ctrl+S, then check the bytes with another tool and that the size is the same; a file open in another program (locked) on save gives a clear error; a file over 4 GB scrolls
 - [ ] **Find pictures by what they show** (Ctrl+Alt+I, 2026-12-29): with LM Studio and a vision model on Windows (a graphics card if there is one): Pictures with a few photos, a .heic from an iPhone; the status counts and estimates; search `кот`, `море`; close the window halfway and open again: it goes on, not from the start; with Claude chosen in AI settings it refuses and sends nothing
 - [ ] **Search the words in files** (Ctrl+Alt+W, 2026-12-29): in Documents with .docx, .xlsx, .pptx and PDFs: the index is made, a word from inside a Word file and a "phrase" from a PDF are found with the place shown; change a file in Word and open the search again: only it is read; open it in a subfolder written with other letter case (`c:\users\…\documents\work`): the same index, that folder only
 - [ ] **Low disk space** (2026-12-29): a USB stick filled to under 2 GB free, opened in a panel: in about 15 s a Windows notification and the panel line name `E:\…` with the free and total size; not again in 10 min; the palette command turns it off

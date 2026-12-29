@@ -32,6 +32,7 @@ func defaultActions() []Action {
 		{"view", "View", "Files", []string{"F3"}, (*App).view},
 		{"follow_log", "Follow log (tail -f)", "Files", []string{"Shift+F3"}, (*App).followLog},
 		{"edit", "Edit", "Files", []string{"F4"}, (*App).edit},
+		{"hex_edit", "Hex editor: change the bytes of a file of any size", "Files", []string{"Alt+H"}, (*App).hexEdit},
 		{"edit_builtin", "Edit in built-in editor", "Files", []string{"Ctrl+Shift+F4"}, (*App).editBuiltin},
 		{"new_file", "New file", "Files", []string{"Shift+F4"}, (*App).newFile},
 		{"copy", "Copy to other panel", "Files", []string{"F5"}, func(a *App) { a.copyOrMove(false) }},

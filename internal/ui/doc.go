@@ -29,7 +29,8 @@ type docFrame struct {
 	closed         bool
 	maximized      bool
 	title          string
-	owner          any // the viewer/editor shown (for tests)
+	owner          any  // the viewer/editor shown (for tests)
+	ownTab         bool // Tab goes to onKey, not to the other panel
 }
 
 func newDocFrame(a *App) *docFrame {
@@ -138,7 +139,7 @@ func (f *docFrame) TypedKey(ev *fyne.KeyEvent) {
 func (f *docFrame) handleCommon(ev *fyne.KeyEvent) bool {
 	switch ev.Name {
 	case fyne.KeyTab:
-		if currentModifiers() == 0 && f.panel != nil && !f.maximized {
+		if currentModifiers() == 0 && f.panel != nil && !f.maximized && !f.ownTab {
 			f.panel.other().focus()
 			return true
 		}
