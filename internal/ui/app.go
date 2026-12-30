@@ -208,6 +208,7 @@ func newApp(fa fyne.App, cfg *config.Config) *App {
 		}
 		actions[i].Title = trAI(actions[i].Title)
 	}
+	a.firstSections()
 	a.loadPlugins()
 	a.applyTheme()
 	platform.SetIconTheme(a.cfg.IconTheme)

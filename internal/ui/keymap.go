@@ -227,6 +227,7 @@ func defaultActions() []Action {
 		// view
 		{"hidden", "Show hidden files", "View", []string{"Ctrl+H"}, (*App).toggleHidden},
 		{"thumbs", "Thumbnails / list", "View", []string{"Ctrl+G"}, (*App).toggleThumbs},
+		{"sections", "Menu sections: show or hide groups of commands (administration, security, OSINT…)…", "View", nil, (*App).showSections},
 		{"theme", "Toggle dark / light theme", "View", nil, (*App).toggleTheme},
 		{"themes", "Theme: neon, ocean, forest, sand, high contrast…", "View", nil, (*App).showThemes},
 		{"highlight", "Active panel highlight: style and colour…", "View", nil, (*App).showHighlight},
@@ -479,15 +480,46 @@ func (k menuKeys) ShortcutName() string  { return string(k) }
 func (k menuKeys) Key() fyne.KeyName     { return fyne.KeyName(k) }
 func (k menuKeys) Mod() fyne.KeyModifier { return 0 }
 
+// groupMenu lists a group's commands of the sections shown. In a menu
+// that has the file manager's own commands too, each section's are a
+// submenu under them, so a long menu stays short.
 func (a *App) groupMenu(group, title string, extra ...*fyne.MenuItem) *fyne.Menu {
 	var items []*fyne.MenuItem
+	bySection := map[string][]*fyne.MenuItem{}
+	own := 0
 	for _, act := range actions {
-		if act.Group == group {
-			items = append(items, a.menuItem(act.ID))
+		if act.Group != group {
+			continue
+		}
+		s := actionSection(act)
+		if s == "" {
+			own++
+		}
+		if a.sectionOn(s) {
+			bySection[s] = append(bySection[s], a.menuItem(act.ID))
 		}
 	}
-	items = append(items, extra...)
-	return fyne.NewMenu(trGroup(title), items...)
+	if own == 0 { // a menu of one section (Git, AI, Admin): as it is
+		for _, act := range actions {
+			if act.Group == group && a.sectionOn(actionSection(act)) {
+				items = append(items, a.menuItem(act.ID))
+			}
+		}
+		return fyne.NewMenu(trGroup(title), append(items, extra...)...)
+	}
+	items = bySection[""]
+	sep := false
+	for _, s := range sections {
+		if sub := bySection[s.id]; len(sub) > 0 {
+			if !sep {
+				items, sep = append(items, fyne.NewMenuItemSeparator()), true
+			}
+			it := fyne.NewMenuItem(tr(s.name), nil)
+			it.ChildMenu = fyne.NewMenu("", sub...)
+			items = append(items, it)
+		}
+	}
+	return fyne.NewMenu(trGroup(title), append(items, extra...)...)
 }
 
 func (a *App) buildMenu() *fyne.MainMenu {
@@ -521,7 +553,8 @@ func (a *App) buildMenu() *fyne.MainMenu {
 			break
 		}
 	}
-	return fyne.NewMainMenu(
+	var menus []*fyne.Menu
+	for _, m := range []*fyne.Menu{
 		files,
 		a.groupMenu("Select", "Select"),
 		cmds,
@@ -534,7 +567,12 @@ func (a *App) buildMenu() *fyne.MainMenu {
 		a.groupMenu("Bookmarks", "Bookmarks"),
 		a.pluginMenu(),
 		a.groupMenu("Help", "Help"),
-	)
+	} {
+		if m != nil && len(m.Items) > 0 { // a menu all of hidden sections goes
+			menus = append(menus, m)
+		}
+	}
+	return fyne.NewMainMenu(menus...)
 }
 
 func isCtrlEnter(s fyne.Shortcut) bool {

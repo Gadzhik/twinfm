@@ -223,6 +223,11 @@ type Config struct {
 	// TextIndexes: the folders with a word index (Ctrl+Alt+W); a search
 	// below one of them uses it
 	TextIndexes []string `json:"text_indexes,omitempty"`
+	// Sections: the menu's sections of commands shown (true) or hidden;
+	// nil in a settings file from before them: all shown
+	Sections map[string]bool `json:"sections,omitempty"`
+	// Fresh: there was no settings file yet (a first start)
+	Fresh bool `json:"-"`
 
 	mu   sync.Mutex
 	path string
@@ -309,6 +314,8 @@ func LoadFrom(path string) *Config {
 	c.path = path
 	if data, err := os.ReadFile(c.path); err == nil {
 		_ = json.Unmarshal(data, c)
+	} else {
+		c.Fresh = true
 	}
 	if len(c.Bookmarks) == 0 {
 		home := vfs.HomeDir()
