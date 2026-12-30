@@ -261,13 +261,11 @@ func TestKeyboardNavigation(t *testing.T) {
 	// sync window opens and compares without crashing (both panels on the same dir)
 	uiDoWait(func() { a.showSync() })
 	time.Sleep(200 * time.Millisecond)
-	uiDoWait(func() {
-		for _, w := range fa.Driver().AllWindows() {
-			if w.Title() == "Synchronize directories" {
-				w.Close()
-			}
-		}
-	})
+	if f := docTitled(a, "Synchronize directories"); f != nil {
+		uiDoWait(f.Close)
+	} else {
+		t.Fatal("no sync view")
+	}
 
 	// F9 toggles the embedded terminal under the panels
 	key(a, fyne.KeyF9)

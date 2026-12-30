@@ -22,17 +22,42 @@ func TestSearchKinds(t *testing.T) {
 	put(t, filepath.Join(dir, "b.txt"), []byte("nothing here"))
 	a := duApp(t, dir)
 	uiDoWait(func() { a.runAction("search") })
-	var w fyne.Window
+	var sv *searchView
 	uiDoWait(func() {
-		for _, x := range fyne.CurrentApp().Driver().AllWindows() {
-			if strings.HasPrefix(x.Title(), "Search in ") {
-				w = x
+		for _, p := range a.panels {
+			if f := p.doc; f != nil && sv == nil {
+				sv, _ = f.owner.(*searchView)
 			}
 		}
 	})
-	if w == nil {
-		t.Fatal("no search window")
+	if sv == nil {
+		t.Fatal("no search in the other panel")
 	}
+	if a.win.Canvas().Focused() != sv.pattern {
+		t.Fatal("the name field has not the keyboard")
+	}
+	uiDoWait(func() { sv.pattern.TypedKey(&fyne.KeyEvent{Name: fyne.KeyTab}) })
+	if a.win.Canvas().Focused() != sv.contains {
+		t.Fatal("Tab does not go to the text field")
+	}
+	// a search by text; a click on the result puts the cursor on it
+	uiDoWait(func() { sv.contains.SetText("quarterly"); sv.contains.OnSubmitted("") })
+	waitFor(t, func() bool { var n int; uiDoWait(func() { n = sv.list.Length() }); return n == 1 })
+	uiDoWait(func() { sv.list.Select(0) })
+	waitFor(t, func() bool {
+		var name string
+		uiDoWait(func() {
+			for _, p := range a.panels {
+				if p.doc == nil {
+					if e, ok := p.tab().current(); ok {
+						name = e.Name
+					}
+				}
+			}
+		})
+		return name == "a.txt"
+	})
+	uiDoWait(func() { sv.contains.SetText("") })
 	var contains *dlgEntry
 	var words *widget.Button
 	var walk func(o fyne.CanvasObject)
@@ -58,7 +83,7 @@ func TestSearchKinds(t *testing.T) {
 			}
 		}
 	}
-	uiDoWait(func() { walk(w.Content()) })
+	uiDoWait(func() { walk(sv.frame.body) })
 	if contains == nil || words == nil {
 		t.Fatal("no field or button", contains, words)
 	}

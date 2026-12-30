@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/ops"
@@ -20,7 +21,8 @@ import (
 func (a *App) showSync() {
 	lt, rt := a.panels[0].tab(), a.panels[1].tab()
 	lf, lroot, rf, rroot := lt.fs, lt.path, rt.fs, rt.path
-	w := a.fa.NewWindow(tr("Synchronize directories"))
+	w := newDocFrame(a)
+	w.title = tr("Synchronize directories")
 
 	mode := widget.NewSelect([]string{
 		tr("Left → Right (copy new and changed)"),
@@ -197,7 +199,7 @@ func (a *App) showSync() {
 			})
 		}
 		if del > 0 {
-			confirm(w, tr("Synchronize"), fmt.Sprintf(tr("%d item(s) will be DELETED. Continue?"), del), tr("Delete and sync"), func(ok bool) {
+			confirm(a.win, tr("Synchronize"), fmt.Sprintf(tr("%d item(s) will be DELETED. Continue?"), del), tr("Delete and sync"), func(ok bool) {
 				if ok {
 					run()
 				}
@@ -233,20 +235,23 @@ func (a *App) showSync() {
 		container.NewHBox(compareBtn, syncBtn, noneBtn),
 		header,
 	)
-	w.SetContent(container.NewBorder(opts, status, nil, nil, list))
-	w.SetOnClosed(func() {
+	closeB := widget.NewButtonWithIcon("", theme.CancelIcon(), w.Close)
+	closeB.Importance = widget.LowImportance
+	top, _ := docHeader(tr("Synchronize directories"), closeB)
+	w.SetContent(container.NewBorder(container.NewVBox(top, opts), status, nil, nil, list))
+	w.onClosed = func() {
 		if cancel != nil {
 			cancel()
 		}
-		a.focusActive()
-	})
-	w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+	}
+	w.onKey = func(ev *fyne.KeyEvent) {
 		if ev.Name == fyne.KeyEscape {
 			w.Close()
 		}
-	})
-	w.Resize(fyne.NewSize(1000, 650))
-	w.Show()
+	}
+	w.owner = list
+	a.activePanel().other().openDoc(w)
+	w.toggleMaximize() // left and right side by side need the width
 	compare()
 }
 

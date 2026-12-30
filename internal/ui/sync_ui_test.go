@@ -31,17 +31,34 @@ func TestSyncWindowWidthWithLongPaths(t *testing.T) {
 	waitLoaded(t, a.panels[1])
 	uiDoWait(func() { a.showSync() })
 	var min fyne.Size
+	f := docTitled(a, "Synchronize directories")
+	if f == nil {
+		t.Fatal("no sync view")
+	}
+	uiDoWait(func() { min = f.body.MinSize(); f.Close() })
+	if min.Width == 0 || min.Width > 1000 {
+		t.Fatalf("sync view needs %v wide", min.Width)
+	}
+	if docTitled(a, "Synchronize directories") != nil || len(a.center.Objects) != 1 || a.center.Objects[0] != a.split {
+		t.Fatal("closing the sync view did not bring the panels back")
+	}
+}
+
+// docTitled is the tool shown in a panel under this title, or nil.
+func docTitled(a *App, title string) (f *docFrame) {
 	uiDoWait(func() {
-		for _, w := range fa.Driver().AllWindows() {
-			if w.Title() == "Synchronize directories" {
-				min = w.Content().MinSize()
-				w.Close()
+		for _, p := range a.panels {
+			if p.doc != nil && p.doc.title == title {
+				f = p.doc
+			}
+		}
+		if f == nil && len(a.center.Objects) == 1 { // maximized
+			if d, ok := a.center.Objects[0].(*docFrame); ok && d.title == title {
+				f = d
 			}
 		}
 	})
-	if min.Width == 0 || min.Width > 1000 {
-		t.Fatalf("sync window needs %v wide", min.Width)
-	}
+	return
 }
 
 // Shortcuts that no widget took must not act on the panels behind a dialog,
@@ -87,37 +104,24 @@ func TestToolWindowsKeyboard(t *testing.T) {
 	var a *App
 	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show() })
 	waitLoaded(t, a.panels[0])
-	find := func(title string) (w fyne.Window) {
-		uiDoWait(func() {
-			for _, x := range fa.Driver().AllWindows() {
-				if x.Title() == title {
-					w = x
-				}
-			}
-		})
-		return
-	}
 	for _, c := range []struct {
 		title string
 		open  func()
 	}{{"Hotkeys", a.showHotkeys}, {"User commands", a.showUserCommands}} {
 		uiDoWait(c.open)
-		w := find(c.title)
-		if w == nil {
-			t.Fatalf("%s window not shown", c.title)
+		f := docTitled(a, c.title)
+		if f == nil {
+			t.Fatalf("%s not shown", c.title)
 		}
 		if c.title == "Hotkeys" {
 			var ok bool
-			uiDoWait(func() { _, ok = w.Canvas().Focused().(*dlgEntry) })
+			uiDoWait(func() { _, ok = a.win.Canvas().Focused().(*dlgEntry) })
 			if !ok {
 				t.Fatal("hotkeys filter not focused")
 			}
 		}
-		uiDoWait(func() {
-			w.Canvas().Focus(nil)
-			w.Canvas().OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
-		})
-		if find(c.title) != nil {
+		uiDoWait(func() { f.onKey(&fyne.KeyEvent{Name: fyne.KeyEscape}) })
+		if docTitled(a, c.title) != nil {
 			t.Fatalf("Esc did not close %s", c.title)
 		}
 	}

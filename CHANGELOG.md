@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Search (Ctrl+F), Synchronize directories, Hotkeys and User commands open in the other panel, like the other tools, instead of separate windows that hid behind the main one and blurred at fractional scales
 - The search window (Ctrl+F) opens the other kinds of search (words in documents, by meaning, pictures by what they show, smart folders) with the text typed in it
 - Menu sections (View → Menu sections…): groups of commands (Git, AI, media, organizing, history, sharing, administration, security, OSINT) can be hidden from the menus, keeping their keys and Ctrl+Shift+P; each is a submenu in Files and Commands, so the menus are short. A first start hides administration, security and OSINT
 - Subtitles in the video tools (Alt+V): take them out of a video as .srt, burn them into the picture, add .srt files as tracks to an .mkv; on .srt / .vtt files shift the time and convert SRT ↔ VTT, reading old Windows-1251 files right

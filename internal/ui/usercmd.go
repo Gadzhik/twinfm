@@ -11,6 +11,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/config"
@@ -140,7 +141,8 @@ func (a *App) applyKeyChanges() {
 }
 
 func (a *App) showHotkeys() {
-	w := a.fa.NewWindow(tr("Hotkeys"))
+	w := newDocFrame(a)
+	w.title = tr("Hotkeys")
 	filter := newDlgEntry()
 	filter.onEsc = w.Close
 	filter.SetPlaceHolder(tr("filter…"))
@@ -191,7 +193,7 @@ func (a *App) showHotkeys() {
 		if act == nil {
 			return
 		}
-		a.askKey(w, tr("New key for “")+act.Title+"”", func(k string) {
+		a.askKey(a.win, tr("New key for “")+act.Title+"”", func(k string) {
 			a.setKeys(act.ID, []string{k})
 			list.Refresh()
 		})
@@ -201,7 +203,7 @@ func (a *App) showHotkeys() {
 		if act == nil {
 			return
 		}
-		a.askKey(w, tr("Additional key for “")+act.Title+"”", func(k string) {
+		a.askKey(a.win, tr("Additional key for “")+act.Title+"”", func(k string) {
 			a.setKeys(act.ID, append(a.keysFor(act.ID), k))
 			list.Refresh()
 		})
@@ -220,7 +222,7 @@ func (a *App) showHotkeys() {
 		}
 	})
 	resetAll := widget.NewButton(tr("Reset all"), func() {
-		confirm(w, tr("Hotkeys"), tr("Reset all hotkeys to defaults?"), tr("Reset"), func(ok bool) {
+		confirm(a.win, tr("Hotkeys"), tr("Reset all hotkeys to defaults?"), tr("Reset"), func(ok bool) {
 			if ok {
 				a.cfg.Hotkeys = nil
 				a.applyKeyChanges()
@@ -232,21 +234,21 @@ func (a *App) showHotkeys() {
 	note.Wrapping = fyne.TextWrapWord
 	bottom := container.NewVBox(note, container.NewHBox(setBtn, addBtn, clearBtn, defBtn, resetAll))
 	w.SetContent(container.NewBorder(filter, bottom, nil, nil, list))
-	w.SetOnClosed(a.focusActive)
-	closeOnEsc(w)
-	w.Resize(fyne.NewSize(720, 640))
-	w.Show()
-	w.Canvas().Focus(filter) // typing filters right away, Esc closes
+	docEsc(w)
+	w.owner = list
+	w.focusObj = filter // typing filters right away, Esc closes
+	a.activePanel().other().openDoc(w)
+	w.focus()
 }
 
-// closeOnEsc closes a tool window on Esc when no widget took the key
-// (nothing focused, e.g. after a click on a button).
-func closeOnEsc(w fyne.Window) {
-	w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+// docEsc closes a tool shown in a panel on Esc when no widget took the
+// key (after a click on a button).
+func docEsc(w *docFrame) {
+	w.onKey = func(ev *fyne.KeyEvent) {
 		if ev.Name == fyne.KeyEscape {
 			w.Close()
 		}
-	})
+	}
 }
 
 // ---------------------------------------------------------------- user commands
@@ -327,7 +329,8 @@ func (a *App) runUserCommand(uc config.UserCommand) {
 }
 
 func (a *App) showUserCommands() {
-	w := a.fa.NewWindow(tr("User commands"))
+	w := newDocFrame(a)
+	w.title = tr("User commands")
 	cmds := a.cfg.UserCommands
 	sel := -1
 	name := widget.NewEntry()
@@ -360,7 +363,7 @@ func (a *App) showUserCommands() {
 		}
 	}
 	keyBtn := widget.NewButton(tr("Capture…"), func() {
-		a.askKey(w, tr("Key for this command"), func(k string) { keys.SetText(k) })
+		a.askKey(a.win, tr("Key for this command"), func(k string) { keys.SetText(k) })
 	})
 	commit := func() {
 		a.cfg.UserCommands = cmds
@@ -372,7 +375,7 @@ func (a *App) showUserCommands() {
 	save := widget.NewButton(tr("Save"), func() {
 		n := strings.TrimSpace(name.Text)
 		if n == "" || strings.TrimSpace(command.Text) == "" {
-			showErrorIn(w, errors.New(tr("name and command are required")), nil)
+			showErrorIn(a.win, errors.New(tr("name and command are required")), nil)
 			return
 		}
 		uc := config.UserCommand{Name: n, Command: command.Text, Keys: strings.Join(splitKeys(keys.Text), ", "), Mode: mode.Selected}
@@ -390,7 +393,7 @@ func (a *App) showUserCommands() {
 		} else {
 			for _, c := range cmds {
 				if c.Name == n {
-					showErrorIn(w, fmt.Errorf(tr("a command named %q exists"), n), nil)
+					showErrorIn(a.win, fmt.Errorf(tr("a command named %q exists"), n), nil)
 					return
 				}
 			}
@@ -435,11 +438,14 @@ func (a *App) showUserCommands() {
 	right := container.NewBorder(nil, container.NewHBox(newBtn, save, del, run), nil, nil, container.NewVBox(form, help))
 	split := container.NewHSplit(list, right)
 	split.Offset = 0.3
-	w.SetContent(split)
-	w.SetOnClosed(a.focusActive)
-	closeOnEsc(w)
-	w.Resize(fyne.NewSize(980, 520))
-	w.Show()
+	closeB := widget.NewButtonWithIcon("", theme.CancelIcon(), w.Close)
+	closeB.Importance = widget.LowImportance
+	top, _ := docHeader(tr("User commands"), closeB)
+	w.SetContent(container.NewBorder(top, nil, nil, nil, split))
+	docEsc(w)
+	w.owner = list
+	a.activePanel().other().openDoc(w)
+	w.toggleMaximize() // the list and the form side by side need the width
 }
 
 func timeSleep(ms int) { time.Sleep(time.Duration(ms) * time.Millisecond) }

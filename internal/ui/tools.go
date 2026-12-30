@@ -564,11 +564,20 @@ func (a *App) batchRename() {
 
 // ---------------------------------------------------------------- search
 
+// searchView is the search shown in a panel (for tests).
+type searchView struct {
+	frame             *docFrame
+	pattern, contains *dlgEntry
+	kinds             *fyne.Container
+	list              *widget.List
+}
+
 func (a *App) showSearch() {
 	p := a.activePanel()
 	t := p.tab()
 	f, root, stack := t.fs, t.path, t.stack
-	w := a.fa.NewWindow(tr("Search in ") + t.Display())
+	w := newDocFrame(a)
+	w.title = tr("Search in ") + t.Display()
 	pattern := newDlgEntry()
 	pattern.onEsc = w.Close
 	pattern.SetPlaceHolder(tr("*.go;*.md  or part of a name"))
@@ -606,8 +615,8 @@ func (a *App) showSearch() {
 	list.OnSelected = func(i widget.ListItemID) {
 		r := results[i]
 		p.navigate(f, f.Parent(r.Path), stack, r.Entry.Name)
-		a.win.RequestFocus()
 		p.focus()
+		list.UnselectAll() // a second click on it jumps again
 	}
 	var cancel context.CancelFunc
 	startBtn := widget.NewButton(tr("Search"), nil)
@@ -664,7 +673,6 @@ func (a *App) showSearch() {
 	pattern.OnSubmitted = func(string) { run() }
 	contains.OnSubmitted = func(string) { run() }
 	form := widget.NewForm(
-		widget.NewFormItem(tr("Search in"), widget.NewLabel(t.Display())),
 		widget.NewFormItem(tr("File name"), pattern),
 		widget.NewFormItem(tr("Containing"), contains),
 		widget.NewFormItem("", icase),
@@ -678,7 +686,6 @@ func (a *App) showSearch() {
 			}
 			a.searchSeed, a.searchSeedAt = seed, time.Now()
 			w.Close()
-			a.win.RequestFocus()
 			a.runAction(id)
 		})
 		b.Importance = widget.LowImportance
@@ -692,21 +699,27 @@ func (a *App) showSearch() {
 		other(tr("By meaning (AI)"), "ai_search"),
 		other(tr("Pictures by what they show (AI)"), "search_pictures"),
 		other(tr("Smart folders"), "smart_folders"))
-	top := container.NewVBox(form, container.NewHBox(startBtn, stopBtn, status), container.NewHScroll(kinds))
+	closeB := widget.NewButtonWithIcon("", theme.CancelIcon(), w.Close)
+	closeB.Importance = widget.LowImportance
+	header, _ := docHeader(tr("Search in ")+t.Display(), closeB)
+	top := container.NewVBox(header, form, container.NewHBox(startBtn, stopBtn, status), container.NewHScroll(kinds))
 	w.SetContent(container.NewBorder(top, widget.NewLabel(tr("Click a result to jump to it in the panel.")), nil, nil, list))
-	w.SetOnClosed(func() {
+	w.onClosed = func() {
 		if cancel != nil {
 			cancel()
 		}
-	})
-	w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+	}
+	w.onKey = func(ev *fyne.KeyEvent) {
 		if ev.Name == fyne.KeyEscape {
 			w.Close()
 		}
-	})
-	w.Resize(fyne.NewSize(800, 600))
-	w.Show()
-	w.Canvas().Focus(pattern)
+	}
+	w.owner = &searchView{frame: w, pattern: pattern, contains: contains, kinds: kinds, list: list}
+	pattern.tabTo = func() { a.win.Canvas().Focus(contains) }
+	contains.tabTo = func() { a.win.Canvas().Focus(pattern) }
+	w.focusObj = pattern
+	p.other().openDoc(w)
+	w.focus()
 	pattern.selectRange(0, len([]rune(pattern.Text)))
 }
 
