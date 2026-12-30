@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	_ "golang.org/x/image/bmp"
@@ -668,7 +669,30 @@ func (a *App) showSearch() {
 		widget.NewFormItem(tr("Containing"), contains),
 		widget.NewFormItem("", icase),
 	)
-	top := container.NewVBox(form, container.NewHBox(startBtn, stopBtn, status))
+	// the other kinds of search, with what is typed here
+	other := func(label, id string) *widget.Button {
+		b := widget.NewButton(label, func() {
+			seed := strings.TrimSpace(contains.Text)
+			if pt := strings.TrimSpace(pattern.Text); seed == "" && pt != "*" && !strings.ContainsAny(pt, "*?;") {
+				seed = pt
+			}
+			a.searchSeed, a.searchSeedAt = seed, time.Now()
+			w.Close()
+			a.win.RequestFocus()
+			a.runAction(id)
+		})
+		b.Importance = widget.LowImportance
+		if ks := a.keysFor(id); len(ks) > 0 {
+			b.SetText(label + "  " + ks[0])
+		}
+		return b
+	}
+	kinds := container.NewHBox(widget.NewLabel(tr("Other kinds of search:")),
+		other(tr("Words in documents (index)"), "search_words"),
+		other(tr("By meaning (AI)"), "ai_search"),
+		other(tr("Pictures by what they show (AI)"), "search_pictures"),
+		other(tr("Smart folders"), "smart_folders"))
+	top := container.NewVBox(form, container.NewHBox(startBtn, stopBtn, status), container.NewHScroll(kinds))
 	w.SetContent(container.NewBorder(top, widget.NewLabel(tr("Click a result to jump to it in the panel.")), nil, nil, list))
 	w.SetOnClosed(func() {
 		if cancel != nil {
@@ -931,4 +955,16 @@ func (a *App) manageBookmarks() {
 	down := widget.NewButton(tr("Down"), func() { move(1) })
 	content := container.NewBorder(nil, container.NewHBox(up, down, del), nil, nil, list)
 	showCustom(a.win, tr("Bookmarks"), tr("Close"), content, fyne.NewSize(600, 450), func() { _ = a.cfg.Save(); a.focusActive() })
+}
+
+// takeSearchSeed gives what the search window passed on, once, and only
+// soon after: a search that did not open (no AI set up) leaves nothing
+// for a later one.
+func (a *App) takeSearchSeed() string {
+	s := a.searchSeed
+	a.searchSeed = ""
+	if time.Since(a.searchSeedAt) > 2*time.Minute {
+		return ""
+	}
+	return s
 }

@@ -152,7 +152,7 @@ Commands work on the selection, or on the file under the cursor when nothing is 
 ## 6. Searching
 
 - **Typing in a list** filters it: in the panels, and in the services, processes and other tool views. Esc clears.
-- **Ctrl+F / Alt+F7** searches files by a name mask and by content.
+- **Ctrl+F / Alt+F7** searches files by a name mask and by content. Its line **Other kinds of search** opens the others with what is typed (the text to find, or else a name without `*`): words in documents through an index (Ctrl+Alt+W), by meaning (Alt+Shift+F) and pictures by what they show (Ctrl+Alt+I), both with AI, and smart folders.
 - **Ctrl+P** jumps to folders, bookmarks and tabs; **Ctrl+Shift+P** runs a command by its name (or type `>` in Ctrl+P).
 - In the viewer, **Ctrl+F** searches the text (Enter next, Shift+Enter previous).
 

@@ -148,6 +148,7 @@ func (a *App) showWordSearch(f vfs.FS, rootVP, root, sub string) *ftView {
 	fr.focusObj = v.query
 	a.activePanel().other().openDoc(fr)
 	fr.focus()
+	v.query.SetText(a.takeSearchSeed()) // from the search window (Ctrl+F)
 	v.update(root)
 	return v
 }

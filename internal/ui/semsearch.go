@@ -135,6 +135,7 @@ func (a *App) showSemSearch(f vfs.FS, dir, root string, c *ai.Client) *semView {
 	fr.focusObj = v.query
 	a.activePanel().other().openDoc(fr)
 	fr.focus()
+	v.query.SetText(a.takeSearchSeed()) // from the search window (Ctrl+F)
 	v.index(docPre)
 	return v
 }

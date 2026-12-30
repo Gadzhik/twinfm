@@ -4185,5 +4185,9 @@
  "clouds, other computers, phones, LocalSend, Syncthing": "облака, другие компьютеры, телефоны, LocalSend, Syncthing",
  "containers, virtual machines, services, processes, devices, ports, journal, firewall": "контейнеры, виртуальные машины, службы, процессы, устройства, порты, журнал, файрвол",
  "secrets, malware, integrity, hardening, network capture, quarantine, encryption": "секреты, вредоносные программы, целостность, защита системы, захват трафика, карантин, шифрование",
- "what open sources say, my data in leaks, checking an e-mail": "что говорят открытые источники, мои данные в утечках, проверка письма"
+ "what open sources say, my data in leaks, checking an e-mail": "что говорят открытые источники, мои данные в утечках, проверка письма",
+ "By meaning (AI)": "По смыслу (ИИ)",
+ "Other kinds of search:": "Другие виды поиска:",
+ "Pictures by what they show (AI)": "Картинки по содержимому (ИИ)",
+ "Words in documents (index)": "Слова в документах (индекс)"
 }

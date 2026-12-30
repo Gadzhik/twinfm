@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 	"twinfm/internal/tasks"
 	"twinfm/internal/undo"
 
@@ -73,8 +74,10 @@ type App struct {
 	archs        archiveSet            // open archives
 	disks        diskSet               // open disk images
 	jobs         jobManager            // operations and their queue
-	drag         *dragState            // files being dragged between panels
-	plugins      *plugins.Manager      // JavaScript plugins
+	searchSeed   string                // what the search window (Ctrl+F) passes to another kind of search
+	searchSeedAt time.Time
+	drag         *dragState       // files being dragged between panels
+	plugins      *plugins.Manager // JavaScript plugins
 	pluginsView  *pluginsView
 	pal          *palette           // the Ctrl+P palette, when open
 	lastTask     *tasks.Task        // the project task run last, first in the list

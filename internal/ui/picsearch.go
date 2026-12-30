@@ -126,6 +126,7 @@ func (a *App) showPicSearch(f vfs.FS, dir, root string, c *ai.Client) *picView {
 	fr.focusObj = v.query
 	a.activePanel().other().openDoc(fr)
 	fr.focus()
+	v.query.SetText(a.takeSearchSeed()) // from the search window (Ctrl+F)
 	v.describe()
 	return v
 }
