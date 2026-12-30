@@ -288,8 +288,6 @@ The Windows work made these better on Windows; on Linux they were already there,
 
 ### Distribution
 - [x] **Scoop**: `bucket/twinfm.json` (portable exe as `twinfm.exe`, Start menu shortcut, `checkver` on GitHub releases, `autoupdate` with the hash from `SHA256SUMS`). Valid against Scoop's schema; the release job rewrites it for each `v*` tag (`packaging/scoop/update.py`), so `scoop bucket add twinfm https://github.com/Gadzhik/twinfm` + `scoop install twinfm` stays current. Not installed with Scoop yet (Scoop is not on this laptop)
-- [ ] **winget**: manifests in `packaging/winget/manifests/g/Gadzhik/TwinFM/0.1.0` pass `winget validate`. **Needs the owner**: the first submission to microsoft/winget-pkgs is a PR from your GitHub account (`wingetcreate submit`, see `packaging/winget/README.md`); after it is merged, a CI step with `wingetcreate update` and a token secret can follow
-- [ ] **Code signing**, so the "Unknown Publisher" warning goes away: SignPath Foundation (free for open source, needs an application) or Azure Trusted Signing (paid, identity validation); sign `twinfm.exe` in the release job. Needs the owner's account either way
 
 ## Photos: place and sky (2026-12-15)
 
@@ -327,7 +325,3 @@ The order is by use; 1, 2 and 4 first: they build on what is there and need no p
 - not changed: the CSV and the evidence file of a list are named a little differently (`osint-hosts-…csv`, `osint-hosts.txt-…-evidence.html`)
 
 Not to add (as before): face search for people, finding a phone number's owner, unmasking anonymous accounts of private persons.
-
-## Later (ideas, not started)
-
-- Linux packages: AppImage, AUR
