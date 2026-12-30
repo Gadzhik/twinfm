@@ -70,3 +70,83 @@ func TestEscapeAfterCheckBox(t *testing.T) {
 		t.Fatal("Escape did not close the dialog after a check box was clicked")
 	}
 }
+
+// The same in a view shown in a panel (Synchronize directories): after a
+// click on "Show equal" Escape did nothing.
+func TestEscapeAfterCheckBoxInPanel(t *testing.T) {
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.showSync() })
+	var f *docFrame
+	var c *widget.Check
+	uiDoWait(func() {
+		for _, p := range a.panels {
+			if p.doc != nil {
+				f = p.doc
+			}
+		}
+		if f != nil {
+			c = findCheck(f.body, tr("Show equal"))
+		}
+	})
+	if c == nil {
+		t.Fatal("no sync view or no check box")
+	}
+	uiDoWait(func() { test.Tap(c) })
+	if !c.Checked {
+		t.Fatal("the tap did not tick it")
+	}
+	windowKey(a, fyne.KeyEscape)
+	var closed bool
+	uiDoWait(func() { closed = f.closed })
+	if !closed {
+		t.Fatal("Escape did not close the view after a check box was clicked")
+	}
+}
+
+// findButton is the first button below o with the text.
+func findButton(o fyne.CanvasObject, text string) *widget.Button {
+	switch w := o.(type) {
+	case *widget.Button:
+		if w.Text == text {
+			return w
+		}
+	case *fyne.Container:
+		for _, x := range w.Objects {
+			if b := findButton(x, text); b != nil {
+				return b
+			}
+		}
+	}
+	return nil
+}
+
+// A button clicked in a view shown in a panel (Compare, Run) kept the
+// keys: Escape and F10 did nothing.
+func TestEscapeAfterButtonInPanel(t *testing.T) {
+	a := duApp(t, t.TempDir())
+	uiDoWait(func() { a.showSync() })
+	var f *docFrame
+	var b *widget.Button
+	uiDoWait(func() {
+		for _, p := range a.panels {
+			if p.doc != nil {
+				f = p.doc
+			}
+		}
+		if f != nil {
+			b = findButton(f.body, tr("Skip all"))
+		}
+	})
+	if b == nil {
+		t.Fatal("no sync view or no Skip all button")
+	}
+	// a click as the window makes it: the button takes the focus, then
+	// its action runs
+	uiDoWait(func() { a.win.Canvas().Focus(b); b.OnTapped() })
+	windowKey(a, fyne.KeyEscape)
+	var closed bool
+	uiDoWait(func() { closed = f.closed })
+	if !closed {
+		t.Fatal("Escape did not close the view after a button was clicked")
+	}
+}

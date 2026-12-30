@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+
+	"twinfm/internal/config"
 )
 
 // Every command named in a section exists; a hidden section leaves the
@@ -91,4 +93,42 @@ func TestSections(t *testing.T) {
 	}
 	uiDoWait(func() { a.runAction("sections") })
 	waitFor(t, func() bool { return strings.Contains(overlayText(a), "Ctrl+Shift+P still finds them") })
+}
+
+// The submenus of Files and Commands come before the plain commands: Fyne
+// places a submenu as if its menu were not scrolled, so in a menu taller
+// than the window one at the bottom opened out of sight (Windows laptop).
+func TestSubmenusFirst(t *testing.T) {
+	a := duApp(t, t.TempDir())
+	var menus []*fyne.Menu
+	uiDoWait(func() {
+		a.cfg.Sections = map[string]bool{}
+		for _, s := range sections {
+			a.cfg.Sections[s.id] = true
+		}
+		a.cfg.UserCommands = append(a.cfg.UserCommands, config.UserCommand{Name: "Hi", Command: "echo hi", Mode: "output"})
+		menus = a.buildMenu().Items
+	})
+	checked := 0
+	for _, m := range menus {
+		subs, plain := 0, false
+		for _, it := range m.Items {
+			switch {
+			case it.IsSeparator:
+			case it.ChildMenu != nil:
+				if plain {
+					t.Errorf("%s: submenu %q below plain commands", m.Label, it.Label)
+				}
+				subs++
+			default:
+				plain = true
+			}
+		}
+		if subs > 0 && plain {
+			checked++
+		}
+	}
+	if checked < 2 {
+		t.Fatalf("only %d menus with both submenus and commands", checked)
+	}
 }

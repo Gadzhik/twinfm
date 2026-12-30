@@ -336,16 +336,20 @@ func showDialog(win fyne.Window, d dialog.Dialog) {
 	}
 }
 
-// keysFree: Fyne's check boxes, lists to choose from and radio buttons
+// keysFree: Fyne's buttons, check boxes, lists to choose from and radio buttons
 // keep the focus once clicked and take every key, Escape too, so a dialog
 // whose check box was clicked no longer closed on Escape. Below o, after a
 // change each lets the focus go (unless the change moved it on, as
 // keysBack does): Escape then reaches the window, which closes the top
 // dialog (dismissTop).
-func keysFree(c fyne.Canvas, o fyne.CanvasObject) {
+func keysFree(c fyne.Canvas, o fyne.CanvasObject) { keysHome(c, o, c.Unfocus) }
+
+// keysHome is keysFree with the place the focus goes: a view shown in a
+// panel takes it back itself, so that its Escape still closes it.
+func keysHome(c fyne.Canvas, o fyne.CanvasObject, home func()) {
 	free := func(mine func(fyne.Focusable) bool) {
 		if f := c.Focused(); f != nil && mine(f) {
-			c.Unfocus()
+			home()
 		}
 	}
 	switch w := o.(type) {
@@ -354,6 +358,15 @@ func keysFree(c fyne.Canvas, o fyne.CanvasObject) {
 		w.OnChanged = func(b bool) {
 			if prev != nil {
 				prev(b)
+			}
+			free(func(f fyne.Focusable) bool { return f == w })
+		}
+	case *widget.Button:
+		// in a view shown in a panel (Run, Compare) the window stays
+		prev := w.OnTapped
+		w.OnTapped = func() {
+			if prev != nil {
+				prev()
 			}
 			free(func(f fyne.Focusable) bool { return f == w })
 		}
@@ -375,23 +388,23 @@ func keysFree(c fyne.Canvas, o fyne.CanvasObject) {
 			free(func(f fyne.Focusable) bool { return fmt.Sprintf("%T", f) == "*widget.radioItem" })
 		}
 	case *widget.PopUp:
-		keysFree(c, w.Content)
+		keysHome(c, w.Content, home)
 	case *fyne.Container:
 		for _, x := range w.Objects {
-			keysFree(c, x)
+			keysHome(c, x, home)
 		}
 	case *container.Scroll:
-		keysFree(c, w.Content)
+		keysHome(c, w.Content, home)
 	case *container.Split:
-		keysFree(c, w.Leading)
-		keysFree(c, w.Trailing)
+		keysHome(c, w.Leading, home)
+		keysHome(c, w.Trailing, home)
 	case *container.AppTabs:
 		for _, t := range w.Items {
-			keysFree(c, t.Content)
+			keysHome(c, t.Content, home)
 		}
 	case *widget.Form:
 		for _, it := range w.Items {
-			keysFree(c, it.Widget)
+			keysHome(c, it.Widget, home)
 		}
 	default:
 		// Fyne's own wrappers (the overlay a dialog is shown in is in an
@@ -399,7 +412,7 @@ func keysFree(c fyne.Canvas, o fyne.CanvasObject) {
 		if v := reflect.ValueOf(o); v.Kind() == reflect.Pointer && v.Elem().Kind() == reflect.Struct {
 			if f := v.Elem().FieldByName("Content"); f.IsValid() && f.CanInterface() {
 				if x, ok := f.Interface().(fyne.CanvasObject); ok && x != nil {
-					keysFree(c, x)
+					keysHome(c, x, home)
 				}
 			}
 		}

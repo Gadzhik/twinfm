@@ -5,10 +5,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"twinfm/internal/config"
 	"twinfm/internal/vfs"
@@ -124,5 +127,132 @@ func TestToolWindowsKeyboard(t *testing.T) {
 		if docTitled(a, c.title) != nil {
 			t.Fatalf("Esc did not close %s", c.title)
 		}
+	}
+}
+
+// The output of a user command run from the User commands view (which
+// takes both panels) opened in the panel hidden behind it.
+func TestOutputNotBehindWideView(t *testing.T) {
+	fa := test.NewTempApp(t)
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(t.TempDir())}}}
+	cfg.Right = cfg.Left
+	var a *App
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show() })
+	waitLoaded(t, a.panels[0])
+	uiDoWait(a.showUserCommands)
+	uc := docTitled(a, "User commands")
+	if uc == nil || !uc.maximized {
+		t.Fatal("User commands not shown over both panels")
+	}
+	var out *docFrame
+	uiDoWait(func() { out = a.showTextDoc("Echo — echo hi", "hi", false) })
+	var wide bool
+	var shown bool
+	uiDoWait(func() {
+		wide = uc.maximized || a.maxSaved != nil
+		shown = out.panel != nil && out.panel.docBox.Visible() && len(out.panel.docBox.Objects) == 1 && out.panel.docBox.Objects[0] == out
+	})
+	if wide {
+		t.Fatal("User commands still cover both panels")
+	}
+	if !shown {
+		t.Fatal("the output is not shown in a panel")
+	}
+	if docTitled(a, "User commands") == nil {
+		t.Fatal("User commands closed")
+	}
+}
+
+// walkObjects calls fn for o and everything below it.
+func walkObjects(o fyne.CanvasObject, fn func(fyne.CanvasObject)) {
+	if o == nil {
+		return
+	}
+	fn(o)
+	switch w := o.(type) {
+	case *fyne.Container:
+		for _, x := range w.Objects {
+			walkObjects(x, fn)
+		}
+	case *container.Split:
+		walkObjects(w.Leading, fn)
+		walkObjects(w.Trailing, fn)
+	case *container.Scroll:
+		walkObjects(w.Content, fn)
+	case *widget.Form:
+		for _, it := range w.Items {
+			walkObjects(it.Widget, fn)
+		}
+	}
+}
+
+// Run in User commands took the file under the cursor from the panel the
+// view is shown in (its own, "..") instead of the one it was opened from.
+func TestUserCommandRunUsesPanelOpenedFrom(t *testing.T) {
+	fa := test.NewTempApp(t)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "pick-me.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.LoadFrom(filepath.Join(t.TempDir(), "c.json"))
+	cfg.Left = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(dir)}}}
+	cfg.Right = config.PanelState{Tabs: []config.TabState{{Path: vfs.FromOS(t.TempDir())}}}
+	var a *App
+	uiDoWait(func() { a = newApp(fa, cfg); a.win.Show() })
+	waitLoaded(t, a.panels[0])
+	uiDoWait(func() {
+		p := a.panels[0]
+		for i, it := range p.tab().items {
+			if it.Name == "pick-me.txt" {
+				p.setCursor(i)
+			}
+		}
+		a.setActive(p)
+		a.showUserCommands()
+	})
+	uc := docTitled(a, "User commands")
+	if uc == nil {
+		t.Fatal("User commands not shown")
+	}
+	var form *widget.Form
+	var run *widget.Button
+	uiDoWait(func() {
+		walkObjects(uc.body, func(o fyne.CanvasObject) {
+			switch w := o.(type) {
+			case *widget.Form:
+				form = w
+			case *widget.Button:
+				if w.Text == tr("Run") {
+					run = w
+				}
+			}
+		})
+	})
+	if form == nil || run == nil {
+		t.Fatal("no form or no Run button")
+	}
+	uiDoWait(func() {
+		form.Items[0].Widget.(*widget.Entry).SetText("Echo")
+		form.Items[1].Widget.(*widget.Entry).SetText("echo %n")
+		run.OnTapped()
+	})
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var title string
+		uiDoWait(func() {
+			for _, p := range a.panels {
+				if p.doc != nil && strings.HasPrefix(p.doc.title, "Echo — ") {
+					title = p.doc.title
+				}
+			}
+		})
+		if strings.Contains(title, "pick-me.txt") {
+			return
+		}
+		if title != "" || time.Now().After(deadline) {
+			t.Fatalf("output title %q, want the file of the left panel", title)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }

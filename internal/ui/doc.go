@@ -47,6 +47,9 @@ func (f *docFrame) CreateRenderer() fyne.WidgetRenderer {
 // ---- the subset of fyne.Window used by viewer/editors
 
 func (f *docFrame) SetContent(o fyne.CanvasObject) {
+	// a check box or a list to choose from clicked would keep the keys,
+	// and Escape would no longer close the view
+	keysHome(f.Canvas(), o, func() { f.Canvas().Focus(f) })
 	f.body.Objects = []fyne.CanvasObject{o}
 	f.body.Refresh()
 }
@@ -219,6 +222,13 @@ func (p *Panel) openDoc(f *docFrame) {
 	}
 	if a.qvTarget == p {
 		a.closeQuickView()
+	}
+	// a view over both panels (User commands) would hide p: the output
+	// of a command run from it opened behind it
+	for _, q := range a.panels {
+		if q != p && q.doc != nil && q.doc != f && q.doc.maximized {
+			q.doc.toggleMaximize()
+		}
 	}
 	if f.from == nil {
 		f.from = a.activePanel()

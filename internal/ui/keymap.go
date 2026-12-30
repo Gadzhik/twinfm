@@ -482,7 +482,10 @@ func (k menuKeys) Mod() fyne.KeyModifier { return 0 }
 
 // groupMenu lists a group's commands of the sections shown. In a menu
 // that has the file manager's own commands too, each section's are a
-// submenu under them, so a long menu stays short.
+// submenu, so a long menu stays short. The submenus come first: Fyne
+// places a submenu as if its menu were not scrolled, so in a menu taller
+// than the window (Files, Commands on a laptop screen) one at the bottom
+// opened below the window's edge, out of sight.
 func (a *App) groupMenu(group, title string, extra ...*fyne.MenuItem) *fyne.Menu {
 	var items []*fyne.MenuItem
 	bySection := map[string][]*fyne.MenuItem{}
@@ -507,18 +510,18 @@ func (a *App) groupMenu(group, title string, extra ...*fyne.MenuItem) *fyne.Menu
 		}
 		return fyne.NewMenu(trGroup(title), append(items, extra...)...)
 	}
-	items = bySection[""]
-	sep := false
+	items = nil
 	for _, s := range sections {
 		if sub := bySection[s.id]; len(sub) > 0 {
-			if !sep {
-				items, sep = append(items, fyne.NewMenuItemSeparator()), true
-			}
 			it := fyne.NewMenuItem(tr(s.name), nil)
 			it.ChildMenu = fyne.NewMenu("", sub...)
 			items = append(items, it)
 		}
 	}
+	if len(items) > 0 {
+		items = append(items, fyne.NewMenuItemSeparator())
+	}
+	items = append(items, bySection[""]...)
 	return fyne.NewMenu(trGroup(title), append(items, extra...)...)
 }
 
@@ -543,7 +546,17 @@ func (a *App) buildMenu() *fyne.MainMenu {
 		}
 		sub := fyne.NewMenuItem(tr("User commands"), nil)
 		sub.ChildMenu = fyne.NewMenu("", ucItems...)
-		cmds.Items = append(cmds.Items, fyne.NewMenuItemSeparator(), sub)
+		// with the other submenus, at the top (see groupMenu)
+		n := 0
+		for n < len(cmds.Items) && cmds.Items[n].ChildMenu != nil {
+			n++
+		}
+		head := append([]*fyne.MenuItem{}, cmds.Items[:n]...)
+		head = append(head, sub)
+		if n == 0 {
+			head = append(head, fyne.NewMenuItemSeparator())
+		}
+		cmds.Items = append(head, cmds.Items[n:]...)
 	}
 	files := a.groupMenu("Files", "Files")
 	// Quit last, under a line: Fyne adds a second one otherwise

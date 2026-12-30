@@ -262,7 +262,11 @@ func shellQuoteArg(s string) string {
 
 // expandCommand substitutes placeholders with the panels' state.
 func (a *App) expandCommand(cmd string) (string, string, error) {
-	p := a.activePanel()
+	return a.expandCommandIn(a.activePanel(), cmd)
+}
+
+// expandCommandIn takes the files from p and its other panel.
+func (a *App) expandCommandIn(p *Panel, cmd string) (string, string, error) {
 	dir, ok := p.currentDirLocal()
 	if !ok {
 		return "", "", errors.New(tr("user commands run only in local folders"))
@@ -298,7 +302,13 @@ func (a *App) expandCommand(cmd string) (string, string, error) {
 }
 
 func (a *App) runUserCommand(uc config.UserCommand) {
-	cmd, dir, err := a.expandCommand(uc.Command)
+	a.runUserCommandIn(a.activePanel(), uc)
+}
+
+// runUserCommandIn runs uc on the files of p (User commands' Run: the
+// panel it was opened from, not the one it is shown in).
+func (a *App) runUserCommandIn(p *Panel, uc config.UserCommand) {
+	cmd, dir, err := a.expandCommandIn(p, uc.Command)
 	if err != nil {
 		a.showError(err)
 		return
@@ -423,7 +433,11 @@ func (a *App) showUserCommands() {
 	})
 	run := widget.NewButton(tr("Run"), func() {
 		uc := config.UserCommand{Name: name.Text, Command: command.Text, Mode: mode.Selected}
-		a.runUserCommand(uc)
+		from := w.from
+		if from == nil || from == w.panel {
+			from = a.activePanel()
+		}
+		a.runUserCommandIn(from, uc)
 	})
 	help := widget.NewLabel(tr("%p folder   %n name   %f full path   %s selected (quoted)   %o other folder   %O other cursor path   %% percent\n") +
 		tr("Example: git -C %p log --oneline -20      ffmpeg -i %f %f.mp3      code %s"))
